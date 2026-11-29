@@ -235,8 +235,8 @@ def _scan_forbidden_placeholder_artifacts(errors: list[str]) -> None:
                 )
 
     for rel in (
-        "dashboard/brand/govai-wordmark.png",
-        "dashboard/public/govai-wordmark.png",
+        "dashboard/brand/aigov-wordmark.png",
+        "dashboard/public/aigov-wordmark.png",
         "dashboard/scripts/copy-approved-wordmark.sh",
     ):
         if (REPO_ROOT / rel).is_file():

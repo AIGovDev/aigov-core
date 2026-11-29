@@ -1,6 +1,6 @@
 # Reference: AI Act–style workflow (evidence + policy)
 
-This folder summarizes how teams **use GovAI alongside** EU AI Act programs. GovAI is **governance infrastructure**, not a law firm in a box.
+This folder summarizes how teams **use AIGov alongside** EU AI Act programs. AIGov is **governance infrastructure**, not a law firm in a box.
 
 ## Start here
 
@@ -13,7 +13,7 @@ This folder summarizes how teams **use GovAI alongside** EU AI Act programs. Gov
 
 - Legal/compliance defines **classification** and **obligations**.
 - Engineering maps obligations to **required evidence types** in a **static policy module**.
-- GovAI enforces **completeness** and **ordering** at **ingest** and exposes **one verdict** via **`GET /compliance-summary`**.
+- AIGov enforces **completeness** and **ordering** at **ingest** and exposes **one verdict** via **`GET /compliance-summary`**.
 
 ## What to tell auditors
 

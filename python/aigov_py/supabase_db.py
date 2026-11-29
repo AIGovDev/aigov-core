@@ -39,7 +39,7 @@ def upsert_run_row_via_supabase(row: Dict[str, Any]) -> None:
     if resolve_aigov_environment() == "prod":
         raise RuntimeError(
             "Supabase service-role run writes are disabled in production (AIGOV_ENVIRONMENT=prod). "
-            "Use the tenant-scoped GovAI Postgres path."
+            "Use the tenant-scoped AIGov Postgres path."
         )
     tenant_id = validate_tenant_id(str(row.get("tenant_id") or ""))
     run_id = str(row.get("id") or "")

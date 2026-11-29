@@ -8,13 +8,13 @@ Final production release-readiness audit after PR #483 and PR #484 merged into `
 
 | # | Requirement | Status | Evidence |
 |---|-------------|--------|----------|
-| 1 | Staging contains the PR #483 and #484 security fixes | VERIFIED | JWT: `rust/Cargo.toml` `jsonwebtoken` 12 with `aws_lc_rs`; `rs256_validation()` and tests in `rust/src/auth.rs`. PG guard: `python/tests/_pg_safety.py`, `AIGOV_PG_TEST_DESTRUCTIVE` in the nightly, release, and Postgres workflows. Client 404 contract: `python/govai/client.py`. Asymmetric KMS and signing (Pass 12): `benchmarks/agent-verification/` only (see requirement 3). |
-| 2 | Production startup refuses invalid KMS, authorization, or audit configuration | FIXED with one open gap | Real binary startup matrix (below). Fixes in this PR: allowlisted keys without tenant mapping are refused in staging and prod; a configured immutable backend, or `GOVAI_IMMUTABLE_REQUIRED` without one, is refused at startup. Open gap: an unset `AIGOV_ENVIRONMENT` silently runs as `dev`. KMS is not part of the shipped startup path. |
+| 1 | Staging contains the PR #483 and #484 security fixes | VERIFIED | JWT: `rust/Cargo.toml` `jsonwebtoken` 12 with `aws_lc_rs`; `rs256_validation()` and tests in `rust/src/auth.rs`. PG guard: `python/tests/_pg_safety.py`, `AIGOV_PG_TEST_DESTRUCTIVE` in the nightly, release, and Postgres workflows. Client 404 contract: `python/aigov/client.py`. Asymmetric KMS and signing (Pass 12): `benchmarks/agent-verification/` only (see requirement 3). |
+| 2 | Production startup refuses invalid KMS, authorization, or audit configuration | FIXED with one open gap | Real binary startup matrix (below). Fixes in this PR: allowlisted keys without tenant mapping are refused in staging and prod; a configured immutable backend, or `AIGOV_IMMUTABLE_REQUIRED` without one, is refused at startup. Open gap: an unset `AIGOV_ENVIRONMENT` silently runs as `dev`. KMS is not part of the shipped startup path. |
 | 3 | Verify the external KMS integration (Ed25519, no key export) | BLOCKED | The documented Vercel KMS API is not the one `VercelKMSProvider` assumes. Documented sign endpoint: `POST https://kms.vercel.com/v1/kms/issuers/{issuerId}/sign/message`, body `{"message": base64}`, response `signature` standard base64. Documented JWKS: `https://kms.vercel.com/<issuerId>/jwks.json`. The code uses `POST {base}/v1/sign` and `/.well-known/jwks.json`, so it is wrong. Ed25519 and the JWK `crv` value are not stated in the documentation. No export endpoint is documented, and none is claimed. The docstring is corrected in this PR to say the shape is unverified. |
 | 4 | Live Supabase/OAuth and tenant-provisioning E2E | BLOCKED | No Supabase, OAuth, or Google/GitHub credentials exist in this environment. `test_f1_blocked_real_oauth_callback` and `test_f1_blocked_tenant_provisioning_requires_db` are explicit skips with no body. No mocks substitute for live evidence. |
 | 5 | Sigstore bundle integrity and identity against a trusted policy | BLOCKED | No Sigstore bundle, no identity, and `cosign`/`rekor-cli` are not installed. The test `test_sigstore_verify_api_smoke` skips for these reasons. |
 | 6 | PostgreSQL backup and restore on an isolated production-like database | VERIFIED (isolated, not production) | Local container `aigov_prodlike_test` migrated by the release binary, populated with synthetic rows. `pg_dump -Fc` produced `prodlike-202611231309.dump`, 5,956 bytes, SHA-256 `161e8de1dba1e175c7b3c7e11a499da7dd2c4939badb9a96a3e40b2d16dda560`. Restore into `aigov_restore_test` gave identical migration rows (2 of 2, same checksums) and identical usage rows (50, sum 1275). The release binary started against the restored database with `/ready` 200 and no re-migration. Production backup and restore are not rehearsed. |
-| 7 | Resolve `GOVAI_API_KEYS_JSON` versus `GOVAI_API_KEYS` inconsistencies | FIXED | Startup matrix below. `validate_api_key_allowlist_consistency` now checks both directions in staging and prod: every mapped key must be allowlisted, and every allowlisted key must have a tenant. Before the fix, an allowlist without a tenant map started in prod and then returned `TENANT_RESOLUTION_FAILED` on every ledger read. Two new unit tests. |
+| 7 | Resolve `AIGOV_API_KEYS_JSON` versus `AIGOV_API_KEYS` inconsistencies | FIXED | Startup matrix below. `validate_api_key_allowlist_consistency` now checks both directions in staging and prod: every mapped key must be allowlisted, and every allowlisted key must have a tenant. Before the fix, an allowlist without a tenant map started in prod and then returned `TENANT_RESOLUTION_FAILED` on every ledger read. Two new unit tests. |
 | 8 | Regression, security, and release checks | VERIFIED (see below) | Results below, with skips. |
 
 ## Startup matrix (real `aigov_audit` binary, debug build from this branch)
@@ -23,15 +23,15 @@ Final production release-readiness audit after PR #483 and PR #484 merged into `
 |------|---------------|--------|
 | A | prod, JSON key not in allowlist | refused: fingerprint listed, raw key not logged |
 | B | prod, consistent keys, DB up | started; `/ready` 200; no bearer on `/evidence` 401; bad bearer 401 |
-| C | prod, malformed `GOVAI_API_KEYS_JSON` | refused |
+| C | prod, malformed `AIGOV_API_KEYS_JSON` | refused |
 | D | `AIGOV_ENVIRONMENT=production-eu` | refused (invalid value) |
 | E | staging, JSON key not in allowlist | refused |
 | F | unset environment (dev), mismatch | started with warning only (dev by design) |
 | G | prod, allowlist with no tenant map | refused after fix (started before fix, then 401/`TENANT_RESOLUTION_FAILED`) |
 | H | prod, JSON map with no allowlist | refused (orphan keys, unchanged behavior) |
-| I | prod, `GOVAI_IMMUTABLE_REQUIRED=true`, no backend | refused after fix (started before fix) |
+| I | prod, `AIGOV_IMMUTABLE_REQUIRED=true`, no backend | refused after fix (started before fix) |
 | J | prod, ledger directory `/dev/null/ledger` | refused |
-| K | prod, `GOVAI_IMMUTABLE_BACKEND=aws_s3_object_lock` | refused after fix: adapter not wired (started before fix) |
+| K | prod, `AIGOV_IMMUTABLE_BACKEND=aws_s3_object_lock` | refused after fix: adapter not wired (started before fix) |
 | L | prod config against restored database | started; `/ready` 200 |
 
 ## Open gap
@@ -74,4 +74,4 @@ Not approved for production by this report.
   - requirement 5 run with a real Sigstore bundle and a trusted identity policy;
   - a production backup and restore rehearsal, performed by the operator with production access;
   - the jsonwebtoken provider fix is present in whatever build is promoted;
-  - the deployment `GOVAI_API_KEYS` and `GOVAI_API_KEYS_JSON` values are reviewed, with every allowlisted key mapped to a tenant.
+  - the deployment `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` values are reviewed, with every allowlisted key mapped to a tenant.

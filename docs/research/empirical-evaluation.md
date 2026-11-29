@@ -1,4 +1,4 @@
-# Empirical evaluation (GovAI reference implementation)
+# Empirical evaluation (AIGov reference implementation)
 
 This document describes **empirically measured** performance characteristics of the audit-engine **hot paths** as exercised by the repository benchmark harness. Measurements are **real wall-clock timings** on the machine executing the harness (CPU, memory bandwidth, interpreter overhead).
 
@@ -27,7 +27,7 @@ Results are written to `benchmark-runs/latest/` (gitignored) with deterministic 
 
 ## Quick mode
 
-Set `GOVAI_EMPIRICAL_QUICK=1` to reduce workload size (ingestion uses **1 KiB and 4 KiB** payloads with **1 000 and 10 000** events per scenario; hash-chain verification to **10 000** events; multi-tenant to **100** tenants with fewer ops per tenant) while preserving the same measurement methodology. CI enables this by default.
+Set `AIGOV_EMPIRICAL_QUICK=1` to reduce workload size (ingestion uses **1 KiB and 4 KiB** payloads with **1 000 and 10 000** events per scenario; hash-chain verification to **10 000** events; multi-tenant to **100** tenants with fewer ops per tenant) while preserving the same measurement methodology. CI enables this by default.
 
 ## Related
 

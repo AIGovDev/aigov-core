@@ -12,7 +12,7 @@ from aigov_py.standards.common import (
     find_raw_content_fields,
 )
 
-_EXPECTED_SCHEMA = "govai.standards.governance_decision_trace.v1"
+_EXPECTED_SCHEMA = "aigov.standards.governance_decision_trace.v1"
 
 # Closed set of gate input keys (same bundle as experiments scenario_fields.make_base_fields).
 _GATE_FIELD_KEYS: frozenset[str] = frozenset(make_base_fields().keys())

@@ -1,5 +1,5 @@
-use crate::contracts::{GovaiPolicyV1, PolicySignatureV1};
-use crate::govai_environment::GovaiEnvironment;
+use crate::contracts::{AIGovPolicyV1, PolicySignatureV1};
+use crate::aigov_environment::AIGovEnvironment;
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::Deserialize;
@@ -69,7 +69,7 @@ pub fn load_trust_store_from_env() -> Result<PolicyTrustStore, String> {
     })
 }
 
-pub fn policy_payload_digest_sha256(policy: &GovaiPolicyV1) -> String {
+pub fn policy_payload_digest_sha256(policy: &AIGovPolicyV1) -> String {
     // Canonical payload for signing is the policy document with `signatures` removed,
     // and keys sorted recursively.
     let mut v = serde_json::to_value(policy).expect("policy serde");
@@ -102,9 +102,9 @@ fn sort_json_value(v: serde_json::Value) -> serde_json::Value {
 }
 
 pub fn verify_policy_signatures(
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
     trust: &PolicyTrustStore,
-    policy: &GovaiPolicyV1,
+    policy: &AIGovPolicyV1,
 ) -> Result<(), String> {
     if policy.signatures.is_empty() {
         return Err("policy is unsigned (no signatures)".to_string());
@@ -129,7 +129,7 @@ pub fn verify_policy_signatures(
             }
             other => {
                 let msg = format!("unsupported policy signature kind: {other}");
-                if matches!(deployment_env, GovaiEnvironment::Dev) {
+                if matches!(deployment_env, AIGovEnvironment::Dev) {
                     last_err = Some(msg);
                     continue;
                 }
@@ -168,13 +168,13 @@ pub fn policy_signature_digest_v2(
 }
 
 fn verify_ed25519(
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
     trust: &PolicyTrustStore,
-    policy: &GovaiPolicyV1,
+    policy: &AIGovPolicyV1,
     payload_digest: &str,
     sig: &PolicySignatureV1,
 ) -> Result<(), String> {
-    let non_dev = !matches!(deployment_env, GovaiEnvironment::Dev);
+    let non_dev = !matches!(deployment_env, AIGovEnvironment::Dev);
     let issuer_id = policy.issuer.issuer_id.trim();
 
     // The message that was signed, and the digest the record must declare.

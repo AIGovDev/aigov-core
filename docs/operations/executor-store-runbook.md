@@ -147,7 +147,7 @@ the external system, and record it with signed evidence.
    The tool verifies the signature against the pinned registry, checks every binding field against the stored
    execution, checks that the execution is awaiting reconciliation and the observation time is plausible, and then
    appends the evidence to the history. It prints the receipt's pending state.
-6. Deliver the receipt: `resubmit-receipts --db <file> --core-url <url> --executor-key-env GOVAI_EXECUTOR_KEY`.
+6. Deliver the receipt: `resubmit-receipts --db <file> --core-url <url> --executor-key-env AIGOV_EXECUTOR_KEY`.
 
 Refusals are reported with a reason and change nothing:
 

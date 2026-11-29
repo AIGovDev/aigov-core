@@ -20,8 +20,8 @@ The `notify` step records indicative deadlines (`default_initial_notification_ho
 
 ## Evidence attachments
 
-When notifying an authority, providers may attach audit log exports, evidence packs for affected runs, and operational intelligence reports. `evidence_export_hooks` lists the existing GovAI scripts that produce these artefacts.
+When notifying an authority, providers may attach audit log exports, evidence packs for affected runs, and operational intelligence reports. `evidence_export_hooks` lists the existing AIGov scripts that produce these artefacts.
 
 ## Boundaries
 
-GovAI does **not** transmit notifications to authorities; operators handle external communications. Personal data protections still apply to any attached evidence.
+AIGov does **not** transmit notifications to authorities; operators handle external communications. Personal data protections still apply to any attached evidence.

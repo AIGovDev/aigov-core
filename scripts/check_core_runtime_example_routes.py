@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTER = ROOT / "rust/src/govai_api.rs"
+ROUTER = ROOT / "rust/src/aigov_api.rs"
 
 SCAN_PATHS = [
     ROOT / "examples/basic-runtime-client",
@@ -30,7 +30,7 @@ FORBIDDEN_PATH_LITERALS = (
     "/onboarding",
 )
 
-# Normalized mounted templates (from build_router in govai_api.rs).
+# Normalized mounted templates (from build_router in aigov_api.rs).
 MOUNTED_TEMPLATES = (
     "/",
     "/health",

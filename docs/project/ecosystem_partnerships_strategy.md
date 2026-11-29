@@ -1,14 +1,14 @@
-# GovAI Ecosystem and Partnerships Strategy
+# AIGov Ecosystem and Partnerships Strategy
 
 ## Purpose
 
-This document defines the ecosystem and partnership strategy for GovAI.
+This document defines the ecosystem and partnership strategy for AIGov.
 
-GovAI aims to become a foundational infrastructure layer for decision-level AI governance. Strategic partnerships can accelerate adoption, improve credibility, and expand technical and commercial reach.
+AIGov aims to become a foundational infrastructure layer for decision-level AI governance. Strategic partnerships can accelerate adoption, improve credibility, and expand technical and commercial reach.
 
 ## Strategic Objectives
 
-The partnership strategy should help GovAI:
+The partnership strategy should help AIGov:
 
 1. Increase adoption
 2. Build credibility
@@ -21,7 +21,7 @@ The partnership strategy should help GovAI:
 
 ### Technology Partners
 
-Organizations whose tools can integrate with GovAI, including:
+Organizations whose tools can integrate with AIGov, including:
 
 - MLOps platforms
 - CI/CD platforms
@@ -39,7 +39,7 @@ Organizations providing compliance, risk, audit, and AI governance services.
 
 ### Systems Integrators
 
-Partners who can deploy GovAI in enterprise environments.
+Partners who can deploy AIGov in enterprise environments.
 
 ### Standards and Policy Organizations
 
@@ -78,7 +78,7 @@ Potential commercial partners include:
 
 ## Standards and Policy Engagement
 
-GovAI should contribute technical perspectives to emerging AI governance and auditability discussions.
+AIGov should contribute technical perspectives to emerging AI governance and auditability discussions.
 
 ## Ecosystem Deliverables
 
@@ -99,7 +99,7 @@ A partnership is strategically valuable when it:
 2. Improves credibility
 3. Creates revenue opportunities
 4. Supports research visibility
-5. Reinforces GovAI's positioning
+5. Reinforces AIGov's positioning
 
 ## 12-Month Partnership Goals
 
@@ -111,4 +111,4 @@ A partnership is strategically valuable when it:
 
 ## Summary
 
-GovAI's ecosystem strategy should combine open source integrations, academic collaborations, commercial relationships, and standards engagement to accelerate adoption and establish decision-level AI governance as a recognized architectural approach.
+AIGov's ecosystem strategy should combine open source integrations, academic collaborations, commercial relationships, and standards engagement to accelerate adoption and establish decision-level AI governance as a recognized architectural approach.

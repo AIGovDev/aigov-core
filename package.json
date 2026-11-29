@@ -1,5 +1,5 @@
 {
-  "name": "govai-check-action",
+  "name": "aigov-check-action",
   "private": true,
   "type": "commonjs",
   "scripts": {

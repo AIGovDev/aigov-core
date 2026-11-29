@@ -58,7 +58,7 @@ def render(manifest: dict, obligations: dict) -> str:
         lines.append(f"- `id`: {ob.get('id')}")
         lines.append(f"- `category`: {ob.get('category')}")
         lines.append(f"- summary: {ob.get('summary')}")
-        lines.append(f"- GovAI mapping: {ob.get('govai_mapping')}")
+        lines.append(f"- AIGov mapping: {ob.get('aigov_mapping')}")
         for ep in ob.get("evidence_paths", []):
             lines.append(f"- evidence path: `{ep}`")
         lines.append("")

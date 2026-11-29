@@ -1,4 +1,4 @@
-"""Replay of the v1 registry log (``govai.key_event.v1``), kept only for the explicit migration to v2.
+"""Replay of the v1 registry log (``aigov.key_event.v1``), kept only for the explicit migration to v2.
 
 v1 events were not signed in the log: they record only a ``request_sha256``. Replay here checks the hash chain, the
 sequence, and the lifecycle transitions. It cannot prove who made a change. The migration (``keys.migrate_v1``) therefore
@@ -13,7 +13,7 @@ from typing import Any
 
 from aigov_py.canonical_json import canonical_bytes
 
-V1_SCHEMA = "govai.key_event.v1"
+V1_SCHEMA = "aigov.key_event.v1"
 
 
 class V1IntegrityError(Exception):

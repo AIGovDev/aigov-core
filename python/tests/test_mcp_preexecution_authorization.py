@@ -22,7 +22,7 @@ sys.modules[SPEC.name] = mcp
 SPEC.loader.exec_module(mcp)
 
 
-TOOL = "govai_generate_audit_report_template"
+TOOL = "aigov_generate_audit_report_template"
 
 
 class Decision(str, Enum):
@@ -33,14 +33,14 @@ class Decision(str, Enum):
 
 
 def _configure(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOVAI_RUNTIME_AUTH_URL", "https://core.example")
-    monkeypatch.setenv("GOVAI_AGENT_API_KEY", "agent-secret")
-    monkeypatch.setenv("GOVAI_EXECUTOR_API_KEY", "executor-secret")
+    monkeypatch.setenv("AIGOV_RUNTIME_AUTH_URL", "https://core.example")
+    monkeypatch.setenv("AIGOV_AGENT_API_KEY", "agent-secret")
+    monkeypatch.setenv("AIGOV_EXECUTOR_API_KEY", "executor-secret")
     monkeypatch.setenv(
-        "GOVAI_EXECUTION_AUTH_PUBLIC_KEY_B64", base64.b64encode(b"p" * 32).decode()
+        "AIGOV_EXECUTION_AUTH_PUBLIC_KEY_B64", base64.b64encode(b"p" * 32).decode()
     )
-    monkeypatch.setenv("GOVAI_EXECUTOR_AUDIENCE", "mcp-executor")
-    monkeypatch.setenv("GOVAI_EXECUTOR_STORE_PATH", "/tmp/aigov-executor.sqlite")
+    monkeypatch.setenv("AIGOV_EXECUTOR_AUDIENCE", "mcp-executor")
+    monkeypatch.setenv("AIGOV_EXECUTOR_STORE_PATH", "/tmp/aigov-executor.sqlite")
 
 
 def _sdk(*, agent_decision: Decision = Decision.ALLOW, should_execute: bool = True):
@@ -177,7 +177,7 @@ def test_execution_uses_signed_core_authorization_and_separate_executor_key(
             "path": "docs/reports/approved.md",
         }
     )
-    monkeypatch.setattr(mcp, "tool_govai_generate_audit_report_template", write)
+    monkeypatch.setattr(mcp, "tool_aigov_generate_audit_report_template", write)
 
     result = mcp._execute_approved_template(
         {
@@ -215,12 +215,12 @@ def test_execution_uses_signed_core_authorization_and_separate_executor_key(
 
 def test_missing_credentials_and_bad_public_key_fail_closed(monkeypatch):
     for name in (
-        "GOVAI_RUNTIME_AUTH_URL",
-        "GOVAI_AGENT_API_KEY",
-        "GOVAI_EXECUTOR_API_KEY",
-        "GOVAI_EXECUTION_AUTH_PUBLIC_KEY_B64",
-        "GOVAI_EXECUTOR_AUDIENCE",
-        "GOVAI_EXECUTOR_STORE_PATH",
+        "AIGOV_RUNTIME_AUTH_URL",
+        "AIGOV_AGENT_API_KEY",
+        "AIGOV_EXECUTOR_API_KEY",
+        "AIGOV_EXECUTION_AUTH_PUBLIC_KEY_B64",
+        "AIGOV_EXECUTOR_AUDIENCE",
+        "AIGOV_EXECUTOR_STORE_PATH",
     ):
         monkeypatch.delenv(name, raising=False)
     result = mcp._execute_approved_template({})
@@ -228,7 +228,7 @@ def test_missing_credentials_and_bad_public_key_fail_closed(monkeypatch):
     assert result["error"] == "trusted_authorization_unavailable"
 
     _configure(monkeypatch)
-    monkeypatch.setenv("GOVAI_EXECUTION_AUTH_PUBLIC_KEY_B64", "not-base64")
+    monkeypatch.setenv("AIGOV_EXECUTION_AUTH_PUBLIC_KEY_B64", "not-base64")
     result = mcp._execute_approved_template({})
     assert result["ok"] is False
     assert result["reason"] == "ValueError"
@@ -272,7 +272,7 @@ def test_executor_replay_refusal_does_not_call_file_writer(monkeypatch):
     sdk, _observed = _sdk(should_execute=False)
     monkeypatch.setattr(mcp, "_trusted_sdk", lambda: sdk)
     writer = Mock()
-    monkeypatch.setattr(mcp, "tool_govai_generate_audit_report_template", writer)
+    monkeypatch.setattr(mcp, "tool_aigov_generate_audit_report_template", writer)
 
     result = mcp._execute_approved_template(
         {
@@ -292,7 +292,7 @@ def test_executor_replay_refusal_does_not_call_file_writer(monkeypatch):
 def test_dispatch_routes_dry_run_locally_and_real_write_through_executor(monkeypatch):
     local = Mock(return_value={"ok": True, "wrote_file": False})
     authorized = Mock(return_value={"ok": True, "authorization_id": "auth-1"})
-    monkeypatch.setattr(mcp, "tool_govai_generate_audit_report_template", local)
+    monkeypatch.setattr(mcp, "tool_aigov_generate_audit_report_template", local)
     monkeypatch.setattr(mcp, "_execute_approved_template", authorized)
 
     preview = mcp._dispatch_tool(
@@ -318,16 +318,16 @@ def test_dispatch_routes_dry_run_locally_and_real_write_through_executor(monkeyp
 
 def test_create_is_exclusive_and_force_overwrite_is_atomic(monkeypatch, tmp_path):
     monkeypatch.setattr(mcp, "REPO_ROOT", tmp_path)
-    created = mcp.tool_govai_generate_audit_report_template(
+    created = mcp.tool_aigov_generate_audit_report_template(
         stem="concurrent", force=False, dry_run=False
     )
     path = tmp_path / "docs" / "reports" / "concurrent.md"
     original = path.read_text(encoding="utf-8")
 
-    duplicate = mcp.tool_govai_generate_audit_report_template(
+    duplicate = mcp.tool_aigov_generate_audit_report_template(
         stem="concurrent", force=False, dry_run=False
     )
-    overwritten = mcp.tool_govai_generate_audit_report_template(
+    overwritten = mcp.tool_aigov_generate_audit_report_template(
         stem="concurrent", force=True, dry_run=False
     )
 
@@ -346,7 +346,7 @@ def test_report_directory_symlink_cannot_escape_repository(monkeypatch, tmp_path
     (repo / "docs" / "reports").symlink_to(outside, target_is_directory=True)
     monkeypatch.setattr(mcp, "REPO_ROOT", repo)
 
-    result = mcp.tool_govai_generate_audit_report_template(
+    result = mcp.tool_aigov_generate_audit_report_template(
         stem="escape", force=True, dry_run=False
     )
 
@@ -358,11 +358,11 @@ def test_cli_real_write_routes_through_trusted_executor(monkeypatch):
     direct_writer = Mock()
     governed = Mock(return_value={"ok": False, "error": "authorization_refused"})
     stdout = io.StringIO()
-    monkeypatch.setattr(mcp, "tool_govai_generate_audit_report_template", direct_writer)
+    monkeypatch.setattr(mcp, "tool_aigov_generate_audit_report_template", direct_writer)
     monkeypatch.setattr(mcp, "_execute_approved_template", governed)
     monkeypatch.setattr(mcp.sys, "stdout", stdout)
 
-    code = mcp.main(["govai-generate-audit-report-template", "--stem", "blocked"])
+    code = mcp.main(["aigov-generate-audit-report-template", "--stem", "blocked"])
 
     assert code == 1
     direct_writer.assert_not_called()

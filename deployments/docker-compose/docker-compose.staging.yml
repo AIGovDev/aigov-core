@@ -11,23 +11,23 @@
 services:
   postgres:
     environment:
-      POSTGRES_DB: govai
-      POSTGRES_USER: govai
-      POSTGRES_PASSWORD: ${GOVAI_STAGING_DB_PASSWORD:?set GOVAI_STAGING_DB_PASSWORD}
+      POSTGRES_DB: aigov
+      POSTGRES_USER: aigov
+      POSTGRES_PASSWORD: ${AIGOV_STAGING_DB_PASSWORD:?set AIGOV_STAGING_DB_PASSWORD}
     ports: !reset []
 
   aigov-core:
-    image: ${GOVAI_STAGING_IMAGE:-aigov-core:staging-local}
+    image: ${AIGOV_STAGING_IMAGE:-aigov-core:staging-local}
     ports: !override
       - "127.0.0.1:8088:8088"
     environment:
       AIGOV_ENVIRONMENT: staging
       AIGOV_POLICY_DIR: /app/policies
       AIGOV_POLICY_BUNDLE_FILE: /app/policies/policy.bundle.staging.json
-      AIGOV_POLICY_TRUST_ED25519_JSON: ${GOVAI_STAGING_TRUST_JSON:?set GOVAI_STAGING_TRUST_JSON}
-      GOVAI_API_KEYS: ${GOVAI_STAGING_API_KEY:?set GOVAI_STAGING_API_KEY}
-      GOVAI_API_KEYS_JSON: ${GOVAI_STAGING_API_KEYS_JSON:?set GOVAI_STAGING_API_KEYS_JSON}
-      DATABASE_URL: postgres://govai:${GOVAI_STAGING_DB_PASSWORD:?set GOVAI_STAGING_DB_PASSWORD}@postgres:5432/govai
+      AIGOV_POLICY_TRUST_ED25519_JSON: ${AIGOV_STAGING_TRUST_JSON:?set AIGOV_STAGING_TRUST_JSON}
+      AIGOV_API_KEYS: ${AIGOV_STAGING_API_KEY:?set AIGOV_STAGING_API_KEY}
+      AIGOV_API_KEYS_JSON: ${AIGOV_STAGING_API_KEYS_JSON:?set AIGOV_STAGING_API_KEYS_JSON}
+      DATABASE_URL: postgres://aigov:${AIGOV_STAGING_DB_PASSWORD:?set AIGOV_STAGING_DB_PASSWORD}@postgres:5432/aigov
     volumes: !override
-      - govai-ledger-data:/var/lib/govai/ledger
-      - ${GOVAI_STAGING_BUNDLE_DIR:?set GOVAI_STAGING_BUNDLE_DIR}:/app/policies:ro
+      - aigov-ledger-data:/var/lib/aigov/ledger
+      - ${AIGOV_STAGING_BUNDLE_DIR:?set AIGOV_STAGING_BUNDLE_DIR}:/app/policies:ro

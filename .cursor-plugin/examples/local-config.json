@@ -1,9 +1,9 @@
 {
   "comment": "Example Cursor MCP configuration fragment for local AIGov tooling (merge into your .cursor/mcp.json or equivalent). Same server definition as .cursor-plugin/mcp.json and plugin.json mcpServers. Paths are relative to the repository root.",
   "mcpServers": {
-    "govai-local": {
+    "aigov-local": {
       "command": "python3",
-      "args": ["mcp/govai_mcp_server.py", "mcp-stdio"],
+      "args": ["mcp/aigov_mcp_server.py", "mcp-stdio"],
       "env": {}
     }
   }

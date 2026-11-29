@@ -2,7 +2,7 @@
 
 How Core authenticates callers. Two mechanisms, chosen by configuration:
 
-1. **API keys** (existing, unchanged). Static keys in `GOVAI_API_KEYS_JSON` / `GOVAI_PRINCIPALS_JSON`, or hosted keys.
+1. **API keys** (existing, unchanged). Static keys in `AIGOV_API_KEYS_JSON` / `AIGOV_PRINCIPALS_JSON`, or hosted keys.
 2. **OIDC/JWT** (new). Tokens from an explicitly configured identity provider, verified against its JWKS.
 
 Both can be configured together. Nothing falls back from one to the other after a token fails.
@@ -13,15 +13,15 @@ All four variables are required together. A partial configuration fails at start
 
 | Variable | Meaning |
 |---|---|
-| `GOVAI_OIDC_ISSUER` | The exact `iss` value that tokens must carry. `https` required. |
-| `GOVAI_OIDC_AUDIENCE` | The `aud` value this API accepts. Tokens must include it. |
-| `GOVAI_OIDC_JWKS_URL` | The key set. `https` required. Redirects are not followed. |
-| `GOVAI_OIDC_RULES_JSON` | The identity rules (below). Only these identities get a principal. |
+| `AIGOV_OIDC_ISSUER` | The exact `iss` value that tokens must carry. `https` required. |
+| `AIGOV_OIDC_AUDIENCE` | The `aud` value this API accepts. Tokens must include it. |
+| `AIGOV_OIDC_JWKS_URL` | The key set. `https` required. Redirects are not followed. |
+| `AIGOV_OIDC_RULES_JSON` | The identity rules (below). Only these identities get a principal. |
 
-Optional: `GOVAI_OIDC_LEEWAY_SECONDS` (0–60, default 30), `GOVAI_OIDC_JWKS_MAX_AGE_SECONDS` (10–3600, default 300),
-`GOVAI_OIDC_JWKS_MIN_REFRESH_SECONDS` (1–300, default 30).
+Optional: `AIGOV_OIDC_LEEWAY_SECONDS` (0–60, default 30), `AIGOV_OIDC_JWKS_MAX_AGE_SECONDS` (10–3600, default 300),
+`AIGOV_OIDC_JWKS_MIN_REFRESH_SECONDS` (1–300, default 30).
 
-`GOVAI_OIDC_ALLOW_LOOPBACK_JWKS=1` allows plain `http` to a loopback address for local tests. It is refused in production.
+`AIGOV_OIDC_ALLOW_LOOPBACK_JWKS=1` allows plain `http` to a loopback address for local tests. It is refused in production.
 
 ### Identity rules
 
@@ -96,8 +96,8 @@ With OIDC configured and no API keys, a request without a verified token is refu
 ## Limits
 
 - Core verifies identity; it does not verify the identity provider's own security. Trusting an issuer is a configuration decision.
-- The key set is cached for `GOVAI_OIDC_JWKS_MAX_AGE_SECONDS`. A key that is removed upstream keeps working until the cache ages out.
-- A refresh triggered by an unknown `kid` happens at most once per `GOVAI_OIDC_JWKS_MIN_REFRESH_SECONDS`. A new key may be
+- The key set is cached for `AIGOV_OIDC_JWKS_MAX_AGE_SECONDS`. A key that is removed upstream keeps working until the cache ages out.
+- A refresh triggered by an unknown `kid` happens at most once per `AIGOV_OIDC_JWKS_MIN_REFRESH_SECONDS`. A new key may be
   refused for up to that interval after it is published.
 - No revocation list is consulted for access tokens. Revoke by removing the rule or the key at the identity provider, and
   restart Core or wait for the cache to age out.

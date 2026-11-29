@@ -1,4 +1,4 @@
-"""W3C Trace Context helpers for linking GovAI evidence to external traces (no OTel SDK required)."""
+"""W3C Trace Context helpers for linking AIGov evidence to external traces (no OTel SDK required)."""
 
 from __future__ import annotations
 

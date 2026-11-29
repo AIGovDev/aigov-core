@@ -1,14 +1,14 @@
-# GovAI Conference and Publication Plan
+# AIGov Conference and Publication Plan
 
 ## Purpose
 
-This document defines the conference, workshop, and publication strategy for GovAI.
+This document defines the conference, workshop, and publication strategy for AIGov.
 
-GovAI has both engineering and research value. The publication strategy should position GovAI as a practical open source governance platform and as a research contribution to decision-level AI auditability.
+AIGov has both engineering and research value. The publication strategy should position AIGov as a practical open source governance platform and as a research contribution to decision-level AI auditability.
 
 ## Goals
 
-The publication strategy should help GovAI:
+The publication strategy should help AIGov:
 
 1. Establish technical credibility
 2. Build academic visibility
@@ -20,33 +20,33 @@ The publication strategy should help GovAI:
 
 ## Core Thesis
 
-GovAI is based on the auditability gap.
+AIGov is based on the auditability gap.
 
 The auditability gap is the mismatch between model-centric validation and decision-level governance evidence.
 
-Traditional AI validation often focuses on model metrics, benchmark performance, and test results. GovAI focuses on whether a concrete deployment or governance decision is supported by complete, auditable, and verifiable evidence.
+Traditional AI validation often focuses on model metrics, benchmark performance, and test results. AIGov focuses on whether a concrete deployment or governance decision is supported by complete, auditable, and verifiable evidence.
 
 ## Primary Research Themes
 
 ## 1. Decision-Level AI Governance
 
-GovAI should be positioned as an infrastructure layer for enforcing governance over concrete decisions, not only over model artifacts.
+AIGov should be positioned as an infrastructure layer for enforcing governance over concrete decisions, not only over model artifacts.
 
 ## 2. Evidence-Gated AI Deployment
 
-GovAI can demonstrate how CI/CD pipelines can enforce governance invariants such as evidence completeness, approvals, and artifact continuity.
+AIGov can demonstrate how CI/CD pipelines can enforce governance invariants such as evidence completeness, approvals, and artifact continuity.
 
 ## 3. Fail-Closed Compliance Semantics
 
-GovAI's VALID, INVALID, and BLOCKED semantics provide a clear enforcement model for AI governance workflows.
+AIGov's VALID, INVALID, and BLOCKED semantics provide a clear enforcement model for AI governance workflows.
 
 ## 4. Auditability Gap in AI Systems
 
-GovAI can be used to argue that ordinary ML validation and CI checks are insufficient for regulated AI deployment.
+AIGov can be used to argue that ordinary ML validation and CI checks are insufficient for regulated AI deployment.
 
 ## 5. Governance-as-Code
 
-GovAI can evolve toward declarative policies, runtime enforcement, and decision traceability as governance-as-code infrastructure.
+AIGov can evolve toward declarative policies, runtime enforcement, and decision traceability as governance-as-code infrastructure.
 
 ## Candidate Outputs
 
@@ -58,7 +58,7 @@ Why AI Governance Needs Decision-Level Auditability
 
 Goal:
 
-Explain the core GovAI thesis for engineers, auditors, and AI governance practitioners.
+Explain the core AIGov thesis for engineers, auditors, and AI governance practitioners.
 
 ## 2. Workshop Paper
 
@@ -68,13 +68,13 @@ Evidence-Gated CI/CD for Decision-Level AI Governance
 
 Goal:
 
-Present GovAI as a practical open source infrastructure contribution.
+Present AIGov as a practical open source infrastructure contribution.
 
 ## 3. Systems Paper
 
 Working title:
 
-GovAI: A Fail-Closed Auditability Layer for AI Deployment Workflows
+AIGov: A Fail-Closed Auditability Layer for AI Deployment Workflows
 
 Goal:
 
@@ -88,7 +88,7 @@ From Model Evaluation to Decision Accountability in AI Governance
 
 Goal:
 
-Connect GovAI's technical model to regulatory and accountability requirements.
+Connect AIGov's technical model to regulatory and accountability requirements.
 
 ## Target Venues
 
@@ -131,7 +131,7 @@ Conference and publication submissions should be supported by:
 
 ## Evaluation Strategy
 
-GovAI evaluation should emphasize enforcement correctness, not predictive model accuracy.
+AIGov evaluation should emphasize enforcement correctness, not predictive model accuracy.
 
 Recommended evaluation dimensions:
 
@@ -141,7 +141,7 @@ Recommended evaluation dimensions:
 4. Tenant isolation enforcement
 5. Replay resistance
 6. Audit replay consistency
-7. CI native versus GovAI-gated workflow comparison
+7. CI native versus AIGov-gated workflow comparison
 
 ## Publication Readiness Checklist
 
@@ -158,14 +158,14 @@ Before submitting a paper or talk proposal, ensure:
 
 ## Positioning Guidance
 
-GovAI should not be positioned as:
+AIGov should not be positioned as:
 
 1. A model benchmark
 2. A replacement for ML evaluation
 3. A legal compliance guarantee
 4. A generic observability tool
 
-GovAI should be positioned as:
+AIGov should be positioned as:
 
 1. A decision-level auditability layer
 2. A governance enforcement gate
@@ -174,4 +174,4 @@ GovAI should be positioned as:
 
 ## Summary
 
-The conference and publication strategy should turn GovAI's technical architecture into a credible research and ecosystem narrative. The strongest positioning is decision-level auditability enforced through evidence-gated workflows.
+The conference and publication strategy should turn AIGov's technical architecture into a credible research and ecosystem narrative. The strongest positioning is decision-level auditability enforced through evidence-gated workflows.

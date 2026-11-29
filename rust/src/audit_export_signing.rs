@@ -540,7 +540,7 @@ mod tests {
         let vk = verifying_key_from_seed(&seed);
         let pk_b64 = base64::engine::general_purpose::STANDARD.encode(vk.as_bytes());
         let mut map = BTreeMap::new();
-        map.insert("govai-export-signer".to_string(), vec![vk]);
+        map.insert("aigov-export-signer".to_string(), vec![vk]);
         let _ = pk_b64;
         PolicyTrustStore {
             ed25519_pubkeys: map,
@@ -555,7 +555,7 @@ mod tests {
         let mut export = minimal_export("run-sign-test");
         sign_audit_export_ed25519(
             &mut export,
-            "govai-export-signer",
+            "aigov-export-signer",
             "test",
             &sk,
             "2026-01-01T00:00:00Z",
@@ -563,6 +563,6 @@ mod tests {
         )
         .expect("sign");
         let issuer = verify_audit_export_ed25519_signature(&export, &trust, None).expect("verify");
-        assert_eq!(issuer, "govai-export-signer");
+        assert_eq!(issuer, "aigov-export-signer");
     }
 }

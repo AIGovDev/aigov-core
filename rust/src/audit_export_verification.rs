@@ -480,7 +480,7 @@ mod tests {
     fn trust_store() -> PolicyTrustStore {
         let vk = crate::audit_export_signing::verifying_key_from_seed(&TEST_SEED);
         let mut map = std::collections::BTreeMap::new();
-        map.insert("govai-export-signer".to_string(), vec![vk]);
+        map.insert("aigov-export-signer".to_string(), vec![vk]);
         PolicyTrustStore {
             ed25519_pubkeys: map,
         }
@@ -525,7 +525,7 @@ mod tests {
         let mut export = minimal_export(run_id);
         sign_audit_export_ed25519(
             &mut export,
-            "govai-export-signer",
+            "aigov-export-signer",
             "test",
             &signing_key_from_seed(&TEST_SEED),
             "2026-01-01T00:00:00Z",
@@ -768,7 +768,7 @@ mod tests {
     ) {
         sign_audit_export_ed25519(
             &mut export,
-            "govai-export-signer",
+            "aigov-export-signer",
             "test",
             &signing_key_from_seed(&TEST_SEED),
             "2026-01-01T00:00:00Z",

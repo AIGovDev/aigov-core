@@ -2,11 +2,11 @@
 
 ## Summary
 
-Adds official container packaging (`Dockerfile`, `.dockerignore`), operator stacks under `deployments/` (Docker Compose, Kubernetes manifests, Helm chart), operational documentation (`docs/runtime-operations.md`, `docs/backup-and-recovery.md`, `docs/threat-model.md`), and `make runtime-packaging-check` wired into `govai-ci.yml`. The image runs `aigov_audit` as a non-root user on port 8088 with configurable ledger, database, API keys, and policy paths. No commercial platform UI, entitlement services, or hosted control-plane flows.
+Adds official container packaging (`Dockerfile`, `.dockerignore`), operator stacks under `deployments/` (Docker Compose, Kubernetes manifests, Helm chart), operational documentation (`docs/runtime-operations.md`, `docs/backup-and-recovery.md`, `docs/threat-model.md`), and `make runtime-packaging-check` wired into `aigov-ci.yml`. The image runs `aigov_audit` as a non-root user on port 8088 with configurable ledger, database, API keys, and policy paths. No commercial platform UI, entitlement services, or hosted control-plane flows.
 
 ## Evaluation gate
 
-**Replayed governance state remains ledger-authoritative after deployment and restore.** Operators must persist `GOVAI_LEDGER_DIR`; compliance summary and exports project from ledger bytes. After backup/restore, `GET /api/export/:run_id` and `govai replay-audit-export` must agree with pre-incident exports for the same run. Evaluation outcomes (`evaluation_reported`) are not re-derived from external metrics post-restore—only from restored ledger + policy.
+**Replayed governance state remains ledger-authoritative after deployment and restore.** Operators must persist `AIGOV_LEDGER_DIR`; compliance summary and exports project from ledger bytes. After backup/restore, `GET /api/export/:run_id` and `aigov replay-audit-export` must agree with pre-incident exports for the same run. Evaluation outcomes (`evaluation_reported`) are not re-derived from external metrics post-restore—only from restored ledger + policy.
 
 ## Human approval gate
 
@@ -42,7 +42,7 @@ cd ..
 Optional local image smoke:
 
 ```bash
-docker build -t govai-core:local .
-docker run --rm -p 8088:8088 -v govai-ledger:/var/lib/govai/ledger govai-core:local
+docker build -t aigov-core:local .
+docker run --rm -p 8088:8088 -v aigov-ledger:/var/lib/aigov/ledger aigov-core:local
 curl -sS http://127.0.0.1:8088/health
 ```

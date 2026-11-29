@@ -17,7 +17,7 @@ Root operations (``operator_install``, ``operator_revoke``) are signed by a root
 key from the registry. Other operations are signed by an operator in the registry with the needed role. Every request
 carries the expected version and a fresh nonce; a request applies once, to the version it names.
 
-Anchor: ``--anchor-url`` (or ``AIGOV_KEY_REGISTRY_ANCHOR_URL``, else ``GOVAI_DATABASE_URL``) selects the PostgreSQL anchor.
+Anchor: ``--anchor-url`` (or ``AIGOV_KEY_REGISTRY_ANCHOR_URL``, else ``AIGOV_DATABASE_URL``) selects the PostgreSQL anchor.
 The table is created by migration ``0004_key_registry_anchor``; ``anchor-init`` refuses if it is missing.
 """
 
@@ -50,7 +50,7 @@ def _write_secret(path: str, value: str) -> None:
 def _anchor(args: argparse.Namespace, registry_id: str, factory: Any = None) -> object:
     if factory is not None:  # tests only: an injected anchor with the same contract
         return factory(registry_id)
-    url = args.anchor_url or os.environ.get("AIGOV_KEY_REGISTRY_ANCHOR_URL") or os.environ.get("GOVAI_DATABASE_URL") or ""
+    url = args.anchor_url or os.environ.get("AIGOV_KEY_REGISTRY_ANCHOR_URL") or os.environ.get("AIGOV_DATABASE_URL") or ""
     return PostgresAnchor(url, registry_id)
 
 

@@ -1,5 +1,5 @@
 {
-  "catalog_kind": "govai_certification_levels",
+  "catalog_kind": "aigov_certification_levels",
   "levels": [
     {
       "description": "Community-maintained packs and registry entries published under public review guidelines. Suitable for experimentation, teaching, and forks. Does not assert third-party audit or legal certification.",
@@ -29,5 +29,5 @@
     }
   ],
   "schema_version": "1",
-  "summary": "Documentation-oriented certification levels for GovAI registry and marketplace metadata. These levels describe review depth and trust packaging expectations; they do not replace hosted audit verdicts or legal compliance determinations."
+  "summary": "Documentation-oriented certification levels for AIGov registry and marketplace metadata. These levels describe review depth and trust packaging expectations; they do not replace hosted audit verdicts or legal compliance determinations."
 }

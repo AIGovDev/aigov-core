@@ -26,7 +26,7 @@ Do not open contributor PRs directly into `main`.
 If this PR changes `rust/`, evidence ingest, compliance summary, export, verify, or API key handling, confirm:
 
 - [ ] Append-only ledger semantics preserved (no silent overwrites; duplicate `event_id` still rejected).
-- [ ] Tenant isolation unchanged (`GOVAI_API_KEYS` + `GOVAI_API_KEYS_JSON`; no implicit `"default"` tenant for unknown keys).
+- [ ] Tenant isolation unchanged (`AIGOV_API_KEYS` + `AIGOV_API_KEYS_JSON`; no implicit `"default"` tenant for unknown keys).
 - [ ] `GET /ready` remains non-mutating.
 - [ ] `GET /compliance-summary` remains ledger-authoritative (no side-channel verdict overrides).
 - [ ] Audit export remains reproducible for the same ledger contents.

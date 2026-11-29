@@ -36,7 +36,7 @@ In scope:
 
 - `.mdc` rules under `.cursor-plugin/rules/`
 - Agent skills under `.cursor-plugin/skills/*/SKILL.md`
-- `govai-local` MCP via `mcp/govai_mcp_server.py`
+- `aigov-local` MCP via `mcp/aigov_mcp_server.py`
 
 Out of scope for the plugin pack:
 

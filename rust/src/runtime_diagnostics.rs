@@ -2,7 +2,7 @@
 
 use crate::audit_api_key::AuditApiKeyConfig;
 use crate::db;
-use crate::govai_api::AppState;
+use crate::aigov_api::AppState;
 use crate::ledger_storage;
 use crate::policy_config::{PolicySource, PolicySourceKind};
 use serde_json::{json, Value};
@@ -63,7 +63,7 @@ fn env_configured(name: &str) -> bool {
 }
 
 pub fn runtime_governance_enforcement_diag() -> Value {
-    let raw = std::env::var("GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT")
+    let raw = std::env::var("AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT")
         .unwrap_or_default()
         .trim()
         .to_ascii_lowercase();
@@ -73,7 +73,7 @@ pub fn runtime_governance_enforcement_diag() -> Value {
         _ => "off",
     };
     let tenants_raw =
-        std::env::var("GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS").unwrap_or_default();
+        std::env::var("AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS").unwrap_or_default();
     let tenant_allowlist_configured = tenants_raw
         .split(',')
         .map(|s| s.trim())
@@ -121,7 +121,7 @@ pub fn api_key_allowlist_count(cfg: &AuditApiKeyConfig) -> u64 {
 }
 
 pub fn api_key_tenant_map_count() -> u64 {
-    let raw = std::env::var("GOVAI_API_KEYS_JSON").unwrap_or_default();
+    let raw = std::env::var("AIGOV_API_KEYS_JSON").unwrap_or_default();
     if raw.trim().is_empty() {
         return 0;
     }
@@ -245,7 +245,7 @@ pub async fn build_status_body(
         "surface": "aigov-core",
         "runtime_version": env!("CARGO_PKG_VERSION"),
         "environment": st.deployment_env.as_str(),
-        "policy_version": crate::govai_environment::policy_version_for(st.deployment_env),
+        "policy_version": crate::aigov_environment::policy_version_for(st.deployment_env),
         "uptime_seconds": started.uptime_seconds(),
         "started_at_utc": started.started_at_utc_rfc3339(),
         "operational_ready": operational_ready,
@@ -266,8 +266,8 @@ mod tests {
 
     #[test]
     fn redact_path_label_hides_prefix() {
-        let p = Path::new("/var/lib/govai/ledger");
-        assert_eq!(redact_path_label(p), "govai/ledger");
+        let p = Path::new("/var/lib/aigov/ledger");
+        assert_eq!(redact_path_label(p), "aigov/ledger");
     }
 
     #[test]

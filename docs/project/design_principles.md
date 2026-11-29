@@ -1,14 +1,14 @@
-# GovAI Design Principles
+# AIGov Design Principles
 
 ## Purpose
 
-This document defines the core engineering and governance principles that guide the design of GovAI.
+This document defines the core engineering and governance principles that guide the design of AIGov.
 
 ## Principles
 
 ### 1. Fail-Closed by Default
 
-If required evidence, approvals, or audit context is missing, GovAI must block the decision rather than assume validity.
+If required evidence, approvals, or audit context is missing, AIGov must block the decision rather than assume validity.
 
 ### 2. Decision-Level Auditability
 
@@ -32,7 +32,7 @@ Approvals and overrides must be explicit, attributable, and auditable.
 
 ### 7. Deterministic Verification
 
-Given the same evidence and rules, GovAI should produce the same compliance result.
+Given the same evidence and rules, AIGov should produce the same compliance result.
 
 ### 8. Transparent Enforcement
 
@@ -48,4 +48,4 @@ The platform should be easy to deploy, inspect, and integrate into existing engi
 
 ## Summary
 
-These design principles provide the architectural and governance foundation for GovAI and guide future technical and product decisions.
+These design principles provide the architectural and governance foundation for AIGov and guide future technical and product decisions.

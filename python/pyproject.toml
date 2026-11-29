@@ -27,14 +27,13 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MonikaDvorackova/aigov-core"
-Repository = "https://github.com/MonikaDvorackova/aigov-core"
-Documentation = "https://github.com/MonikaDvorackova/aigov-core/tree/main/docs"
-Changelog = "https://github.com/MonikaDvorackova/aigov-core/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/AIGovDev/aigov-core"
+Repository = "https://github.com/AIGovDev/aigov-core"
+Documentation = "https://github.com/AIGovDev/aigov-core/tree/main/docs"
+Changelog = "https://github.com/AIGovDev/aigov-core/blob/main/CHANGELOG.md"
 
 [project.scripts]
 aigov = "aigov_py.cli:main"
-govai = "aigov_py.cli:main"  # backward-compatible alias; prefer `aigov`
 
 [project.optional-dependencies]
 server = [
@@ -73,7 +72,7 @@ aigov_py = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["aigov_py*", "govai*"]
+include = ["aigov_py*", "aigov*"]
 exclude = ["artifacts*", "tests*"]
 
 [tool.pytest.ini_options]

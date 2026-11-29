@@ -14,7 +14,7 @@ Give maintainers a **single path** from merge-ready `staging` (or agreed branch)
 
 1. **Freeze** the candidate: note SHA, compare `CHANGELOG.md` vs merged PRs.
 2. **Validate:** `make release-readiness-check` from repo root.
-3. **Tag:** `git tag -a vX.Y.Z -m "GovAI vX.Y.Z"` on the agreed commit; `git push origin vX.Y.Z`.
+3. **Tag:** `git tag -a vX.Y.Z -m "AIGov vX.Y.Z"` on the agreed commit; `git push origin vX.Y.Z`.
 4. **Publish:** GitHub Release with notes from [release-notes-template.md](release-notes-template.md).
 5. **Post-release:** merge any version bump follow-ups (for example lockfile or manifest sync) as a fast-follow **PATCH** if required by automation.
 

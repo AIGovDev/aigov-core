@@ -26,10 +26,10 @@ RUN apt-get update \
     libpq5 \
   && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd --system --gid 1000 govai \
-  && useradd --system --uid 1000 --gid govai --home-dir /nonexistent --shell /usr/sbin/nologin govai \
-  && mkdir -p /var/lib/govai/ledger \
-  && chown govai:govai /var/lib/govai/ledger
+RUN groupadd --system --gid 1000 aigov \
+  && useradd --system --uid 1000 --gid aigov --home-dir /nonexistent --shell /usr/sbin/nologin aigov \
+  && mkdir -p /var/lib/aigov/ledger \
+  && chown aigov:aigov /var/lib/aigov/ledger
 
 WORKDIR /app
 
@@ -37,7 +37,7 @@ COPY --from=builder /app/target/release/aigov_audit /app/aigov_audit
 
 # Listen on all interfaces inside the container's own network namespace. Only a published port reaches the service, so a
 # host or network exposes it only where the operator publishes it. Outside a container the default stays loopback.
-ENV GOVAI_LEDGER_DIR=/var/lib/govai/ledger \
+ENV AIGOV_LEDGER_DIR=/var/lib/aigov/ledger \
     AIGOV_ENVIRONMENT=prod \
     AIGOV_BIND=0.0.0.0:8088 \
     HOME=/nonexistent

@@ -77,7 +77,7 @@ def build_events(run_id: str) -> list[dict]:
             "system": "aigov-core-examples",
             "run_id": run_id,
             "payload": {
-                "policy_id": "govai.runtime.content-safety.dev",
+                "policy_id": "aigov.runtime.content-safety.dev",
                 "outcome": "allow",
                 "reason_codes": ["MOCK_ALLOW"],
                 "linked_event_ids": [f"{run_id}-model-output"],

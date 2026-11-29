@@ -37,13 +37,13 @@ fn status_line(resp: &str) -> &str {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn bounded_requests_over_a_real_socket() {
     let ledger = tempfile::tempdir().unwrap();
-    for k in ["AIGOV_POLICY_FILE", "AIGOV_POLICY_DIR", "AIGOV_KEY_REGISTRY_PATH", "GOVAI_KEY_REGISTRY_PATH", "AIGOV_ENVIRONMENT", "AIGOV_ENV", "GOVAI_DATABASE_URL", "DATABASE_URL", "GOVAI_PRINCIPALS_JSON"] {
+    for k in ["AIGOV_POLICY_FILE", "AIGOV_POLICY_DIR", "AIGOV_KEY_REGISTRY_PATH", "AIGOV_KEY_REGISTRY_PATH", "AIGOV_ENVIRONMENT", "AIGOV_ENV", "AIGOV_DATABASE_URL", "DATABASE_URL", "AIGOV_PRINCIPALS_JSON"] {
         std::env::remove_var(k);
     }
-    std::env::set_var("GOVAI_ENV", "dev");
-    std::env::set_var("GOVAI_LEDGER_DIR", ledger.path());
-    std::env::set_var("GOVAI_API_KEYS", KEY);
-    std::env::set_var("GOVAI_API_KEYS_JSON", format!(r#"{{"{KEY}":"t1"}}"#));
+    std::env::set_var("AIGOV_ENV", "dev");
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger.path());
+    std::env::set_var("AIGOV_API_KEYS", KEY);
+    std::env::set_var("AIGOV_API_KEYS_JSON", format!(r#"{{"{KEY}":"t1"}}"#));
     // Small, deliberately tight limits so each phase is quick and deterministic.
     // LIMITS_TEST_TIMEOUT exists so the negative control can run with the limit effectively removed.
     let timeout = std::env::var("LIMITS_TEST_TIMEOUT").unwrap_or_else(|_| "1".to_string());

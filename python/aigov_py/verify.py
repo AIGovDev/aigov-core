@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 import requests
 
-from aigov_py.fetch_bundle_from_govai import audit_base_url
+from aigov_py.fetch_bundle_from_aigov import audit_base_url
 
 
 def repo_root() -> str:
@@ -23,14 +23,14 @@ def load_json(path: str) -> Optional[Dict[str, Any]]:
 
 
 def _audit_request_headers() -> Dict[str, str]:
-    """Same defaults as fetch_bundle_from_govai / write_digest_manifest (tenant-scoped routes)."""
+    """Same defaults as fetch_bundle_from_aigov / write_digest_manifest (tenant-scoped routes)."""
     h: Dict[str, str] = {"Accept": "application/json"}
-    key = (os.environ.get("GOVAI_API_KEY") or "ci-test-api-key").strip()
+    key = (os.environ.get("AIGOV_API_KEY") or "ci-test-api-key").strip()
     if key:
         h["Authorization"] = f"Bearer {key}"
-    proj = (os.environ.get("GOVAI_PROJECT") or "github-actions").strip()
+    proj = (os.environ.get("AIGOV_PROJECT") or "github-actions").strip()
     if proj:
-        h["X-GovAI-Project"] = proj
+        h["X-AIGov-Project"] = proj
     return h
 
 

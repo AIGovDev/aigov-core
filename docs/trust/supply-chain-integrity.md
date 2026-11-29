@@ -4,7 +4,7 @@ Cryptographic signing of governance artefacts is one control in a broader **supp
 
 ## Alignment with repository gates
 
-GovAI ships deterministic OSS checks (`make gate`, documentation link validation, registry validators). These gates detect **accidental drift** and missing artefacts; they do not replace **code signing** for binaries or **Sigstore** policies for images.
+AIGov ships deterministic OSS checks (`make gate`, documentation link validation, registry validators). These gates detect **accidental drift** and missing artefacts; they do not replace **code signing** for binaries or **Sigstore** policies for images.
 
 ## Recommended pairing
 

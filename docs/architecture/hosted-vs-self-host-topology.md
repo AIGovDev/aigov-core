@@ -6,7 +6,7 @@ Enterprise architects need a single view of **who operates what**, **where evide
 
 | Mode | Who operates the audit runtime | Typical Postgres / ledger | Customer integration |
 |------|--------------------------------|---------------------------|----------------------|
-| **Hosted Professional** | GovAI Platform (operator) | Operator-managed, tenant-scoped | `GOVAI_AUDIT_BASE_URL` → hosted HTTPS origin; API keys from onboarding |
+| **Hosted Professional** | AIGov Platform (operator) | Operator-managed, tenant-scoped | `AIGOV_AUDIT_BASE_URL` → hosted HTTPS origin; API keys from onboarding |
 | **Enterprise (self-host Core)** | Customer platform team | Customer-managed | Same Core routes on customer ingress; customer secrets and backups |
 | **Hybrid** | Customer runs Core; Platform dashboard optional | Split per contract | Core in VPC; Platform SaaS for workflow only if purchased |
 
@@ -19,11 +19,11 @@ flowchart LR
   subgraph customer [Customer environment]
     CI[CI / pipelines]
     APP[Applications / agents]
-    SDK[GovAI SDK / CLI]
+    SDK[AIGov SDK / CLI]
     CI --> SDK
     APP --> SDK
   end
-  subgraph govai [GovAI hosted boundary]
+  subgraph aigov [AIGov hosted boundary]
     ING[HTTPS ingress]
     AUD[aigov_audit Core + Platform APIs]
     PG[(Postgres)]
@@ -43,7 +43,7 @@ flowchart LR
 
 **Customer controls:** evidence submission from their systems, policy configuration they adopt, CI gate thresholds, retention of exported bundles in their artefact stores.
 
-**GovAI Platform controls (hosted):** ingress availability, API key provisioning UI, metering, Stripe webhooks when enabled, operator backups and migration discipline documented in [hosted-backend-deployment.md](../hosted-backend-deployment.md).
+**AIGov Platform controls (hosted):** ingress availability, API key provisioning UI, metering, Stripe webhooks when enabled, operator backups and migration discipline documented in [hosted-backend-deployment.md](../hosted-backend-deployment.md).
 
 **Evidence location:** Authoritative ledger records and projections are stored in the **operator environment** behind the hosted audit URL. Customers receive **exports and digests**; they should treat exported bundles as their chain-of-custody copy for audits.
 
@@ -54,7 +54,7 @@ flowchart LR
   subgraph customer [Customer environment]
     CI[CI / pipelines]
     APP[Applications]
-    SDK[GovAI SDK / CLI]
+    SDK[AIGov SDK / CLI]
     ING[Customer ingress / mTLS]
     AUD[aigov_audit AIGov Core]
     PG[(Customer Postgres)]
@@ -67,9 +67,9 @@ flowchart LR
   end
 ```
 
-**Customer controls:** entire runtime boundary — network policy, `GOVAI_API_KEYS_JSON`, Postgres HA, ledger backups, `GET /ready` probes, secret rotation, WAF, and DR.
+**Customer controls:** entire runtime boundary — network policy, `AIGOV_API_KEYS_JSON`, Postgres HA, ledger backups, `GET /ready` probes, secret rotation, WAF, and DR.
 
-**GovAI Platform controls:** none on the runtime unless a separate Platform subscription is in force (for example dashboard-only).
+**AIGov Platform controls:** none on the runtime unless a separate Platform subscription is in force (for example dashboard-only).
 
 Deploy checklist: [hosted-backend-deployment.md](../hosted-backend-deployment.md) (sections apply to any production Core deployment), [../runtime/deployment-guidance.md](../runtime/deployment-guidance.md), [../security/secure-deployment-checklist.md](../security/secure-deployment-checklist.md).
 

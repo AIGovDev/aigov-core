@@ -37,8 +37,8 @@ from aigov_py.canonical_json import canonical_bytes
 from .lifecycle import State
 from .store import ExecutionStore
 
-RECON_SCHEMA = "govai.reconciliation.v1"
-RECON_DOMAIN = b"govai.reconciliation.v1\x00"
+RECON_SCHEMA = "aigov.reconciliation.v1"
+RECON_DOMAIN = b"aigov.reconciliation.v1\x00"
 OUTCOMES = ("succeeded", "failed", "not_executed")
 MAX_FUTURE_SKEW = timedelta(seconds=30)
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -197,7 +197,7 @@ def escalation_payload(
     row: dict[str, Any], *, reason: str, reconciler: str, observed_at_utc: str
 ) -> dict[str, Any]:
     return {
-        "schema": "govai.escalation.v1",
+        "schema": "aigov.escalation.v1",
         "authorization_id": row["authorization_id"],
         "run_id": row["run_id"],
         "reason": reason,
@@ -216,7 +216,7 @@ def apply_escalation(
     """Record a signed escalation for manual investigation. Changes no state. Raises ``ReconciliationRefused``."""
     now = now or datetime.now(UTC)
     payload = signed.get("payload") if isinstance(signed, dict) else None
-    if not isinstance(payload, dict) or payload.get("schema") != "govai.escalation.v1":
+    if not isinstance(payload, dict) or payload.get("schema") != "aigov.escalation.v1":
         raise ReconciliationRefused("escalation_schema_mismatch")
     reconciler = payload.get("reconciler")
     pub = registry.public_key(reconciler) if isinstance(reconciler, str) else None

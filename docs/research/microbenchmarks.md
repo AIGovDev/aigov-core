@@ -1,6 +1,6 @@
 # Microbenchmarks (synthetic audit-chain operations)
 
-GovAI ships a **stdlib-only** microbenchmark driver that measures **synthetic** hash-chain construction, verification, a toy compliance projection, and JSON export serialization. This complements production-oriented observability under `docs/observability/` but does **not** replace load testing of the Rust HTTP service.
+AIGov ships a **stdlib-only** microbenchmark driver that measures **synthetic** hash-chain construction, verification, a toy compliance projection, and JSON export serialization. This complements production-oriented observability under `docs/observability/` but does **not** replace load testing of the Rust HTTP service.
 
 ## What is measured
 

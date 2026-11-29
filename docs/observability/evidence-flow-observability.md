@@ -1,6 +1,6 @@
 # Evidence flow observability
 
-Evidence flow signals describe **observable behaviour** of evidence ingest and verdict surfaces during a snapshot window. They are not part of the ledger; they are operator-observed summaries useful for trend analysis and SLA-style narratives outside GovAI.
+Evidence flow signals describe **observable behaviour** of evidence ingest and verdict surfaces during a snapshot window. They are not part of the ledger; they are operator-observed summaries useful for trend analysis and SLA-style narratives outside AIGov.
 
 ## Signals
 

@@ -1,5 +1,5 @@
-{"ts":"2026-05-25T10:00:00.123Z","channel":"govai.ops","event":"evidence_ingest","outcome":"accepted","http_status":200,"ledger_scope":"api_key_derived","request_id":"req-7f3a2b1c","run_id_len":36,"tenant_scope":"mapped"}
-{"ts":"2026-05-25T10:00:01.456Z","channel":"govai.ops","event":"compliance_summary_generated","ledger_scope":"api_key_derived","run_id_len":36,"verdict":"BLOCKED","request_id":"req-7f3a2b1c"}
-{"ts":"2026-05-25T10:00:02.789Z","channel":"govai.ops","event":"auth_failure","category":"api_key_gate","code":"INVALID_API_KEY","http_method":"POST","route_key":"POST /evidence","request_id":"req-9c1d4e5f"}
-{"ts":"2026-05-25T10:00:03.012Z","channel":"govai.ops","event":"readiness_failure","category":"migrations","detail":"<redacted database url>","request_id":"req-bootstrap-01"}
-{"ts":"2026-05-25T10:00:04.345Z","channel":"govai.ops","event":"replay_verification_failed","error_code":"REPLAY_VERDICT_MISMATCH","run_id_len":36,"request_id":"req-audit-export-02"}
+{"ts":"2026-05-25T10:00:00.123Z","channel":"aigov.ops","event":"evidence_ingest","outcome":"accepted","http_status":200,"ledger_scope":"api_key_derived","request_id":"req-7f3a2b1c","run_id_len":36,"tenant_scope":"mapped"}
+{"ts":"2026-05-25T10:00:01.456Z","channel":"aigov.ops","event":"compliance_summary_generated","ledger_scope":"api_key_derived","run_id_len":36,"verdict":"BLOCKED","request_id":"req-7f3a2b1c"}
+{"ts":"2026-05-25T10:00:02.789Z","channel":"aigov.ops","event":"auth_failure","category":"api_key_gate","code":"INVALID_API_KEY","http_method":"POST","route_key":"POST /evidence","request_id":"req-9c1d4e5f"}
+{"ts":"2026-05-25T10:00:03.012Z","channel":"aigov.ops","event":"readiness_failure","category":"migrations","detail":"<redacted database url>","request_id":"req-bootstrap-01"}
+{"ts":"2026-05-25T10:00:04.345Z","channel":"aigov.ops","event":"replay_verification_failed","error_code":"REPLAY_VERDICT_MISMATCH","run_id_len":36,"request_id":"req-audit-export-02"}

@@ -42,7 +42,7 @@ prior event with a matching link, and an approval with a fixed scope (`model_pro
   - Every gate violation carries `reason=<code>` (needs 6). Existing messages keep their text.
 - `rust/src/audit_store.rs`: `append_record_checked` runs a check under the per-ledger lock, after duplicate detection and
   before the write (needs 3). The existing append path is unchanged.
-- `rust/src/govai_api.rs`: `post_evidence` uses the checked path only for event types whose rule has the new gate.
+- `rust/src/aigov_api.rs`: `post_evidence` uses the checked path only for event types whose rule has the new gate.
   Every other event keeps the existing path.
 - `rust/src/policy_store.rs`: accessor used by the handler.
 

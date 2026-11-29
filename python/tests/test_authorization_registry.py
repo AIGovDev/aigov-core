@@ -32,7 +32,7 @@ from aigov_py.canonical_json import canonical_bytes  # noqa: E402
 
 def _authorization(seed_b64: str, *, kid: str | None, issued: datetime, purpose: str = "execution_authorization"):
     payload = {
-        "schema": "govai.execution_authorization.v1",
+        "schema": "aigov.execution_authorization.v1",
         "authorization_id": "auth-" + issued.strftime("%H%M%S%f"),
         "run_id": "run-1",
         "tool_name": "refund",

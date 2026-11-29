@@ -55,12 +55,12 @@ from nacl.signing import SigningKey, VerifyKey
 from aigov_py.canonical_json import canonical_bytes
 from aigov_py.trusted.registry_anchor import GENESIS, AnchorError, AnchorState
 
-REGISTRY_SCHEMA = "govai.key_registry.v2"
-EVENT_SCHEMA = "govai.key_event.v2"
-OP_SCHEMA = "govai.key_op.v2"
-OP_DOMAIN = b"govai.key_op.v2\x00"
-TRUST_SCHEMA = "govai.key_registry_trust.v1"
-LEGACY_V1_EVENT_SCHEMA = "govai.key_event.v1"
+REGISTRY_SCHEMA = "aigov.key_registry.v2"
+EVENT_SCHEMA = "aigov.key_event.v2"
+OP_SCHEMA = "aigov.key_op.v2"
+OP_DOMAIN = b"aigov.key_op.v2\x00"
+TRUST_SCHEMA = "aigov.key_registry_trust.v1"
+LEGACY_V1_EVENT_SCHEMA = "aigov.key_event.v1"
 MAX_CLOCK_SKEW = timedelta(minutes=5)
 NONCE_MIN_LENGTH = 16
 READ_ATTEMPTS = 5
@@ -72,10 +72,10 @@ PROVENANCE_LEGACY_V1 = "legacy_v1_unsigned"
 # verifier only accepts a signature under a key whose purpose matches. The policy-bundle format predates this module and has
 # no prefix; its keys are still separated by purpose in the registry (see docs/operations/key-management-runbook.md).
 DOMAINS: dict[str, bytes] = {
-    "execution_authorization": b"govai.execution_authorization.v1\x00",
-    "reconciliation_evidence": b"govai.reconciliation.v1\x00",
-    "policy_bundle": b"govai.policy_bundle.v1\x00",
-    "audit_export": b"govai.audit_export.v1\x00",
+    "execution_authorization": b"aigov.execution_authorization.v1\x00",
+    "reconciliation_evidence": b"aigov.reconciliation.v1\x00",
+    "policy_bundle": b"aigov.policy_bundle.v1\x00",
+    "audit_export": b"aigov.audit_export.v1\x00",
 }
 PURPOSES: tuple[str, ...] = tuple(DOMAINS)
 STATUSES = ("pending", "active", "retired", "revoked")

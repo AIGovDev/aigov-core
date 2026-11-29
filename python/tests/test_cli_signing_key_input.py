@@ -23,7 +23,7 @@ ISSUER = "test-issuer"
 
 def _policy(tmp_path):
     p = tmp_path / "policy.json"
-    p.write_text(json.dumps({"schema": "govai.policy.v1", "issuer": {"issuer_id": ISSUER}}), encoding="utf-8")
+    p.write_text(json.dumps({"schema": "aigov.policy.v1", "issuer": {"issuer_id": ISSUER}}), encoding="utf-8")
     return p
 
 
@@ -51,7 +51,7 @@ def test_key_file_with_owner_only_mode_signs_and_verifies(tmp_path):
     assert rc == 0
     doc = json.loads((tmp_path / "signed.json").read_text(encoding="utf-8"))
     rec = doc["signatures"][0]
-    doc_digest = policy_payload_digest_sha256_hex({"schema": "govai.policy.v1", "issuer": {"issuer_id": ISSUER}})
+    doc_digest = policy_payload_digest_sha256_hex({"schema": "aigov.policy.v1", "issuer": {"issuer_id": ISSUER}})
     # v2 record: the signed digest binds issuer, signer, creation time and expiry.
     assert rec["payload_version"] == 2
     digest = policy_signature_digest_v2(

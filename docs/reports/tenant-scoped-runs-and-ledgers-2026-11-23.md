@@ -17,7 +17,7 @@ Yes, in the sense that matters for isolation. `make db_ingest` (operator-run, `p
 
 | ID | Previous behavior | Evidence |
 |----|-------------------|----------|
-| B2a | Any `run_id` could be upserted by any operator with the service-role key, overwriting another tenant's run (`on conflict (id) do update`). | Code review of `govai_postgres_runs.py` and `supabase_db.py` |
+| B2a | Any `run_id` could be upserted by any operator with the service-role key, overwriting another tenant's run (`on conflict (id) do update`). | Code review of `aigov_postgres_runs.py` and `supabase_db.py` |
 | B2b | Tenant was an unvalidated CLI string; no proof the run belonged to it. | Code review of `ingest_run.main` |
 | B2c | Artifact objects named `<run_id>.zip` / `<run_id>.json`, so tenants could overwrite each other's objects. | Code review of `storage_upload.upload_artifacts_for_run` |
 | B3a | `team.a` and `team_a` mapped to the same ledger file (demonstrated in the previous milestone). | `probe` over HTTP, reported in the previous report |
@@ -66,7 +66,7 @@ Yes, in the sense that matters for isolation. `make db_ingest` (operator-run, `p
 - Reads the existing row first, and refuses to overwrite a row owned by another tenant or by no tenant.
 - `create_supabase_client` now imports the `supabase` package lazily. This keeps the module importable without the optional dependency and does not change behavior.
 
-`python/aigov_py/govai_postgres_runs.py`:
+`python/aigov_py/aigov_postgres_runs.py`:
 
 - Inserts `tenant_id`.
 - The conflict update is conditional: `where console.runs.tenant_id = excluded.tenant_id`. If no row matches, it raises `RunOwnershipError`. Legacy rows with no owner are never updated.
@@ -125,7 +125,7 @@ Demonstration that the previous behavior was vulnerable: the PostgreSQL ownershi
 | CLA workflow guard, report gate | PASS |
 | `ruff` on new Python files | clean; changed existing modules match the staging baseline |
 | `mypy` on `tenant_ledger.py` | no issues. The changed `supabase_db.py` reports the optional `supabase` package as not installed in the dev venv, which predates this change. |
-| `clippy` on changed Rust files | no findings in new code. One pre-existing lint in `govai_api.rs` is unchanged. |
+| `clippy` on changed Rust files | no findings in new code. One pre-existing lint in `aigov_api.rs` is unchanged. |
 
 Skips: the 41 no-database skips are PostgreSQL-gated tests and tests that need the release binary or live services. They are not counted as passing.
 

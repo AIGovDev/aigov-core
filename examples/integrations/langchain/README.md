@@ -1,6 +1,6 @@
-# LangChain + GovAI example
+# LangChain + AIGov example
 
-Use LangChain callbacks (or middleware) to translate agent/tool events into GovAI evidence posts.
+Use LangChain callbacks (or middleware) to translate agent/tool events into AIGov evidence posts.
 
 ## Outline
 

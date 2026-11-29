@@ -30,7 +30,7 @@ tests changes; a failing test is a finding until it is explained.
 
 ## Known test environment traps
 
-- A destructive PostgreSQL test refuses a database whose name lacks `test`. Use a name such as `govai_<purpose>_test_<id>`.
+- A destructive PostgreSQL test refuses a database whose name lacks `test`. Use a name such as `aigov_<purpose>_test_<id>`.
 - The API-key map is set once per process. Tests that start several Core configurations use one process per configuration.
 - Staging and production start require principals. A test that starts them without principals is wrong, not the server.
 - Do not use `pkill` by pattern on a shared machine. Track the process ids that a test or script starts.

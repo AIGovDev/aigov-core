@@ -102,7 +102,7 @@ pub fn build_governance_graph(run_id: &str, events: &[EvidenceEvent]) -> Governa
     });
 
     GovernanceGraphDocument {
-        schema_version: "govai.governance_graph.v1".to_string(),
+        schema_version: "aigov.governance_graph.v1".to_string(),
         graph,
         lineage_records: records,
         summary,

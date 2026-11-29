@@ -1,5 +1,5 @@
 # AIGov Core CI: portable runtime / evidence infrastructure (no hosted HTTP audit server).
-# Hosted SaaS lifecycle (GET /ready, background audit service) belongs to the GovAI Platform repo.
+# Hosted SaaS lifecycle (GET /ready, background audit service) belongs to the AIGov Platform repo.
 
 name: aigov-ci
 
@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           python -m pip install -e "./python[dev]"
-          govai --help >/dev/null
+          aigov --help >/dev/null
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -118,7 +118,7 @@ jobs:
           python3 scripts/ci_portable_artifact_bundle.py \
             --run-id "${RUN_ID}" \
             --artifact-dir "${ART}"
-          govai verify-evidence-pack --portable-only --path "${ART}" --run-id "${RUN_ID}"
+          aigov verify-evidence-pack --portable-only --path "${ART}" --run-id "${RUN_ID}"
 
       - name: Write job summary
         if: always()
@@ -130,5 +130,5 @@ jobs:
             echo "Validates \`aigov_audit\` build, Rust tests (including in-process HTTP integration), offline governance standards, documentation gate, and portable evidence/digest/replay semantics."
             echo
             echo "Does **not** start a long-lived localhost server in CI (integration tests use Axum TestClient)."
-            echo "Hosted runtime orchestration is owned by the **GovAI Platform** repository."
+            echo "Hosted runtime orchestration is owned by the **AIGov Platform** repository."
           } >> "${GITHUB_STEP_SUMMARY}"

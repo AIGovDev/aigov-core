@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Clarify what **“compatible”** means for GovAI HTTP APIs, CLI contracts, documented environment variables, and portable standards interchange so consumers can plan upgrades safely.
+Clarify what **“compatible”** means for AIGov HTTP APIs, CLI contracts, documented environment variables, and portable standards interchange so consumers can plan upgrades safely.
 
 ## Policy
 

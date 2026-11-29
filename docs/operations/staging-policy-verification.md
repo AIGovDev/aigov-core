@@ -46,12 +46,12 @@ and an authorized verdict read. They do not depend on the bundle the service run
 
 1. A deployed AIGov Core service running with `AIGOV_ENVIRONMENT=staging`.
 2. A hostname with an explicit `staging`, `stg`, or `test` token (for example `api.staging.example.com`
-   or `govai-staging.example.com`). The harness refuses other hosts, so it cannot be pointed at
+   or `aigov-staging.example.com`). The harness refuses other hosts, so it cannot be pointed at
    production by mistake. This is a guard on operator input, not an authentication of the host.
 3. The service's signed bundle configured through `AIGOV_POLICY_BUNDLE_FILE` or a `policy.bundle.staging.json`
    in `AIGOV_POLICY_DIR`, with `AIGOV_POLICY_TRUST_ED25519_JSON` containing only the staging public keys.
-4. A staging API key in the `staging` GitHub environment as the secret `GOVAI_STAGING_API_KEY`.
-5. The repository variable `GOVAI_STAGING_BASE_URL` set to the service's base URL.
+4. A staging API key in the `staging` GitHub environment as the secret `AIGOV_STAGING_API_KEY`.
+5. The repository variable `AIGOV_STAGING_BASE_URL` set to the service's base URL.
 
 Without items 1, 4, and 5, the live checks are recorded as `blocked`. The repository currently has
 none of these configured, so live verification has not been run.
@@ -59,14 +59,14 @@ none of these configured, so live verification has not been run.
 ### Running
 
 From the Actions tab, run the `staging-policy-verify` workflow manually (`workflow_dispatch`). The
-`live-staging` job runs only when `GOVAI_STAGING_BASE_URL` is set, uses the `staging` environment, and
+`live-staging` job runs only when `AIGOV_STAGING_BASE_URL` is set, uses the `staging` environment, and
 writes `live-evidence.json` as a workflow artifact.
 
 Or locally:
 
 ```sh
-GOVAI_STAGING_BASE_URL=https://api.staging.example.com \
-GOVAI_STAGING_API_KEY="$(cat /secure/path/staging-key)" \
+AIGOV_STAGING_BASE_URL=https://api.staging.example.com \
+AIGOV_STAGING_API_KEY="$(cat /secure/path/staging-key)" \
 python scripts/staging_policy_verify.py --skip-local --require-live \
   --out artifacts/staging-verify/live-evidence.json
 ```

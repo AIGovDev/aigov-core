@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "catalog_kind": "govai_marketplace_manifest",
+  "catalog_kind": "aigov_marketplace_manifest",
   "summary": "Curated, machine-readable list of in-repo example policy pack directories under examples/marketplace/. Entries here must also appear in registry/policy-pack-catalog.json with a matching id and path.",
   "packs": [
     {

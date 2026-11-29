@@ -4,7 +4,7 @@ FastAPI is **optional**. Adapter helpers live in [`python/aigov_py/runtime/adapt
 
 ## Dependency injection
 
-Use [`make_client_dependency`](../../python/aigov_py/runtime/adapters/fastapi.py) with a factory that builds a [`RuntimeGovernanceClient`](../../python/aigov_py/runtime/client.py) (for example reading `GOVAI_AUDIT_BASE_URL`, `GOVAI_API_KEY`, and `GOVAI_PROJECT` from the environment).
+Use [`make_client_dependency`](../../python/aigov_py/runtime/adapters/fastapi.py) with a factory that builds a [`RuntimeGovernanceClient`](../../python/aigov_py/runtime/client.py) (for example reading `AIGOV_AUDIT_BASE_URL`, `AIGOV_API_KEY`, and `AIGOV_PROJECT` from the environment).
 
 ```python
 from fastapi import Depends, FastAPI
@@ -19,8 +19,8 @@ app = FastAPI()
 dep = make_client_dependency(client_factory)
 
 @app.get("/_/compliance/{run_id}")
-def read_compliance(run_id: str, govai: RuntimeGovernanceClient = Depends(dep)):
-    return govai.get_compliance_summary(run_id).raw
+def read_compliance(run_id: str, aigov: RuntimeGovernanceClient = Depends(dep)):
+    return aigov.get_compliance_summary(run_id).raw
 ```
 
 ## App state pattern

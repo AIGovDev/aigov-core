@@ -4,7 +4,7 @@
 
 ## Minimum bar for `verified`
 
-- Compatibility section names the **exact** `govai.standards.governance_policy_module.v1` interchange (or documented successor) and any constraints.
+- Compatibility section names the **exact** `aigov.standards.governance_policy_module.v1` interchange (or documented successor) and any constraints.
 - Evidence codes are **unique within the pack** and explained in the pack README.
 - `python3 scripts/validate_policy_pack.py` and `python3 scripts/registry_check.py` pass on a clean checkout.
 - No contradictory claims relative to [`../trust-model.md`](../trust-model.md).

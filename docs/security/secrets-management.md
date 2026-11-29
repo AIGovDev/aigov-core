@@ -1,12 +1,12 @@
 # Secrets management
 
-Secrets for GovAI include **API keys** to the audit service, **database credentials**, optional **Stripe** or payment keys for hosted billing, and any **signing** material used in your deployment. This page lists **patterns** that reduce accidental leakage.
+Secrets for AIGov include **API keys** to the audit service, **database credentials**, optional **Stripe** or payment keys for hosted billing, and any **signing** material used in your deployment. This page lists **patterns** that reduce accidental leakage.
 
 ## Configuration surfaces
 
 - **Environment variables** — preferred for containers and CI. Use your platform’s secret store (Kubernetes Secrets, AWS SSM, Doppler, Vault, etc.) rather than baking values into images.
 - **`.env` files** — local development only; never commit. The repository ships **`.env.example`** without live credentials.
-- **`GOVAI_API_KEYS_JSON` (or equivalent)** — maps keys to tenants in multi-tenant setups. Treat the JSON as **highly confidential**; rotation requires coordinated client updates.
+- **`AIGOV_API_KEYS_JSON` (or equivalent)** — maps keys to tenants in multi-tenant setups. Treat the JSON as **highly confidential**; rotation requires coordinated client updates.
 
 ## CI systems
 

@@ -1,4 +1,4 @@
-# Contributor workflow (GovAI)
+# Contributor workflow (AIGov)
 
 Evidence-first, **fail-closed** semantics apply across the product; contributor mechanics mirror that discipline in **CI documentation gates** and **branch policy**.
 
@@ -201,7 +201,7 @@ inside **`python/`**.
 
 ## Signed audit export verifier (contributors)
 
-Offline bundle verification lives in Rust (`rust/src/audit_export_verification.rs`) with CLI wiring via `govai verify-evidence-pack --bundle --json`. See [`docs/signed-audit-export-verifier.md`](../signed-audit-export-verifier.md).
+Offline bundle verification lives in Rust (`rust/src/audit_export_verification.rs`) with CLI wiring via `aigov verify-evidence-pack --bundle --json`. See [`docs/signed-audit-export-verifier.md`](../signed-audit-export-verifier.md).
 
 ### Adding or changing failure reason codes
 

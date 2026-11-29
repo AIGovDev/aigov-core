@@ -42,6 +42,8 @@ def test_marketplace_assets_manifest_states():
     screenshots = [a for a in data["assets"] if a["role"] == "listing_screenshot"]
     assert len(screenshots) == 5
     assert all(a["status"] == "committed" for a in screenshots)
+    assert all(a["dimensions"] == "1317x884" for a in screenshots)
+    assert all("not Cursor application chrome" in a["description"] for a in screenshots)
     assert "generated_preview" not in statuses
     assert "pending_real_capture" not in statuses
 
@@ -71,7 +73,7 @@ def test_validate_cursor_plugin_script_passes():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_validate_listing_media_script_passes_when_committed():
+def test_validate_listing_media_script_passes_with_fresh_screenshots():
     script = SCRIPTS / "validate_cursor_marketplace_listing.py"
     proc = subprocess.run(
         [sys.executable, str(script)],
@@ -82,6 +84,7 @@ def test_validate_listing_media_script_passes_when_committed():
         check=False,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "PASS" in proc.stdout
 
 
 def test_installation_check_reports_full_repository():

@@ -1,4 +1,4 @@
-//! Optional billable-run metering on evidence ingest (`GOVAI_METERING=on`).
+//! Optional billable-run metering on evidence ingest (`AIGOV_METERING=on`).
 //!
 //! Core audit runtime does not implement Stripe or SaaS billing; this module only
 //! exposes deterministic counters for operator diagnostics when explicitly enabled.
@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 pub fn metering_enabled() -> bool {
     matches!(
-        std::env::var("GOVAI_METERING")
+        std::env::var("AIGOV_METERING")
             .map(|s| s.trim().to_ascii_lowercase())
             .unwrap_or_default()
             .as_str(),

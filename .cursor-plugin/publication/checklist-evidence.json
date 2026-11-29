@@ -34,11 +34,11 @@
     },
     "marketplace-hero": {
       "type": "file_exists",
-      "path": ".cursor-plugin/assets/listing/govai-marketplace-hero-2400x800.png"
+      "path": ".cursor-plugin/assets/listing/aigov-marketplace-hero-2400x800.png"
     },
     "real-screenshots": {
       "type": "file_exists",
-      "path": ".cursor-plugin/assets/listing/govai-cursor-mcp-01-installation-check.png"
+      "path": ".cursor-plugin/assets/listing/aigov-cursor-mcp-01-installation-check.png"
     },
     "demo-flow-evidence": {
       "type": "json_nonempty_list",

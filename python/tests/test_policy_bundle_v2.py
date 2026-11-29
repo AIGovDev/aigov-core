@@ -33,7 +33,7 @@ def _trust():
 
 def _doc():
     return {
-        "schema": "govai.policy.v1",
+        "schema": "aigov.policy.v1",
         "policy_id": "p",
         "version": "1",
         "issuer": {"issuer_id": ISSUER},

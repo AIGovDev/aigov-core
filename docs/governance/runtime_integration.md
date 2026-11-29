@@ -67,7 +67,7 @@ Phase 3 **M7.3** accepts an optional `dataset_lineage_refs` array on `POST /v1/r
 
 Before **M7.8**, lineage was metadata-only (`enforcement` was a legacy **`none`** placeholder). With **Phase 3 M7.8** shipped:
 
-- **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT=off`**: lineage rule rows are **not** merged (`risk_class` is ignored); core **`disabled`/`shadow`** verdicts stay authoritative.
+- **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT=off`**: lineage rule rows are **not** merged (`risk_class` is ignored); core **`disabled`/`shadow`** verdicts stay authoritative.
 - **`shadow`/`enforced`**: **`HIGH`** + empty lineage merges a **`dataset_lineage_required`** sentinel into **`governance_summary`** (**`WARN`** vs **`FAIL`** determines summary verdict; **`enforced`** + tenant allowlist can elevate top-level **`verdict`** per **`runtime_enforcement_gate.md`**).
 
 Lineage still does **not** feed **`GET /compliance-summary`** or general policy ingestion.
@@ -76,18 +76,18 @@ Lineage still does **not** feed **`GET /compliance-summary`** or general policy 
 
 Phase 3 **M7.4** accepts an optional `override_ref` object on `POST /v1/runtime/evaluate` with **`override_id`** and **`target_decision_id`** (both non-empty after trim). The target must match this response’s **`decision_id`** **or** the correlation-derived runtime run id (`runtime_<correlation_id>`). Omitted or **`null`** ⇒ **`null`** in the HTTP body and in `payload.governance_enrichment.override_ref`. Invalid `override_ref` returns **400** with `VALIDATION_ERROR`.
 
-**M7.4 does not authorize bypass** — attached override metadata is **observability only** and does **not** by itself convert `BLOCKED`/`INVALID` into `VALID`. **RBAC / separation-of-duties** approval wiring for overrides remains future work (**M7.6+** scopes), regardless of **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT`**.
+**M7.4 does not authorize bypass** — attached override metadata is **observability only** and does **not** by itself convert `BLOCKED`/`INVALID` into `VALID`. **RBAC / separation-of-duties** approval wiring for overrides remains future work (**M7.6+** scopes), regardless of **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`**.
 
 - `ai_act_requirement_refs` = `[]`
 - `policy_bundle_version` = active policy version (or deployment `policy_version` fallback)
-- `enforcement` = **`off`/`shadow`/`enforced`** (resolved from **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT`** with legacy **`none`** removed)
+- `enforcement` = **`off`/`shadow`/`enforced`** (resolved from **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`** with legacy **`none`** removed)
 
 M7.1 introduced the enrichment shell; Phase 3 **M7.2** fills `control_evaluations` with a **minimal structured reason-code-to-control mapping** only (additive). Mappings (`source: runtime_mode`):
 
 | Stub reason | `control_id` | `status` |
 |-------------|--------------|----------|
-| `runtime_not_enabled` | `GOVAI.RUNTIME.MODE_DISABLED` | `FAIL` |
-| `shadow_mode_no_enforcement` | `GOVAI.RUNTIME.SHADOW_MODE` | `WARN` |
+| `runtime_not_enabled` | `AIGOV.RUNTIME.MODE_DISABLED` | `FAIL` |
+| `shadow_mode_no_enforcement` | `AIGOV.RUNTIME.SHADOW_MODE` | `WARN` |
 
 **Stub `control_evaluations[*]`** remain **backward compatible** (**single runtime-mode row**). Derived governance rows (lineage warnings, sentinel mapping **`FAIL`**s, malformed-context probes) ride inside **`governance_summary.control_evaluations[]`** alongside ledger **`governance_enrichment.governance_summary`**.
 
@@ -97,8 +97,8 @@ Phase 3 **M7.8** extends `POST /v1/runtime/evaluate` without touching compliance
 
 | Field / env | Notes |
 |-------------|-------|
-| `GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT` | Determines how governance overlays behave: **`shadow`** never mutates top-level **`verdict`**. **`off`** keeps legacy **`GOVAI_RUNTIME_EVALUATE`** disabled/shadow preview semantics authoritative for **`verdict`**. **`enforced`** may escalate **`BLOCKED`/`INVALID`** for allowlisted tenants when governance fails. |
-| `GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS` | Comma-separated allowlist (trimmed IDs). Mandatory for **`enforced`** tenancy gating — absence keeps enforcement non-blocking (**`shadow`** response hint). Tenants derive from authenticated API-key mapping (**never arbitrary headers alone**). |
+| `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` | Determines how governance overlays behave: **`shadow`** never mutates top-level **`verdict`**. **`off`** keeps legacy **`AIGOV_RUNTIME_EVALUATE`** disabled/shadow preview semantics authoritative for **`verdict`**. **`enforced`** may escalate **`BLOCKED`/`INVALID`** for allowlisted tenants when governance fails. |
+| `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS` | Comma-separated allowlist (trimmed IDs). Mandatory for **`enforced`** tenancy gating — absence keeps enforcement non-blocking (**`shadow`** response hint). Tenants derive from authenticated API-key mapping (**never arbitrary headers alone**). |
 | `risk_class` (`MINIMAL`\|`LIMITED`\|`HIGH`\|`PROHIBITED`) | Defaults to **`LIMITED`**. **`HIGH`** with empty lineage ⇒ **`WARN`** sentinel in **`shadow`**, **`BLOCKED`** (**`dataset_lineage_required`**) under allowlisted **`enforced`**. |
 | `governance_summary` object | Mirrors ledger **`governance_enrichment.governance_summary`**: aggregates verdict, deterministic reason_codes, richer control evaluations, lineage refs echo, **`override_ref`**, risk class snapshot, **`enforcement_mode`**, **`enforced`**. |
 

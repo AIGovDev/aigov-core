@@ -12,29 +12,29 @@ This aligns with Knowledge Preservation Architecture: audit logging records even
 | `KnowledgeContinuity` | same | Boolean continuity flags (chain, digest, policy, lineage) |
 | `KnowledgeContinuityValidation` | same | Actionable failure list from continuity flags |
 | `EpistemicGapReport` | `aigov.epistemic_gap_report.v1` | Structured gaps with severity and remediation |
-| `TraceVerificationPlan` | `govai.standards.trace_verification_plan.v1` | Deterministic verification plan for external audit review |
+| `TraceVerificationPlan` | `aigov.standards.trace_verification_plan.v1` | Deterministic verification plan for external audit review |
 
 ## CLI verification
 
 ```bash
 # Human summary (includes trace slices and structured gaps when present)
-govai epistemic-readiness --export path/to/audit_export.json
+aigov epistemic-readiness --export path/to/audit_export.json
 
 # Full derived document (schema aigov.epistemic_readiness.v1)
-govai epistemic-readiness --export path/to/audit_export.json --json
+aigov epistemic-readiness --export path/to/audit_export.json --json
 ```
 
 Build the Rust evaluator:
 
 ```bash
 cd rust && cargo build --bin epistemic_readiness_once
-export GOVAI_EPISTEMIC_READINESS_BIN=$PWD/target/debug/epistemic_readiness_once
+export AIGOV_EPISTEMIC_READINESS_BIN=$PWD/target/debug/epistemic_readiness_once
 ```
 
 Optional offline policy artifact signal:
 
 ```bash
-export GOVAI_POLICY_ARTIFACT_AVAILABLE=true
+export AIGOV_POLICY_ARTIFACT_AVAILABLE=true
 ```
 
 ## Export integration

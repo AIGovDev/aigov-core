@@ -8,19 +8,19 @@
 #
 #   docker compose -f examples/distributed-execution/docker-compose.yml up -d
 #   docker compose -f examples/distributed-execution/docker-compose.yml down -v     # removes this example's volumes only
-name: govai-distributed-example
+name: aigov-distributed-example
 
 services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_USER: govai
-      POSTGRES_PASSWORD: govai-local-example-only
-      POSTGRES_DB: govai
+      POSTGRES_USER: aigov
+      POSTGRES_PASSWORD: aigov-local-example-only
+      POSTGRES_DB: aigov
     tmpfs:
       - /var/lib/postgresql   # PostgreSQL 18 keeps its data under /var/lib/postgresql/18/docker
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U govai -d govai"]
+      test: ["CMD-SHELL", "pg_isready -U aigov -d aigov"]
       interval: 2s
       timeout: 3s
       retries: 20
@@ -32,15 +32,15 @@ services:
         condition: service_healthy
     environment: &core-env
       AIGOV_ENVIRONMENT: dev
-      GOVAI_LEDGER_DIR: /var/lib/govai/ledger
-      GOVAI_DATABASE_URL: postgres://govai:govai-local-example-only@postgres:5432/govai
-      GOVAI_API_KEYS: example-agent-key
-      GOVAI_API_KEYS_JSON: '{"example-agent-key":"tenant-example"}'
-      GOVAI_PRINCIPALS_JSON: '{"example-agent-key":{"principal":"agent:example","identity":"agent:example","role":"agent","tenant":"tenant-example"}}'
+      AIGOV_LEDGER_DIR: /var/lib/aigov/ledger
+      AIGOV_DATABASE_URL: postgres://aigov:aigov-local-example-only@postgres:5432/aigov
+      AIGOV_API_KEYS: example-agent-key
+      AIGOV_API_KEYS_JSON: '{"example-agent-key":"tenant-example"}'
+      AIGOV_PRINCIPALS_JSON: '{"example-agent-key":{"principal":"agent:example","identity":"agent:example","role":"agent","tenant":"tenant-example"}}'
       AIGOV_BIND: 0.0.0.0:8088
-      GOVAI_AUTO_MIGRATE: "true"   # applies the Core migrations at start; sqlx serializes concurrent starts
+      AIGOV_AUTO_MIGRATE: "true"   # applies the Core migrations at start; sqlx serializes concurrent starts
     volumes:
-      - ledger:/var/lib/govai/ledger
+      - ledger:/var/lib/aigov/ledger
     ports:
       - "18181:8088"
 
@@ -51,7 +51,7 @@ services:
         condition: service_healthy
     environment: *core-env
     volumes:
-      - ledger:/var/lib/govai/ledger
+      - ledger:/var/lib/aigov/ledger
     ports:
       - "18182:8088"
 

@@ -15,7 +15,7 @@ Open-core split left platform-only validators (commercial, hosted, regulatory, r
 - Replaced Makefile platform targets with aggregates that call only scripts present in this repository.
 - Slimmed `oss-developer-experience` workflow to cursor plugin, public SDK packages, gate, and core readiness checks.
 - Aligned `public_sdk_packages_check.py` Makefile expectations with AIGov Core (`oss-ecosystem-check` only).
-- Removed the Cursor MCP `govai_validate_functions_v2_pack` tool and smoke case (validator script ships in the platform repository).
+- Removed the Cursor MCP `aigov_validate_functions_v2_pack` tool and smoke case (validator script ships in the platform repository).
 
 Platform-only automation remains in the proprietary platform repository.
 

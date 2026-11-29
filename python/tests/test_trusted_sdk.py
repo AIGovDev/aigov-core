@@ -388,11 +388,11 @@ def test_provisioning_gives_each_principal_its_own_key_and_role():
             policy_created_at_utc="2026-01-01T00:00:00Z",
             policy_expires_at_utc="2999-01-01T00:00:00Z",
         )
-        assert "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX" in built["env"]
-        assert "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX" not in json.dumps(built["state"])
+        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" in built["env"]
+        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" not in json.dumps(built["state"])
     keys = built["state"]["keys"]
     assert len(set(keys.values())) == len(keys)
-    principals = json.loads(built["env"]["GOVAI_PRINCIPALS_JSON"])
+    principals = json.loads(built["env"]["AIGOV_PRINCIPALS_JSON"])
     assert sorted(p["role"] for p in principals.values()) == [
         "agent",
         "approver",
@@ -401,7 +401,7 @@ def test_provisioning_gives_each_principal_its_own_key_and_role():
 
 
 def test_provisioning_refuses_shared_identities_and_bad_ttl():
-    doc = {"schema": "govai.policy.v1"}
+    doc = {"schema": "aigov.policy.v1"}
     with tempfile.TemporaryDirectory() as tmp:
         base = {
             "tenant": "t",

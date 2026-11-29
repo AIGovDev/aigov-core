@@ -7,16 +7,16 @@ Not a SaaS dashboard. Uses **AIGov Core** mounted routes only.
 ## Prerequisites
 
 - Running `aigov_audit` (see repo root `make run-audit` or Docker Compose)
-- `GOVAI_API_KEY` matching server `GOVAI_API_KEYS` / `GOVAI_API_KEYS_JSON`
+- `AIGOV_API_KEY` matching server `AIGOV_API_KEYS` / `AIGOV_API_KEYS_JSON`
 - Offline replay helpers built with `cd rust && cargo build --locked --bin replay_audit_export_once --bin epistemic_readiness_once`
-- Optional: `GOVAI_AUDIT_BASE_URL` (default `http://127.0.0.1:8088`)
-- Optional: `GOVAI_RUN_ID` (default `recon-demo-<pid>`)
+- Optional: `AIGOV_AUDIT_BASE_URL` (default `http://127.0.0.1:8088`)
+- Optional: `AIGOV_RUN_ID` (default `recon-demo-<pid>`)
 
 ## Run
 
 ```bash
-export GOVAI_EXAMPLE_EXECUTE=1
-export GOVAI_API_KEY=test-key
+export AIGOV_EXAMPLE_EXECUTE=1
+export AIGOV_API_KEY=test-key
 python3 examples/reconstructible-agent-demo/run_demo.py
 ```
 

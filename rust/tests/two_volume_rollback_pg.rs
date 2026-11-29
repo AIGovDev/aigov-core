@@ -35,8 +35,8 @@ fn start(ledger: &Path, bundle: &Path, db: &str) -> Result<(), String> {
     use std::time::{Duration, Instant};
 
     common::environment_env(ledger, Some(bundle), "prod");
-    std::env::set_var("GOVAI_DATABASE_URL", db);
-    std::env::set_var("GOVAI_AUTO_MIGRATE", "true");
+    std::env::set_var("AIGOV_DATABASE_URL", db);
+    std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let log_path = ledger.parent().unwrap().join(format!("core-{port}.log"));
     let log = std::fs::File::create(&log_path).unwrap();

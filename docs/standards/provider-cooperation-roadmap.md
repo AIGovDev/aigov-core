@@ -1,6 +1,6 @@
 # Provider cooperation and standards roadmap
 
-Generative AI governance fails when **providers withhold** model lineage, safety evaluations, or usage metadata. GovAI addresses this with **portable standards**, explicit **registry** artefacts, and **fallback** strategies documented alongside interchange validators.
+Generative AI governance fails when **providers withhold** model lineage, safety evaluations, or usage metadata. AIGov addresses this with **portable standards**, explicit **registry** artefacts, and **fallback** strategies documented alongside interchange validators.
 
 ## Stable identifiers
 
@@ -12,7 +12,7 @@ Generative AI governance fails when **providers withhold** model lineage, safety
 
 ## Attestation APIs (concepts)
 
-See `docs/standards/attestation-api-concepts.md` for conceptual read-only attestation surfaces (health, model card digests, evaluation summaries). Concrete vendor APIs evolve independently of GovAI releases.
+See `docs/standards/attestation-api-concepts.md` for conceptual read-only attestation surfaces (health, model card digests, evaluation summaries). Concrete vendor APIs evolve independently of AIGov releases.
 
 ## Third-party monitoring
 

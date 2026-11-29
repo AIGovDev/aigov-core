@@ -1,6 +1,6 @@
 # Trust, signing, and provenance
 
-GovAI separates **three trust layers** so integrators do not confuse interchange validation with deployment authority.
+AIGov separates **three trust layers** so integrators do not confuse interchange validation with deployment authority.
 
 ## Layers
 
@@ -11,14 +11,14 @@ GovAI separates **three trust layers** so integrators do not confuse interchange
 ## Signing concepts (documentation)
 
 - **Publisher signature** — a detached signature over a policy pack tarball or manifest digest, produced by a maintainer key listed in private registry configuration.
-- **Transparency log (optional)** — an append-only witness log recording release digests; useful for enterprise adoption even when GovAI itself is not a log operator.
+- **Transparency log (optional)** — an append-only witness log recording release digests; useful for enterprise adoption even when AIGov itself is not a log operator.
 - **CI attestation** — workflow artefacts (for example JSON outputs under `.oss-ci-out/` in CI documentation) show **what ran**, not **who approved** a production deployment.
 
 Signing policies belong in operator docs; the public repo documents **shapes and examples** only.
 
-## Relationship to GovAI audit exports
+## Relationship to AIGov audit exports
 
-When a deployment binds to GovAI audit evidence, digests in `GET /api/export/:run_id` remain authoritative for that run. Registry signing does **not** replace export digests; it can **complement** them by attesting upstream pack contents.
+When a deployment binds to AIGov audit evidence, digests in `GET /api/export/:run_id` remain authoritative for that run. Registry signing does **not** replace export digests; it can **complement** them by attesting upstream pack contents.
 
 ## Further reading
 

@@ -28,7 +28,7 @@ Minimum infrastructure for a remote staging deployment:
 
 1. A host or platform account that the operator approves and pays for (none is connected).
 2. A registered runner (self-hosted Linux, or a hosted runner with an approved target) and a `staging`
-   GitHub environment with `GOVAI_STAGING_API_KEY` as a secret and `GOVAI_STAGING_BASE_URL` as a variable.
+   GitHub environment with `AIGOV_STAGING_API_KEY` as a secret and `AIGOV_STAGING_BASE_URL` as a variable.
 3. A DNS name with a `staging` token, and TLS in front of the service.
 4. The staging trust store (public keys only) and a staging signed bundle, produced by an operator.
 
@@ -48,7 +48,7 @@ deployed without external approval. It is not a remote staging environment.
 | Postgres | `postgres:16-alpine`, healthy, no published port |
 | Compose project | `aigov-staging-local` |
 | Endpoint | `http://127.0.0.1:8088` (loopback only) |
-| Runtime user | `govai` (uid 1000), not privileged |
+| Runtime user | `aigov` (uid 1000), not privileged |
 | Bundle mount | `/app/policies`, read-only, contains only the live bundle |
 | Environment | `AIGOV_ENVIRONMENT=staging`, `AIGOV_POLICY_BUNDLE_FILE=/app/policies/policy.bundle.staging.json` |
 
@@ -62,7 +62,7 @@ Secrets and signing material live in `~/.config/aigov-staging` (mode 0700), outs
 - `live/` (0700): a copy of the live bundle, which is the only file the container mounts.
 
 Bundle identity: `bundle_sha256 = c930fbdab3c2b432f72a97977ed9e511af300df459d944d8de857258c6823f80`,
-policy `staging-synthetic-policy` version 1, issuer `govai-staging-verify`, expires 30 days after
+policy `staging-synthetic-policy` version 1, issuer `aigov-staging-verify`, expires 30 days after
 preparation, key fingerprint recorded in the manifest.
 
 ## 3. Defect found and fixed during deployment
@@ -71,7 +71,7 @@ preparation, key fingerprint recorded in the manifest.
 compile time from `CARGO_MANIFEST_DIR` (`/build/migrations`). The runtime image did not contain that
 path, so the container crash-looped with `migration source error: ... /build/migrations`.
 
-Fix (`Dockerfile`): the runtime stage copies `/build/migrations` with `govai` ownership. The code is
+Fix (`Dockerfile`): the runtime stage copies `/build/migrations` with `aigov` ownership. The code is
 unchanged. This affects every image built from the root `Dockerfile`, including any production image,
 which has the same path problem with auto-migrate enabled. Image build and container start were
 re-verified after the fix.
@@ -134,7 +134,7 @@ Skips are not counted as passing.
 
 Verified on the running container:
 
-- Runs as non-root (`govai`), not privileged.
+- Runs as non-root (`aigov`), not privileged.
 - Published only on `127.0.0.1:8088`. Postgres publishes nothing.
 - Bundle mount is read-only. The ledger volume is writable, as required.
 - The trust store contains public keys only. No private key or seed exists in the container environment
@@ -169,8 +169,8 @@ Dockerfile. All are free to pull.
 ## 8. Unresolved blockers
 
 1. **Remote staging is not deployed.** Needs an operator-approved host or platform, a registered runner or
-   approved hosted target, a `staging` GitHub environment with `GOVAI_STAGING_API_KEY` and
-   `GOVAI_STAGING_BASE_URL`, DNS with a staging token, and TLS. None was created without approval.
+   approved hosted target, a `staging` GitHub environment with `AIGOV_STAGING_API_KEY` and
+   `AIGOV_STAGING_BASE_URL`, DNS with a staging token, and TLS. None was created without approval.
 2. **No remote evidence exists.** The live remote checks are blocked, not passed.
 3. **Bundle identity for a remote service cannot be confirmed from here.** Needs either an operator
    confirmation or a bundle-digest readiness field.

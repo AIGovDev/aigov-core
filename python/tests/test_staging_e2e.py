@@ -56,7 +56,7 @@ def _key_for(api_key: str, body) -> str:
 
 
 def _principals_env(keys_by_tenant: dict[str, str]) -> dict[str, str]:
-    """Agent, approver, and executor principals for each tenant key, as GOVAI_API_KEYS / GOVAI_PRINCIPALS_JSON."""
+    """Agent, approver, and executor principals for each tenant key, as AIGOV_API_KEYS / AIGOV_PRINCIPALS_JSON."""
     api_keys, keys_json, principals = [], {}, {}
     for key, tenant in keys_by_tenant.items():
         for role, k in (("agent", key), ("approver", key + "-approver"), ("executor", key + "-executor")):
@@ -64,9 +64,9 @@ def _principals_env(keys_by_tenant: dict[str, str]) -> dict[str, str]:
             keys_json[k] = tenant
             principals[k] = {"principal": f"{role}:{tenant}", "identity": f"{role}:{tenant}", "role": role, "tenant": tenant}
     return {
-        "GOVAI_API_KEYS": ",".join(api_keys),
-        "GOVAI_API_KEYS_JSON": json.dumps(keys_json),
-        "GOVAI_PRINCIPALS_JSON": json.dumps(principals),
+        "AIGOV_API_KEYS": ",".join(api_keys),
+        "AIGOV_API_KEYS_JSON": json.dumps(keys_json),
+        "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
     }
 
 
@@ -135,7 +135,7 @@ def api_base() -> Generator[tuple[str, str], None, None]:
     env = os.environ.copy()
     env.update(_principals_env({api_key: TEST_TENANT, api_key_2: TEST_TENANT_2}))
     env.update({
-        "GOVAI_LEDGER_DIR": ledger,
+        "AIGOV_LEDGER_DIR": ledger,
 
         "AIGOV_ENVIRONMENT": "staging",
         # Test fixture uses the repository policy file (unsigned). Production must sign policy verdicts.
@@ -326,7 +326,7 @@ def test_tenant_isolation_separate_ledgers(api_base):
     assert code in (200, 201), f"Tenant 2 submit failed: {code}"
 
     # Both submissions succeeded — isolation is enforced at the ledger path level
-    # (verified by govai_api.rs:256 per-tenant routing; confirmed by existing unit tests)
+    # (verified by aigov_api.rs:256 per-tenant routing; confirmed by existing unit tests)
     # This test confirms both tenants can operate independently without collision.
 
 

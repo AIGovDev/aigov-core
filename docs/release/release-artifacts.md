@@ -11,7 +11,7 @@ Security fixes:
 
 - Execution receipts are accepted only from an authenticated executor principal, and only for an authorization Core issued in the same run.
   Previously any key could record a receipt for an authorization that was never issued.
-- Production refuses to start without authenticated principals (`GOVAI_PRINCIPALS_JSON` or OIDC). Previously it started without them, so any key
+- Production refuses to start without authenticated principals (`AIGOV_PRINCIPALS_JSON` or OIDC). Previously it started without them, so any key
   could post approvals and receipts.
 - Crash-point instrumentation is a non-default `fault-injection` Cargo feature. A normal build contains no crash code and refuses to start if the
   fault-injection variables are set.
@@ -109,7 +109,7 @@ comparison (R-10).
 ## Customer pilot checklist
 
 - [ ] Decision in `docs/release/pilot-readiness.md` accepted by the named owners, with the residual risks R-1 to R-11 recorded.
-- [ ] Pilot environment in production mode, with `GOVAI_PRINCIPALS_JSON` configured (or OIDC).
+- [ ] Pilot environment in production mode, with `AIGOV_PRINCIPALS_JSON` configured (or OIDC).
 - [ ] One ledger host for the tenant, and no shared ledger directory across hosts.
 - [ ] Signed policy bundle and trust file in place; anchors in PostgreSQL; migrations applied (`/ready` is 200).
 - [ ] Executor store migrated with `migrate-pg`; `status-pg` returns exit 0.

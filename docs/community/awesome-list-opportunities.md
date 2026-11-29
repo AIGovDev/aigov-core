@@ -46,7 +46,7 @@ GitHub README and contribution-guide contents were checked on 2026-11-27:
 - [Permission Protocol list README](https://github.com/permission-protocol/awesome-ai-agent-governance) and [contribution guide](https://github.com/permission-protocol/awesome-ai-agent-governance/blob/main/CONTRIBUTING.md)
 - [AIGov Core README](https://github.com/AIGovDev/aigov-core/blob/staging/README.md)
 
-The “not listed” observation is based on searching each checked README for AIGov, GovAI, and MonikaDvorackova; it is not a claim about every branch, file, or catalog.
+The “not listed” observation is based on searching each checked README for AIGov, AIGov, and MonikaDvorackova; it is not a claim about every branch, file, or catalog.
 
 ## Additional catalog check (2026-11-27)
 

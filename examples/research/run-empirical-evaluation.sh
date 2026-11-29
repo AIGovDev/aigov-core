@@ -3,5 +3,5 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${ROOT}"
-export GOVAI_EMPIRICAL_QUICK="${GOVAI_EMPIRICAL_QUICK:-1}"
+export AIGOV_EMPIRICAL_QUICK="${AIGOV_EMPIRICAL_QUICK:-1}"
 make empirical-evaluation-run empirical-evaluation-check

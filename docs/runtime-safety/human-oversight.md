@@ -12,6 +12,6 @@ Human oversight ensures that **high-impact** or **ambiguous** decisions receive 
 
 `active_supervisors_count` reflects how many distinct supervisors were available for escalation. Sustained operation with fewer than two supervisors during peak risk windows should trigger operational review.
 
-## Relation to GovAI evidence
+## Relation to AIGov evidence
 
-Human approvals captured in GovAI runs remain the **authoritative** promotion gate for that workflow. Runtime safety snapshots summarise **parallel** operational telemetry; they do not replace audit evidence.
+Human approvals captured in AIGov runs remain the **authoritative** promotion gate for that workflow. Runtime safety snapshots summarise **parallel** operational telemetry; they do not replace audit evidence.

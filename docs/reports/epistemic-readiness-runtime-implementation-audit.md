@@ -1,6 +1,6 @@
 # Epistemic readiness runtime implementation audit
 
-Derived epistemic readiness for governance eligibility reconstruction in GovAI Core.
+Derived epistemic readiness for governance eligibility reconstruction in AIGov Core.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ Compliance verdict validity (`compliance_verdict_valid`) is explicit and separat
 | `rust/src/bin/epistemic_readiness_once.rs` | Offline JSON evaluator binary |
 | `rust/Cargo.toml` | Binary registration |
 | `python/aigov_py/epistemic_readiness.py` | Python wrapper |
-| `python/aigov_py/cli.py` | `govai epistemic-readiness` command |
+| `python/aigov_py/cli.py` | `aigov epistemic-readiness` command |
 | `python/tests/test_epistemic_readiness_cli.py` | CLI smoke test |
 | `docs/epistemic-readiness.md` | User-facing guide |
 
@@ -66,19 +66,19 @@ Focused:
 
 ```bash
 cd rust && cargo test --locked epistemic_readiness
-govai epistemic-readiness --export audit_export.json --json
+aigov epistemic-readiness --export audit_export.json --json
 ```
 
 ## Remaining limitations
 
-- Policy artifact availability is opt-in for offline CLI (`GOVAI_POLICY_ARTIFACT_AVAILABLE`); default offline path is conservative (`false`).
+- Policy artifact availability is opt-in for offline CLI (`AIGOV_POLICY_ARTIFACT_AVAILABLE`); default offline path is conservative (`false`).
 - Bundle verification signals (`unsigned_dependency`, `missing_evidence_reference`) are passed via `EpistemicReadinessOptions`, not yet auto-wired from `verify_audit_export_bundle_once` in the CLI path.
 - Scope is governance eligibility reconstruction only — not model behavior, prompts, or embeddings.
 - `epistemic_readiness` on export assumes policy was available at export build time.
 
 ## Engine independence
 
-All logic lives in GovAI Core (`aigov_audit` crate). No Engine crate, API, or dependency was introduced. Evaluation uses existing replay, projection, and export structures only.
+All logic lives in AIGov Core (`aigov_audit` crate). No Engine crate, API, or dependency was introduced. Evaluation uses existing replay, projection, and export structures only.
 
 ## Evaluation gate
 

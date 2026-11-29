@@ -1,6 +1,6 @@
 # Adoption kit: AI Act–oriented evidence workflow (interchange samples)
 
-**Purpose:** Provide **offline**, **machine-readable** samples that mirror the **registry interchange** artefacts (`governance_evidence_pack`, `governance_policy_module`, `governance_decision_trace`) for teams mapping **EU AI Act–style** programmes to GovAI concepts. This kit is **documentation and validation practice**, not legal advice.
+**Purpose:** Provide **offline**, **machine-readable** samples that mirror the **registry interchange** artefacts (`governance_evidence_pack`, `governance_policy_module`, `governance_decision_trace`) for teams mapping **EU AI Act–style** programmes to AIGov concepts. This kit is **documentation and validation practice**, not legal advice.
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ make governance-standards-check
 ## Scope limitations
 
 - **Not** EU AI Act certification — organizational interpretation belongs with legal/compliance.
-- **Does not** change **verdict semantics**, **digest algorithms**, or **runtime enforcement** in the GovAI engine.
+- **Does not** change **verdict semantics**, **digest algorithms**, or **runtime enforcement** in the AIGov engine.
 - Illustrative **`ai_act_refs`** strings are **labels** for narrative only unless your program formally maps them.
 
 ## Related

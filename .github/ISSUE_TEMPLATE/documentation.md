@@ -20,4 +20,4 @@ Describe the improvement.
 
 ## Scope check
 
-- [ ] This doc change does not present GovAI Platform (billing, hosted SaaS, dashboard ACL) as **core** `aigov_audit` functionality unless clearly labeled as platform reference.
+- [ ] This doc change does not present AIGov Platform (billing, hosted SaaS, dashboard ACL) as **core** `aigov_audit` functionality unless clearly labeled as platform reference.

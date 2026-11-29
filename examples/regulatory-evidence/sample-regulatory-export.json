@@ -1,5 +1,5 @@
 {
-  "export_kind": "govai_regulatory_evidence_sample",
+  "export_kind": "aigov_regulatory_evidence_sample",
   "generated_by": "examples/regulatory-evidence/sample-regulatory-export.json (hand-authored structural analogue)",
   "manifest_path": "docs/regulatory/regulatory-evidence-manifest.json",
   "notes": "This JSON illustrates the kind of structured payload integrations may derive from validators; Markdown export is produced by scripts/generate_regulatory_evidence_export.py.",

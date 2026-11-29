@@ -3,12 +3,12 @@
 use crate::api_usage::key_fingerprint;
 use crate::audit_api_key;
 use crate::db::DbPool;
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 use axum::http::HeaderMap;
 use sqlx::Row;
 use uuid::Uuid;
 
-const KEY_PREFIX: &str = "govai_live_";
+const KEY_PREFIX: &str = "aigov_live_";
 
 #[derive(Debug, Clone)]
 pub struct IssuedKeyRow {
@@ -30,7 +30,7 @@ fn generate_raw_api_key() -> String {
 pub async fn resolve_ledger_tenant_for_bearer(
     pool: &DbPool,
     headers: &HeaderMap,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> Result<String, String> {
     let token = audit_api_key::raw_bearer_token(headers).ok_or_else(|| "missing_api_key".to_string())?;
 
@@ -46,7 +46,7 @@ pub async fn resolve_ledger_tenant_for_bearer(
     }
 
     match deployment_env {
-        GovaiEnvironment::Dev if !audit_api_key::api_key_tenant_map_is_initialized() => {
+        AIGovEnvironment::Dev if !audit_api_key::api_key_tenant_map_is_initialized() => {
             Ok("default".to_string())
         }
         _ => Err("unknown_api_key".to_string()),
@@ -61,7 +61,7 @@ async fn lookup_tenant_by_key_hash(
     let row: Option<(String,)> = sqlx::query_as(
         r#"
         select ledger_tenant_id
-        from public.govai_issued_api_keys
+        from public.aigov_issued_api_keys
         where key_hash = $1 and revoked_at is null
         limit 1
         "#,
@@ -77,7 +77,7 @@ async fn lookup_tenant_by_key_hash(
 /// Only meaningful when a database is configured. Errors fail startup.
 pub async fn check_db_tenants_against_env(pool: &DbPool) -> Result<(), String> {
     let db_tenants: Vec<String> = sqlx::query_scalar::<_, String>(
-        "select distinct ledger_tenant_id from public.govai_issued_api_keys",
+        "select distinct ledger_tenant_id from public.aigov_issued_api_keys",
     )
     .fetch_all(pool)
     .await
@@ -92,7 +92,7 @@ pub async fn check_db_tenants_against_env(pool: &DbPool) -> Result<(), String> {
 pub async fn bearer_token_is_authorized(
     pool: &DbPool,
     token: &str,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> bool {
     if token.is_empty() {
         return false;
@@ -106,7 +106,7 @@ pub async fn bearer_token_is_authorized(
     match lookup_tenant_by_key_hash(pool, token).await {
         Ok(Some(_)) => true,
         Ok(None) => {
-            deployment_env == GovaiEnvironment::Dev
+            deployment_env == AIGovEnvironment::Dev
                 && !audit_api_key::api_key_tenant_map_is_initialized()
                 && audit_api_key::AuditApiKeyConfig::from_env().keys.is_none()
         }
@@ -124,7 +124,7 @@ pub async fn issue_api_key(
     crate::audit_api_key::validate_issued_tenant_id(ledger_tenant_id)
         .map_err(sqlx::Error::Protocol)?;
     let mut existing: Vec<String> = sqlx::query_scalar::<_, String>(
-        "select distinct ledger_tenant_id from public.govai_issued_api_keys",
+        "select distinct ledger_tenant_id from public.aigov_issued_api_keys",
     )
     .fetch_all(pool)
     .await?;
@@ -138,7 +138,7 @@ pub async fn issue_api_key(
 
     sqlx::query(
         r#"
-        insert into public.govai_issued_api_keys (
+        insert into public.aigov_issued_api_keys (
           id, ledger_tenant_id, team_id, key_hash, key_prefix, label, created_by, revealed_at
         )
         values ($1, $2, $3, $4, $5, $6, $7, now())
@@ -174,7 +174,7 @@ pub async fn revoke_api_key(
 ) -> Result<bool, sqlx::Error> {
     let r = sqlx::query(
         r#"
-        update public.govai_issued_api_keys
+        update public.aigov_issued_api_keys
         set revoked_at = now()
         where id = $1 and team_id = $2 and revoked_at is null
         "#,
@@ -193,7 +193,7 @@ pub async fn list_active_keys_for_team(
     let rows = sqlx::query(
         r#"
         select id, ledger_tenant_id, team_id, key_prefix, label, created_at, revoked_at, revealed_at
-        from public.govai_issued_api_keys
+        from public.aigov_issued_api_keys
         where team_id = $1 and revoked_at is null
         order by created_at desc
         "#,
@@ -237,7 +237,7 @@ pub async fn count_plaintext_key_violations(pool: &DbPool) -> Result<i64, sqlx::
     let n: i64 = sqlx::query_scalar(
         r#"
         select count(*)::bigint
-        from public.govai_issued_api_keys
+        from public.aigov_issued_api_keys
         where key_hash !~ '^[0-9a-f]{64}$'
         "#,
     )

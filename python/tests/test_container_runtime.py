@@ -101,7 +101,7 @@ def fixtures() -> Path:
 def test_runs_as_non_root_user():
     proc = _run_once("--entrypoint", "id", IMAGE)
     assert proc.returncode == 0, proc.stderr
-    assert "uid=1000(govai)" in proc.stdout, proc.stdout
+    assert "uid=1000(aigov)" in proc.stdout, proc.stdout
 
 
 def test_image_contains_no_source_tests_migrations_or_legacy_policy_files():
@@ -158,11 +158,11 @@ def _staging_env(trust_json: str) -> list[str]:
         "-e",
         f"AIGOV_POLICY_TRUST_ED25519_JSON={trust_json}",
         "-e",
-        "GOVAI_API_KEYS=refusal-probe",
+        "AIGOV_API_KEYS=refusal-probe",
         "-e",
-        'GOVAI_PRINCIPALS_JSON={"refusal-probe":{"principal":"agent:probe","identity":"agent:probe","role":"agent","tenant":"tenant-probe"}}',
+        'AIGOV_PRINCIPALS_JSON={"refusal-probe":{"principal":"agent:probe","identity":"agent:probe","role":"agent","tenant":"tenant-probe"}}',
         "-e",
-        'GOVAI_API_KEYS_JSON={"refusal-probe":"tenant-probe"}',
+        'AIGOV_API_KEYS_JSON={"refusal-probe":"tenant-probe"}',
     ]
 
 
@@ -277,9 +277,9 @@ def stack(fixtures: Path):
                 "--network",
                 net,
                 "-e",
-                "POSTGRES_DB=govai",
+                "POSTGRES_DB=aigov",
                 "-e",
-                "POSTGRES_USER=govai",
+                "POSTGRES_USER=aigov",
                 "-e",
                 f"POSTGRES_PASSWORD={pw}",
                 PG_IMAGE,
@@ -290,7 +290,7 @@ def stack(fixtures: Path):
         for _ in range(60):
             if (
                 _docker(
-                    "exec", pg, "pg_isready", "-U", "govai", "-d", "govai"
+                    "exec", pg, "pg_isready", "-U", "aigov", "-d", "aigov"
                 ).returncode
                 == 0
             ):
@@ -316,7 +316,7 @@ def stack(fixtures: Path):
             "--security-opt",
             "no-new-privileges:true",
             "-v",
-            f"{ledger}:/var/lib/govai/ledger",
+            f"{ledger}:/var/lib/aigov/ledger",
             "-v",
             f"{bundle_dir}:/app/policies:ro",
             "-p",
@@ -328,15 +328,15 @@ def stack(fixtures: Path):
             "-e",
             f"AIGOV_POLICY_TRUST_ED25519_JSON={trust}",
             "-e",
-            "GOVAI_AUTO_MIGRATE=true",
+            "AIGOV_AUTO_MIGRATE=true",
             "-e",
-            f"DATABASE_URL=postgres://govai:{pw}@{pg}:5432/govai",
+            f"DATABASE_URL=postgres://aigov:{pw}@{pg}:5432/aigov",
             "-e",
-            "GOVAI_API_KEYS=ct-key",
+            "AIGOV_API_KEYS=ct-key",
             "-e",
-            'GOVAI_PRINCIPALS_JSON={"ct-key":{"principal":"agent:ct","identity":"agent:ct","role":"agent","tenant":"tenant-ct"}}',
+            'AIGOV_PRINCIPALS_JSON={"ct-key":{"principal":"agent:ct","identity":"agent:ct","role":"agent","tenant":"tenant-ct"}}',
             "-e",
-            'GOVAI_API_KEYS_JSON={"ct-key":"tenant-ct"}',
+            'AIGOV_API_KEYS_JSON={"ct-key":"tenant-ct"}',
             IMAGE,
         )
         assert proc.returncode == 0, proc.stderr
@@ -386,9 +386,9 @@ def test_migrations_applied_once_and_match_embedded_count(stack):
         stack["pg"],
         "psql",
         "-U",
-        "govai",
+        "aigov",
         "-d",
-        "govai",
+        "aigov",
         "-tAc",
         "select count(*) from _sqlx_migrations where success",
     )
@@ -408,9 +408,9 @@ def test_restart_keeps_migrations_and_readiness(stack):
         stack["pg"],
         "psql",
         "-U",
-        "govai",
+        "aigov",
         "-d",
-        "govai",
+        "aigov",
         "-tAc",
         "select count(*) from _sqlx_migrations where success",
     )
@@ -428,7 +428,7 @@ def test_readiness_does_not_write_to_the_ledger(stack):
         stack["app"],
         "sh",
         "-c",
-        "ls -la /var/lib/govai/ledger | sort",
+        "ls -la /var/lib/aigov/ledger | sort",
     ]
 
     def snapshot() -> str:

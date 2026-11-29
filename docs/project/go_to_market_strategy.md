@@ -1,14 +1,14 @@
-# GovAI Go-To-Market Strategy
+# AIGov Go-To-Market Strategy
 
 ## Purpose
 
-This document defines the initial go-to-market strategy for GovAI.
+This document defines the initial go-to-market strategy for AIGov.
 
-GovAI combines an open source governance platform, hosted services, enterprise offerings, and advisory work. The purpose of this strategy is to convert technical credibility into adoption, pilot engagements, and recurring revenue.
+AIGov combines an open source governance platform, hosted services, enterprise offerings, and advisory work. The purpose of this strategy is to convert technical credibility into adoption, pilot engagements, and recurring revenue.
 
 ## Core Positioning
 
-GovAI is a decision-level AI governance platform that turns governance requirements into enforceable technical controls.
+AIGov is a decision-level AI governance platform that turns governance requirements into enforceable technical controls.
 
 The central thesis is the auditability gap: model evaluation and standard CI checks do not guarantee that deployment decisions are supported by complete and auditable evidence.
 
@@ -104,7 +104,7 @@ Key themes:
 
 ## Competitive Advantages
 
-GovAI combines:
+AIGov combines:
 
 - Open source transparency
 - Strong technical architecture
@@ -126,7 +126,7 @@ Key indicators include:
 
 ## 12-Month Objectives
 
-1. Establish GovAI as a recognized open source governance project
+1. Establish AIGov as a recognized open source governance project
 2. Secure initial pilot customers
 3. Launch hosted offerings
 4. Publish technical and academic content
@@ -135,4 +135,4 @@ Key indicators include:
 
 ## Summary
 
-GovAI's go-to-market strategy uses open source credibility as the top of the funnel and converts adoption into pilots, enterprise deployments, and recurring revenue.
+AIGov's go-to-market strategy uses open source credibility as the top of the funnel and converts adoption into pilots, enterprise deployments, and recurring revenue.

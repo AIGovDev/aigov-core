@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "model_id": "govai.enterprise.environment_segmentation.v1",
+  "model_id": "aigov.enterprise.environment_segmentation.v1",
   "summary": "Environment tags, secret handling, and promotion rules separating experimentation from regulated production workloads.",
   "environments": [
     {
@@ -36,7 +36,7 @@
     "cross_env_connectivity_default": "deny"
   },
   "secret_naming_convention": {
-    "pattern": "GOVAI_{ENV}_{TENANT}_{SECRET_NAME}",
+    "pattern": "AIGOV_{ENV}_{TENANT}_{SECRET_NAME}",
     "rotation_days_recommended": 90
   },
   "data_replication_rules": {

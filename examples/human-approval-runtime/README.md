@@ -5,7 +5,7 @@ Shows a high-risk governance run **without** `human_approved`, then appends huma
 ## Run
 
 ```bash
-export GOVAI_EXAMPLE_EXECUTE=1
+export AIGOV_EXAMPLE_EXECUTE=1
 python3 examples/human-approval-runtime/run_human_approval.py
 ```
 

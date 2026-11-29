@@ -14,8 +14,8 @@ async fn staging_refuses_to_start_without_principals() {
     common::sign_v1(&mut doc, "ci", common::created_at(), None);
     let bundle = common::write_bundle(dir.path(), &doc);
     common::environment_env(ledger.path(), Some(&bundle), "staging");
-    std::env::remove_var("GOVAI_PRINCIPALS_JSON");
-    std::env::set_var("GOVAI_DATABASE_URL", "postgresql://unused:unused@127.0.0.1:1/unused");
+    std::env::remove_var("AIGOV_PRINCIPALS_JSON");
+    std::env::set_var("AIGOV_DATABASE_URL", "postgresql://unused:unused@127.0.0.1:1/unused");
     let err = build_app_state().await.err().expect("staging must refuse without principals");
-    assert!(err.contains("staging requires GOVAI_PRINCIPALS_JSON"), "wrong refusal: {err}");
+    assert!(err.contains("staging requires AIGOV_PRINCIPALS_JSON"), "wrong refusal: {err}");
 }

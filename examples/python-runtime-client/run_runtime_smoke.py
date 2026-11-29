@@ -33,19 +33,19 @@ def _get_json(url: str, headers: dict[str, str], timeout: float) -> dict:
 
 
 def main() -> None:
-    base = os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
-    api_key = (os.environ.get("GOVAI_API_KEY") or "").strip()
+    base = os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
+    api_key = (os.environ.get("AIGOV_API_KEY") or "").strip()
     if not api_key:
-        print("GOVAI_API_KEY is required.", file=sys.stderr)
+        print("AIGOV_API_KEY is required.", file=sys.stderr)
         sys.exit(1)
-    run_id = os.environ.get("GOVAI_RUN_ID", f"py-smoke-{os.getpid()}")
-    project = (os.environ.get("GOVAI_PROJECT") or "").strip() or None
-    timeout = float(os.environ.get("GOVAI_HTTP_TIMEOUT_SEC", "30"))
+    run_id = os.environ.get("AIGOV_RUN_ID", f"py-smoke-{os.getpid()}")
+    project = (os.environ.get("AIGOV_PROJECT") or "").strip() or None
+    timeout = float(os.environ.get("AIGOV_HTTP_TIMEOUT_SEC", "30"))
 
     fixture_path = _ROOT / "examples/basic-runtime-client/fixtures/discovery-event.json"
     wire = json.loads(fixture_path.read_text(encoding="utf-8"))
     wire["run_id"] = run_id
-    wire["event_id"] = os.environ.get("GOVAI_EVENT_ID", f"{run_id}-discovery")
+    wire["event_id"] = os.environ.get("AIGOV_EVENT_ID", f"{run_id}-discovery")
 
     client = RuntimeGovernanceClient(base, api_key=api_key, project=project, timeout_sec=timeout)
     event = EvidenceEvent(
@@ -75,7 +75,7 @@ def main() -> None:
 
     headers: dict[str, str] = {"Accept": "application/json", "Authorization": f"Bearer {api_key}"}
     if project:
-        headers["X-GovAI-Project"] = project
+        headers["X-AIGov-Project"] = project
     print(f"\n-> GET /api/export/{run_id}")
     export = _get_json(_join(base, f"/api/export/{run_id}"), headers, timeout)
     print(json.dumps(export, indent=2))

@@ -28,14 +28,14 @@ _STDIO_MAX_CHARS: Final[int] = 256 * 1024
 
 _TOOLS_READ_ONLY: Final[frozenset[str]] = frozenset(
     {
-        "govai_check",
-        "govai_verify_evidence_pack",
-        "govai_gate_reports",
-        "govai_make_gate",
+        "aigov_check",
+        "aigov_verify_evidence_pack",
+        "aigov_gate_reports",
+        "aigov_make_gate",
     }
 )
-_TOOLS_WRITE: Final[frozenset[str]] = frozenset({"govai_generate_audit_report_template"})
-_TOOLS_GOVERNANCE: Final[frozenset[str]] = frozenset({"govai_request_audit_template_approval"})
+_TOOLS_WRITE: Final[frozenset[str]] = frozenset({"aigov_generate_audit_report_template"})
+_TOOLS_GOVERNANCE: Final[frozenset[str]] = frozenset({"aigov_request_audit_template_approval"})
 
 _MCP_SILENT_NOTIFICATIONS: Final[frozenset[str]] = frozenset(
     {
@@ -199,19 +199,19 @@ def tool_installation_check() -> dict[str, Any]:
     }
 
 
-def tool_govai_check(pytest_extra: list[str] | None = None) -> dict[str, Any]:
+def tool_aigov_check(pytest_extra: list[str] | None = None) -> dict[str, Any]:
     """Local repository test suite (``python -m pytest`` from ``python/``)."""
     pytest_extra = pytest_extra or []
     py = _resolve_python_for_package()
     argv = [*py, "-m", "pytest", "-q", *pytest_extra]
     body = _run_subprocess(argv, cwd=PYTHON_DIR, timeout_s=_TIMEOUT_PYTEST_S)
-    body["tool"] = "govai_check"
-    body["govai_access"] = _tool_access("govai_check")
-    body["note"] = "Runs pytest in python/; not the hosted govai check HTTP verdict."
+    body["tool"] = "aigov_check"
+    body["aigov_access"] = _tool_access("aigov_check")
+    body["note"] = "Runs pytest in python/; not the hosted aigov check HTTP verdict."
     return body
 
 
-def tool_govai_verify_evidence_pack(path: str) -> dict[str, Any]:
+def tool_aigov_verify_evidence_pack(path: str) -> dict[str, Any]:
     """Offline validation of a Governance Evidence Pack JSON/YAML file."""
     p = (REPO_ROOT / path).resolve() if not os.path.isabs(path) else Path(path).resolve()
     try:
@@ -221,8 +221,8 @@ def tool_govai_verify_evidence_pack(path: str) -> dict[str, Any]:
             "ok": False,
             "error": "path_outside_repo",
             "path": str(p),
-            "tool": "govai_verify_evidence_pack",
-            "govai_access": _tool_access("govai_verify_evidence_pack"),
+            "tool": "aigov_verify_evidence_pack",
+            "aigov_access": _tool_access("aigov_verify_evidence_pack"),
             "command": [],
             "exit_code": None,
             "stdout": "",
@@ -236,8 +236,8 @@ def tool_govai_verify_evidence_pack(path: str) -> dict[str, Any]:
             "ok": False,
             "error": "not_a_file",
             "path": str(p),
-            "tool": "govai_verify_evidence_pack",
-            "govai_access": _tool_access("govai_verify_evidence_pack"),
+            "tool": "aigov_verify_evidence_pack",
+            "aigov_access": _tool_access("aigov_verify_evidence_pack"),
             "command": [],
             "exit_code": None,
             "stdout": "",
@@ -249,25 +249,25 @@ def tool_govai_verify_evidence_pack(path: str) -> dict[str, Any]:
     py = _resolve_python_for_package()
     argv = [*py, "-m", "aigov_py.standards.cli", "validate-evidence-pack", str(p)]
     body = _run_subprocess(argv, cwd=PYTHON_DIR, timeout_s=_TIMEOUT_VERIFY_EVIDENCE_S)
-    body["tool"] = "govai_verify_evidence_pack"
-    body["govai_access"] = _tool_access("govai_verify_evidence_pack")
+    body["tool"] = "aigov_verify_evidence_pack"
+    body["aigov_access"] = _tool_access("aigov_verify_evidence_pack")
     body["path"] = str(p)
     return body
 
 
-def tool_govai_gate_reports() -> dict[str, Any]:
+def tool_aigov_gate_reports() -> dict[str, Any]:
     py = sys.executable or "python3"
     argv = [py, str(SCRIPTS_GATE)]
     body = _run_subprocess(argv, cwd=REPO_ROOT, timeout_s=_TIMEOUT_GATE_REPORTS_S)
-    body["tool"] = "govai_gate_reports"
-    body["govai_access"] = _tool_access("govai_gate_reports")
+    body["tool"] = "aigov_gate_reports"
+    body["aigov_access"] = _tool_access("aigov_gate_reports")
     return body
 
 
-def tool_govai_make_gate() -> dict[str, Any]:
+def tool_aigov_make_gate() -> dict[str, Any]:
     body = _run_subprocess(["make", "gate"], cwd=REPO_ROOT, timeout_s=_TIMEOUT_MAKE_GATE_S)
-    body["tool"] = "govai_make_gate"
-    body["govai_access"] = _tool_access("govai_make_gate")
+    body["tool"] = "aigov_make_gate"
+    body["aigov_access"] = _tool_access("aigov_make_gate")
     return body
 
 
@@ -285,19 +285,19 @@ def _audit_template_markdown(safe: str) -> str:
     )
 
 
-_MCP_TEMPLATE_TOOL = "govai_generate_audit_report_template"
+_MCP_TEMPLATE_TOOL = "aigov_generate_audit_report_template"
 _SAFE_CORE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$")
 
 
 def _trusted_runtime_config() -> dict[str, str]:
     """Load the separate agent/executor credentials required by trusted execution."""
     names = {
-        "core_url": "GOVAI_RUNTIME_AUTH_URL",
-        "agent_key": "GOVAI_AGENT_API_KEY",
-        "executor_key": "GOVAI_EXECUTOR_API_KEY",
-        "public_key": "GOVAI_EXECUTION_AUTH_PUBLIC_KEY_B64",
-        "audience": "GOVAI_EXECUTOR_AUDIENCE",
-        "store_path": "GOVAI_EXECUTOR_STORE_PATH",
+        "core_url": "AIGOV_RUNTIME_AUTH_URL",
+        "agent_key": "AIGOV_AGENT_API_KEY",
+        "executor_key": "AIGOV_EXECUTOR_API_KEY",
+        "public_key": "AIGOV_EXECUTION_AUTH_PUBLIC_KEY_B64",
+        "audience": "AIGOV_EXECUTOR_AUDIENCE",
+        "store_path": "AIGOV_EXECUTOR_STORE_PATH",
     }
     values = {
         key: (os.environ.get(env_name) or "").strip()
@@ -496,7 +496,7 @@ def _execute_approved_template(arguments: Mapping[str, Any]) -> dict[str, Any]:
         performed: list[dict[str, Any]] = []
 
         def perform(_tool: str, args: dict[str, Any], _execution_id: str) -> dict[str, Any]:
-            result = tool_govai_generate_audit_report_template(
+            result = tool_aigov_generate_audit_report_template(
                 stem=args.get("stem"), force=args["force"], dry_run=False
             )
             performed.append(result)
@@ -545,11 +545,11 @@ def _execute_approved_template(arguments: Mapping[str, Any]) -> dict[str, Any]:
         }
 
 
-def tool_govai_generate_audit_report_template(
+def tool_aigov_generate_audit_report_template(
     *, stem: str | None, force: bool, dry_run: bool
 ) -> dict[str, Any]:
     """Write ``docs/reports/<stem>.md`` with required audit headings (mutating unless dry_run)."""
-    slug = stem or f"govai-audit-template-{uuid.uuid4().hex[:10]}"
+    slug = stem or f"aigov-audit-template-{uuid.uuid4().hex[:10]}"
     safe = "".join(c if c.isalnum() or c in {"-", "_"} else "-" for c in slug.strip().lower())
     reports = REPO_ROOT / "docs" / "reports"
     target = reports / f"{safe}.md"
@@ -558,8 +558,8 @@ def tool_govai_generate_audit_report_template(
     if dry_run:
         return {
             "ok": True,
-            "tool": "govai_generate_audit_report_template",
-            "govai_access": "read_only",
+            "tool": "aigov_generate_audit_report_template",
+            "aigov_access": "read_only",
             "dry_run": True,
             "wrote_file": False,
             "path": str(target),
@@ -583,7 +583,7 @@ def tool_govai_generate_audit_report_template(
             "error": "report_directory_outside_repository",
             "path": str(reports),
             "tool": _MCP_TEMPLATE_TOOL,
-            "govai_access": _tool_access(_MCP_TEMPLATE_TOOL),
+            "aigov_access": _tool_access(_MCP_TEMPLATE_TOOL),
             "wrote_file": False,
         }
 
@@ -599,7 +599,7 @@ def tool_govai_generate_audit_report_template(
                 "error": "file_exists",
                 "path": str(target),
                 "tool": _MCP_TEMPLATE_TOOL,
-                "govai_access": _tool_access(_MCP_TEMPLATE_TOOL),
+                "aigov_access": _tool_access(_MCP_TEMPLATE_TOOL),
                 "hint": "Pass --force to overwrite.",
                 "dry_run": False,
                 "wrote_file": False,
@@ -628,8 +628,8 @@ def tool_govai_generate_audit_report_template(
     return {
         "ok": True,
         "path": str(target),
-        "tool": "govai_generate_audit_report_template",
-        "govai_access": _tool_access("govai_generate_audit_report_template"),
+        "tool": "aigov_generate_audit_report_template",
+        "aigov_access": _tool_access("aigov_generate_audit_report_template"),
         "dry_run": False,
         "wrote_file": True,
         "command": [],
@@ -649,12 +649,12 @@ _MCP_TOOL_SPECS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
-        "name": "govai_gate_reports",
+        "name": "aigov_gate_reports",
         "description": "[read-only] Run scripts/gate_reports.py (required markdown headings in docs/reports).",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
-        "name": "govai_verify_evidence_pack",
+        "name": "aigov_verify_evidence_pack",
         "description": "[read-only] Offline validate a Governance Evidence Pack JSON/YAML file via aigov_py.standards.cli.",
         "inputSchema": {
             "type": "object",
@@ -665,7 +665,7 @@ _MCP_TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "govai_request_audit_template_approval",
+        "name": "aigov_request_audit_template_approval",
         "description": (
             "[governed] Record a request to create or overwrite an audit report template. "
             "Returns a run_id, tool_call_id, and request_event_id. A separately authenticated "
@@ -682,7 +682,7 @@ _MCP_TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "govai_generate_audit_report_template",
+        "name": "aigov_generate_audit_report_template",
         "description": (
             "[write; trusted execution required] Create docs/reports/<stem>.md. For a real write, "
             "first request and obtain separate human approval, then provide its run_id, tool_call_id, "
@@ -712,18 +712,18 @@ def _dispatch_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any
     arguments = arguments or {}
     if name == "installation_check":
         return tool_installation_check()
-    if name == "govai_check":
+    if name == "aigov_check":
         raw = arguments.get("pytest_args") or []
         extra = [str(x) for x in raw] if isinstance(raw, list) else []
-        return tool_govai_check(extra)
-    if name == "govai_verify_evidence_pack":
+        return tool_aigov_check(extra)
+    if name == "aigov_verify_evidence_pack":
         path = str(arguments.get("path") or "").strip()
         if not path:
             return {
                 "ok": False,
                 "error": "missing_path",
                 "tool": name,
-                "govai_access": _tool_access(name),
+                "aigov_access": _tool_access(name),
                 "command": [],
                 "exit_code": None,
                 "stdout": "",
@@ -732,14 +732,14 @@ def _dispatch_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any
                 "stderr_truncated": False,
                 "duration_ms": 0,
             }
-        return tool_govai_verify_evidence_pack(path)
-    if name == "govai_gate_reports":
-        return tool_govai_gate_reports()
-    if name == "govai_make_gate":
-        return tool_govai_make_gate()
-    if name == "govai_request_audit_template_approval":
+        return tool_aigov_verify_evidence_pack(path)
+    if name == "aigov_gate_reports":
+        return tool_aigov_gate_reports()
+    if name == "aigov_make_gate":
+        return tool_aigov_make_gate()
+    if name == "aigov_request_audit_template_approval":
         return _request_template_approval(arguments)
-    if name == "govai_generate_audit_report_template":
+    if name == "aigov_generate_audit_report_template":
         stem = arguments.get("stem")
         if stem is not None and not isinstance(stem, str):
             return {"ok": False, "error": "invalid_write_arguments", "reason": "stem must be a string"}
@@ -748,7 +748,7 @@ def _dispatch_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any
         if not isinstance(force, bool) or not isinstance(dry_run, bool):
             return {"ok": False, "error": "invalid_write_arguments", "reason": "force and dry_run must be booleans"}
         if dry_run:
-            return tool_govai_generate_audit_report_template(
+            return tool_aigov_generate_audit_report_template(
                 stem=stem.strip() if stem else None, force=force, dry_run=True
             )
         return _execute_approved_template(arguments)
@@ -756,7 +756,7 @@ def _dispatch_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any
         "ok": False,
         "error": "unknown_tool",
         "tool": name,
-        "govai_access": "unknown",
+        "aigov_access": "unknown",
         "command": [],
         "exit_code": None,
         "stdout": "",
@@ -819,7 +819,7 @@ def run_mcp_stdio() -> int:
                     "result": {
                         "protocolVersion": "2024-11-05",
                         "capabilities": {"tools": {"listChanged": False}},
-                        "serverInfo": {"name": "govai-local", "version": "0.1.0"},
+                        "serverInfo": {"name": "aigov-local", "version": "0.1.0"},
                     },
                 }
             )
@@ -873,22 +873,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_inst.set_defaults(func=lambda _: _emit(tool_installation_check()))
 
-    p_check = sub.add_parser("govai-check", help="Run pytest in python/ (local check).")
+    p_check = sub.add_parser("aigov-check", help="Run pytest in python/ (local check).")
     p_check.add_argument("pytest_arg", nargs="*", help="Extra args forwarded to pytest.")
-    p_check.set_defaults(func=lambda ns: _emit(tool_govai_check(list(ns.pytest_arg))))
+    p_check.set_defaults(func=lambda ns: _emit(tool_aigov_check(list(ns.pytest_arg))))
 
-    p_vep = sub.add_parser("govai-verify-evidence-pack", help="Offline validate governance evidence pack file.")
+    p_vep = sub.add_parser("aigov-verify-evidence-pack", help="Offline validate governance evidence pack file.")
     p_vep.add_argument("--path", required=True)
-    p_vep.set_defaults(func=lambda ns: _emit(tool_govai_verify_evidence_pack(ns.path)))
+    p_vep.set_defaults(func=lambda ns: _emit(tool_aigov_verify_evidence_pack(ns.path)))
 
-    p_gr = sub.add_parser("govai-gate-reports", help="Run scripts/gate_reports.py.")
-    p_gr.set_defaults(func=lambda _: _emit(tool_govai_gate_reports()))
+    p_gr = sub.add_parser("aigov-gate-reports", help="Run scripts/gate_reports.py.")
+    p_gr.set_defaults(func=lambda _: _emit(tool_aigov_gate_reports()))
 
-    p_mg = sub.add_parser("govai-make-gate", help="Run make gate.")
-    p_mg.set_defaults(func=lambda _: _emit(tool_govai_make_gate()))
+    p_mg = sub.add_parser("aigov-make-gate", help="Run make gate.")
+    p_mg.set_defaults(func=lambda _: _emit(tool_aigov_make_gate()))
 
     p_tpl = sub.add_parser(
-        "govai-generate-audit-report-template",
+        "aigov-generate-audit-report-template",
         help="Preview a report template or execute an approved template write.",
     )
     p_tpl.add_argument("--stem", default=None, help="Filename stem (no extension).")
@@ -899,7 +899,7 @@ def main(argv: list[str] | None = None) -> int:
     p_tpl.add_argument("--approval-event-id", help="Human approval event ID.")
     p_tpl.set_defaults(
         func=lambda ns: _emit(
-            tool_govai_generate_audit_report_template(
+            tool_aigov_generate_audit_report_template(
                 stem=ns.stem, force=ns.force, dry_run=True
             )
             if ns.dry_run

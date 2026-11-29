@@ -40,12 +40,12 @@ The policy decides, per event type:
 - `execution_receipt`: only for an issued authorization, for the same tool and argument digest, and only once
   (`requires_issued_authorization`).
 
-Identities are configured in `GOVAI_PRINCIPALS_JSON`: one entry per API key, with a principal id, a human identity, a
-role (`agent`, `approver`, or `executor`), and a tenant. Core refuses startup if a key is not also in `GOVAI_API_KEYS`,
+Identities are configured in `AIGOV_PRINCIPALS_JSON`: one entry per API key, with a principal id, a human identity, a
+role (`agent`, `approver`, or `executor`), and a tenant. Core refuses startup if a key is not also in `AIGOV_API_KEYS`,
 if two principals share an id, or if an approver's identity is also the agent's.
 
-Core needs two more settings for authorizations: `GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX` (the 32-byte Ed25519 seed,
-held only by Core) and `GOVAI_EXECUTOR_AUDIENCE`. Issuance requires principals to be configured.
+Core needs two more settings for authorizations: `AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX` (the 32-byte Ed25519 seed,
+held only by Core) and `AIGOV_EXECUTOR_AUDIENCE`. Issuance requires principals to be configured.
 
 ## 3. Route each actor through its own credential
 
@@ -66,7 +66,7 @@ approver's identity comes from the approver's principal, and Core refuses a reco
 **Executor.** The executor, with its own key:
 
 1. verifies the authorization signature with the pinned public key, under the domain
-   `govai.execution_authorization.v1`;
+   `aigov.execution_authorization.v1`;
 2. checks the audience, the run, the tool, the expiry (with five seconds of clock skew), and that the argument digest
    it computes from its own arguments equals the authorization's;
 3. asks Core for the status (`GET /execution-authorizations/{run}/{id}/status`). It proceeds only if the state is
@@ -151,7 +151,7 @@ For an end-to-end run on synthetic enterprise tools, with a report, see `docs/cu
 1. `pip install -e "python[agent-reference]"`
 2. `python examples/agent-reference/service/start_local_core.py start` (Docker), or
    `service/start_core_binary.py` with a release binary and a PostgreSQL database.
-3. `export GOVAI_TRUST_STATE=~/.cache/aigov-agent-reference/state.json` (or the path the binary launcher printed).
+3. `export AIGOV_TRUST_STATE=~/.cache/aigov-agent-reference/state.json` (or the path the binary launcher printed).
 4. `python examples/agent-reference/run_core_demo.py --cases 10`: the 18 scenarios and the benchmark.
 5. `python -m pytest python/tests/test_agent_reference_core.py -q`: the service-backed tests.
 6. `python examples/agent-reference/negative_controls.py --core-url ... --agent-key ... --approver-key ... --executor-key ...`:

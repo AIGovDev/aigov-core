@@ -90,7 +90,7 @@ def evaluate_standards_corpus(*, repo_root: Path | None = None) -> dict[str, Any
 
     verdict = "VALID" if invalid == 0 and digest_stable else "INVALID"
     return {
-        "schema_version": "govai.standards.evaluation.v1",
+        "schema_version": "aigov.standards.evaluation.v1",
         "total_documents": total,
         "valid_documents": valid,
         "invalid_documents": invalid,
