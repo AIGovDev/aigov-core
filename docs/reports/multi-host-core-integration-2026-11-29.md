@@ -448,3 +448,100 @@ setting), 2 errors (Docker container starts, see below).
 
 **Open critical items:** fencing enforcement in the Core and the executor (above); failover and rejoin; the Docker recovery and the VM, which both
 need your approval.
+
+## Fifth pass (2026-11-29): fencing enforced, failover procedure, cumulative release checklist
+
+Raw evidence (per-test outcomes, cargo summary, negative-control Core logs): `docs/evidence/multi-host/validation-2026-11-29/`.
+
+### What changed in this pass
+
+- **Fencing is enforced in the Core.** The Core acquires the etcd authority at startup (`rust/src/fencing.rs`) and keeps the lease alive. A
+  consequential call reads the authority before anything is recorded. If the authority cannot be confirmed, nothing is appended and no
+  authorization is issued. The epoch is bound into the signed payload (`fencing_epoch`), so the signature covers it. Authorizations without
+  an epoch keep their exact signed bytes, so historical signatures still verify.
+- **Enforcement boundary.** The executor accepts an authorization only if (1) its signature verifies with the pinned key, (2) it carries an
+  epoch, and (3) that epoch equals the current authority epoch read from the quorum. A quorum that cannot answer raises; it does not accept.
+  Implemented in `python/aigov_py/fencing_authority.py` (`authorization_accepted`). **Limit (TOCTOU):** the Core checks before it signs, and
+  the executor checks before it executes. Between the executor's check and the external side effect, a change of authority cannot be
+  prevented by this system. Closing that window needs the target system to honour the fencing epoch (a fenced write), which is not built.
+- **Duplicate disclosure is gated.** A retry returns a stored authorization only while its epoch is current (`AUTHORIZATION_EPOCH_STALE`
+  otherwise; `AUTHORITY_UNCONFIRMED` when the quorum cannot answer). Nothing is disclosed in either refusal.
+- **Stale-primary test converted to a passing regression.** `test_stale_primary_must_not_authorize_after_promotion` runs on real PostgreSQL
+  and the real etcd quorum. The promotion procedure fences the old primary (revokes its lease), then the new primary acquires at a new
+  epoch. The old primary's issuance is refused before any record is written, both while its synchronous requirement stands and after an
+  operator removes it. Approvals are authorized once across both primaries.
+- **Promoted-standby test converted to a passing procedure test.** The promotion procedure clears the stale setting; raw writes then
+  complete; the Core stays guarded in sync mode (`test_pg_durability_dpv.py`).
+- **Failover helpers** (`python/aigov_py/failover.py`): promotion candidate selection, which refuses ties; divergent-timeline detection from
+  `pg_controldata`, so a former primary on an older timeline is never rejoined by serving writes. Tested on real processes.
+
+### Verification at the code head (see "Exact HEAD" below)
+
+| Suite | Result |
+|---|---|
+| `cargo test --locked` | 516 passed, 0 failed |
+| `pytest tests` (Python) | 1433 passed, 0 failed, 121 skipped, 2 errors (Docker container starts, blocked) |
+| Fencing, real etcd and real Core (`test_fencing_core_dpv.py`, 6 tests) | 6 passed, twice |
+| Fencing, etcd member kills and restarts (`test_fencing_etcd_dpv.py`, 9 tests) | 9 passed. Quorum-loss tests assert exactly one live member before they act |
+| Durability barrier and recovery (`test_pg_durability_dpv.py`, 8 tests) | 8 passed |
+| Negative controls (`test_multi_host_negative_controls.py`, 2 tests) | 2 passed; Core logs saved under the evidence directory |
+| Crash and activation suites (fault-injection build) | passed |
+| Failover procedure (candidate selection, timeline divergence) | 3 passed |
+| Owner isolation, release refusal of test switches | passed |
+
+### Cumulative release checklist
+
+**Completed and verified (locally, on this host):**
+- Acknowledgement barrier for every disclosing response; pending-acknowledgement violation converted; refused acknowledgement recovers with exactly one authorization.
+- Tenant-scoped event identifiers (migration 0009); cross-tenant tests.
+- Policy activation crash points at four boundaries, with recovery and no unauthorized issuance.
+- Fencing: etcd authority, Core enforcement, signed epoch, executor rule, duplicate-disclosure gating, quorum-loss fail-closed, expiry, concurrent promotion, replay and delay rejection, stale-leader refusal.
+- Failover: fenced promotion procedure; stale-primary and promoted-standby tests converted to passing; candidate selection; timeline divergence detection.
+- Test ownership: per-invocation PostgreSQL owner claims with locks; regression test with two concurrent runs.
+- Fault-injection exception: release binary refuses every test switch; artifact check enforces absence of crash points and of the staging-exception name.
+- Reproducibility, same host: Rust binary identical across two clean builds; Python wheel byte-identical; sdist byte-identical after the deterministic repack (`b1919564…`).
+- Security advisory RUSTSEC-2026-0620 (curve25519-dalek 5.0.0): patched to 5.1.0 with a minimal lockfile change. This was the cause of the `supply-chain-audit` failure on the previous head.
+
+**Partially completed:**
+- Fencing: enforced in the Core and the executor, but the executor is the Python reference, not a hardened independent service. Fencing is not
+  yet enforced at the external side effect (the TOCTOU window above). Infrastructure fencing of the old primary (power or network) is not built.
+- Failover: a fenced promotion procedure exists and is tested, but there is no automated orchestrator, no rejoin (rebuild) procedure, and no
+  timeline-aware rebuild. Divergence is detected; nothing rebuilds the former primary.
+- Test isolation for etcd: **not done.** The etcd cluster uses fixed ports (23791–23803) and a shared directory. Two concurrent invocations
+  would share members. PostgreSQL owner isolation is done. Per-invocation etcd ports and directories are the fix; not built.
+- Reproducibility: same host only. Container images not built (Docker blocked). Independent-machine reproducibility not tested.
+- etcd storage: the first cluster grew to about 13 GB under repeated test restarts. Auto-compaction and a backend quota were added to the
+  reference script. Production sizing is not validated.
+
+**Critical blockers:**
+1. **Docker containerd metadata store (`meta.db`) returns I/O errors on every write.** Two container-backed tests cannot run. A controlled
+   Docker Desktop restart is the proposed recovery (see below). It needs your approval.
+2. **No independent-host validation.** Everything ran on one macOS host. The VM is deferred (disk headroom, and the image download needs approval).
+3. **No automated failover or rejoin.** A former primary cannot be safely returned to service without a manual rebuild.
+4. **Live staging version not validated.** `aigov-staging` is online with an `audit` service and a Postgres database. Its build is not shown
+   by the public health endpoint. Its deployed version is not confirmed to match this head.
+5. **No external audit.** This report is not an audit.
+
+**Remaining tasks:**
+- Docker recovery (approval), then rerun the two container tests.
+- Per-invocation etcd isolation, and a concurrent-run test for it.
+- Automated promotion orchestrator, rejoin by rebuild, and timeline-aware checks in the procedure.
+- Fenced write at the external side effect, or an explicit accepted-risk statement for the TOCTOU window.
+- VM validation on separate kernels, filesystems, clocks, and network identities, once disk headroom is confirmed.
+- Container and independent-machine reproducibility.
+- Staging: confirm the deployed build, read-only, before any release decision.
+
+**Docker restart plan (for approval; nothing has been restarted):**
+- Current state (read-only): 0 running containers. Two stopped containers: `aigov-dgo2027-postgres` (image `postgres:16`, exited 2 weeks ago)
+  and `aigov-restore` (image `postgres:18`, exited 3 weeks ago). 7 images. About 77 volumes. Neither stopped container runs anything.
+- Expected interruption: the Docker CLI and daemon are unavailable for the restart, typically a few minutes. No running workload is affected.
+- Preserved: all images, all volumes, all container definitions. Nothing is pruned, reset, or deleted.
+- Steps: snapshot `docker ps -a`, `docker images`, `docker volume ls`; quit Docker Desktop gracefully; start it; verify `docker info`; pull
+  `postgres:16-alpine`. If the I/O error persists after restart, the next step needs a disk-level decision, which is a separate approval.
+
+**Test counts (code head of this pass):** cargo 516 passed, 0 failed. Python 1433 passed, 0 failed, 121 skipped, 2 Docker errors.
+
+**Exact HEAD and CI:** recorded in the report commit message and in the CI check reported with this pass.
+
+**Merge and release decision: NO-GO.** Blockers: Docker container tests cannot run; no independent-host validation; no automated failover or
+rejoin; the live staging version is unconfirmed; no external audit; the etcd isolation gap. PR #553 stays open. Issue #501 stays open.
