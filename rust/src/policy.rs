@@ -684,16 +684,16 @@ fn enforce_model_promoted(
 
     // Gate 2: requires explicit risk approval for promotion
     if cfg.require_risk_review_for_promotion
-        && !has_risk_reviewed_approved(
-            &event.run_id,
-            &assessment_id,
-            &risk_id,
-            &dataset_commitment,
-            &ai_system_id,
-            &dataset_id,
-            &model_version_id,
+        && !has_risk_reviewed_approved(ApprovalEvidenceContext {
+            run_id: &event.run_id,
+            assessment_id: &assessment_id,
+            risk_id: &risk_id,
+            dataset_commitment: &dataset_commitment,
+            ai_system_id: &ai_system_id,
+            dataset_id: &dataset_id,
+            model_version_id: &model_version_id,
             log_path,
-        )?
+        })?
     {
         return Err(PolicyViolation::new(
             CODE_MISSING_RISK_REVIEW_FOR_PROMOTION,

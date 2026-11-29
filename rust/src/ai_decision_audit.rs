@@ -694,8 +694,7 @@ pub fn validate_append_event(event_type: &str, payload: &Value) -> Result<(), St
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .trim()
-                    .len()
-                    > 0;
+                    .is_empty();
                 if !has_principal && !has_hash {
                     return Err(
                         "human_gate requires approver_principal or approver_identity_hash when approval_state is approved|rejected"
