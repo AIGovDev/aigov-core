@@ -679,7 +679,7 @@ async fn cross_tenant_approval_is_not_consumed_or_authorized() {
     assert_eq!(verify_chain(&pool, "tenant-b").await.unwrap(), 0);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn policy_activation_waits_for_anchored_decision_to_commit() {
     use std::sync::Arc;
@@ -752,8 +752,6 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn backend_termination_after_reservation_rolls_back_record_and_approval() {
-    use sqlx::postgres::PgConnectOptions;
-    use std::str::FromStr;
     use std::sync::Arc;
     use tokio::sync::Notify;
 
@@ -774,13 +772,13 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
     .await
     .unwrap();
 
-    let application_name = format!("aigov-pr537-kill-{}", uuid::Uuid::new_v4());
-    let options = PgConnectOptions::from_str(&url)
-        .unwrap()
-        .application_name(&application_name);
     let writer = PgPoolOptions::new()
         .max_connections(1)
-        .connect_with(options)
+        .connect(&url)
+        .await
+        .unwrap();
+    let (backend_pid,): (i32,) = sqlx::query_as("SELECT pg_backend_pid()")
+        .fetch_one(&writer)
         .await
         .unwrap();
     let signing_started = Arc::new(Notify::new());
@@ -808,13 +806,6 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
     });
 
     signing_started.notified().await;
-    let (backend_pid,): (i32,) = sqlx::query_as(
-        "SELECT pid FROM pg_stat_activity WHERE application_name = $1 AND pid <> pg_backend_pid() LIMIT 1",
-    )
-    .bind(&application_name)
-    .fetch_one(&admin)
-    .await
-    .expect("find the writer's PostgreSQL session");
     let (terminated,): (bool,) = sqlx::query_as("SELECT pg_terminate_backend($1)")
         .bind(backend_pid)
         .fetch_one(&admin)
