@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import copy
 import csv
 import json
 import random
@@ -55,6 +54,8 @@ def run(args):
                             public_key=state["authorization_public_key"],
                             performer=performer, audience=live.CONFIG.executor_identity)
                         if approved:
+                            # Mint authorization for the ORIGINAL arguments, then mutate
+                            # only the executor-side payload in the tampering trial.
                             signed = live._authorization(integ, "call-" + name)
                         else:
                             signed = None
@@ -71,6 +72,7 @@ def run(args):
                     if arm == "signed_gate":
                         if signed is None:
                             # Submit the unapproved request to Core, not a fabricated verdict.
+                            integ.request_approval("create_file", live.h.ARGS, "call-" + name)
                             decision = integ.call("create_file", arguments, "call-" + name, "")
                             signed = decision.authorization
                         if signed is None:
