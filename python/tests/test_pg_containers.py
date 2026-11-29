@@ -2,8 +2,9 @@
 PostgreSQL container. Everything here is created by this test run (a network, volumes, and containers) and removed afterwards.
 
 Requires Docker and a Core image built from the source under test:  AIGOV_TEST_CORE_IMAGE=aigov-core:<tag>
-Skipped otherwise. The Core containers run with AIGOV_ENVIRONMENT=dev, because this test topology has no signing keys or policy
-bundles; the image's default (prod) is not used here.
+Skipped otherwise. The Core containers run with AIGOV_ENVIRONMENT=dev and the explicit AIGOV_DB_DURABILITY=single_node opt-in,
+because this disposable one-node database topology has no synchronous standby. These tests validate shared-ledger HTTP consistency and
+process recovery, not zero-loss durability or production failover; the image's default (prod) is not used here.
 """
 
 from __future__ import annotations
@@ -100,6 +101,7 @@ def topology():
             env = [
                 "-e", "AIGOV_ENVIRONMENT=dev",
                 "-e", "AIGOV_LEDGER_BACKEND=postgres",
+                "-e", "AIGOV_DB_DURABILITY=single_node",  # Disposable one-node test DB; not a production durability claim.
                 "-e", f"AIGOV_DATABASE_URL={db_url_net}",
                 "-e", f"AIGOV_API_KEYS={AGENT_KEY}",
                 "-e", f"AIGOV_API_KEYS_JSON={json.dumps(keys)}",
