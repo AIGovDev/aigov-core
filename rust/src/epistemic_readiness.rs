@@ -1403,7 +1403,7 @@ mod tests {
             r.trace_verification_plan
                 .get("schema_version")
                 .and_then(|v| v.as_str()),
-            Some("govai.standards.trace_verification_plan.v1")
+            Some("aigov.standards.trace_verification_plan.v1")
         );
         assert!(r
             .trace_verification_plan

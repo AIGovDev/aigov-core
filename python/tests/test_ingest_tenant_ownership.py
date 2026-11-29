@@ -8,7 +8,7 @@ import pytest
 
 @pytest.fixture
 def calls(monkeypatch, tmp_path):
-    monkeypatch.setenv("GOVAI_LEDGER_DIR", str(tmp_path))
+    monkeypatch.setenv("AIGOV_LEDGER_DIR", str(tmp_path))
     monkeypatch.delenv("AIGOV_TENANT_ID", raising=False)
     record = {"upserts": [], "uploads": []}
     monkeypatch.setattr(ingest, "build_run_row", lambda run_id, tenant_id: {"id": run_id, "tenant_id": tenant_id})

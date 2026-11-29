@@ -32,7 +32,7 @@ pip install -e "python[agent-reference]"
 python examples/agent-reference/service/start_local_core.py start
 
 # 2. Run the 18 trusted-execution scenarios and the benchmark.
-export GOVAI_TRUST_STATE=~/.cache/aigov-agent-reference/state.json
+export AIGOV_TRUST_STATE=~/.cache/aigov-agent-reference/state.json
 python examples/agent-reference/run_core_demo.py --cases 10
 
 # 3. The seven trust-boundary attacks, with the three separate keys.
@@ -46,7 +46,7 @@ python examples/agent-reference/service/start_local_core.py stop
 No Docker? `service/start_core_binary.py --binary <release aigov_audit> --database-url <postgres url>` starts Core
 without a container. CI uses this path.
 
-Tests, with a Core running and `GOVAI_TRUST_STATE` set: `python -m pytest python/tests/test_agent_reference_core.py -q`.
+Tests, with a Core running and `AIGOV_TRUST_STATE` set: `python -m pytest python/tests/test_agent_reference_core.py -q`.
 Without the state file, the service tests skip, unless `AIGOV_REF_REQUIRE_CORE=1`, which makes a missing Core a failure.
 Seven tests need no Core at all: the fail-closed check, the policy match, signature and domain checks, and the atomic
 single-use reservation.
@@ -145,16 +145,16 @@ Staging already has the consumption lock. Everything else in the table is missin
 Core had no pre-execution authorization for tool calls, and no way to tie an approval to an authenticated person. This
 change adds:
 
-- **Principals with roles** (`rust/src/principals.rs`). `GOVAI_PRINCIPALS_JSON` maps each key to one principal, a human
+- **Principals with roles** (`rust/src/principals.rs`). `AIGOV_PRINCIPALS_JSON` maps each key to one principal, a human
   identity, a role, and a tenant. Core stamps the authenticated fields into every event itself, and checks the event type
   against the role.
 - **Approval gates** (`rust/src/policy_engine.rs`): `requires_field_matches_field` (approver identity),
   `requires_principal_relation` (distinct requester for approvals, same approver for revocation), revocation checked
   inside the approval gate, and `requires_issued_authorization` for receipts.
 - **Signed execution authorizations** (`rust/src/execution_authorization.rs`). Ed25519 with a domain prefix
-  (`govai.execution_authorization.v1`) and a dedicated key. The signed payload binds the run, tool, argument digest,
+  (`aigov.execution_authorization.v1`) and a dedicated key. The signed payload binds the run, tool, argument digest,
   policy revision, approval, the ledger record, the executor audience, the expiry, and a unique id.
-- **Ledger ordering** (`rust/src/govai_api.rs`, `rust/src/audit_store.rs`): with principals configured, every ingest is
+- **Ledger ordering** (`rust/src/aigov_api.rs`, `rust/src/audit_store.rs`): with principals configured, every ingest is
   checked under the ledger lock, so revocation and consumption serialize.
 - **Status endpoint**: `GET /execution-authorizations/{run}/{id}/status`, for the executor only.
 

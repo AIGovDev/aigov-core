@@ -7,7 +7,7 @@
     }
   ],
   "authentication_model": {
-    "summary": "GovAI integrations use bearer tokens (GOVAI_API_KEY) against the audit HTTP API, optional X-GovAI-Project metadata, and operator-managed API keys. MCP and IDE bridges read local config only; secrets never ship in manifests."
+    "summary": "AIGov integrations use bearer tokens (AIGOV_API_KEY) against the audit HTTP API, optional X-AIGov-Project metadata, and operator-managed API keys. MCP and IDE bridges read local config only; secrets never ship in manifests."
   },
   "ci_cd_model": {
     "summary": "Repository Makefile targets and GitHub Actions emit deterministic JSON and Markdown artifacts. Developer integrations checks aggregate diagnostics, manifest validation, automation pack validation, and summary generation before the documentation gate."
@@ -15,10 +15,10 @@
   "developer_workflows": [
     "Clone from staging, run python venv setup under python/, start docker compose for local audit, use make developer-integrations-platform-check before PR.",
     "Run examples/integrations shell drivers to reproduce validators without memorizing argv.",
-    "Use docs/integrations/github-actions.md for CI wiring and docs/integrations/cli-workflows.md for govai CLI patterns."
+    "Use docs/integrations/github-actions.md for CI wiring and docs/integrations/cli-workflows.md for aigov CLI patterns."
   ],
   "integration_program": {
-    "summary": "Developer integrations and automation platform: machine-readable manifest, automation packs, validators, diagnostics, documentation, and CI artifacts for GovAI adoption without changing runtime enforcement."
+    "summary": "Developer integrations and automation platform: machine-readable manifest, automation packs, validators, diagnostics, documentation, and CI artifacts for AIGov adoption without changing runtime enforcement."
   },
   "local_tooling": {
     "summary": "Stdlib Python scripts under scripts/ validate manifests and packs; Makefile exposes developer-integrations, manifest validation, automation-pack targets, and developer-integrations-platform-check. No network calls in validators."
@@ -159,7 +159,7 @@
     },
     {
       "id": "python_sdk",
-      "summary": "In-repo GovAIClient and govai CLI under python/ for typed HTTP and CI gates."
+      "summary": "In-repo AIGovClient and aigov CLI under python/ for typed HTTP and CI gates."
     },
     {
       "id": "github_actions",

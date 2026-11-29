@@ -4,8 +4,8 @@ This folder lists **screenshot and demo video** artefacts you may attach externa
 
 ## Suggested still image list
 
-1. CI log excerpt showing **`govai check`** verdict line.
-2. Cursor MCP panel with GovAI tools connected.
+1. CI log excerpt showing **`aigov check`** verdict line.
+2. Cursor MCP panel with AIGov tools connected.
 3. jq view of **`/compliance-summary`** with secrets redacted.
 4. Evidence pack validator success output.
 
@@ -16,4 +16,4 @@ This folder lists **screenshot and demo video** artefacts you may attach externa
 
 ## Naming convention (off-repo)
 
-Use dated filenames on your internal drive, for example `2026-05-11-govai-pilot-demo-redacted.mp4`.
+Use dated filenames on your internal drive, for example `2026-05-11-aigov-pilot-demo-redacted.mp4`.

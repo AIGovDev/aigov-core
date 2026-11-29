@@ -2,7 +2,7 @@
 
 ## Overview
 
-This package turns the AIGov compliance engine repository into an **IDE-native governance assistant** for Cursor: deterministic **rules** (branch flow, audit expectations, compliance gates), **Agent skills** (gate triage, evidence-pack validation, audit authoring, EU AI Act–oriented mapping guidance), and a **local MCP bridge** (`mcp/govai_mcp_server.py`) that wraps existing repo scripts and tests.
+This package turns the AIGov compliance engine repository into an **IDE-native governance assistant** for Cursor: deterministic **rules** (branch flow, audit expectations, compliance gates), **Agent skills** (gate triage, evidence-pack validation, audit authoring, EU AI Act–oriented mapping guidance), and a **local MCP bridge** (`mcp/aigov_mcp_server.py`) that wraps existing repo scripts and tests.
 
 The hosted audit service, Rust runtime enforcement, database migrations, and CI workflows remain **authoritative** for production compliance. The plugin accelerates **local** checks and consistent agent behaviour; it does not replace organisational controls.
 
@@ -10,7 +10,7 @@ The hosted audit service, Rust runtime enforcement, database migrations, and CI 
 
 **Marketplace publication package:** listing copy, demo flow, reviewer notes, support contacts, version policy, and release checklist live under **`publication/`** (start at [`publication/README.md`](publication/README.md)).
 
-**Manifest schema:** `plugin.json` follows the **Cursor Marketplace–oriented** layout (`name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, `logo`, `rules`, `skills`, `mcpServers`). The Marketplace **slug** is the manifest `name` (`govai`); **AIGov** remains the product name in prose and listing copy.
+**Manifest schema:** `plugin.json` follows the **Cursor Marketplace–oriented** layout (`name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, `logo`, `rules`, `skills`, `mcpServers`). The Marketplace **slug** is the manifest `name` (`aigov`); **AIGov** remains the product name in prose and listing copy.
 
 **Internal / historical manifest fields** (for example `schema_version`, `tagline`, `bundles`, `mcp.entry`) are no longer carried in `plugin.json`; submission taglines and categories live in [`marketplace.md`](marketplace.md) and [`publication/submission-copy.md`](publication/submission-copy.md).
 
@@ -18,20 +18,20 @@ The hosted audit service, Rust runtime enforcement, database migrations, and CI 
 
 1. **Branching** — Work on a **feature branch**. Do not push directly to `main` or `staging` (see `rules/branch-policy.mdc`).
 2. **Rules** — Copy or symlink `rules/*.mdc` into your project `.cursor/rules/` (or equivalent supported by your Cursor version), or consume via Marketplace when published.
-3. **Skills** — Copy each `skills/<skill-name>/` directory (each contains `SKILL.md` with YAML frontmatter) into a Cursor skills tree your team uses (for example `.cursor/skills/govai/`) so Agent can discover them.
-4. **MCP** — Use the **`mcpServers`** block in [`plugin.json`](plugin.json) as the canonical definition of `govai-local` (there is no separate standalone `mcp.json` file in this plugin). For workspace-local Cursor config, merge **`examples/local-config.json`** into **`.cursor/mcp.json`** (or use **`.cursor/mcp.json.example`** at the repo root). Adjust `command` if `python3` is not on your `PATH`.
+3. **Skills** — Copy each `skills/<skill-name>/` directory (each contains `SKILL.md` with YAML frontmatter) into a Cursor skills tree your team uses (for example `.cursor/skills/aigov/`) so Agent can discover them.
+4. **MCP** — Use the **`mcpServers`** block in [`plugin.json`](plugin.json) as the canonical definition of `aigov-local` (there is no separate standalone `mcp.json` file in this plugin). For workspace-local Cursor config, merge **`examples/local-config.json`** into **`.cursor/mcp.json`** (or use **`.cursor/mcp.json.example`** at the repo root). Adjust `command` if `python3` is not on your `PATH`.
 5. **Python environment** — Evidence validation and pytest tools expect the **`python/.venv`** project virtualenv when present (see `Makefile` / `python/` layout). Restart Cursor after MCP changes.
 
 ## MCP stdio configuration
 
-The **`govai-local`** server uses **stdio** and the same argv shape everywhere:
+The **`aigov-local`** server uses **stdio** and the same argv shape everywhere:
 
 ```json
 {
   "mcpServers": {
-    "govai-local": {
+    "aigov-local": {
       "command": "python3",
-      "args": ["mcp/govai_mcp_server.py", "mcp-stdio"],
+      "args": ["mcp/aigov_mcp_server.py", "mcp-stdio"],
       "env": {}
     }
   }
@@ -40,20 +40,20 @@ The **`govai-local`** server uses **stdio** and the same argv shape everywhere:
 
 **Path resolution:** `args` paths are **relative to the repository root** (the workspace that contains `mcp/`). The server discovers the repo root via `.cursor-plugin/plugin.json` when possible.
 
-**Marketplace vs clone-and-use:** When the plugin is consumed from a **full AIGov repository checkout** opened as the Cursor workspace root, repo-relative `args` work as above. If a Marketplace install exposes only the plugin subtree **without** the rest of the monorepo, `mcp/govai_mcp_server.py` will not exist next to the workspace — use a **full clone** for MCP-backed tools or copy the `govai-local` block into a workspace that points at your checkout (see **Remaining marketplace risks** below).
+**Marketplace vs clone-and-use:** When the plugin is consumed from a **full AIGov repository checkout** opened as the Cursor workspace root, repo-relative `args` work as above. If a Marketplace install exposes only the plugin subtree **without** the rest of the monorepo, `mcp/aigov_mcp_server.py` will not exist next to the workspace — use a **full clone** for MCP-backed tools or copy the `aigov-local` block into a workspace that points at your checkout (see **Remaining marketplace risks** below).
 
 ## Available tools
 
-Exposed by `mcp/govai_mcp_server.py` (CLI subcommands mirror MCP tool names with kebab-case).
+Exposed by `mcp/aigov_mcp_server.py` (CLI subcommands mirror MCP tool names with kebab-case).
 
 | Tool / CLI | Access | Purpose |
 |------------|--------|---------|
-| `govai_check` / `govai-check` | read-only | Runs `python -m pytest` from `python/` (uses venv interpreter when available). |
-| `govai_verify_evidence_pack` / `govai-verify-evidence-pack` | read-only | Offline validation of a Governance Evidence Pack via `aigov_py.standards.cli`. |
-| `govai_gate_reports` / `govai-gate-reports` | read-only | Runs `scripts/gate_reports.py` (required headings in `docs/reports/*.md`). |
-| `govai_make_gate` / `govai-make-gate` | read-only | Runs `make gate` (full Makefile gate; heavier than `gate_reports` alone). |
-| `govai_request_audit_template_approval` | governance | Records an agent request; a distinct human approver must approve the exact call before execution. |
-| `govai_generate_audit_report_template` / `govai-generate-audit-report-template` | **write** | Creates `docs/reports/<stem>.md` through the trusted executor after a signed Core authorization. Use MCP `dry_run: true` for a local preview (no disk write). |
+| `aigov_check` / `aigov-check` | read-only | Runs `python -m pytest` from `python/` (uses venv interpreter when available). |
+| `aigov_verify_evidence_pack` / `aigov-verify-evidence-pack` | read-only | Offline validation of a Governance Evidence Pack via `aigov_py.standards.cli`. |
+| `aigov_gate_reports` / `aigov-gate-reports` | read-only | Runs `scripts/gate_reports.py` (required headings in `docs/reports/*.md`). |
+| `aigov_make_gate` / `aigov-make-gate` | read-only | Runs `make gate` (full Makefile gate; heavier than `gate_reports` alone). |
+| `aigov_request_audit_template_approval` | governance | Records an agent request; a distinct human approver must approve the exact call before execution. |
+| `aigov_generate_audit_report_template` / `aigov-generate-audit-report-template` | **write** | Creates `docs/reports/<stem>.md` through the trusted executor after a signed Core authorization. Use MCP `dry_run: true` for a local preview (no disk write). |
 
 The trusted MCP path requires distinct agent and executor credentials, a pinned Core authorization public key, an executor audience, and a pre-migrated executor store. Configure secrets through the MCP host environment, not static configuration. See [`docs/runtime/mcp-preexecution-authorization.md`](../docs/runtime/mcp-preexecution-authorization.md).
 
@@ -81,7 +81,7 @@ Each skill lives under `skills/<kebab-name>/SKILL.md` with YAML frontmatter (`na
 ## Security model
 
 - **Local execution** — The MCP server runs as the developer user with workspace credentials; treat MCP as **privileged** in regulated environments.
-- **No outbound network** in default tool paths (local pytest, local scripts, offline evidence validation). `govai_make_gate` runs `make gate`, which matches your Makefile definition (still local to the repo).
+- **No outbound network** in default tool paths (local pytest, local scripts, offline evidence validation). `aigov_make_gate` runs `make gate`, which matches your Makefile definition (still local to the repo).
 - **Path constraint** — Evidence pack validation rejects paths outside the repository root.
 - **Write boundary** — MCP and CLI real writes require the trusted Core authorization flow and separate human approval; **`dry_run`** previews without writing. Direct shell or Python code outside those entry points remains a possible bypass unless the environment restricts it.
 - **Timeouts** — Subprocess calls use bounded wall-clock limits to reduce hung-agent risk.
@@ -96,9 +96,9 @@ Each skill lives under `skills/<kebab-name>/SKILL.md` with YAML frontmatter (`na
 
 | Symptom | Check |
 |---------|-------|
-| MCP server fails to start | `python3 mcp/govai_mcp_server.py govai-gate-reports` from repo root; confirm `python3` and paths. |
-| `govai_verify_evidence_pack` fails | Activate or create `python/.venv`; confirm `--path` is repo-relative or inside the repo. |
-| `govai_check` errors on imports | Run `make` / project bootstrap so `python/.venv` exists and deps are installed. |
+| MCP server fails to start | `python3 mcp/aigov_mcp_server.py aigov-gate-reports` from repo root; confirm `python3` and paths. |
+| `aigov_verify_evidence_pack` fails | Activate or create `python/.venv`; confirm `--path` is repo-relative or inside the repo. |
+| `aigov_check` errors on imports | Run `make` / project bootstrap so `python/.venv` exists and deps are installed. |
 | `gate_reports` / `make gate` fails | Ensure every `docs/reports/*.md` includes `## Evaluation gate` and `## Human approval gate` (see `scripts/gate_reports.py`). |
 | Template tool refuses to write | File exists; use `--force` or pick a new `--stem`. Use `--dry-run` first. |
 
@@ -108,7 +108,7 @@ Each skill lives under `skills/<kebab-name>/SKILL.md` with YAML frontmatter (`na
 
 ### Internally usable (clone-and-use — ready)
 
-- [x] `plugin.json` with Marketplace-oriented metadata (`govai`, version, author, links, license, keywords, `logo`, `rules`, `skills`, `mcpServers`).
+- [x] `plugin.json` with Marketplace-oriented metadata (`aigov`, version, author, links, license, keywords, `logo`, `rules`, `skills`, `mcpServers`).
 - [x] Plugin-level **`mcpServers`** block in `plugin.json` plus workspace examples (`.cursor/mcp.json.example`, `examples/local-config.json`).
 - [x] Non-empty rules, skill directories with `SKILL.md`, README, and `examples/local-config.json`.
 - [x] `assets/logo.png` derived from `dashboard/brand/aigov-mark.ico` (lossless composite, no mark scaling).
@@ -118,11 +118,11 @@ Each skill lives under `skills/<kebab-name>/SKILL.md` with YAML frontmatter (`na
 
 ### Documentation-ready (repository — ready)
 
-- [x] [`publication/status.md`](publication/status.md) states **not live** and **listing media incomplete**.
+- [x] [`publication/status.md`](publication/status.md) states **not live** and accurately records the committed media.
 - [x] Full-repository MCP model documented ([`installation-model.md`](publication/installation-model.md), `installation-check` CLI).
-- [x] Demo-flow CLI evidence committed; logo, hero, and screenshots committed in `marketplace-assets.json`.
+- [x] Demo-flow CLI evidence, logo, hero, and five fresh terminal screenshots are committed after the namespace migration.
 - [x] Go/no-go checklists with evidence validation ([`pre-submit-checklist.md`](publication/pre-submit-checklist.md)).
-- [x] Hero banner and five Cursor UI screenshots committed; `make cursor-marketplace-listing-check` passes.
+- [x] Hero banner and fresh terminal screenshots committed; `make cursor-marketplace-listing-check` validates all listing media. Screenshots show genuine CLI/rules output, not Cursor application chrome.
 - [ ] Legal/marketing sign-off and Cursor portal submit — **external**.
 
 ### Not live in Cursor Marketplace
@@ -132,7 +132,7 @@ The plugin is **not published**, **not approved**, and **not listed** in Cursor 
 ### Remaining marketplace risks
 
 - **Workspace root:** MCP `args` assume the **repository root** is the Cursor workspace. Nested workspaces or multi-root layouts may need adjusted paths or a wrapper script (not committed; document locally).
-- **Partial installs:** A listing that ships **only** `.cursor-plugin/` without `mcp/` and `python/` cannot run `govai-local` as-is; governance semantics in rules/skills are unchanged, but **stdio MCP tools require the full checkout** (or a maintainer-published alternative server).
+- **Partial installs:** A listing that ships **only** `.cursor-plugin/` without `mcp/` and `python/` cannot run `aigov-local` as-is; governance semantics in rules/skills are unchanged, but **stdio MCP tools require the full checkout** (or a maintainer-published alternative server).
 
 ## Commercial distribution and onboarding
 
@@ -140,6 +140,6 @@ The plugin is **not published**, **not approved**, and **not listed** in Cursor 
 - [use-cases.md](use-cases.md) — CTO, ML platform, compliance, enterprise, and OSS contributor workflows.
 - [assets/README.md](assets/README.md) — logo master, banners, screenshots, demo video guidance, branding, file naming.
 
-Commercial collateral for sales and customer success (pricing, OSS vs hosted matrix, enterprise features, support and SLA, onboarding playbook, sales one-pager, marketplace submission checklist) is a GovAI Platform concern and is not part of this Core repository.
+Commercial collateral for sales and customer success (pricing, OSS vs hosted matrix, enterprise features, support and SLA, onboarding playbook, sales one-pager, marketplace submission checklist) is a AIGov Platform concern and is not part of this Core repository.
 
 See also `marketplace.md` (submission index) and `docs/reports/cursor-marketplace-readiness.md` (readiness audit).

@@ -36,7 +36,7 @@ WORKER = Path(__file__).resolve().parent / "_distributed_worker.py"
 def pg_url():
     import psycopg
 
-    db = f"govai_dist_{uuid.uuid4().hex[:10]}"
+    db = f"aigov_dist_{uuid.uuid4().hex[:10]}"
     with psycopg.connect(ADMIN, autocommit=True) as conn:
         conn.execute(f'CREATE DATABASE "{db}"')
     base = ADMIN.rsplit("/", 1)[0]
@@ -243,7 +243,7 @@ def test_concurrent_receipt_recording_takes_effect_once(world):
 
 def test_an_executor_that_cannot_reach_the_store_refuses_before_any_side_effect(world):
     bad = world.job("execute", "w-no-db", items=world.items(1))
-    bad["url"] = "postgresql://postgres@127.0.0.1:1/govai_unreachable?connect_timeout=1"
+    bad["url"] = "postgresql://postgres@127.0.0.1:1/aigov_unreachable?connect_timeout=1"
     rc, _ = world.run(bad)
     assert rc != 0  # the store cannot open: the executor does not start
     assert world.effect_count() == 0

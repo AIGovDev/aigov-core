@@ -44,7 +44,7 @@ spec:
                 name: aigov-core
           volumeMounts:
             - name: ledger
-              mountPath: /var/lib/govai/ledger
+              mountPath: /var/lib/aigov/ledger
             - name: tmp
               mountPath: /tmp
           livenessProbe:
@@ -76,4 +76,4 @@ spec:
             sizeLimit: 64Mi
         - name: ledger
           persistentVolumeClaim:
-            claimName: govai-ledger
+            claimName: aigov-ledger

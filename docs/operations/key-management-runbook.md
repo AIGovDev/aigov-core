@@ -1,13 +1,13 @@
 # Key-management runbook (registry format v2)
 
-Scope: the Ed25519 keys that GovAI signs and verifies with. Four purposes, each with its own domain prefix:
+Scope: the Ed25519 keys that AIGov signs and verifies with. Four purposes, each with its own domain prefix:
 
 | Purpose | Domain prefix | Signer | Verified by |
 |---|---|---|---|
-| `execution_authorization` | `govai.execution_authorization.v1\0` | Core (the registry's active key; see [Core signing](#core-signing-execution-authorization)) | executor (`verify_authorization_with_registry`) |
-| `reconciliation_evidence` | `govai.reconciliation.v1\0` | the reconciler's own signer | executor, reconciliation |
-| `policy_bundle` | `govai.policy_bundle.v1\0` | the policy owner | Core policy trust store |
-| `audit_export` | `govai.audit_export.v1\0` | Core export signer | external verifiers |
+| `execution_authorization` | `aigov.execution_authorization.v1\0` | Core (the registry's active key; see [Core signing](#core-signing-execution-authorization)) | executor (`verify_authorization_with_registry`) |
+| `reconciliation_evidence` | `aigov.reconciliation.v1\0` | the reconciler's own signer | executor, reconciliation |
+| `policy_bundle` | `aigov.policy_bundle.v1\0` | the policy owner | Core policy trust store |
+| `audit_export` | `aigov.audit_export.v1\0` | Core export signer | external verifiers |
 
 The registry holds **public keys only**. Private seeds belong to their signers and never go into the registry, the logs, or chat.
 
@@ -30,14 +30,14 @@ What is **not** protected: a party that can change the trust file and the anchor
 | Trust file | `AIGOV_KEY_REGISTRY_TRUST_FILE` (Core), `--trust` (operator tool) | Pinned roots and the registry id. Owner-only. |
 | Registry log | `<registry>.events.jsonl` (next to `registry.json`) | Authoritative signed log. |
 | Snapshot | `registry.json` | A view for people. Never read for decisions. |
-| Anchor URL | `AIGOV_KEY_REGISTRY_ANCHOR_URL`, else `GOVAI_DATABASE_URL` | PostgreSQL holding `key_registry_anchor`. |
+| Anchor URL | `AIGOV_KEY_REGISTRY_ANCHOR_URL`, else `AIGOV_DATABASE_URL` | PostgreSQL holding `key_registry_anchor`. |
 | Seeds directory | `AIGOV_EXECUTION_AUTH_SIGNING_SEEDS_DIR` (Core) | `<kid>.seed` files, owner-only, base64 of the 32-byte seed. |
 
-Trust file (`govai.key_registry_trust.v1`):
+Trust file (`aigov.key_registry_trust.v1`):
 
 ```json
 {
-  "schema": "govai.key_registry_trust.v1",
+  "schema": "aigov.key_registry_trust.v1",
   "registry_id": "prod-authz",
   "roots": [
     {"kid": "root-2026-a", "public_key_b64": "...", "status": "retired", "retired_after_seq": 412},

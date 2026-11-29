@@ -16,13 +16,13 @@ AIGov for Cursor bundles rules, Agent skills, and a local MCP bridge so develope
 
 ## Long description
 
-AIGov turns your compliance-engine repository into an **IDE-native governance assistant**. Cursor **rules** enforce branch policy, audit-report conventions, and merge-gate expectations. **Skills** guide agents through gate triage, evidence-pack validation, audit report authoring, and EU AI Act–oriented mapping (non-legal, operational only). A **minimal stdio MCP server** (`govai-local`) wraps existing repository scripts with explicit argument lists, timeouts, and structured JSON responses.
+AIGov turns your compliance-engine repository into an **IDE-native governance assistant**. Cursor **rules** enforce branch policy, audit-report conventions, and merge-gate expectations. **Skills** guide agents through gate triage, evidence-pack validation, audit report authoring, and EU AI Act–oriented mapping (non-legal, operational only). A **minimal stdio MCP server** (`aigov-local`) wraps existing repository scripts with explicit argument lists, timeouts, and structured JSON responses.
 
 **Read-only tools** cover pytest, offline Governance Evidence Pack validation, markdown audit heading checks, and optional full `make gate`. **Write-capable** audit template generation supports **`dry_run`** so reviewers can preview report bodies without disk writes.
 
 The plugin accelerates **local** iteration. It does **not** replace hosted AIGov verdicts (`GET /compliance-summary`), Rust runtime enforcement, database policy, or organisational controls. It is **not** a certified compliance product.
 
-**Workspace requirement:** open the **full AIGov repository** as the Cursor workspace root so `mcp/govai_mcp_server.py` and `python/` resolve correctly.
+**Workspace requirement:** open the **full AIGov repository** as the Cursor workspace root so `mcp/aigov_mcp_server.py` and `python/` resolve correctly.
 
 ## Categories (pick closest Marketplace labels)
 

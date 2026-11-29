@@ -19,4 +19,4 @@ Downstream consumers must validate **both** the cryptographic chain **and** busi
 
 ## EU AI Act and procurement context
 
-Map attestations to your **AI system documentation** and vendor risk processes. GovAI provides evidence and verdict interfaces; cross-org attestation is a **trust transport** layer on top.
+Map attestations to your **AI system documentation** and vendor risk processes. AIGov provides evidence and verdict interfaces; cross-org attestation is a **trust transport** layer on top.

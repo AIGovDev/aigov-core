@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "GovAI runtime governance observability event contract. Local validation is implemented by scripts/observability_check.py using the Python standard library.",
+  "description": "AIGov runtime governance observability event contract. Local validation is implemented by scripts/observability_check.py using the Python standard library.",
   "properties": {
     "audit_trace_id": {
-      "description": "Stable audit trace correlation identifier for the related GovAI evidence bundle or exported trace.",
+      "description": "Stable audit trace correlation identifier for the related AIGov evidence bundle or exported trace.",
       "minLength": 1,
       "type": "string"
     },
@@ -26,12 +26,12 @@
     "event_name": {
       "description": "Canonical runtime observability event name.",
       "enum": [
-        "govai.runtime.evaluation.started",
-        "govai.runtime.evaluation.completed",
-        "govai.runtime.policy.missing",
-        "govai.runtime.audit_trace.linked",
-        "govai.runtime.operator.override_requested",
-        "govai.runtime.incident.detected"
+        "aigov.runtime.evaluation.started",
+        "aigov.runtime.evaluation.completed",
+        "aigov.runtime.policy.missing",
+        "aigov.runtime.audit_trace.linked",
+        "aigov.runtime.operator.override_requested",
+        "aigov.runtime.incident.detected"
       ],
       "type": "string"
     },
@@ -71,7 +71,7 @@
       "type": "string"
     },
     "run_id": {
-      "description": "GovAI run identifier used to join runtime telemetry to audit evidence.",
+      "description": "AIGov run identifier used to join runtime telemetry to audit evidence.",
       "minLength": 1,
       "type": "string"
     },
@@ -102,7 +102,7 @@
       "type": "string"
     },
     "verdict": {
-      "description": "Observed compliance verdict when an event reports an existing GovAI decision. This field is observational only.",
+      "description": "Observed compliance verdict when an event reports an existing AIGov decision. This field is observational only.",
       "enum": [
         "VALID",
         "INVALID",
@@ -123,8 +123,8 @@
     "source",
     "message"
   ],
-  "schema_id": "govai.runtime_event",
-  "title": "GovAI Runtime Observability Event",
+  "schema_id": "aigov.runtime_event",
+  "title": "AIGov Runtime Observability Event",
   "type": "object",
   "version": "1.0.0"
 }

@@ -1,14 +1,14 @@
-# GovAI Executive Summary
+# AIGov Executive Summary
 
 ## Overview
 
-GovAI is an open source and commercial platform for decision-level AI governance.
+AIGov is an open source and commercial platform for decision-level AI governance.
 
 The platform verifies whether deployment and governance decisions are supported by complete, verifiable, and auditable evidence.
 
 ## Core Thesis
 
-GovAI addresses the auditability gap: the mismatch between model-centric validation and decision-level accountability.
+AIGov addresses the auditability gap: the mismatch between model-centric validation and decision-level accountability.
 
 ## Key Capabilities
 
@@ -22,7 +22,7 @@ GovAI addresses the auditability gap: the mismatch between model-centric validat
 
 ## Strategic Benefits
 
-GovAI helps organizations:
+AIGov helps organizations:
 
 - Increase auditability
 - Strengthen accountability
@@ -32,7 +32,7 @@ GovAI helps organizations:
 
 ## Product Model
 
-GovAI combines:
+AIGov combines:
 
 - Open source governance core
 - Hosted compliance services
@@ -51,8 +51,8 @@ GovAI combines:
 
 ## Long-Term Goal
 
-GovAI aims to become the standard decision-level auditability layer for AI systems.
+AIGov aims to become the standard decision-level auditability layer for AI systems.
 
 ## Summary
 
-GovAI turns governance requirements into enforceable technical controls and provides infrastructure for auditable and accountable AI deployment decisions.
+AIGov turns governance requirements into enforceable technical controls and provides infrastructure for auditable and accountable AI deployment decisions.

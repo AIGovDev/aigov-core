@@ -16,7 +16,7 @@ merge. All data is synthetic, and all identities, keys, and policies are generat
 | Trusted executor, `.../core_trusted.py` | Actors (`AgentActor`, `ApproverActor`), `Executor`, `ExecutionStore`, offline checks | Holds the verification, reservation, and receipt logic |
 | Policy builder, `.../core_policy.py` | Signed policy from tools, approvers, and TTL | Already parametrized for the pilot |
 | Launcher, `examples/customer-pilot/pilot_launch.py` | Docker and binary Core startup with generated state | Fixed resource names. Not safe to run beside another Core |
-| HTTP API, `rust/src/govai_api.rs` | `POST /evidence`, `GET /verify`, export, authorization status | Used through `CoreClient`; not changed |
+| HTTP API, `rust/src/aigov_api.rs` | `POST /evidence`, `GET /verify`, export, authorization status | Used through `CoreClient`; not changed |
 | Customer pilot | Nine-step workflow, report, one command | The reference for the new interface |
 | Integration docs | `examples/agent-reference/INTEGRATION.md`, `docs/customer-pilot.md` | Covered the design, not how a customer adapts it |
 

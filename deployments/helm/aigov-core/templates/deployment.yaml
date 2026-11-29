@@ -42,7 +42,7 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- if or .Values.secrets.DATABASE_URL .Values.secrets.GOVAI_API_KEYS .Values.secrets.GOVAI_API_KEYS_JSON }}
+            {{- if or .Values.secrets.DATABASE_URL .Values.secrets.AIGOV_API_KEYS .Values.secrets.AIGOV_API_KEYS_JSON }}
             - secretRef:
                 name: {{ include "aigov-core.fullname" . }}
             {{- end }}

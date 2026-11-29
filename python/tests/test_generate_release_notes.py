@@ -26,7 +26,7 @@ def notes_mod():
 
 def test_generate_existing_version(notes_mod):
     notes, meta = notes_mod.render_release_notes("0.2.1", REPO_ROOT)
-    assert "GovAI 0.2.1" in notes
+    assert "AIGov 0.2.1" in notes
     assert meta["warnings"] == []
     assert "Release packaging metadata" in notes or "## Added" in notes
 

@@ -13,7 +13,7 @@ No external infrastructure was changed. No Railway resource, credential, or depl
 - `rust/src/policy_watermark.rs`: the version record (`policy_watermark.json`, written atomically after verification),
   strict integer versions, and the decision rules.
 - `rust/src/policy_store.rs`: the check runs after signature verification and the production contract, in both
-  bundle-loading paths. Staging and production require `GOVAI_LEDGER_DIR`.
+  bundle-loading paths. Staging and production require `AIGOV_LEDGER_DIR`.
 - `scripts/staging_policy_verify.py`: a cross-restart scenario that starts the real binary six times against one ledger.
 - `docs/operations/policy-signing.md`: the anti-rollback rules and the rollback procedure. Rollback now means publishing
   the older content under a new, higher version.

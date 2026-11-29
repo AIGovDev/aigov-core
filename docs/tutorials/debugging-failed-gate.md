@@ -6,15 +6,15 @@ preset: troubleshoot-gate
 
 ## Audience
 
-Engineers responding to a red **`govai check`** or failing GitHub Action.
+Engineers responding to a red **`aigov check`** or failing GitHub Action.
 
 ## Steps
 
 1. **Fetch the compliance summary** (replace host and id):
 
    ```bash
-   curl -fsS -H "Authorization: Bearer $GOVAI_API_KEY" \
-     "$GOVAI_AUDIT_BASE_URL/compliance-summary?run_id=$RUN_ID" | jq .
+   curl -fsS -H "Authorization: Bearer $AIGOV_API_KEY" \
+     "$AIGOV_AUDIT_BASE_URL/compliance-summary?run_id=$RUN_ID" | jq .
    ```
 
 2. Read **`missing_evidence`** and **`blocked_reasons`** arrays in the JSON payload.

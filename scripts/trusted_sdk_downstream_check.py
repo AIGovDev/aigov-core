@@ -116,7 +116,7 @@ def offline() -> int:
             policy_created_at_utc="2026-01-01T00:00:00Z",
             policy_expires_at_utc="2999-01-01T00:00:00Z",
         )
-        assert "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX" not in json.dumps(built["state"])
+        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" not in json.dumps(built["state"])
         performed: list = []
 
         class NoCore:

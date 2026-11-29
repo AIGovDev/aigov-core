@@ -4,9 +4,9 @@ Core already implements signed execution authorizations, approval binding, statu
 
 ## Governed sequence
 
-1. Call `govai_request_audit_template_approval`. The bridge submits a `tool_approval_requested` event as the agent and returns the run ID, call ID, request event ID, policy revision and argument binding hash.
+1. Call `aigov_request_audit_template_approval`. The bridge submits a `tool_approval_requested` event as the agent and returns the run ID, call ID, request event ID, policy revision and argument binding hash.
 2. A separately authenticated human approver reviews the exact request and submits a `human_approved` event through an approved integration. The MCP agent key cannot approve its own request.
-3. Call `govai_generate_audit_report_template` with the returned `run_id` and `tool_call_id`, the approver's `approval_event_id`, and the unchanged `stem` and `force` values.
+3. Call `aigov_generate_audit_report_template` with the returned `run_id` and `tool_call_id`, the approver's `approval_event_id`, and the unchanged `stem` and `force` values.
 4. The bridge submits `consequential_tool_call` with its agent credential. Core checks policy and single-use approval state and returns a signed authorization only when allowed.
 5. The bridge passes that authorization to the existing `aigov_py.trusted.Executor`. The executor verifies the signature, audience, run, tool, expiry and argument binding; checks current authorization status; reserves the authorization in its durable local store; then writes the file and submits a receipt.
 
@@ -17,17 +17,17 @@ Core already implements signed execution authorizations, approval binding, statu
 Supply these variables through the MCP host or process supervisor. Do not put credentials in checked-in MCP JSON:
 
 ```text
-GOVAI_RUNTIME_AUTH_URL=https://core.example
-GOVAI_AGENT_API_KEY=<agent-principal key>
-GOVAI_EXECUTOR_API_KEY=<separate executor-principal key>
-GOVAI_EXECUTION_AUTH_PUBLIC_KEY_B64=<pinned Core authorization public key>
-GOVAI_EXECUTOR_AUDIENCE=<the configured executor audience>
-GOVAI_EXECUTOR_STORE_PATH=/var/lib/aigov/mcp-executor.sqlite
+AIGOV_RUNTIME_AUTH_URL=https://core.example
+AIGOV_AGENT_API_KEY=<agent-principal key>
+AIGOV_EXECUTOR_API_KEY=<separate executor-principal key>
+AIGOV_EXECUTION_AUTH_PUBLIC_KEY_B64=<pinned Core authorization public key>
+AIGOV_EXECUTOR_AUDIENCE=<the configured executor audience>
+AIGOV_EXECUTOR_STORE_PATH=/var/lib/aigov/mcp-executor.sqlite
 ```
 
 The agent and executor keys must be distinct and map to their respective Core roles and tenant. The bridge accepts HTTPS; plain HTTP is accepted only for loopback development. Provision and pin the public key through the trusted-execution runbook. Create and migrate the SQLite executor store out of band with `python -m aigov_py.trusted.store_admin migrate --db <path>`; the bridge refuses to initialize or upgrade its schema. One SQLite store is for one host. Use the existing PostgreSQL executor store when multiple executor processes or hosts share the same tenant state.
 
-The built-in tool binding is `docs:write` with the report stem as its resource identifier. The signed governance policy must allow the exact `govai_generate_audit_report_template` name as a write tool. Approval must bind the generated `tool_call_id`, run, argument digest and policy revision. Review the action/tool mapping and policy together before deployment.
+The built-in tool binding is `docs:write` with the report stem as its resource identifier. The signed governance policy must allow the exact `aigov_generate_audit_report_template` name as a write tool. Approval must bind the generated `tool_call_id`, run, argument digest and policy revision. Review the action/tool mapping and policy together before deployment.
 
 ## Trust boundary and limitations
 
@@ -44,8 +44,8 @@ The built-in tool binding is `docs:write` with the report stem as its resource i
 Use the existing [trusted agent reference](../../examples/agent-reference/INTEGRATION.md) to provision distinct agent, approver and executor identities, sign a policy allowing the report-template tool, start Core, and migrate an executor store. Then:
 
 1. Start `python3 mcp/aigov_mcp_server.py mcp-stdio` with the variables above.
-2. Call `govai_request_audit_template_approval` with `{"stem":"sample-audit","force":false}` and retain its returned `run_id`, `tool_call_id`, `request_event_id`, `policy_revision`, and `args_binding_hash`.
-3. Review the target and binding fields, then run the approval helper with those exact values and `GOVAI_APPROVER_API_KEY` plus `GOVAI_APPROVER_IDENTITY` for an allowlisted, distinct human approver. The helper checks the digest, requires an interactive `APPROVE` confirmation, and returns the `human_approved` event ID:
+2. Call `aigov_request_audit_template_approval` with `{"stem":"sample-audit","force":false}` and retain its returned `run_id`, `tool_call_id`, `request_event_id`, `policy_revision`, and `args_binding_hash`.
+3. Review the target and binding fields, then run the approval helper with those exact values and `AIGOV_APPROVER_API_KEY` plus `AIGOV_APPROVER_IDENTITY` for an allowlisted, distinct human approver. The helper checks the digest, requires an interactive `APPROVE` confirmation, and returns the `human_approved` event ID:
 
 ```bash
 python3 examples/mcp-trusted-execution/approve_template_request.py \
@@ -56,7 +56,7 @@ python3 examples/mcp-trusted-execution/approve_template_request.py \
   --args-binding-hash '<args_binding_hash>' \
   --stem sample-audit
 ```
-4. Call `govai_generate_audit_report_template` with `dry_run:false`, the exact original `stem` and `force`, plus the retained `run_id`, `tool_call_id` and approval event ID.
+4. Call `aigov_generate_audit_report_template` with `dry_run:false`, the exact original `stem` and `force`, plus the retained `run_id`, `tool_call_id` and approval event ID.
 5. Verify that `docs/reports/sample-audit.md` exists, the MCP response names an authorization ID and receipt status, and the corresponding run export contains the call and executor receipt.
 6. Repeat with a changed stem, changed force value, missing approval, or the same authorization. Each must refuse before a new file write.
 

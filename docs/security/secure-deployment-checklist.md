@@ -1,6 +1,6 @@
 # Secure deployment checklist
 
-Use this checklist when promoting GovAI from pilot to production. It complements automated gates (for example **`make enterprise-readiness-check`** in CI) with **environment-specific** controls.
+Use this checklist when promoting AIGov from pilot to production. It complements automated gates (for example **`make enterprise-readiness-check`** in CI) with **environment-specific** controls.
 
 ## Identity and access
 
@@ -22,8 +22,8 @@ Use this checklist when promoting GovAI from pilot to production. It complements
 ## Configuration
 
 - [ ] Secrets injected via a **secret manager**, not plaintext in repos.
-- [ ] `GOVAI_*` and related env vars reviewed against [secrets-management.md](secrets-management.md).
-- [ ] Auto-migration flags (`GOVAI_AUTO_MIGRATE`, etc.) understood for your environment.
+- [ ] `AIGOV_*` and related env vars reviewed against [secrets-management.md](secrets-management.md).
+- [ ] Auto-migration flags (`AIGOV_AUTO_MIGRATE`, etc.) understood for your environment.
 
 ## Observability
 

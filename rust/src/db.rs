@@ -7,15 +7,15 @@ use uuid::Uuid;
 pub type DbPool = PgPool;
 
 /// Count of `.sql` files under `rust/migrations/`. Updated when migrations are added; tests assert parity.
-pub const EXPECTED_SQLX_MIGRATION_COUNT: i64 = 7;
+pub const EXPECTED_SQLX_MIGRATION_COUNT: i64 = 5;
 
 pub fn postgres_url_configured_nonempty() -> Result<(), String> {
-    let url = std::env::var("GOVAI_DATABASE_URL")
+    let url = std::env::var("AIGOV_DATABASE_URL")
         .or_else(|_| std::env::var("DATABASE_URL"))
         .unwrap_or_default();
     if url.trim().is_empty() {
         return Err(
-            "Missing Postgres URL: set GOVAI_DATABASE_URL (preferred) or DATABASE_URL.".to_string(),
+            "Missing Postgres URL: set AIGOV_DATABASE_URL (preferred) or DATABASE_URL.".to_string(),
         );
     }
     Ok(())
@@ -43,7 +43,7 @@ pub async fn verify_sqlx_migrations_complete(pool: &DbPool) -> Result<(), String
 
     if applied < EXPECTED_SQLX_MIGRATION_COUNT {
         return Err(format!(
-            "Postgres migrations incomplete: {} successful migrations recorded in `_sqlx_migrations`, expected {}. Apply repo migrations out-of-band or set GOVAI_AUTO_MIGRATE=true.",
+            "Postgres migrations incomplete: {} successful migrations recorded in `_sqlx_migrations`, expected {}. Apply repo migrations out-of-band or set AIGOV_AUTO_MIGRATE=true.",
             applied, EXPECTED_SQLX_MIGRATION_COUNT
         ));
     }
@@ -63,10 +63,10 @@ pub async fn run_sqlx_migrations(pool: &DbPool) -> Result<(), String> {
 
 pub async fn init_pool_from_env() -> Result<DbPool, String> {
     postgres_url_configured_nonempty()?;
-    let database_url = std::env::var("GOVAI_DATABASE_URL")
+    let database_url = std::env::var("AIGOV_DATABASE_URL")
         .or_else(|_| std::env::var("DATABASE_URL"))
         .map_err(|_| {
-            "Missing Postgres URL: set GOVAI_DATABASE_URL (preferred) or DATABASE_URL.".to_string()
+            "Missing Postgres URL: set AIGOV_DATABASE_URL (preferred) or DATABASE_URL.".to_string()
         })?;
     PgPoolOptions::new()
         .max_connections(10)

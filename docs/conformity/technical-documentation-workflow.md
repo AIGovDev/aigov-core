@@ -12,8 +12,8 @@ The artefact enumerates sections such as system description, design and developm
 
 ## Export hooks
 
-`export_hooks` links to existing GovAI scripts that produce reproducible Markdown and JSON. Operators decide which exports to attach to the dossier; the workflow itself does not generate the dossier.
+`export_hooks` links to existing AIGov scripts that produce reproducible Markdown and JSON. Operators decide which exports to attach to the dossier; the workflow itself does not generate the dossier.
 
 ## Boundaries
 
-Annex IV **legal sufficiency** is determined by counsel and competent authorities. GovAI artefacts function as appendices, not stand-alone Annex IV sections.
+Annex IV **legal sufficiency** is determined by counsel and competent authorities. AIGov artefacts function as appendices, not stand-alone Annex IV sections.

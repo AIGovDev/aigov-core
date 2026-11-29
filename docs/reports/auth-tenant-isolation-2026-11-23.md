@@ -8,14 +8,14 @@ Rust HTTP runtime `aigov_audit`, Python SDK clients, PostgreSQL-backed key store
 
 **Authentication of protected routes:** API-key bearer tokens only.
 
-- `rust/src/govai_api.rs::build_router`: the ledger routes (`/evidence`, `/bundle*`, `/compliance-summary*`, `/api/export/{run_id}`, `/verify*`) are the only ones wrapped in `gate_audit_routes_with_state`. The other routes (`/`, `/health`, `/ready`, `/status`, `/metrics`) are open.
+- `rust/src/aigov_api.rs::build_router`: the ledger routes (`/evidence`, `/bundle*`, `/compliance-summary*`, `/api/export/{run_id}`, `/verify*`) are the only ones wrapped in `gate_audit_routes_with_state`. The other routes (`/`, `/health`, `/ready`, `/status`, `/metrics`) are open.
 - `rust/src/audit_api_key.rs::gate_audit_routes_with_state`:
   1. Reads `Authorization: Bearer <token>`.
   2. Missing or unknown token returns 401 (`MISSING_API_KEY` / `INVALID_API_KEY`).
   3. Resolves the tenant with `resolve_ledger_tenant_id_for_bearer` (env map, hosted hash map, runtime map) or `bearer_token_is_authorized` (database).
   4. Inserts `ResolvedLedgerTenant` into the request extensions for the handler.
 - Tenant identity: derived only from the key, never from headers. `rust/src/tenant_api_keys.rs::resolve_ledger_tenant_for_bearer` checks the env map first, then `lookup_tenant_by_key_hash`.
-- Database: `public.govai_issued_api_keys` stores SHA-256 fingerprints only. Lookup is `where key_hash = $1 and revoked_at is null` (parameterized, `sqlx::query_as`).
+- Database: `public.aigov_issued_api_keys` stores SHA-256 fingerprints only. Lookup is `where key_hash = $1 and revoked_at is null` (parameterized, `sqlx::query_as`).
 - Ledger isolation: one JSONL file per tenant. `rust/src/project.rs::resolve_ledger_path` (sanitized tenant segment). Handlers call `resolve_tenant` and use that tenant's ledger path.
 - Fail behavior: database error in key lookup returns `unknown_api_key` (401), and `bearer_token_is_authorized` returns false on error. Fail closed.
 
@@ -23,7 +23,7 @@ Rust HTTP runtime `aigov_audit`, Python SDK clients, PostgreSQL-backed key store
 
 **Administrative surface:** `issue_api_key`, `revoke_api_key`, `rotate_api_key` (`rust/src/tenant_api_keys.rs`) have no HTTP route. Only `rotate_api_key` calls the other two, and nothing calls `rotate_api_key` over HTTP.
 
-**Python SDK:** `python/govai/client.py` sends the bearer token and no tenant identifier. Tenant identity is enforced by the server, so the SDK cannot select a tenant.
+**Python SDK:** `python/aigov/client.py` sends the bearer token and no tenant identifier. Tenant identity is enforced by the server, so the SDK cannot select a tenant.
 
 ## 2. Endpoint coverage
 
@@ -39,7 +39,7 @@ Rust HTTP runtime `aigov_audit`, Python SDK clients, PostgreSQL-backed key store
 | `/status` | none | — | — | — | configuration summary (see finding F2) |
 | `/metrics` | none | — | — | — | counters with normalized paths; no tenant or key labels |
 
-No endpoint relies on a client-supplied tenant ID. `x-govai-project` is read only for usage accounting (`project::usage_tenant_id`), which has no HTTP caller in this runtime.
+No endpoint relies on a client-supplied tenant ID. `x-aigov-project` is read only for usage accounting (`project::usage_tenant_id`), which has no HTTP caller in this runtime.
 
 ## 3. Threat model results
 
@@ -51,7 +51,7 @@ No endpoint relies on a client-supplied tenant ID. `x-govai-project` is read onl
 | Truncated key | 401 | same test |
 | Tenant A reads tenant B run (9 routes) | 404 `run_not_found` | `tests/tenant_isolation_http.rs`, `tests/db_issued_keys_pg.rs` |
 | Tenant B writes under tenant A run ID | Stored in tenant B ledger only; tenant A bundle does not include it | `tests/tenant_isolation_http.rs` |
-| `x-govai-project` spoofing | Tenant unchanged (`audit_log__tenant-b.jsonl`) | `tests/tenant_isolation_http.rs` |
+| `x-aigov-project` spoofing | Tenant unchanged (`audit_log__tenant-b.jsonl`) | `tests/tenant_isolation_http.rs` |
 | Revoked issued key | 401 after revoke, other key still works | `tests/db_issued_keys_pg.rs` (PostgreSQL) |
 | Cross-team revoke | Rejected (returns false, key still works) | `tests/db_issued_keys_pg.rs` |
 | Ledger file name collision (`team.a` vs `team_a`) | **Demonstrated leak, fixed (F1)** | probe reproduced: tenant `team_a` read `team.a` evidence over HTTP |

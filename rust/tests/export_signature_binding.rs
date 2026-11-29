@@ -17,7 +17,7 @@ use ed25519_dalek::Signer;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-const ISSUER: &str = "govai-export-signer";
+const ISSUER: &str = "aigov-export-signer";
 const SEED: [u8; 32] = [0x33; 32];
 
 fn export(run_id: &str) -> Value {
@@ -182,11 +182,11 @@ fn v2_digest_matches_python_mirror_vector() {
     });
     assert_eq!(
         audit_export_signing_digest_v2(&doc, ISSUER, "ci-signer", "2026-01-01T00:00:00Z", Some("2999-01-01T00:00:00Z")).expect("digest"),
-        "ca0228a1e586093c8e247659445625bcf56b82d09654ad5b19c29582378a47f1"
+        "7b925ff35dd39aab0eaee283d1ecfdb3f64c5354fda7f7bbf1d3b00004ca1db4"
     );
     assert_eq!(
         audit_export_signing_digest_v2(&doc, ISSUER, "ci-signer", "2026-01-01T00:00:00Z", None).expect("digest"),
-        "fd92abcaebb77df2ab4f3f2f724ff88fec346d10bfcb3d231be9212348021a24"
+        "f7af73e12b33862e4c75ce97947a51fff36f00f175dcc8743e95e595f4298653"
     );
 }
 

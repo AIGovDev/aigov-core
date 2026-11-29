@@ -3,7 +3,7 @@
   "bundle_sha256": "4bdfdc0a94adbd4a5550136eb95f761c2384e67c1a1fffc8a864339ede5384fb",
   "policy_version": "v0.5_dev",
   "identifiers": {
-    "ai_system_id": "govai",
+    "ai_system_id": "aigov",
     "dataset_id": "export-migration-test",
     "model_version_id": null,
     "primary_risk_id": null,

@@ -6,7 +6,7 @@ This document participates in the **Phase 4 M1–M7** foundation set. For consol
 
 ## Phase 4 M1: runtime audit metadata (**shipped**, additive)
 
-**`POST /v1/runtime/evaluate`** (see `api/govai-http-v1.openapi.yaml`) accepts optional **`agent_context`** with up to four **non-empty** (after trim) opaque strings:
+**`POST /v1/runtime/evaluate`** (see `api/aigov-http-v1.openapi.yaml`) accepts optional **`agent_context`** with up to four **non-empty** (after trim) opaque strings:
 
 - **`agent_id`**
 - **`principal_id`**
@@ -26,7 +26,7 @@ Define stable identifiers and relationships so autonomous and delegated agents c
 | **`agent_id`** | Globally unique identifier for a **governed software actor** that can initiate or carry out actions (tool use, approvals, delegation) under policy. Distinct from a single HTTP request or ephemeral process PID. | Allocated at registration; rotated only through explicit lifecycle (re-key, decommission) with audit trail. |
 | **`principal_id`** | **Authentication and authorization subject**: human user, service account, workload identity, or **agent acting as a first-class principal** after registration. Used in RBAC, audit logs, and approval records. | Tied to IdP or internal IAM registry; may equal **`agent_id`** when the subject is solely an agent. |
 | **`delegation_id`** | Unique key for a **specific grant** of authority from one principal to another (including agent→agent). References policy scope, validity window, and parent delegation when nested. See `agent_delegation_graph.md`. | New ID per grant; revocation does not reuse IDs. |
-| **`capability_id`** | **Versioned name** for an allowed action class (e.g. `govai.audit.emit`, `agent.workflow.resume`, `tool.external.http_post`). Policies attach limits to **`capability_id`**, not raw OS permissions. | Registry-defined; deprecated capabilities retain IDs for trace replay. |
+| **`capability_id`** | **Versioned name** for an allowed action class (e.g. `aigov.audit.emit`, `agent.workflow.resume`, `tool.external.http_post`). Policies attach limits to **`capability_id`**, not raw OS permissions. | Registry-defined; deprecated capabilities retain IDs for trace replay. |
 
 ## Relationships
 

@@ -7,14 +7,14 @@ def test_contract_schemas_exist_and_have_expected_ids() -> None:
     contracts = repo_root / "contracts"
 
     schema_files = [
-        ("govai.policy.v1.schema.json", "https://aigov.dev/schemas/govai.policy.v1.schema.json"),
+        ("aigov.policy.v1.schema.json", "https://aigov.dev/schemas/aigov.policy.v1.schema.json"),
         (
-            "govai.signature_report.v1.schema.json",
-            "https://aigov.dev/schemas/govai.signature_report.v1.schema.json",
+            "aigov.signature_report.v1.schema.json",
+            "https://aigov.dev/schemas/aigov.signature_report.v1.schema.json",
         ),
         (
-            "govai.immutable_anchor.v1.schema.json",
-            "https://aigov.dev/schemas/govai.immutable_anchor.v1.schema.json",
+            "aigov.immutable_anchor.v1.schema.json",
+            "https://aigov.dev/schemas/aigov.immutable_anchor.v1.schema.json",
         ),
     ]
 

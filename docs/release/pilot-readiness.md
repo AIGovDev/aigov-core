@@ -17,7 +17,7 @@ The GO becomes a NO-GO if any condition is not met, or if the hosted CI result o
 ## Conditions
 
 1. **Principals in every environment that runs the pilot.** Production refuses to start without them, and staging now does too (R-1). A staging
-   deployed from this release needs `GOVAI_PRINCIPALS_JSON` before its first start.
+   deployed from this release needs `AIGOV_PRINCIPALS_JSON` before its first start.
 2. **One ledger host per tenant.** Do not run several Core instances on different hosts that share a ledger directory (R-4).
 3. **The owners record decisions D1–D4** (`docs/decisions/issue-501-owner-decisions.md`). D1 and D2 may be accepted as residual risk in writing, with
    R-2 recorded. D4 needs two named people for any reset before the pilot starts.

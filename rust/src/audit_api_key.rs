@@ -1,26 +1,26 @@
-//! Shared-secret gate for core audit HTTP routes (`GOVAI_API_KEYS`).
-//! Optional per-key request caps: `key:limit` entries and/or `GOVAI_API_KEY_DEFAULT_LIMIT`.
+//! Shared-secret gate for core audit HTTP routes (`AIGOV_API_KEYS`).
+//! Optional per-key request caps: `key:limit` entries and/or `AIGOV_API_KEY_DEFAULT_LIMIT`.
 //! Usage (POST /evidence, GET /compliance-summary) is tracked in `api_usage` via
 //! [`UsageChannel::EvidenceIngest`] / [`UsageChannel::ComplianceSummaryRead`].
 //! `request_count` is still incremented (legacy); split columns are preferred for new diagnostics.
-//! Billable run/event enforcement is in [`crate::metering`] when `GOVAI_METERING=on`.
+//! Billable run/event enforcement is in [`crate::metering`] when `AIGOV_METERING=on`.
 //!
 //! ## Operator contract
 //!
 //! Hosted API keys must be provisioned in **two** server-side env vars (and they must agree):
 //!
-//! 1. `GOVAI_API_KEYS`        — comma-separated bearer allowlist (with optional `key:limit`).
+//! 1. `AIGOV_API_KEYS`        — comma-separated bearer allowlist (with optional `key:limit`).
 //!    Required for any audit route to authenticate (HTTP 401 INVALID_API_KEY otherwise).
-//! 2. `GOVAI_API_KEYS_JSON`   — JSON object mapping `{"<api_key>": "<ledger_tenant_id>"}`.
-//!    Server-controlled ledger tenant isolation (NEVER use `X-GovAI-Project` for this).
+//! 2. `AIGOV_API_KEYS_JSON`   — JSON object mapping `{"<api_key>": "<ledger_tenant_id>"}`.
+//!    Server-controlled ledger tenant isolation (NEVER use `X-AIGov-Project` for this).
 //!
 //! [`validate_api_key_allowlist_consistency`] is invoked at startup by `lib::run` to
-//! fail-fast in staging/prod if any key in `GOVAI_API_KEYS_JSON` is missing from
-//! `GOVAI_API_KEYS` (a common operator footgun that yields HTTP 401 INVALID_API_KEY).
+//! fail-fast in staging/prod if any key in `AIGOV_API_KEYS_JSON` is missing from
+//! `AIGOV_API_KEYS` (a common operator footgun that yields HTTP 401 INVALID_API_KEY).
 
 use crate::api_usage::{self, key_fingerprint, ApiUsageState, UsageChannel};
 use crate::db::DbPool;
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
@@ -40,10 +40,10 @@ fn runtime_tenant_map() -> &'static RwLock<HashMap<String, String>> {
     RUNTIME_API_KEY_TENANT_MAP.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
-/// Hosted self-service (`GOVAI_HOSTED_SELF_SERVICE=on`): DB-issued keys resolve by bearer hash.
+/// Hosted self-service (`AIGOV_HOSTED_SELF_SERVICE=on`): DB-issued keys resolve by bearer hash.
 pub fn runtime_key_lookup_enabled() -> bool {
     matches!(
-        crate::aigov_env::required("AIGOV_HOSTED_SELF_SERVICE", "GOVAI_HOSTED_SELF_SERVICE")
+        crate::aigov_env::required("AIGOV_HOSTED_SELF_SERVICE")
             .map(|s| s.trim().to_ascii_lowercase())
             .unwrap_or_default()
             .as_str(),
@@ -105,7 +105,7 @@ pub fn resolve_ledger_tenant_id_for_bearer(token: &str) -> Option<String> {
         .and_then(|guard| guard.get(token).cloned())
 }
 
-/// Tenant ids configured through `GOVAI_API_KEYS_JSON` (values only, never keys).
+/// Tenant ids configured through `AIGOV_API_KEYS_JSON` (values only, never keys).
 pub fn configured_env_tenants() -> Vec<String> {
     API_KEY_TENANT_MAP
         .get()
@@ -122,7 +122,7 @@ pub fn api_key_tenant_map_is_initialized() -> bool {
     API_KEY_TENANT_MAP.get().is_some()
 }
 
-/// True when the bearer token appears in `GOVAI_API_KEYS_JSON` (env map).
+/// True when the bearer token appears in `AIGOV_API_KEYS_JSON` (env map).
 pub fn env_tenant_map_contains_token(token: &str) -> bool {
     API_KEY_TENANT_MAP
         .get()
@@ -130,7 +130,7 @@ pub fn env_tenant_map_contains_token(token: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// True when the bearer token appears in `GOVAI_API_KEYS` allowlist.
+/// True when the bearer token appears in `AIGOV_API_KEYS` allowlist.
 pub fn env_allowlist_contains_token(token: &str) -> bool {
     AuditApiKeyConfig::from_env()
         .keys
@@ -144,26 +144,26 @@ pub struct AuditKeyGateState {
     pub cfg: AuditApiKeyConfig,
     pub usage: ApiUsageState,
     pub pool: DbPool,
-    pub deployment_env: GovaiEnvironment,
+    pub deployment_env: AIGovEnvironment,
 }
 
-/// Initialize `GOVAI_API_KEYS_JSON` (api_key -> tenant_id) mapping once at startup.
+/// Initialize `AIGOV_API_KEYS_JSON` (api_key -> tenant_id) mapping once at startup.
 ///
 /// - **Dev**: missing/empty config is allowed (ledger tenant defaults to `"default"`).
 /// - **Staging/Prod**: missing/invalid/empty config fails startup.
-pub fn init_api_key_tenant_map(deployment_env: GovaiEnvironment) -> Result<(), String> {
-    let raw = crate::aigov_env::required("AIGOV_API_KEYS_JSON", "GOVAI_API_KEYS_JSON").ok();
+pub fn init_api_key_tenant_map(deployment_env: AIGovEnvironment) -> Result<(), String> {
+    let raw = crate::aigov_env::required("AIGOV_API_KEYS_JSON").ok();
     let raw = raw.as_deref().unwrap_or("").trim();
 
     ensure_hosted_hash_map();
 
     if raw.is_empty() {
         return match deployment_env {
-            GovaiEnvironment::Dev => {
+            AIGovEnvironment::Dev => {
                 let _ = API_KEY_TENANT_MAP.set(Arc::new(HashMap::new()));
                 Ok(())
             }
-            GovaiEnvironment::Staging | GovaiEnvironment::Prod => {
+            AIGovEnvironment::Staging | AIGovEnvironment::Prod => {
                 if runtime_key_lookup_enabled() {
                     let _ = API_KEY_TENANT_MAP.set(Arc::new(HashMap::new()));
                     Ok(())
@@ -171,7 +171,7 @@ pub fn init_api_key_tenant_map(deployment_env: GovaiEnvironment) -> Result<(), S
                     API_KEY_TENANT_MAP
                         .set(Arc::new(HashMap::new()))
                         .map_err(|_| {
-                            "GOVAI_API_KEYS_JSON was initialized more than once".to_string()
+                            "AIGOV_API_KEYS_JSON was initialized more than once".to_string()
                         })?;
                     Ok(())
                 }
@@ -181,7 +181,7 @@ pub fn init_api_key_tenant_map(deployment_env: GovaiEnvironment) -> Result<(), S
 
     let parsed: HashMap<String, String> = serde_json::from_str(raw).map_err(|e| {
         format!(
-            "Invalid GOVAI_API_KEYS_JSON (expected JSON object mapping api_key -> tenant_id): {e}"
+            "Invalid AIGOV_API_KEYS_JSON (expected JSON object mapping api_key -> tenant_id): {e}"
         )
     })?;
 
@@ -197,9 +197,9 @@ pub fn init_api_key_tenant_map(deployment_env: GovaiEnvironment) -> Result<(), S
 
     if cleaned.is_empty() {
         return match deployment_env {
-            GovaiEnvironment::Dev => Ok(()),
-            GovaiEnvironment::Staging | GovaiEnvironment::Prod => Err(
-                "GOVAI_API_KEYS_JSON must contain at least one api_key -> tenant_id entry"
+            AIGovEnvironment::Dev => Ok(()),
+            AIGovEnvironment::Staging | AIGovEnvironment::Prod => Err(
+                "AIGOV_API_KEYS_JSON must contain at least one api_key -> tenant_id entry"
                     .to_string(),
             ),
         };
@@ -209,7 +209,7 @@ pub fn init_api_key_tenant_map(deployment_env: GovaiEnvironment) -> Result<(), S
 
     API_KEY_TENANT_MAP
         .set(Arc::new(cleaned))
-        .map_err(|_| "GOVAI_API_KEYS_JSON was initialized more than once".to_string())?;
+        .map_err(|_| "AIGOV_API_KEYS_JSON was initialized more than once".to_string())?;
     ensure_hosted_hash_map();
     Ok(())
 }
@@ -291,16 +291,16 @@ pub fn validate_issued_tenant_id(tenant_id: &str) -> Result<(), String> {
 
 /// Server-controlled tenant id for the tenant-isolated ledger.
 ///
-/// Tenant identity is derived **only** from the API key (never from headers like `x-govai-project`).
+/// Tenant identity is derived **only** from the API key (never from headers like `x-aigov-project`).
 pub fn require_tenant_id_from_api_key_for_ledger(
     headers: &HeaderMap,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> Result<String, String> {
     let token = match raw_bearer_token(headers) {
         Some(t) if !t.is_empty() => t,
         _ => {
             return match deployment_env {
-                GovaiEnvironment::Dev if !runtime_key_lookup_enabled() => {
+                AIGovEnvironment::Dev if !runtime_key_lookup_enabled() => {
                     Ok("default".to_string())
                 }
                 _ => Err("missing_api_key".to_string()),
@@ -318,16 +318,16 @@ pub fn require_tenant_id_from_api_key_for_ledger(
         .unwrap_or(true);
 
     match deployment_env {
-        GovaiEnvironment::Dev if !runtime_key_lookup_enabled() && env_map_empty => {
+        AIGovEnvironment::Dev if !runtime_key_lookup_enabled() && env_map_empty => {
             Ok("default".to_string())
         }
-        GovaiEnvironment::Dev => Err("unknown_api_key".to_string()),
-        GovaiEnvironment::Staging | GovaiEnvironment::Prod => {
+        AIGovEnvironment::Dev => Err("unknown_api_key".to_string()),
+        AIGovEnvironment::Staging | AIGovEnvironment::Prod => {
             if API_KEY_TENANT_MAP.get().is_some() || runtime_key_lookup_enabled() {
                 Err("unknown_api_key".to_string())
             } else {
                 Err(
-                    "GOVAI_API_KEYS_JSON is required in staging/prod (JSON object mapping api_key -> tenant_id)"
+                    "AIGOV_API_KEYS_JSON is required in staging/prod (JSON object mapping api_key -> tenant_id)"
                         .to_string(),
                 )
             }
@@ -343,13 +343,13 @@ pub struct AuditApiKeyConfig {
 }
 
 /// One comma-separated entry: `rawsecret` or `rawsecret:max_requests` (per-key cap).
-/// Optional `GOVAI_API_KEY_DEFAULT_LIMIT` applies to entries without `:number`.
+/// Optional `AIGOV_API_KEY_DEFAULT_LIMIT` applies to entries without `:number`.
 impl AuditApiKeyConfig {
     pub fn from_env() -> Self {
-        let default_cap = crate::aigov_env::required("AIGOV_API_KEY_DEFAULT_LIMIT", "GOVAI_API_KEY_DEFAULT_LIMIT")
+        let default_cap = crate::aigov_env::required("AIGOV_API_KEY_DEFAULT_LIMIT")
             .ok()
             .and_then(|s| s.parse::<u64>().ok());
-        let Ok(raw) = crate::aigov_env::required("AIGOV_API_KEYS", "GOVAI_API_KEYS") else {
+        let Ok(raw) = crate::aigov_env::required("AIGOV_API_KEYS") else {
             return Self { keys: None };
         };
         let raw = raw.trim();
@@ -393,7 +393,7 @@ fn parse_key_entry(part: &str) -> (String, Option<u64>) {
     (s.to_string(), None)
 }
 
-/// Parse a `GOVAI_API_KEYS` value (comma-separated, optional `key:limit`) into the
+/// Parse a `AIGOV_API_KEYS` value (comma-separated, optional `key:limit`) into the
 /// set of bare bearer tokens. Empty / unset → empty set.
 pub fn parse_api_keys_allowlist(raw: &str) -> HashSet<String> {
     raw.split(',')
@@ -408,7 +408,7 @@ pub fn parse_api_keys_allowlist(raw: &str) -> HashSet<String> {
         .collect()
 }
 
-/// Parse `GOVAI_API_KEYS_JSON` into a `HashMap<api_key, tenant_id>`. Returns `Ok(empty)`
+/// Parse `AIGOV_API_KEYS_JSON` into a `HashMap<api_key, tenant_id>`. Returns `Ok(empty)`
 /// when the env var is missing or whitespace-only. Returns `Err` only when JSON is invalid.
 pub fn parse_api_key_tenant_map_from_env_value(
     raw: &str,
@@ -419,7 +419,7 @@ pub fn parse_api_key_tenant_map_from_env_value(
     }
     let parsed: HashMap<String, String> = serde_json::from_str(raw).map_err(|e| {
         format!(
-            "Invalid GOVAI_API_KEYS_JSON (expected JSON object mapping api_key -> tenant_id): {e}"
+            "Invalid AIGOV_API_KEYS_JSON (expected JSON object mapping api_key -> tenant_id): {e}"
         )
     })?;
     let mut cleaned = HashMap::new();
@@ -433,8 +433,8 @@ pub fn parse_api_key_tenant_map_from_env_value(
     Ok(cleaned)
 }
 
-/// Diagnostic for staging/prod operators: every key declared in `GOVAI_API_KEYS_JSON`
-/// (the ledger-tenant mapping) must also be present in `GOVAI_API_KEYS` (the bearer
+/// Diagnostic for staging/prod operators: every key declared in `AIGOV_API_KEYS_JSON`
+/// (the ledger-tenant mapping) must also be present in `AIGOV_API_KEYS` (the bearer
 /// allowlist). Otherwise audit routes return HTTP 401 INVALID_API_KEY even though the
 /// tenant mapping is "valid" — a confusing two-env-var footgun in production.
 ///
@@ -442,10 +442,10 @@ pub fn parse_api_key_tenant_map_from_env_value(
 /// - **Staging/Prod**: returns `Err` listing the orphan keys (by sha256 fingerprint,
 ///   never raw) so the process fails fast with a clear, redaction-safe message.
 pub fn validate_api_key_allowlist_consistency(
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> Result<(), String> {
-    let json_raw = crate::aigov_env::required("AIGOV_API_KEYS_JSON", "GOVAI_API_KEYS_JSON").unwrap_or_default();
-    let allowlist_raw = crate::aigov_env::required("AIGOV_API_KEYS", "GOVAI_API_KEYS").unwrap_or_default();
+    let json_raw = crate::aigov_env::required("AIGOV_API_KEYS_JSON").unwrap_or_default();
+    let allowlist_raw = crate::aigov_env::required("AIGOV_API_KEYS").unwrap_or_default();
     let json_map = parse_api_key_tenant_map_from_env_value(&json_raw)?;
     let allowlist = parse_api_keys_allowlist(&allowlist_raw);
 
@@ -469,7 +469,7 @@ pub fn validate_api_key_allowlist_consistency(
     let mut problems = Vec::new();
     if !orphans.is_empty() {
         problems.push(format!(
-            "GOVAI_API_KEYS_JSON contains {} key(s) not present in GOVAI_API_KEYS \
+            "AIGOV_API_KEYS_JSON contains {} key(s) not present in AIGOV_API_KEYS \
              (sha256 fingerprints: {}). Audit routes will return HTTP 401 INVALID_API_KEY \
              for these keys until both env vars include them.",
             orphans.len(),
@@ -478,9 +478,9 @@ pub fn validate_api_key_allowlist_consistency(
     }
     if !unmapped.is_empty() {
         problems.push(format!(
-            "GOVAI_API_KEYS lists {} key(s) with no tenant in GOVAI_API_KEYS_JSON \
+            "AIGOV_API_KEYS lists {} key(s) with no tenant in AIGOV_API_KEYS_JSON \
              (sha256 fingerprints: {}). Ledger routes return TENANT_RESOLUTION_FAILED for these keys; \
-             GOVAI_API_KEYS_JSON must map every allowlisted key to a tenant.",
+             AIGOV_API_KEYS_JSON must map every allowlisted key to a tenant.",
             unmapped.len(),
             unmapped.join(",")
         ));
@@ -488,11 +488,11 @@ pub fn validate_api_key_allowlist_consistency(
     let summary = format!("{} Never log raw API keys.", problems.join(" "));
 
     match deployment_env {
-        GovaiEnvironment::Dev => {
+        AIGovEnvironment::Dev => {
             eprintln!("warning: {summary}");
             Ok(())
         }
-        GovaiEnvironment::Staging | GovaiEnvironment::Prod => Err(summary),
+        AIGovEnvironment::Staging | AIGovEnvironment::Prod => Err(summary),
     }
 }
 
@@ -504,17 +504,17 @@ fn log_auth_failure_diagnostic(token: &str, code: &str, method: &Method, path: &
     } else {
         key_fingerprint(token)
     };
-    let keys_configured = crate::aigov_env::required("AIGOV_API_KEYS", "GOVAI_API_KEYS")
+    let keys_configured = crate::aigov_env::required("AIGOV_API_KEYS")
         .ok()
         .map(|s| !s.trim().is_empty())
         .unwrap_or(false);
-    let json_configured = crate::aigov_env::required("AIGOV_API_KEYS_JSON", "GOVAI_API_KEYS_JSON")
+    let json_configured = crate::aigov_env::required("AIGOV_API_KEYS_JSON")
         .ok()
         .map(|s| !s.trim().is_empty())
         .unwrap_or(false);
     eprintln!(
         "auth_failure code={code} method={method} path={path} key_sha256_fingerprint={fp} \
-         govai_api_keys_configured={keys_configured} govai_api_keys_json_configured={json_configured}"
+         aigov_api_keys_configured={keys_configured} aigov_api_keys_json_configured={json_configured}"
     );
     let rk = crate::http_observability::route_metric_key(method, path);
     crate::ops_log::auth_failure_category(code, method.as_str(), &rk);
@@ -634,7 +634,7 @@ pub async fn gate_audit_routes_with_state(
                     StatusCode::UNAUTHORIZED,
                     "INVALID_API_KEY",
                     "Invalid API key.",
-                    "Verify you are using the correct GovAI API key and not a JWT. If you rotated keys, update your integration and retry.",
+                    "Verify you are using the correct AIGov API key and not a JWT. If you rotated keys, update your integration and retry.",
                     None,
                 )
                 .into_response();
@@ -649,7 +649,7 @@ pub async fn gate_audit_routes_with_state(
                 StatusCode::UNAUTHORIZED,
                 "INVALID_API_KEY",
                 "Invalid API key.",
-                "Verify you're using the correct GovAI API key (and not a JWT). If you rotated keys, update your integration and retry.",
+                "Verify you're using the correct AIGov API key (and not a JWT). If you rotated keys, update your integration and retry.",
                 None,
             )
             .into_response();
@@ -690,7 +690,7 @@ pub async fn gate_audit_routes_with_state(
                     StatusCode::UNAUTHORIZED,
                     "INVALID_API_KEY",
                     "Invalid API key.",
-                    "Verify you are using the correct GovAI API key and not a JWT. If you rotated keys, update your integration and retry.",
+                    "Verify you are using the correct AIGov API key and not a JWT. If you rotated keys, update your integration and retry.",
                     None,
                 )
                 .into_response();
@@ -773,7 +773,7 @@ mod tests {
             cfg,
             usage,
             pool,
-            deployment_env: GovaiEnvironment::Dev,
+            deployment_env: AIGovEnvironment::Dev,
         }
     }
 
@@ -911,26 +911,26 @@ mod tests {
     #[test]
     fn validate_api_key_allowlist_consistency_dev_warns_but_returns_ok() {
         let _g = validator_env_lock().lock().unwrap();
-        let _scoped = ScopedEnv::new(&["GOVAI_API_KEYS", "GOVAI_API_KEYS_JSON"]);
-        std::env::set_var("GOVAI_API_KEYS", "k1");
-        std::env::set_var("GOVAI_API_KEYS_JSON", r#"{"k1":"t1","k2":"t2"}"#);
-        let res = validate_api_key_allowlist_consistency(GovaiEnvironment::Dev);
+        let _scoped = ScopedEnv::new(&["AIGOV_API_KEYS", "AIGOV_API_KEYS_JSON"]);
+        std::env::set_var("AIGOV_API_KEYS", "k1");
+        std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"k1":"t1","k2":"t2"}"#);
+        let res = validate_api_key_allowlist_consistency(AIGovEnvironment::Dev);
         assert!(res.is_ok(), "dev should warn-only, got: {res:?}");
     }
 
     #[test]
     fn validate_api_key_allowlist_consistency_prod_fails_when_orphan_present() {
         let _g = validator_env_lock().lock().unwrap();
-        let _scoped = ScopedEnv::new(&["GOVAI_API_KEYS", "GOVAI_API_KEYS_JSON"]);
-        std::env::set_var("GOVAI_API_KEYS", "k1");
+        let _scoped = ScopedEnv::new(&["AIGOV_API_KEYS", "AIGOV_API_KEYS_JSON"]);
+        std::env::set_var("AIGOV_API_KEYS", "k1");
         std::env::set_var(
-            "GOVAI_API_KEYS_JSON",
+            "AIGOV_API_KEYS_JSON",
             r#"{"k1":"t1","k_orphan":"t_orphan"}"#,
         );
-        let err = validate_api_key_allowlist_consistency(GovaiEnvironment::Prod)
+        let err = validate_api_key_allowlist_consistency(AIGovEnvironment::Prod)
             .expect_err("prod should fail when JSON has key not in allowlist");
         assert!(
-            err.contains("not present in GOVAI_API_KEYS"),
+            err.contains("not present in AIGOV_API_KEYS"),
             "unexpected error message: {err}"
         );
         let orphan_fp = key_fingerprint("k_orphan");
@@ -947,10 +947,10 @@ mod tests {
     #[test]
     fn validate_api_key_allowlist_consistency_prod_passes_when_consistent() {
         let _g = validator_env_lock().lock().unwrap();
-        let _scoped = ScopedEnv::new(&["GOVAI_API_KEYS", "GOVAI_API_KEYS_JSON"]);
-        std::env::set_var("GOVAI_API_KEYS", "k1, k2:50 ");
-        std::env::set_var("GOVAI_API_KEYS_JSON", r#"{"k1":"t1","k2":"t2"}"#);
-        validate_api_key_allowlist_consistency(GovaiEnvironment::Prod)
+        let _scoped = ScopedEnv::new(&["AIGOV_API_KEYS", "AIGOV_API_KEYS_JSON"]);
+        std::env::set_var("AIGOV_API_KEYS", "k1, k2:50 ");
+        std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"k1":"t1","k2":"t2"}"#);
+        validate_api_key_allowlist_consistency(AIGovEnvironment::Prod)
             .expect("prod should pass when allowlist covers JSON keys (per-key caps stripped)");
     }
 
@@ -959,10 +959,10 @@ mod tests {
         // Allowlist without a tenant map: the key passes the bearer gate but every ledger route
         // returns TENANT_RESOLUTION_FAILED. Staging/prod must refuse to start.
         let _g = validator_env_lock().lock().unwrap();
-        let _scoped = ScopedEnv::new(&["GOVAI_API_KEYS", "GOVAI_API_KEYS_JSON"]);
-        std::env::set_var("GOVAI_API_KEYS", "k-prod-1");
-        std::env::remove_var("GOVAI_API_KEYS_JSON");
-        let err = validate_api_key_allowlist_consistency(GovaiEnvironment::Prod)
+        let _scoped = ScopedEnv::new(&["AIGOV_API_KEYS", "AIGOV_API_KEYS_JSON"]);
+        std::env::set_var("AIGOV_API_KEYS", "k-prod-1");
+        std::env::remove_var("AIGOV_API_KEYS_JSON");
+        let err = validate_api_key_allowlist_consistency(AIGovEnvironment::Prod)
             .expect_err("prod must reject an allowlisted key without a tenant");
         assert!(err.contains("no tenant"), "unexpected message: {err}");
         assert!(!err.contains("k-prod-1"), "raw key must not be logged");
@@ -971,10 +971,10 @@ mod tests {
     #[test]
     fn validate_api_key_allowlist_consistency_dev_allowlist_without_tenant_warns_only() {
         let _g = validator_env_lock().lock().unwrap();
-        let _scoped = ScopedEnv::new(&["GOVAI_API_KEYS", "GOVAI_API_KEYS_JSON"]);
-        std::env::set_var("GOVAI_API_KEYS", "k-dev-1");
-        std::env::remove_var("GOVAI_API_KEYS_JSON");
-        validate_api_key_allowlist_consistency(GovaiEnvironment::Dev)
+        let _scoped = ScopedEnv::new(&["AIGOV_API_KEYS", "AIGOV_API_KEYS_JSON"]);
+        std::env::set_var("AIGOV_API_KEYS", "k-dev-1");
+        std::env::remove_var("AIGOV_API_KEYS_JSON");
+        validate_api_key_allowlist_consistency(AIGovEnvironment::Dev)
             .expect("dev stays warn-only for unmapped allowlisted keys");
     }
 

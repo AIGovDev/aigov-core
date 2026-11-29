@@ -23,7 +23,7 @@ from aigov_py.trusted import (
     args_binding_hash,
 )
 
-TOOL = "govai_generate_audit_report_template"
+TOOL = "aigov_generate_audit_report_template"
 
 
 def main() -> int:
@@ -57,13 +57,13 @@ def main() -> int:
         print("Approval not submitted.", file=sys.stderr)
         return 1
 
-    base_url = (os.environ.get("GOVAI_RUNTIME_AUTH_URL") or "").strip()
-    api_key = (os.environ.get("GOVAI_APPROVER_API_KEY") or "").strip()
-    identity = (os.environ.get("GOVAI_APPROVER_IDENTITY") or "").strip()
+    base_url = (os.environ.get("AIGOV_RUNTIME_AUTH_URL") or "").strip()
+    api_key = (os.environ.get("AIGOV_APPROVER_API_KEY") or "").strip()
+    identity = (os.environ.get("AIGOV_APPROVER_IDENTITY") or "").strip()
     if not base_url or not api_key or not identity:
         parser.error(
-            "GOVAI_RUNTIME_AUTH_URL, GOVAI_APPROVER_API_KEY, and "
-            "GOVAI_APPROVER_IDENTITY are required"
+            "AIGOV_RUNTIME_AUTH_URL, AIGOV_APPROVER_API_KEY, and "
+            "AIGOV_APPROVER_IDENTITY are required"
         )
     try:
         parsed = urlsplit(base_url)

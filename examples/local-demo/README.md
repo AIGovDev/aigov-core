@@ -6,7 +6,7 @@ Formal contract (read-only vs **`make fail-closed-demo`**, exit codes, env vars)
 
 ## Prerequisites
 
-- Audit service listening on **`127.0.0.1:8088`** by default (override with **`GOVAI_AUDIT_BASE_URL`**).
+- Audit service listening on **`127.0.0.1:8088`** by default (override with **`AIGOV_AUDIT_BASE_URL`**).
 - Typical start: from repo root run **`docker compose up -d --build`** (see **`docs/project/local_development.md`**).
 
 ## Run the harness
@@ -47,7 +47,7 @@ See **`expected-output.md`** for example Markdown-style summaries.
 
 | Symptom | What to check |
 |---------|----------------|
-| Connection refused | Compose not running, wrong port, or wrong **`GOVAI_AUDIT_BASE_URL`**. |
+| Connection refused | Compose not running, wrong port, or wrong **`AIGOV_AUDIT_BASE_URL`**. |
 | `/ready` not 200 | **`DATABASE_URL`** / Postgres not reachable from the audit container; migrations; ledger path permissions. |
 | Slow first boot | Wait for DB healthcheck then re-run **`make local-demo`**. |
 

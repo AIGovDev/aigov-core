@@ -30,23 +30,23 @@ A run may be **compliance-valid** (`VALID` + replay match) but **epistemically p
 
 ```bash
 # Human summary
-govai epistemic-readiness --export path/to/audit_export.json
+aigov epistemic-readiness --export path/to/audit_export.json
 
 # Structured JSON (schema aigov.epistemic_readiness.v1)
-govai epistemic-readiness --export path/to/audit_export.json --json
+aigov epistemic-readiness --export path/to/audit_export.json --json
 ```
 
 Build the Rust helper if needed:
 
 ```bash
 cd rust && cargo build --bin epistemic_readiness_once
-export GOVAI_EPISTEMIC_READINESS_BIN=$PWD/target/debug/epistemic_readiness_once
+export AIGOV_EPISTEMIC_READINESS_BIN=$PWD/target/debug/epistemic_readiness_once
 ```
 
 Optional: mark policy artifact as available for offline evaluation:
 
 ```bash
-export GOVAI_POLICY_ARTIFACT_AVAILABLE=true
+export AIGOV_POLICY_ARTIFACT_AVAILABLE=true
 ```
 
 When unset, offline evaluation conservatively assumes the policy artifact is **not** retrievable.

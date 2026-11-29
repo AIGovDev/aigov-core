@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optional FastAPI server demonstrating middleware-style GovAI evidence hooks."""
+"""Optional FastAPI server demonstrating middleware-style AIGov evidence hooks."""
 
 from __future__ import annotations
 
@@ -24,31 +24,31 @@ from run_fastapi_middleware_demo import record_decision_trace  # noqa: E402
 
 
 def _client() -> RuntimeGovernanceClient:
-    base = os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
+    base = os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
     return RuntimeGovernanceClient(
         base,
-        api_key=os.environ.get("GOVAI_API_KEY"),
-        project=os.environ.get("GOVAI_PROJECT"),
+        api_key=os.environ.get("AIGOV_API_KEY"),
+        project=os.environ.get("AIGOV_PROJECT"),
         timeout_sec=15.0,
     )
 
 
-class GovAIMiddleware(BaseHTTPMiddleware):
+class AIGovMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         if request.url.path != "/ai/decide":
             return await call_next(request)
-        run_id = request.headers.get("X-GovAI-Run-Id") or os.environ.get("GOVAI_RUN_ID", "fastapi-run")
-        decision_id = request.headers.get("X-GovAI-Decision-Id") or f"{run_id}-decision"
+        run_id = request.headers.get("X-AIGov-Run-Id") or os.environ.get("AIGOV_RUN_ID", "fastapi-run")
+        decision_id = request.headers.get("X-AIGov-Decision-Id") or f"{run_id}-decision"
         client = _client()
         record_decision_trace(client, run_id, decision_id=decision_id, timeout=15.0)
         response = await call_next(request)
         summary = client.get_compliance_summary(run_id)
-        response.headers["X-GovAI-Verdict"] = str(summary.verdict or "UNKNOWN")
+        response.headers["X-AIGov-Verdict"] = str(summary.verdict or "UNKNOWN")
         return response
 
 
-app = FastAPI(title="GovAI FastAPI middleware reference")
-app.add_middleware(GovAIMiddleware)
+app = FastAPI(title="AIGov FastAPI middleware reference")
+app.add_middleware(AIGovMiddleware)
 
 
 @app.post("/ai/decide")

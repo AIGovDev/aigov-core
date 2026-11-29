@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTER = ROOT / "rust/src/govai_api.rs"
+ROUTER = ROOT / "rust/src/aigov_api.rs"
 
 REQUIRED_PATHS = (
     ROOT / "docs/runtime-observability.md",
@@ -35,7 +35,7 @@ FORBIDDEN_TERMS = (
 )
 
 SECRET_PATTERNS = (
-    re.compile(r"GOVAI_API_KEYS\s*=\s*['\"][^'\"]+['\"]"),
+    re.compile(r"AIGOV_API_KEYS\s*=\s*['\"][^'\"]+['\"]"),
     re.compile(r"postgresql://[^\s\"']+"),
     re.compile(r"private-key-base64\s*=\s*['\"][a-zA-Z0-9+/=]{20,}"),
     re.compile(r"ED25519_PRIVATE_KEY_B64=[a-zA-Z0-9+/=]{20,}"),
@@ -61,10 +61,10 @@ def main() -> int:
     router = ROUTER.read_text(encoding="utf-8")
     for route in REQUIRED_ROUTES:
         if f'"{route}"' not in router:
-            errors.append(f"route {route} not mounted in govai_api.rs")
+            errors.append(f"route {route} not mounted in aigov_api.rs")
 
     if "runtime-diagnostics" not in (ROOT / "python/aigov_py/cli.py").read_text(encoding="utf-8"):
-        errors.append("govai runtime-diagnostics not wired in cli.py")
+        errors.append("aigov runtime-diagnostics not wired in cli.py")
 
     for path in SCAN_FILES:
         if not path.exists():

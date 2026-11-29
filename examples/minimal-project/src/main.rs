@@ -3,7 +3,7 @@ use aigov_audit::policy_config::PolicyConfig;
 use aigov_audit::schema::EvidenceEvent;
 
 fn main() {
-    println!("--- GovAI Core Minimal Project: Running Policy Engine ---\n");
+    println!("--- AIGov Core Minimal Project: Running Policy Engine ---\n");
 
     // 1. Setup global active policy configuration
     let cfg = PolicyConfig {

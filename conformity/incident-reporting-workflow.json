@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "workflow_id": "govai.conformity.incident_reporting_workflow.v1",
-  "summary": "Serious incident reporting workflow (Article 73) used by providers to triage, escalate, and notify competent authorities about events that meet the regulatory definition of a serious incident. GovAI exports can support the evidence package; the legal notification is operator-owned.",
+  "workflow_id": "aigov.conformity.incident_reporting_workflow.v1",
+  "summary": "Serious incident reporting workflow (Article 73) used by providers to triage, escalate, and notify competent authorities about events that meet the regulatory definition of a serious incident. AIGov exports can support the evidence package; the legal notification is operator-owned.",
   "trigger_criteria": [
     {
       "criterion_id": "serious_harm_to_health",
@@ -56,7 +56,7 @@
       "title": "Authority notification",
       "actions": [
         "Prepare notification per Article 73 timelines.",
-        "Attach evidence including GovAI exports where helpful.",
+        "Attach evidence including AIGov exports where helpful.",
         "Send notification through the channel required by the competent authority."
       ],
       "deadlines": {
@@ -93,7 +93,7 @@
   ],
   "boundaries": [
     "Deadlines are indicative defaults; the binding timelines are set by Article 73 and implementing acts.",
-    "GovAI does not transmit notifications to authorities; operators handle external communications.",
+    "AIGov does not transmit notifications to authorities; operators handle external communications.",
     "Confidentiality and personal data protections still apply to attached evidence."
   ]
 }

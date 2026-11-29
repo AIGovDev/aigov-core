@@ -13,6 +13,6 @@ Escalation routes high-risk work from automation to **named humans** with clear 
 
 1. **Tiered routing** — junior reviewers triage; senior reviewers decide overrides.
 2. **Time-bounded escalation** — if untouched for N minutes, escalate to the next tier.
-3. **Evidence linkage** — link escalation tickets to GovAI `run_id` values when the session produced audit evidence.
+3. **Evidence linkage** — link escalation tickets to AIGov `run_id` values when the session produced audit evidence.
 
 This documentation does not change runtime enforcement; operators implement routing in their own incident and review tools.

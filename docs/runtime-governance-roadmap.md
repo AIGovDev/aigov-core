@@ -13,7 +13,7 @@ This assessment uses `main` at `099e764` and the repository-required feature int
 
 Evidence in the current tree:
 
-- `rust/src/govai_api.rs`, `rust/src/execution_authorization.rs` and `rust/src/principals.rs` implement evidence-ingest authorization, role checks and signed, expiring execution authorizations.
+- `rust/src/aigov_api.rs`, `rust/src/execution_authorization.rs` and `rust/src/principals.rs` implement evidence-ingest authorization, role checks and signed, expiring execution authorizations.
 - `python/aigov_py/trusted/` supplies agent/approver actors, signature verification, Core status checks, a replay-resistant executor, durable receipts, local SQLite and shared PostgreSQL executor stores.
 - `rust/src/audit_store.rs` serializes ledger appends with an in-process mutex and host-local `flock`; this is not cross-host ledger coordination. `docs/architecture/distributed-execution.md` documents supported and unsupported topologies.
 - `rust/src/policy_store.rs` currently selects a deployment-global policy. Tenant identity and tenant-scoped evidence exist, but tenant-specific policy selection is not implemented.

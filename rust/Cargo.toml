@@ -4,7 +4,7 @@ version = "0.2.1"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "Ledger-authoritative AI governance audit runtime for AIGov Core"
-repository = "https://github.com/MonikaDvorackova/aigov-core"
+repository = "https://github.com/AIGovDev/aigov-core"
 readme = "../README.md"
 keywords = ["governance", "audit", "compliance", "ai", "ledger"]
 categories = ["web-programming", "database"]
@@ -54,7 +54,7 @@ path = "src/bin/signing_pubkey_from_seed_once.rs"
 
 [dependencies]
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", default-features = false, features = ["timeout"] }
+tower-http = { version = "0.7", default-features = false, features = ["timeout"] }
 axum = "0.8.9"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
@@ -71,7 +71,7 @@ libc = "0.2"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "tls-rustls", "migrate", "macros", "json", "chrono", "uuid"] }
 sqlx-core = { version = "0.9.1", default-features = false, features = ["migrate", "_rt-tokio", "chrono", "uuid"] }
 sqlx-postgres = { version = "0.9.1", default-features = false, features = ["migrate", "chrono", "uuid", "json"] }
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
 hmac = "0.13.0"
 subtle = "2.6"
@@ -84,7 +84,7 @@ zip = "9.0"
 
 [dev-dependencies]
 hmac = "0.13.0"
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
 http-body-util = "0.1"
 tempfile = "3"

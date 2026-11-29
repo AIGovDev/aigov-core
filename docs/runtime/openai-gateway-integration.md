@@ -13,7 +13,7 @@ The audit service still validates `event_type` and payload per **deployed policy
 
 ## Example
 
-[`../../examples/runtime-governance/openai-gateway-example.py`](../../examples/runtime-governance/openai-gateway-example.py) (dry-run unless `GOVAI_EXAMPLE_EXECUTE=1`).
+[`../../examples/runtime-governance/openai-gateway-example.py`](../../examples/runtime-governance/openai-gateway-example.py) (dry-run unless `AIGOV_EXAMPLE_EXECUTE=1`).
 
 ## Related
 

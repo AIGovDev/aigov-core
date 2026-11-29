@@ -22,17 +22,17 @@ The preimage **excludes** the full `evidence_events` array and the `signatures` 
 ## Canonical serialization
 
 - JSON with **sorted keys**, no insignificant whitespace (`aigov_py.canonical_json.canonical_bytes`)
-- Payload digest: **SHA-256 hex** over canonical bytes (signed as UTF-8 text, same pattern as `govai.policy.v1` bundles)
+- Payload digest: **SHA-256 hex** over canonical bytes (signed as UTF-8 text, same pattern as `aigov.policy.v1` bundles)
 
 ## Sign an export
 
 ```bash
-govai export-run --run-id "$GOVAI_RUN_ID" > /tmp/export.json
+aigov export-run --run-id "$AIGOV_RUN_ID" > /tmp/export.json
 
-govai sign-audit-export \
+aigov sign-audit-export \
   --in /tmp/export.json \
   --out /tmp/export.signed.json \
-  --issuer-id govai-export-signer \
+  --issuer-id aigov-export-signer \
   --signer compliance-officer \
   --private-key-base64 "$ED25519_PRIVATE_KEY_B64" \
   --created-at-utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -46,7 +46,7 @@ from aigov_py.audit_export_signing import sign_audit_export_ed25519
 sign_audit_export_ed25519(
     "export.json",
     out_path="export.signed.json",
-    issuer_id="govai-export-signer",
+    issuer_id="aigov-export-signer",
     signer="compliance-officer",
     private_key_base64="...",
     created_at_utc="2026-05-01T12:00:00Z",
@@ -56,9 +56,9 @@ sign_audit_export_ed25519(
 ## Verify a signed export
 
 ```bash
-export AIGOV_POLICY_TRUST_ED25519_JSON='[{"issuer_id":"govai-export-signer","pubkeys_base64":["<pubkey-b64>"]}]'
+export AIGOV_POLICY_TRUST_ED25519_JSON='[{"issuer_id":"aigov-export-signer","pubkeys_base64":["<pubkey-b64>"]}]'
 
-govai verify-audit-export --path /tmp/export.signed.json
+aigov verify-audit-export --path /tmp/export.signed.json
 ```
 
 Verification checks:
@@ -78,13 +78,13 @@ Reuse the same trust JSON shape as policy bundle signing:
 ```json
 [
   {
-    "issuer_id": "govai-export-signer",
+    "issuer_id": "aigov-export-signer",
     "pubkeys_base64": ["<base64-encoded-32-byte-ed25519-public-key>"]
   }
 ]
 ```
 
-Set `AIGOV_POLICY_TRUST_ED25519_JSON` for `govai verify-audit-export`, or pass `--trust-json`.
+Set `AIGOV_POLICY_TRUST_ED25519_JSON` for `aigov verify-audit-export`, or pass `--trust-json`.
 
 ## Relationship to the ledger
 

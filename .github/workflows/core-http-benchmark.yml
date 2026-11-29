@@ -4,8 +4,9 @@ on:
     branches: [staging]
     paths:
       - 'scripts/benchmark_core_http.py'
-      - 'rust/src/transactional_ledger.rs'
-      - 'rust/tests/transactional_ledger.rs'
+      - 'rust/src/pg_ledger.rs'
+      - 'rust/tests/pg_ledger_pg.rs'
+      - 'rust/tests/common/**'
       - 'rust/migrations/**'
       - '.github/workflows/core-http-benchmark.yml'
       - 'scripts/verify_benchmark_ledger.py'
@@ -25,13 +26,13 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_DB: govai
+          POSTGRES_DB: aigov
           POSTGRES_USER: aigov_test
           POSTGRES_PASSWORD: aigov_ci_only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U aigov_test -d govai"
+          --health-cmd "pg_isready -U aigov_test -d aigov"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -46,30 +47,30 @@ jobs:
       - run: python -m unittest discover -s scripts -p test_verify_offline_checkpoint.py
       - run: python -m unittest discover -s scripts -p test_checkpoint_attestation.py
       - run: cargo build --manifest-path rust/Cargo.toml --release --locked --bin aigov_audit
-      - name: Test transactional ledger against PostgreSQL
+      - name: Test database-authoritative ledger against PostgreSQL
         env:
-          GOVAI_DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai
+          AIGOV_TEST_PG_ADMIN_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov
         run: |
           set -euo pipefail
           export AIGOV_RUSTC_VERSION="$(rustc --version)"
-          cargo test --manifest-path rust/Cargo.toml --release --locked --test transactional_ledger -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/postgres-ledger-tests.log"
+          cargo test --manifest-path rust/Cargo.toml --release --locked --test pg_ledger_pg -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/postgres-ledger-tests.log"
       - name: Benchmark disposable release Core
         env:
           AIGOV_ENVIRONMENT: dev
           AIGOV_BIND: 127.0.0.1:18089
-          GOVAI_DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai
-          GOVAI_API_USAGE_STORE: memory
-          GOVAI_AUTO_MIGRATE: "true"
-          GOVAI_API_KEY: test-key-tenant-a-0001
-          GOVAI_API_KEYS: test-key-tenant-a-0001
-          GOVAI_API_KEYS_JSON: '{"test-key-tenant-a-0001":"tenant-a"}'
+          AIGOV_DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov
+          AIGOV_API_USAGE_STORE: memory
+          AIGOV_AUTO_MIGRATE: "true"
+          AIGOV_API_KEY: test-key-tenant-a-0001
+          AIGOV_API_KEYS: test-key-tenant-a-0001
+          AIGOV_API_KEYS_JSON: '{"test-key-tenant-a-0001":"tenant-a"}'
           AIGOV_BENCHMARK_REVISION: ${{ github.sha }}
         run: |
           set -euo pipefail
-          export GOVAI_LEDGER_DIR="$RUNNER_TEMP/ledger"
+          export AIGOV_LEDGER_DIR="$RUNNER_TEMP/ledger"
           export AIGOV_POLICY_DIR="$GITHUB_WORKSPACE/rust"
           export AIGOV_POLICY_FILE="$GITHUB_WORKSPACE/rust/policy.dev.json"
-          mkdir -p "$GOVAI_LEDGER_DIR"
+          mkdir -p "$AIGOV_LEDGER_DIR"
           rust/target/release/aigov_audit > "$RUNNER_TEMP/core.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -82,7 +83,7 @@ jobs:
           python scripts/benchmark_core_http.py --url http://127.0.0.1:18089 --events 100 --workers 4 --disposable --out "$RUNNER_TEMP/http-benchmark.json"
           kill "$pid"
           wait "$pid" || true
-          python scripts/verify_benchmark_ledger.py --ledger "$GOVAI_LEDGER_DIR/audit_log__tenant-a.jsonl" --result "$RUNNER_TEMP/http-benchmark.json"
+          python scripts/verify_benchmark_ledger.py --ledger "$AIGOV_LEDGER_DIR/audit_log__tenant-a.jsonl" --result "$RUNNER_TEMP/http-benchmark.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

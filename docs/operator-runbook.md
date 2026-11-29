@@ -40,10 +40,10 @@ Use these in order:
 
 | Area | Requirement |
 |------|----------------|
-| **Postgres** | `DATABASE_URL` / `GOVAI_DATABASE_URL` reachable from the service; credentials correct |
-| **Migrations** | Applied out-of-band or via `GOVAI_AUTO_MIGRATE=true` according to operator policy |
-| **Ledger directory** | `GOVAI_LEDGER_DIR` set in staging/production; directory exists and is **writable** by the runtime user |
-| **API keys (hosted)** | `GOVAI_API_KEYS_JSON` (map of bearer token → tenant id) non-empty JSON object in staging/prod |
+| **Postgres** | `DATABASE_URL` / `AIGOV_DATABASE_URL` reachable from the service; credentials correct |
+| **Migrations** | Applied out-of-band or via `AIGOV_AUTO_MIGRATE=true` according to operator policy |
+| **Ledger directory** | `AIGOV_LEDGER_DIR` set in staging/production; directory exists and is **writable** by the runtime user |
+| **API keys (hosted)** | `AIGOV_API_KEYS_JSON` (map of bearer token → tenant id) non-empty JSON object in staging/prod |
 | **Policy files** | Valid `policy.<env>.json` or `policy.json` under **`AIGOV_POLICY_DIR`** / cwd (or `AIGOV_POLICY_FILE`). Staging/prod **fail startup** when missing or invalid; dev may default unless **`AIGOV_POLICY_STRICT=true`** |
 
 ### Minimum healthy system checklist
@@ -53,21 +53,21 @@ Use these in order:
 - Postgres: connect + `\dt` / migration version aligns with release notes.
 - Ledger: persistence volume mounted; free space adequate; permission errors absent in logs.
 - API keys: a smoke **`POST /evidence`** with a disposable `run_id` succeeds for a known-good key (**then** discard or isolate that run in non-prod).
-- Evidence gates: **`submit-evidence-pack` → `verify-evidence-pack` → `govai check`** succeeds for a deterministic bundle when running the artefact-bound flow (see **`docs/golden-path.md`**).
+- Evidence gates: **`submit-evidence-pack` → `verify-evidence-pack` → `aigov check`** succeeds for a deterministic bundle when running the artefact-bound flow (see **`docs/golden-path.md`**).
 - Runtime observability: events include `run_id`, `tenant_id`, `policy_id`, and `audit_trace_id`; validate local contracts with **`python3 scripts/observability_check.py`**. See **[`observability/runtime-telemetry-contract.md`](observability/runtime-telemetry-contract.md)** and **[`runtime/observability.md`](runtime/observability.md)**.
 
 ### System is **NOT** healthy if
 
 - **`/ready` ≠ 200** while operators claim the environment is usable (treat as **infra not ready**, not INVALID/BLOCKED semantics).
-- **DB unavailable**, migration mismatch, or read-only **`GOVAI_DATA_DIR`/ledger path** failures appear in logs.
-- **Staging/prod audit** starts **without** resolvable **`GOVAI_API_KEYS_JSON`** or **policy** (**process should exit**).
+- **DB unavailable**, migration mismatch, or read-only **`AIGOV_DATA_DIR`/ledger path** failures appear in logs.
+- **Staging/prod audit** starts **without** resolvable **`AIGOV_API_KEYS_JSON`** or **policy** (**process should exit**).
 
 CLI equivalents (preferred):
 
 ```bash
-govai health
-govai status
-govai ready
+aigov health
+aigov status
+aigov ready
 ```
 
 ## Startup checklist (env vars, DB, ledger, API keys)
@@ -82,8 +82,8 @@ Verify operator shell and runtime have the expected environment:
 python3 - <<'PY'
 import os
 keys=[
-  "GOVAI_AUDIT_BASE_URL",
-  "GOVAI_API_KEY",
+  "AIGOV_AUDIT_BASE_URL",
+  "AIGOV_API_KEY",
 ]
 for k in keys:
   v=os.getenv(k)
@@ -93,13 +93,13 @@ PY
 
 At minimum, operator tooling requires:
 
-- `GOVAI_AUDIT_BASE_URL`
-- `GOVAI_API_KEY`
+- `AIGOV_AUDIT_BASE_URL`
+- `AIGOV_API_KEY`
 
 ### 2) API reachability
 
 ```bash
-govai health
+aigov health
 ```
 
 If this fails, stop: this is an availability incident (DNS, routing, deployment down).
@@ -107,7 +107,7 @@ If this fails, stop: this is an availability incident (DNS, routing, deployment 
 ### 3) Shallow dependency status
 
 ```bash
-govai status
+aigov status
 ```
 
 If this fails, capture output and treat as an operator incident (misconfig, dependency down).
@@ -115,7 +115,7 @@ If this fails, capture output and treat as an operator incident (misconfig, depe
 ### 4) Readiness for evaluation
 
 ```bash
-govai ready
+aigov ready
 ```
 
 If this fails while `status` succeeds, see “Common failure” below.
@@ -125,10 +125,10 @@ If this fails while `status` succeeds, see “Common failure” below.
 If `health`/`status`/`ready` return 401, it is not a CI problem.
 
 ```bash
-govai health
+aigov health
 ```
 
-Fix by updating `GOVAI_API_KEY` to a valid token for the target base URL.
+Fix by updating `AIGOV_API_KEY` to a valid token for the target base URL.
 
 ### 6) DB and ledger (operator responsibility)
 
@@ -154,13 +154,13 @@ What to do:
 1) Confirm auth is not the issue:
 
 ```bash
-govai health
+aigov health
 ```
 
 2) Re-run readiness and capture output verbatim:
 
 ```bash
-govai ready
+aigov ready
 ```
 
 3) Verify the deployed environment has the required config (not just your local shell).
@@ -170,18 +170,18 @@ govai ready
 5) If readiness still fails, escalate as an operator incident with:
    - environment (prod/preview/dev)
    - timestamp
-   - `govai status` output
-   - `govai ready` output
+   - `aigov status` output
+   - `aigov ready` output
 
 ## What operator must verify before blaming CI
 
 Before attributing a failing gate to CI:
 
-- `govai health` succeeds against the CI target base URL.
-- `govai status` succeeds.
-- `govai ready` succeeds.
-- CI is using the same `GOVAI_AUDIT_BASE_URL` and correct `GOVAI_API_KEY` for that environment.
-- CI is using a stable `GOVAI_RUN_ID` across all evidence submit steps and the evaluation gate.
+- `aigov health` succeeds against the CI target base URL.
+- `aigov status` succeeds.
+- `aigov ready` succeeds.
+- CI is using the same `AIGOV_AUDIT_BASE_URL` and correct `AIGOV_API_KEY` for that environment.
+- CI is using a stable `AIGOV_RUN_ID` across all evidence submit steps and the evaluation gate.
 - Evidence submission steps are actually running (not skipped) and are pointing at the same API base URL.
 
 If any of the above are false, it is an operator/config issue, not CI.
@@ -190,20 +190,20 @@ If any of the above are false, it is an operator/config issue, not CI.
 
 When a customer reports a failure, request the minimum set of facts needed to triage without back-and-forth:
 
-- `GOVAI_AUDIT_BASE_URL` they are targeting
-- `GOVAI_RUN_ID`
+- `AIGOV_AUDIT_BASE_URL` they are targeting
+- `AIGOV_RUN_ID`
 - Exact commands run and full output:
-  - `govai health`
-  - `govai status`
-  - `govai ready`
-  - `govai check --run-id "$GOVAI_RUN_ID"`
+  - `aigov health`
+  - `aigov status`
+  - `aigov ready`
+  - `aigov check --run-id "$AIGOV_RUN_ID"`
 - Whether the failure is from local CLI or CI
 - If CI: link to the CI run logs and confirmation that evidence steps ran
 
 If they can share an export (when accessible):
 
 ```bash
-govai export-run --run-id "$GOVAI_RUN_ID" > "govai-export-${GOVAI_RUN_ID}.json"
+aigov export-run --run-id "$AIGOV_RUN_ID" > "aigov-export-${AIGOV_RUN_ID}.json"
 ```
 ---
 title: Operator runbook
@@ -213,7 +213,7 @@ scope: docs-only
 
 ## Purpose
 
-This runbook is for operators running the GovAI audit service (hosted or self-hosted). It focuses on:
+This runbook is for operators running the AIGov Core audit service (hosted or self-hosted). It focuses on:
 
 - startup readiness checks
 - required environment variables
@@ -279,7 +279,7 @@ If you run via Docker Compose, verify the Postgres container is healthy and cred
 
 ### 3) Migrations are applied
 
-GovAI is fail-fast: it should not accept traffic until migrations are in place. If `/ready` is not 200, treat it as a migrations/DB/ledger problem and inspect service logs.
+AIGov Core is fail-fast: it should not accept traffic until migrations are in place. If `/ready` is not 200, treat it as a migrations/DB/ledger problem and inspect service logs.
 
 Minimum operator expectation:
 
@@ -288,7 +288,7 @@ Minimum operator expectation:
 
 ### 4) Ledger directory exists and is writable
 
-GovAI uses an append-only, hash-chained ledger on disk (the “ledger directory”). Readiness requires this directory to exist and be writable by the service user.
+AIGov Core uses an append-only, hash-chained ledger on disk (the “ledger directory”). Readiness requires this directory to exist and be writable by the service user.
 
 Operator checklist:
 
@@ -304,37 +304,37 @@ If ledger storage is ephemeral, you must understand the durability implications 
 The operator must provide at least:
 
 - `DATABASE_URL`: Postgres connection string for the audit service.
-- `GOVAI_API_KEYS_JSON`: API key → tenant mapping (the **tenant** is derived from the API key).
+- `AIGOV_API_KEYS_JSON`: API key → tenant mapping (the **tenant** is derived from the API key).
 
 Commonly configured (depending on deployment):
 
-- `GOVAI_LEDGER_DIR`: path to the ledger directory (must be writable).
+- `AIGOV_LEDGER_DIR`: path to the ledger directory (must be writable).
 - `RUST_LOG`: logging verbosity (e.g. `info` / `debug`).
 
 Customer-visible (distributed to customers, not used for service boot):
 
-- `GOVAI_AUDIT_BASE_URL`: the HTTPS base URL customers should use for CLI and the GitHub Action.
-- `GOVAI_API_KEY`: per-tenant bearer token issued to customers.
+- `AIGOV_AUDIT_BASE_URL`: the HTTPS base URL customers should use for CLI and the GitHub Action.
+- `AIGOV_API_KEY`: per-tenant bearer token issued to customers.
 
 ## API key configuration and tenant context
 
 ### Tenant is derived from API key
 
-GovAI’s ledger isolation is derived from the bearer API key mapping (server-side `GOVAI_API_KEYS_JSON`).
+AIGov Core’s ledger isolation is derived from the bearer API key mapping (server-side `AIGOV_API_KEYS_JSON`).
 
 Important implications:
 
 - If a customer uses the wrong API key, they may see `RUN_NOT_FOUND` for a run that exists in a different tenant.
-- `X-GovAI-Project` / `GOVAI_PROJECT` are metadata/labels and **do not** determine ledger tenant.
+- `X-AIGov-Project` / `AIGOV_PROJECT` are metadata/labels and **do not** determine ledger tenant.
 
 ### Operator tests for a newly issued key
 
 After provisioning a new API key, do a minimal smoke check using a new run id:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="https://<your-audit-base-url>"
-export GOVAI_API_KEY="<newly-issued-key>"
-export GOVAI_RUN_ID="$(python3 - <<'PY'
+export AIGOV_AUDIT_BASE_URL="https://<your-audit-base-url>"
+export AIGOV_API_KEY="<newly-issued-key>"
+export AIGOV_RUN_ID="$(python3 - <<'PY'
 import uuid
 print(uuid.uuid4())
 PY
@@ -343,10 +343,10 @@ PY
 python -m pip install --upgrade pip
 python -m pip install "aigov-py==0.2.1"
 
-export GOVAI_DEMO_RUN_ID="$GOVAI_RUN_ID"
-govai run demo-deterministic
-govai check --run-id "$GOVAI_RUN_ID"
-govai export-run --run-id "$GOVAI_RUN_ID" > /tmp/govai-export.json
+export AIGOV_DEMO_RUN_ID="$AIGOV_RUN_ID"
+aigov run demo-deterministic
+aigov check --run-id "$AIGOV_RUN_ID"
+aigov export-run --run-id "$AIGOV_RUN_ID" > /tmp/aigov-export.json
 ```
 
 Expected: the deterministic demo transitions `BLOCKED → VALID`, and export succeeds.

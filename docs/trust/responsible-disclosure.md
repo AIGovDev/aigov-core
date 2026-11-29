@@ -1,6 +1,6 @@
 # Responsible disclosure
 
-We welcome **private** reports of security vulnerabilities affecting GovAI. Public disclosure of unfixed issues harms users; please coordinate with maintainers first.
+We welcome **private** reports of security vulnerabilities affecting AIGov. Public disclosure of unfixed issues harms users; please coordinate with maintainers first.
 
 ## How to report
 

@@ -5,11 +5,11 @@ Runbook for monitoring AIGov Core in production. Pair with [runtime-observabilit
 ## Health vs ready vs status
 
 - **`/health`** — “Is the process up?” Fail → restart container.
-- **`/ready`** — “Can this instance accept evidence?” Fail → remove from load balancer; check DB, migrations, `GOVAI_LEDGER_DIR` permissions. Read-only: does not append ledger events.
+- **`/ready`** — “Can this instance accept evidence?” Fail → remove from load balancer; check DB, migrations, `AIGOV_LEDGER_DIR` permissions. Read-only: does not append ledger events.
 - **`/status`** — “What is configured and degraded?” Always HTTP 200 when process is up; use `operational_ready` and `readiness_components` for alerting without flapping liveness.
 
 ```bash
-govai runtime-diagnostics --base-url http://127.0.0.1:8088
+aigov runtime-diagnostics --base-url http://127.0.0.1:8088
 ```
 
 ## What to monitor
@@ -27,8 +27,8 @@ govai runtime-diagnostics --base-url http://127.0.0.1:8088
 | Ingest failures | ops log `evidence_ingest` `outcome=rejected` | Spike vs baseline |
 | Invalid API keys | ops log `auth_failure` `INVALID_API_KEY` | Sustained rate |
 | Duplicate events | HTTP 409 `DUPLICATE_EVENT_ID` | Unexpected burst (client bug or replay attack) |
-| Ledger growth | volume metrics on `GOVAI_LEDGER_DIR` | Capacity threshold |
-| Export/replay failures | `govai replay-audit-export`, `verify-audit-export` | Non-zero exit in CI or audits |
+| Ledger growth | volume metrics on `AIGOV_LEDGER_DIR` | Capacity threshold |
+| Export/replay failures | `aigov replay-audit-export`, `verify-audit-export` | Non-zero exit in CI or audits |
 | Signing verification | `verify-audit-export` | Failures after export download |
 
 ## Non-mutating readiness
@@ -49,15 +49,15 @@ Check ops logs for `evidence_ingest` with `outcome=rejected` and HTTP status. Co
 
 ## Invalid API keys
 
-Correlate `auth_failure` logs with `configuration.api_key_allowlist_count`. After key rotation, confirm `GOVAI_API_KEYS` and `GOVAI_API_KEYS_JSON` agree (startup validation in staging/prod).
+Correlate `auth_failure` logs with `configuration.api_key_allowlist_count`. After key rotation, confirm `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` agree (startup validation in staging/prod).
 
 ## Export and replay failures
 
 After backup/restore:
 
 1. `GET /api/export/:run_id` for a known run
-2. `govai verify-audit-export` when signatures are used
-3. `govai replay-audit-export` — investigate `REPLAY_VERDICT_MISMATCH` or chain errors
+2. `aigov verify-audit-export` when signatures are used
+3. `aigov replay-audit-export` — investigate `REPLAY_VERDICT_MISMATCH` or chain errors
 
 ## Signing verification failures
 

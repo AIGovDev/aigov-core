@@ -5,7 +5,7 @@ Records agent **tool_call**, **tool_output**, and a final **ai_decision_complete
 ## Run
 
 ```bash
-export GOVAI_EXAMPLE_EXECUTE=1
+export AIGOV_EXAMPLE_EXECUTE=1
 python3 examples/tool-call-audit/run_tool_call_audit.py
 ```
 

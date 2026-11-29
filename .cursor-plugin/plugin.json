@@ -1,5 +1,5 @@
 {
-  "name": "govai",
+  "name": "aigov",
   "version": "0.2.0",
   "description": "AIGov platform repository tooling for Cursor: rules, agent skills, and a local stdio MCP bridge to audit-runtime and platform CI gates. Proprietary platform; public runtime is aigov-core.",
   "author": "AIGov maintainers",
@@ -14,7 +14,7 @@
     "audit",
     "mcp",
     "cursor",
-    "govai-platform"
+    "aigov-platform"
   ],
   "logo": ".cursor-plugin/assets/logo.png",
   "rules": "rules",
@@ -23,11 +23,6 @@
     "aigov-local": {
       "command": "python3",
       "args": ["mcp/aigov_mcp_server.py", "mcp-stdio"],
-      "env": {}
-    },
-    "govai-local": {
-      "command": "python3",
-      "args": ["mcp/govai_mcp_server.py", "mcp-stdio"],
       "env": {}
     }
   }

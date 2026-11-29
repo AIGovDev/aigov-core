@@ -14,7 +14,7 @@ Ed25519 verification and human approval gates.
 ## 1. Migration defect and fix
 
 **Defect.** The binary applied migrations from `CARGO_MANIFEST_DIR/migrations`, a build-time path.
-The runtime image did not contain it, so with `GOVAI_AUTO_MIGRATE=true` the container crash-looped with
+The runtime image did not contain it, so with `AIGOV_AUTO_MIGRATE=true` the container crash-looped with
 `migration source error: ... /build/migrations`. The earlier fix copied the directory to that path in the
 runtime image. That fix relied on a source-tree path and is replaced here.
 
@@ -24,7 +24,7 @@ edge (`sqlx-macros` for `sqlx`). The runtime image needs no migrations directory
 
 Verification:
 
-- The container starts with `GOVAI_AUTO_MIGRATE=true` against a fresh Postgres, reports ready, and records
+- The container starts with `AIGOV_AUTO_MIGRATE=true` against a fresh Postgres, reports ready, and records
   the same number of successful migrations as there are `.sql` files in `rust/migrations/` (2).
 - A restart keeps the recorded state and readiness.
 
@@ -32,7 +32,7 @@ Verification:
 
 | Change | Before | After |
 |--------|--------|-------|
-| User | root in the image's default | `1000:1000` (`govai`), no login shell |
+| User | root in the image's default | `1000:1000` (`aigov`), no login shell |
 | Policy files | `policy.json`, `policy.dev.json`, `policy.staging.json`, `policy.prod.json` copied into `/app/policies` | none; `/app/policies` is an empty read-only directory for mounted bundles |
 | Migrations | copied to `/build/migrations` | none (embedded in the binary) |
 | Source and build tools | builder stage only | builder stage only; runtime has no compiler or Cargo |
@@ -92,7 +92,7 @@ section 7 with its commit SHA.
 
 ## 6. Security assessment
 
-- The runtime process runs as an unprivileged user and cannot write outside `/var/lib/govai/ledger` and
+- The runtime process runs as an unprivileged user and cannot write outside `/var/lib/aigov/ledger` and
   `/tmp`. Its binary is root-owned and read-only to it.
 - No compiler, package manager use at runtime, shell utilities beyond bash, or network tools are needed for
   the service. `curl` is removed.

@@ -1,12 +1,12 @@
-# GovAI Vision Statement
+# AIGov Vision Statement
 
 ## Mission
 
-GovAI exists to make AI governance technically enforceable.
+AIGov exists to make AI governance technically enforceable.
 
 ## Vision
 
-GovAI aims to become the standard decision-level auditability layer for AI systems.
+AIGov aims to become the standard decision-level auditability layer for AI systems.
 
 ## Core Belief
 
@@ -14,7 +14,7 @@ Model metrics and conventional CI checks are not sufficient to justify high-impa
 
 ## Central Thesis
 
-GovAI addresses the auditability gap by enforcing fail-closed governance over concrete deployment and approval decisions.
+AIGov addresses the auditability gap by enforcing fail-closed governance over concrete deployment and approval decisions.
 
 ## Principles
 
@@ -29,11 +29,11 @@ GovAI addresses the auditability gap by enforcing fail-closed governance over co
 
 ## Long-Term Aspiration
 
-GovAI seeks to establish decision-level auditability as a recognized architectural pattern for responsible AI deployment.
+AIGov seeks to establish decision-level auditability as a recognized architectural pattern for responsible AI deployment.
 
 ## Strategic Outcomes
 
-GovAI aims to:
+AIGov aims to:
 
 - Advance open source AI governance infrastructure
 - Support enterprise and regulated deployments
@@ -43,4 +43,4 @@ GovAI aims to:
 
 ## Summary
 
-GovAI turns governance requirements into enforceable technical controls and aspires to become the foundational infrastructure layer for auditable AI decision making.
+AIGov turns governance requirements into enforceable technical controls and aspires to become the foundational infrastructure layer for auditable AI decision making.

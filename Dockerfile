@@ -35,30 +35,31 @@ RUN cargo build --locked --release --bin aigov_audit \
 FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS runtime
 
 RUN apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     libssl3 \
     libpq5 \
   && apt-get install -y --no-install-recommends --only-upgrade libpam0g libpam-modules libpam-modules-bin libpam-runtime \
   && rm -rf /var/lib/apt/lists/* \
-  && groupadd --system --gid 1000 govai \
-  && useradd --system --uid 1000 --gid govai --home-dir /nonexistent --shell /usr/sbin/nologin govai \
-  && mkdir -p /app/policies /var/lib/govai/ledger \
+  && groupadd --system --gid 1000 aigov \
+  && useradd --system --uid 1000 --gid aigov --home-dir /nonexistent --shell /usr/sbin/nologin aigov \
+  && mkdir -p /app/policies /var/lib/aigov/ledger \
   && chown root:root /app /app/policies \
   && chmod 0555 /app /app/policies \
-  && chown govai:govai /var/lib/govai /var/lib/govai/ledger \
-  && chmod 0700 /var/lib/govai /var/lib/govai/ledger
+  && chown aigov:aigov /var/lib/aigov /var/lib/aigov/ledger \
+  && chmod 0700 /var/lib/aigov /var/lib/aigov/ledger
 
 COPY --from=builder /aigov_audit /app/aigov_audit
 RUN chown root:root /app/aigov_audit && chmod 0555 /app/aigov_audit
 
 # Runtime configuration is supplied at deploy time, never baked into the image:
-#   DATABASE_URL, GOVAI_API_KEYS, GOVAI_API_KEYS_JSON, AIGOV_POLICY_TRUST_ED25519_JSON, AIGOV_POLICY_BUNDLE_FILE
+#   DATABASE_URL, AIGOV_API_KEYS, AIGOV_API_KEYS_JSON, AIGOV_POLICY_TRUST_ED25519_JSON, AIGOV_POLICY_BUNDLE_FILE
 ENV AIGOV_BIND=0.0.0.0:8088 \
     AIGOV_POLICY_DIR=/app/policies \
     AIGOV_ENVIRONMENT=prod \
-    GOVAI_LEDGER_DIR=/var/lib/govai/ledger \
-    GOVAI_AUTO_MIGRATE=false \
+    AIGOV_LEDGER_DIR=/var/lib/aigov/ledger \
+    AIGOV_AUTO_MIGRATE=false \
     HOME=/nonexistent
 
 WORKDIR /app

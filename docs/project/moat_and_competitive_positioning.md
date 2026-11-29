@@ -1,16 +1,16 @@
-# GovAI Moat and Competitive Positioning
+# AIGov Moat and Competitive Positioning
 
 ## Purpose
 
-This document defines GovAI's strategic moat and competitive positioning.
+This document defines AIGov's strategic moat and competitive positioning.
 
-GovAI operates at the intersection of AI engineering, governance, security, and auditability. This document explains why GovAI can develop durable differentiation and defensibility.
+AIGov operates at the intersection of AI engineering, governance, security, and auditability. This document explains why AIGov can develop durable differentiation and defensibility.
 
 ## Core Thesis
 
-GovAI addresses the auditability gap: the mismatch between model-centric validation and decision-level accountability.
+AIGov addresses the auditability gap: the mismatch between model-centric validation and decision-level accountability.
 
-Most AI tooling focuses on model training, deployment, observability, or policy documentation. GovAI focuses on whether a concrete decision is supported by complete, verifiable, and auditable evidence.
+Most AI tooling focuses on model training, deployment, observability, or policy documentation. AIGov focuses on whether a concrete decision is supported by complete, verifiable, and auditable evidence.
 
 ## Strategic Moats
 
@@ -20,7 +20,7 @@ The auditability gap is a distinct and defensible conceptual framing.
 
 ### 2. Technical Moat
 
-GovAI combines:
+AIGov combines:
 
 - Fail-closed VALID, INVALID, and BLOCKED semantics
 - Evidence bundle verification
@@ -48,11 +48,11 @@ Deep integrations increase switching costs and adoption value.
 
 ### 7. Founder Expertise
 
-GovAI combines advanced expertise in mathematics, law, economics, and AI engineering.
+AIGov combines advanced expertise in mathematics, law, economics, and AI engineering.
 
 ## Competitive Landscape
 
-GovAI complements rather than replaces:
+AIGov complements rather than replaces:
 
 - Model evaluation platforms
 - MLOps tools
@@ -62,7 +62,7 @@ GovAI complements rather than replaces:
 
 ## Competitive Differentiators
 
-GovAI differs by:
+AIGov differs by:
 
 1. Focusing on decisions rather than only artifacts
 2. Enforcing fail-closed governance
@@ -72,7 +72,7 @@ GovAI differs by:
 
 ## Long-Term Defensibility
 
-GovAI becomes harder to replicate as it accumulates:
+AIGov becomes harder to replicate as it accumulates:
 
 - Open source credibility
 - Documentation and examples
@@ -84,8 +84,8 @@ GovAI becomes harder to replicate as it accumulates:
 
 ## Positioning Statement
 
-GovAI is the decision-level auditability layer for AI systems.
+AIGov is the decision-level auditability layer for AI systems.
 
 ## Summary
 
-GovAI's strongest moat is the combination of a distinctive conceptual framework, technically rigorous enforcement model, open source credibility, academic validation, and enterprise relevance.
+AIGov's strongest moat is the combination of a distinctive conceptual framework, technically rigorous enforcement model, open source credibility, academic validation, and enterprise relevance.

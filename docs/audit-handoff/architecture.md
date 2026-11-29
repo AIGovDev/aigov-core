@@ -30,7 +30,7 @@ more than one host.
 
 ## Storage and integrity
 
-- The ledger is append-only in practice: each record carries the hash of the previous record. `audit_store::verify_chain` checks the whole chain, and the verification endpoint (`/verify`, `govai_api.rs`) calls it. Core validates its sidecar state on load (`load_state_if_valid`) and does not re-verify the whole chain at each start.
+- The ledger is append-only in practice: each record carries the hash of the previous record. `audit_store::verify_chain` checks the whole chain, and the verification endpoint (`/verify`, `aigov_api.rs`) calls it. Core validates its sidecar state on load (`load_state_if_valid`) and does not re-verify the whole chain at each start.
 - The PostgreSQL executor history is append-only at the database level (triggers refuse UPDATE, DELETE, and TRUNCATE on the event table), and each
   event carries a chain hash.
 - Backups must restore the database and the ledger together. The distributed runbook, section 8, gives the rules and the off-host head hashes.

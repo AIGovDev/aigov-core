@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standardise **operator- and integrator-readable** release notes so every GovAI release communicates impact, upgrade steps, and governance-relevant behaviour consistently.
+Standardise **operator- and integrator-readable** release notes so every AIGov release communicates impact, upgrade steps, and governance-relevant behaviour consistently.
 
 ## Policy
 
@@ -15,7 +15,7 @@ Standardise **operator- and integrator-readable** release notes so every GovAI r
 - Copy the skeleton below into GitHub Releases (or your channel) and replace placeholders.
 
 ```markdown
-## GovAI vX.Y.Z
+## AIGov vX.Y.Z
 
 ### Summary
 - …

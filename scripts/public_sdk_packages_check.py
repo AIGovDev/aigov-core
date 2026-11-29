@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate GovAI public SDK package claims."""
+"""Validate AIGov public SDK package claims."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ CLAIM_SCAN_PATHS = (
     "docs/project/contributor_quickstart.md",
     "docs/project/contributor_workflow.md",
     "dashboard/lib/landing/landingPageContent.ts",
-    "dashboard/lib/landing/govaiWorkflowStages.ts",
+    "dashboard/lib/landing/aigovWorkflowStages.ts",
 )
 
 FORBIDDEN_RUST_SDK_PATTERNS = (
@@ -45,7 +45,7 @@ def _is_public_functions_sdk_package(text: str) -> bool:
         return False
 
     return (
-        package.get("name") == "@govai/functions-sdk"
+        package.get("name") == "@aigov/functions-sdk"
         and isinstance(package.get("version"), str)
         and package.get("publishConfig", {}).get("access") == "public"
         and "files" in package
@@ -88,14 +88,14 @@ def compute_public_sdk_packages(root: Path) -> tuple[dict, int]:
     client_path = root / "typescript-sdk/src/client.ts"
     if client_path.exists():
         client_text = _read(root, "typescript-sdk/src/client.ts")
-        if "GovAIClient" not in client_text:
-            failures.append("missing_govai_client_export")
+        if "AIGovClient" not in client_text:
+            failures.append("missing_aigov_client_export")
         if "exportAudit" not in client_text:
             failures.append("missing_export_audit")
     else:
         pyproject_text = _read(root, "python/pyproject.toml")
         cli_text = _read(root, "python/aigov_py/cli.py")
-        if "aigov-py" not in pyproject_text and "govai" not in pyproject_text:
+        if "aigov-py" not in pyproject_text and "aigov" not in pyproject_text:
             failures.append("missing_python_sdk_package_metadata")
         if "verify-evidence-pack" not in cli_text:
             failures.append("missing_python_sdk_cli_contract")

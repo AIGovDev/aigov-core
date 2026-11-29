@@ -34,7 +34,7 @@ python -m aigov_py.trusted.store_admin migrate-pg --url "$EXECUTOR_DB_URL"     #
 - Upgrade order: stop executors, run `migrate-pg`, check `status-pg`, start executors.
 
 Core and the anchors: migrations are the Core's sqlx migrations (`rust/migrations/`). Core applies them when
-`GOVAI_AUTO_MIGRATE=true`, or they are applied out of band. Readiness reports `migrations_complete: false` until they are.
+`AIGOV_AUTO_MIGRATE=true`, or they are applied out of band. Readiness reports `migrations_complete: false` until they are.
 The registry anchor table is migration `0004_key_registry_anchor`. The policy anchor is migration `0003`.
 
 ## 3. Health and readiness

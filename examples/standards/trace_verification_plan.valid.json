@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.trace_verification_plan.v1",
+  "schema_version": "aigov.standards.trace_verification_plan.v1",
   "trace_id": "trace.demo",
   "tenant_scope": "tenant.demo",
   "requirements": [
@@ -15,5 +15,5 @@
       "status": "PASS"
     }
   ],
-  "plan_digest": "sha256:26cb97db8839ae984c0e08f12faccf708e6be4000b1315846a7912d1780097ed"
+  "plan_digest": "sha256:da2183003a4acf62032560ca6069e00cb5f70248db29b57cb380996cea16730d"
 }

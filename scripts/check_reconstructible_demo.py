@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTER = ROOT / "rust/src/govai_api.rs"
+ROUTER = ROOT / "rust/src/aigov_api.rs"
 DEMO_DIR = ROOT / "examples/reconstructible-agent-demo"
 
 REQUIRED_PATHS = (
@@ -50,7 +50,7 @@ FORBIDDEN_PATH_LITERALS = (
     "/api/compliance-workflow",
 )
 
-GOVAI_ROUTE_PREFIXES = (
+AIGOV_ROUTE_PREFIXES = (
     "/evidence",
     "/compliance-summary",
     "/verify",
@@ -112,7 +112,7 @@ def scan_routes(path: Path, mounted: set[str], failures: list[str]) -> None:
     for http_path in extract_http_paths(text):
         if any(http_path.startswith(fp) for fp in FORBIDDEN_PATH_LITERALS):
             continue
-        if not any(http_path.startswith(p) for p in GOVAI_ROUTE_PREFIXES):
+        if not any(http_path.startswith(p) for p in AIGOV_ROUTE_PREFIXES):
             continue
         if http_path == "/api/export":
             continue
@@ -147,7 +147,7 @@ def main() -> int:
         for offline_check in ("replay_audit_export", "epistemic_readiness_from_export"):
             if offline_check not in demo_text:
                 failures.append(f"run_demo.py: missing offline evaluation {offline_check}")
-        if 'os.environ.pop("GOVAI_POLICY_ARTIFACT_AVAILABLE", None)' not in demo_text:
+        if 'os.environ.pop("AIGOV_POLICY_ARTIFACT_AVAILABLE", None)' not in demo_text:
             failures.append("run_demo.py: offline readiness must not inherit the live policy-artifact signal")
         if "offline-readiness.json" not in demo_text:
             failures.append("run_demo.py: must save the offline readiness report beside the export")

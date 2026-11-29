@@ -143,7 +143,7 @@
       "event_type": "ai_discovery_reported",
       "ts_utc": "2026-01-01T00:00:01Z",
       "actor": "system",
-      "system": "govai",
+      "system": "aigov",
       "run_id": "run-123",
       "payload": { "openai": true, "transformers": false, "model_artifacts": false }
     }

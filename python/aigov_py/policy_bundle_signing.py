@@ -110,8 +110,8 @@ def sign_policy_bundle_ed25519(
     doc = json.loads(p.read_text(encoding="utf-8"))
     if not isinstance(doc, dict):
         raise ValueError("policy bundle must be a JSON object")
-    if str(doc.get("schema") or "").strip() != "govai.policy.v1":
-        raise ValueError("unsupported policy schema (expected govai.policy.v1)")
+    if str(doc.get("schema") or "").strip() != "aigov.policy.v1":
+        raise ValueError("unsupported policy schema (expected aigov.policy.v1)")
     issuer_obj = doc.get("issuer")
     if not isinstance(issuer_obj, dict) or str(issuer_obj.get("issuer_id") or "").strip() != issuer_id:
         raise ValueError("policy.issuer.issuer_id does not match --issuer-id")
@@ -157,8 +157,8 @@ def verify_policy_bundle_ed25519(
     *,
     trust: Iterable[TrustEd25519],
 ) -> None:
-    if str(policy_doc.get("schema") or "").strip() != "govai.policy.v1":
-        raise ValueError("unsupported policy schema (expected govai.policy.v1)")
+    if str(policy_doc.get("schema") or "").strip() != "aigov.policy.v1":
+        raise ValueError("unsupported policy schema (expected aigov.policy.v1)")
     issuer = policy_doc.get("issuer")
     if not isinstance(issuer, dict):
         raise ValueError("policy.issuer must be an object")

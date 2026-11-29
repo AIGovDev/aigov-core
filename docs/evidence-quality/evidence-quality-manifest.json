@@ -1,6 +1,6 @@
 {
   "evidence_quality_program": {
-    "summary": "GovAI evidence quality and dataset governance defines machine-readable manifests, deterministic provenance snapshot validation, lineage risk heuristics, retention posture checks, and advisory scoring outputs. These artifacts support documentation gates and CI artefacts without changing audit enforcement, billing, ledgers, or database migrations.",
+    "summary": "AIGov evidence quality and dataset governance defines machine-readable manifests, deterministic provenance snapshot validation, lineage risk heuristics, retention posture checks, and advisory scoring outputs. These artifacts support documentation gates and CI artefacts without changing audit enforcement, billing, ledgers, or database migrations.",
     "version": "1",
     "owner": "governance_engineering",
     "entrypoints": [

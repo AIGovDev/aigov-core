@@ -1,8 +1,8 @@
-# Threat model summary (GovAI)
+# Threat model summary (AIGov)
 
 ## Trust boundary (positive claims)
 
-GovAI aims to provide:
+AIGov aims to provide:
 
 1. **Tamper-evidence** for append-only evidence ledgers via hash chaining (middle-record edits break verification).
 2. **Deterministic compliance projection** from accepted evidence and configured policy version (`GET /compliance-summary`).

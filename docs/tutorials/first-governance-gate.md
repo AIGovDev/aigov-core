@@ -2,11 +2,11 @@
 
 ## Audience
 
-An engineer wiring GovAI into CI for the first time.
+An engineer wiring AIGov into CI for the first time.
 
 ## Prerequisites
 
-- Repository clone of GovAI or a customer repo using the **`govai`** CLI.
+- Repository clone of AIGov or a customer repo using the **`aigov`** CLI.
 - Python **3.10+** and the **`python/.venv`** setup from [`../project/local_development.md`](../project/local_development.md).
 
 ## Steps
@@ -20,14 +20,14 @@ An engineer wiring GovAI into CI for the first time.
 2. **Point to your audit base URL** (local Compose example):
 
    ```bash
-   export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8088
-   export GOVAI_API_KEY=test-key
+   export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088
+   export AIGOV_API_KEY=test-key
    ```
 
 3. **Run a check** for an existing `run_id` (after evidence exists):
 
    ```bash
-   govai check --run-id "$RUN_ID"
+   aigov check --run-id "$RUN_ID"
    ```
 
 ## Expected outputs
@@ -39,13 +39,13 @@ An engineer wiring GovAI into CI for the first time.
 
 | Symptom | Likely cause |
 | --- | --- |
-| Connection refused | Audit service not listening on **`GOVAI_AUDIT_BASE_URL`** |
-| 401 / 403 | **`GOVAI_API_KEY`** mismatch vs server configuration |
+| Connection refused | Audit service not listening on **`AIGOV_AUDIT_BASE_URL`** |
+| 401 / 403 | **`AIGOV_API_KEY`** mismatch vs server configuration |
 | Unexpected verdict | Missing evidence or approvals — inspect **`GET /compliance-summary`** JSON |
 
 ## Screenshot slot
 
-- Capture your CI log showing **`govai check`** with a clear verdict line (redact secrets).
+- Capture your CI log showing **`aigov check`** with a clear verdict line (redact secrets).
 
 ## Teaching narrative
 

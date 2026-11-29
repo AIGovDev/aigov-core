@@ -2,7 +2,7 @@
 
 ## Summary
 
-The demo exercises GovAI Core mounted routes only (`POST /evidence`, `GET /compliance-summary`, `GET /api/export`, `GET /verify`, `GET /bundle-hash`). Mocked agent text and tool results; live ledger ingest and verdict reads. After export, `run_demo.py` now runs the deterministic offline replay helper and the offline epistemic-readiness evaluator, saving `<run_id>-offline-readiness.json`. The viewer is described as a visualizer, not as the replay engine. No commercial SaaS dashboard or platform workflow routes.
+The demo exercises AIGov Core mounted routes only (`POST /evidence`, `GET /compliance-summary`, `GET /api/export`, `GET /verify`, `GET /bundle-hash`). Mocked agent text and tool results; live ledger ingest and verdict reads. After export, `run_demo.py` now runs the deterministic offline replay helper and the offline epistemic-readiness evaluator, saving `<run_id>-offline-readiness.json`. The viewer is described as a visualizer, not as the replay engine. No commercial SaaS dashboard or platform workflow routes.
 
 ## Evaluation gate
 
@@ -30,8 +30,8 @@ cd rust && cargo build --locked --bin aigov_audit && cargo test --locked
 Live demo (operator-hosted `aigov_audit`):
 
 ```bash
-export GOVAI_EXAMPLE_EXECUTE=1
-export GOVAI_API_KEY=test-key
+export AIGOV_EXAMPLE_EXECUTE=1
+export AIGOV_API_KEY=test-key
 python3 examples/reconstructible-agent-demo/run_demo.py
 ```
 

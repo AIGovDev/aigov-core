@@ -1,6 +1,6 @@
 # Runtime Telemetry Contract
 
-This contract defines the operational telemetry GovAI operators can emit around runtime governance. It is an observability layer only: it does not change `VALID`, `INVALID`, or `BLOCKED` verdict semantics and does not modify runtime enforcement.
+This contract defines the operational telemetry AIGov operators can emit around runtime governance. It is an observability layer only: it does not change `VALID`, `INVALID`, or `BLOCKED` verdict semantics and does not modify runtime enforcement.
 
 Canonical machine-readable files:
 
@@ -13,12 +13,12 @@ Canonical machine-readable files:
 
 | Event | Purpose |
 |---|---|
-| `govai.runtime.evaluation.started` | Runtime governance evaluation began. |
-| `govai.runtime.evaluation.completed` | Runtime governance evaluation completed and may report the observed verdict. |
-| `govai.runtime.policy.missing` | Required runtime policy context was absent from the request path. |
-| `govai.runtime.audit_trace.linked` | Runtime telemetry was linked to a GovAI audit trace. |
-| `govai.runtime.operator.override_requested` | Human review or override workflow was requested. |
-| `govai.runtime.incident.detected` | Operator tooling classified a runtime governance incident. |
+| `aigov.runtime.evaluation.started` | Runtime governance evaluation began. |
+| `aigov.runtime.evaluation.completed` | Runtime governance evaluation completed and may report the observed verdict. |
+| `aigov.runtime.policy.missing` | Required runtime policy context was absent from the request path. |
+| `aigov.runtime.audit_trace.linked` | Runtime telemetry was linked to a AIGov audit trace. |
+| `aigov.runtime.operator.override_requested` | Human review or override workflow was requested. |
+| `aigov.runtime.incident.detected` | Operator tooling classified a runtime governance incident. |
 
 ## Required Fields
 
@@ -48,7 +48,7 @@ Recommended fields are optional but should be included when available:
 - `recommended_action`
 - `verdict`
 
-`verdict` is observational only. It must report the authoritative GovAI verdict returned elsewhere; telemetry must not derive or rewrite compliance outcomes.
+`verdict` is observational only. It must report the authoritative AIGov verdict returned elsewhere; telemetry must not derive or rewrite compliance outcomes.
 
 ## Severity Levels
 

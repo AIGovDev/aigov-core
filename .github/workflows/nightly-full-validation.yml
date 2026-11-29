@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "# GovAI nightly full validation"
+            echo "# AIGov nightly full validation"
             echo
             echo "Status: ${{ job.status }}"
             echo "Repository: ${{ github.repository }}"
@@ -119,9 +119,9 @@ jobs:
           fi
 
           if [ "${JOB_STATUS}" = "success" ]; then
-            STATUS_TEXT="GovAI nightly full validation passed"
+            STATUS_TEXT="AIGov nightly full validation passed"
           else
-            STATUS_TEXT="GovAI nightly full validation failed"
+            STATUS_TEXT="AIGov nightly full validation failed"
           fi
 
           python3 - <<'PY_NOTIFY'

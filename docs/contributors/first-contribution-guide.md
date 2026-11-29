@@ -1,6 +1,6 @@
 # First contribution guide
 
-Welcome. GovAI merges **evidence-first** discipline into contributor mechanics: CI documentation gates, branch policy, and explicit review for anything touching verdicts, enforcement, or tenant isolation.
+Welcome. AIGov merges **evidence-first** discipline into contributor mechanics: CI documentation gates, branch policy, and explicit review for anything touching verdicts, enforcement, or tenant isolation.
 
 ## Set up the repository
 

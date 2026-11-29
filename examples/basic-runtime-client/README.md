@@ -5,19 +5,19 @@ Copy-pasteable smoke flow against the **`aigov_audit`** HTTP runtime (ledger-aut
 ## Prerequisites
 
 - A running `aigov_audit` process (`make run-audit` from the repository root).
-- `GOVAI_LEDGER_DIR`, `GOVAI_API_KEYS`, and `GOVAI_API_KEYS_JSON` configured on the server (see [docs/quickstart-runtime.md](../../docs/quickstart-runtime.md)).
+- `AIGOV_LEDGER_DIR`, `AIGOV_API_KEYS`, and `AIGOV_API_KEYS_JSON` configured on the server (see [docs/quickstart-runtime.md](../../docs/quickstart-runtime.md)).
 
 ## Tenant isolation
 
-- Ledger tenant is resolved **only** from `Authorization: Bearer <api_key>` via `GOVAI_API_KEYS_JSON`.
-- `X-GovAI-Project` is optional **metadata** (labels, metering hints) and **does not** select the ledger tenant.
+- Ledger tenant is resolved **only** from `Authorization: Bearer <api_key>` via `AIGOV_API_KEYS_JSON`.
+- `X-AIGov-Project` is optional **metadata** (labels, metering hints) and **does not** select the ledger tenant.
 
 ## Run the smoke script
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"
-export GOVAI_API_KEY="<same secret as in GOVAI_API_KEYS>"
-export GOVAI_RUN_ID="smoke-$(date +%s)"
+export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"
+export AIGOV_API_KEY="<same secret as in AIGOV_API_KEYS>"
+export AIGOV_RUN_ID="smoke-$(date +%s)"
 
 ./examples/basic-runtime-client/smoke-runtime.sh
 ```

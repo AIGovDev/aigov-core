@@ -1,14 +1,14 @@
-# GovAI Enterprise Pricing and Packaging
+# AIGov Enterprise Pricing and Packaging
 
 ## Purpose
 
-This document defines an initial commercial packaging and pricing strategy for GovAI.
+This document defines an initial commercial packaging and pricing strategy for AIGov.
 
-GovAI combines an open source governance core with enterprise capabilities, hosted services, and advisory offerings. The goal of this document is to provide a structured path from public adoption to commercial revenue.
+AIGov combines an open source governance core with enterprise capabilities, hosted services, and advisory offerings. The goal of this document is to provide a structured path from public adoption to commercial revenue.
 
 ## Product Packaging Strategy
 
-GovAI should follow an open core model.
+AIGov should follow an open core model.
 
 ### Open Source Core
 
@@ -24,7 +24,7 @@ The public repository should include:
 
 ### Hosted Cloud Service
 
-A managed GovAI service may provide:
+A managed AIGov service may provide:
 
 - Hosted compliance gate
 - Managed audit infrastructure
@@ -112,7 +112,7 @@ Primary customer segments:
 
 ## Sales Narrative
 
-GovAI should be positioned as infrastructure that turns governance requirements into enforceable technical controls.
+AIGov should be positioned as infrastructure that turns governance requirements into enforceable technical controls.
 
 Key messages:
 
@@ -165,4 +165,4 @@ Commercial success indicators include:
 
 ## Summary
 
-GovAI is well suited to an open core commercial model. Open source adoption builds trust, while hosted services, enterprise features, and expert services create multiple monetization paths.
+AIGov is well suited to an open core commercial model. Open source adoption builds trust, while hosted services, enterprise features, and expert services create multiple monetization paths.

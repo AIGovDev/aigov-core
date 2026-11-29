@@ -64,7 +64,7 @@ python -m aigov_py.standards.cli validate-delegation-graph path/to/graph.json
 python -m aigov_py.standards.cli digest delegation-graph path/to/graph.json
 ```
 
-## Relationship to GovAI runtime and Phase 4
+## Relationship to AIGov runtime and Phase 4
 
 - Mirrors optional `delegation_context` and `agent_context` fields described for `POST /v1/runtime/evaluate` in Phase 4 documentation, but as a **standalone artefact** for exchange between organizations and tools.
 - Does not create or validate a persisted delegation store in the product.

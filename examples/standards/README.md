@@ -9,9 +9,9 @@ Valid JSON files in this directory are used by:
 
 | File | `schema_version` |
 | --- | --- |
-| `evidence-pack.valid.json` | `govai.standards.governance_evidence_pack.v1` |
-| `policy-module.valid.json` | `govai.standards.governance_policy_module.v1` |
-| `decision-trace.valid.json` | `govai.standards.governance_decision_trace.v1` |
+| `evidence-pack.valid.json` | `aigov.standards.governance_evidence_pack.v1` |
+| `policy-module.valid.json` | `aigov.standards.governance_policy_module.v1` |
+| `decision-trace.valid.json` | `aigov.standards.governance_decision_trace.v1` |
 
 ```bash
 python3 scripts/validate_standard_conformance.py --json examples/standards/evidence-pack.valid.json

@@ -32,7 +32,7 @@ Earlier-round findings F-1 to F-8 are in `docs/reports/release-candidate-2026-11
 
 | ID | Was | Now | Evidence and note |
 |---|---|---|---|
-| R-1 | Medium: untrusted approvals and evidence in staging without principals | **Closed in code.** Owner must configure principals in every deployed staging environment. | Staging refusal tests; simulation 66/66 with per-role keys. A deployed staging now needs `GOVAI_PRINCIPALS_JSON` before its next start. No remote change was made. |
+| R-1 | Medium: untrusted approvals and evidence in staging without principals | **Closed in code.** Owner must configure principals in every deployed staging environment. | Staging refusal tests; simulation 66/66 with per-role keys. A deployed staging now needs `AIGOV_PRINCIPALS_JSON` before its next start. No remote change was made. |
 | R-2 | Medium: policy anti-rollback record authenticated only by the row | **Open, owner decision D2.** | `docs/decisions/issue-501-owner-decisions.md`. Two-volume test shows the row refusing rollback on two real filesystems. |
 | R-3 | Medium: no timeout, concurrency, or resource bound | **Mitigated; not load-tested.** | F-11, F-12. Bounds and the socket test. No throughput or load test of Core was run; the limits are defaults to tune per pilot. |
 | R-4 | Medium: several Core instances on different hosts sharing one ledger | **Unchanged.** Unsupported, documented. | `docs/operations/distributed-execution-runbook.md`. |

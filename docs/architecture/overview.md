@@ -1,24 +1,24 @@
-# GovAI architecture overview
+# AIGov architecture overview
 
-GovAI is **evidence-grade AI governance infrastructure** for regulated and high-assurance AI deployments. It records **audit evidence**, evaluates **policy** at ingest, and exposes one authoritative **compliance verdict** per run (`VALID`, `INVALID`, or `BLOCKED`).
+AIGov is **evidence-grade AI governance infrastructure** for regulated and high-assurance AI deployments. It records **audit evidence**, evaluates **policy** at ingest, and exposes one authoritative **compliance verdict** per run (`VALID`, `INVALID`, or `BLOCKED`).
 
 Enterprise architecture hub (full map): **[README.md](README.md)**. Canonical terms: **[../terminology.md](../terminology.md)**.
 
 ## Product architecture
 
-GovAI ships as two cooperating products:
+AIGov ships as two cooperating products:
 
 | Product | Responsibility |
 |---------|----------------|
 | **AIGov Core** | Append-only ledger, policy enforcement, compliance projection, export and replay |
-| **GovAI Platform** | Hosted SaaS, billing, onboarding, dashboard, enterprise control plane (`/api/*`) |
+| **AIGov Platform** | Hosted SaaS, billing, onboarding, dashboard, enterprise control plane (`/api/*`) |
 
 Boundary detail: [platform-vs-core-boundary.md](platform-vs-core-boundary.md). Deployment modes: [hosted-vs-self-host-topology.md](hosted-vs-self-host-topology.md).
 
 ```mermaid
 flowchart TB
   subgraph clients [Integrators]
-    CLI[GovAI CLI / SDK]
+    CLI[AIGov CLI / SDK]
     CI[CI / GitHub Action]
     RT[Runtime applications]
   end
@@ -30,7 +30,7 @@ flowchart TB
     ING --> LED --> SUM
     LED --> EXP
   end
-  subgraph platform [GovAI Platform optional]
+  subgraph platform [AIGov Platform optional]
     CP[JWT control plane / workflow]
     WEB[Dashboard / billing]
   end
@@ -47,14 +47,14 @@ flowchart TB
 |-------|----------|---------------------------|
 | **Integrators** | Submit evidence; consume summary and exports | No |
 | **AIGov Core** | Ingest, ledger, policy, projection, verdict | **Yes** |
-| **GovAI Platform** | Teams, workflow queue, hosted operations | No (must reconcile with summary) |
+| **AIGov Platform** | Teams, workflow queue, hosted operations | No (must reconcile with summary) |
 | **Customer GRC** | Long-term export archive, legal process | No |
 
 ## Core concepts
 
 ### Decision-centric governance execution
 
-GovAI evaluates whether a **run** is governable and auditable under a declared `policy_version`:
+AIGov evaluates whether a **run** is governable and auditable under a declared `policy_version`:
 
 - Required **audit evidence** present or **BLOCKED**
 - Decisive rules satisfied or **INVALID**
@@ -101,7 +101,7 @@ Evaluated at ingest (`policy.rs`) and on projection read. See [policy-evaluation
 
 ### CI/CD integration
 
-GitHub Action and `govai check` consume `GET /compliance-summary`. Diagram: [diagrams/ci_cd_compliance_flow.md](diagrams/ci_cd_compliance_flow.md).
+GitHub Action and `aigov check` consume `GET /compliance-summary`. Diagram: [diagrams/ci_cd_compliance_flow.md](diagrams/ci_cd_compliance_flow.md).
 
 ### Runtime integration
 
@@ -121,7 +121,7 @@ Server-side API key → `tenant_id` mapping for ledger routes. Architecture: [te
 
 ## HTTP surface
 
-Normative API: [`api/govai-http-v1.openapi.yaml`](../../api/govai-http-v1.openapi.yaml). Reader summary: [../api-reference.md](../api-reference.md).
+Normative API: [`api/aigov-http-v1.openapi.yaml`](../../api/aigov-http-v1.openapi.yaml). Reader summary: [../api-reference.md](../api-reference.md).
 
 **Auth split:** API keys for ledger routes; Supabase JWT + team header for Platform `/api/*`.
 

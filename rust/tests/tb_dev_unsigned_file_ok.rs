@@ -12,15 +12,15 @@ async fn dev_unsigned_policy_file_still_starts() {
         &policy,
     )
     .unwrap();
-    std::env::set_var("GOVAI_LEDGER_DIR", ledger.path());
-    std::env::set_var("GOVAI_API_KEYS", "tb-key-dev");
-    std::env::set_var("GOVAI_API_KEYS_JSON", r#"{"tb-key-dev":"tenant-dev"}"#);
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger.path());
+    std::env::set_var("AIGOV_API_KEYS", "tb-key-dev");
+    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"tb-key-dev":"tenant-dev"}"#);
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
     std::env::set_var("AIGOV_POLICY_FILE", &policy);
     std::env::remove_var("AIGOV_POLICY_BUNDLE_FILE");
     std::env::remove_var("AIGOV_POLICY_TRUST_ED25519_JSON");
-    std::env::remove_var("GOVAI_DATABASE_URL");
+    std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
 
     build_app_state().await.expect("startup must succeed");

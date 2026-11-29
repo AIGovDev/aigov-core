@@ -75,17 +75,17 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     std::fs::create_dir_all(&ledger).unwrap();
 
     // Issuance on (single-key mode). The built-in dev policy is in force: no policy file.
-    for k in ["AIGOV_POLICY_FILE", "AIGOV_POLICY_DIR", "AIGOV_KEY_REGISTRY_PATH", "GOVAI_KEY_REGISTRY_PATH", "AIGOV_ENVIRONMENT", "AIGOV_ENV", "AIGOV_LEDGER_DIR"] {
+    for k in ["AIGOV_POLICY_FILE", "AIGOV_POLICY_DIR", "AIGOV_KEY_REGISTRY_PATH", "AIGOV_KEY_REGISTRY_PATH", "AIGOV_ENVIRONMENT", "AIGOV_ENV", "AIGOV_LEDGER_DIR"] {
         std::env::remove_var(k);
     }
-    std::env::set_var("GOVAI_ENV", "dev");
-    std::env::set_var("GOVAI_LEDGER_DIR", &ledger);
-    std::env::set_var("GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX", SEED_HEX);
-    std::env::set_var("GOVAI_EXECUTION_AUTH_KEY_ID", KID);
-    std::env::set_var("GOVAI_API_KEYS", "agent-k");
-    std::env::set_var("GOVAI_API_KEYS_JSON", r#"{"agent-k":"t1"}"#);
+    std::env::set_var("AIGOV_ENV", "dev");
+    std::env::set_var("AIGOV_LEDGER_DIR", &ledger);
+    std::env::set_var("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX", SEED_HEX);
+    std::env::set_var("AIGOV_EXECUTION_AUTH_KEY_ID", KID);
+    std::env::set_var("AIGOV_API_KEYS", "agent-k");
+    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"agent-k":"t1"}"#);
     std::env::set_var(
-        "GOVAI_PRINCIPALS_JSON",
+        "AIGOV_PRINCIPALS_JSON",
         r#"{"agent-k":{"principal":"agent:approval-test","identity":"agent:approval-test","role":"agent","tenant":"t1"}}"#,
     );
 

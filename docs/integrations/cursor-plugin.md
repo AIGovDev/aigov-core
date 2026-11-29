@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Summarize how the GovAI Cursor plugin pack (`.cursor-plugin/`) aligns local agent behaviour with repository gates, and how developer-integrations automation metadata references the same scripts CI uses.
+Summarize how the AIGov Cursor plugin pack (`.cursor-plugin/`) aligns local agent behaviour with repository gates, and how developer-integrations automation metadata references the same scripts CI uses.
 
 ## Integration overview
 

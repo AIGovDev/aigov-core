@@ -1,6 +1,6 @@
 # Good first issues (curated themes)
 
-This page complements GitHub’s **`good first issue`** label: it explains **what kinds of first contributions** fit GovAI’s governance model and which areas need **senior review**.
+This page complements GitHub’s **`good first issue`** label: it explains **what kinds of first contributions** fit AIGov’s governance model and which areas need **senior review**.
 
 ## Safe starter themes (usually fast review)
 

@@ -51,7 +51,7 @@ def render_release_notes(version: str, root: Path = ROOT) -> tuple[str, dict]:
             highlights.append("See CHANGELOG.md for detailed entries.")
 
     lines = [
-        f"# GovAI {version} — release notes",
+        f"# AIGov {version} — release notes",
         "",
         "## Highlights",
         "",

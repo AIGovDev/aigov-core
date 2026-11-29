@@ -102,7 +102,7 @@ class Store:
 
             from aigov_py.trusted import store_admin
 
-            self.db = f"govai_bench_{uuid.uuid4().hex[:10]}"
+            self.db = f"aigov_bench_{uuid.uuid4().hex[:10]}"
             with psycopg.connect(admin_url, autocommit=True) as conn:
                 conn.execute(f'CREATE DATABASE "{self.db}"')
             self.url = admin_url.rsplit("/", 1)[0] + f"/{self.db}"

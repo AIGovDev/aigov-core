@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Describe how teams wire GovAI checks into GitHub Actions using repository `Makefile` targets and stdlib validators so CI fails closed on documentation gates and integration manifests without embedding secrets in workflow YAML.
+Describe how teams wire AIGov checks into GitHub Actions using repository `Makefile` targets and stdlib validators so CI fails closed on documentation gates and integration manifests without embedding secrets in workflow YAML.
 
 ## Integration overview
 

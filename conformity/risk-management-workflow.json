@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "workflow_id": "govai.conformity.risk_management_workflow.v1",
-  "summary": "Iterative risk management lifecycle for high-risk AI systems (Article 9). Operators run this lifecycle continuously across design, development, deployment, and post-market phases; GovAI evidence packs may attach to individual lifecycle events.",
+  "workflow_id": "aigov.conformity.risk_management_workflow.v1",
+  "summary": "Iterative risk management lifecycle for high-risk AI systems (Article 9). Operators run this lifecycle continuously across design, development, deployment, and post-market phases; AIGov evidence packs may attach to individual lifecycle events.",
   "lifecycle_stages": [
     {
       "stage_id": "identify",
@@ -98,7 +98,7 @@
     "conformity/post-market-monitoring-workflow.json"
   ],
   "boundaries": [
-    "GovAI does not assign risk tiers automatically; the taxonomy supports operator decisions.",
+    "AIGov does not assign risk tiers automatically; the taxonomy supports operator decisions.",
     "Risk acceptance remains a human, accountable decision."
   ]
 }

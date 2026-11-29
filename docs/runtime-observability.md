@@ -25,7 +25,7 @@ Never returned: raw API keys, `DATABASE_URL`, private signing seeds, full tenant
 
 ## Structured logging
 
-Core emits single-line JSON on **stderr** (`channel: govai.ops`). Example lines: [examples/observability/json-ops-log.example.jsonl](../examples/observability/json-ops-log.example.jsonl).
+Core emits single-line JSON on **stderr** (`channel: aigov.ops`). Example lines: [examples/observability/json-ops-log.example.jsonl](../examples/observability/json-ops-log.example.jsonl).
 
 Recommended operator fields (your log agent may add these):
 
@@ -72,8 +72,8 @@ Your OTel collector remains the system of record for spans; the ledger remains a
 ## Operator CLI
 
 ```bash
-govai runtime-diagnostics --base-url http://127.0.0.1:8088
-govai runtime-diagnostics --json
+aigov runtime-diagnostics --base-url http://127.0.0.1:8088
+aigov runtime-diagnostics --json
 ```
 
 ## Limitations

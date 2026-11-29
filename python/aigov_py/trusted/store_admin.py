@@ -10,7 +10,7 @@
     python -m aigov_py.trusted.store_admin reconcile --db ... --registry registry.json --evidence-file signed.json
     python -m aigov_py.trusted.store_admin sign-escalation --db ... --seed-file reconciler.json --authorization-id auth_... --reason "..."
     python -m aigov_py.trusted.store_admin escalate --db ... --registry registry.json --evidence-file signed.json
-    python -m aigov_py.trusted.store_admin resubmit-receipts --db ... --core-url http://... --executor-key-env GOVAI_EXECUTOR_KEY
+    python -m aigov_py.trusted.store_admin resubmit-receipts --db ... --core-url http://... --executor-key-env AIGOV_EXECUTOR_KEY
 
 What this tool does not do: it never runs a side effect, never sets an outcome without signed evidence, and never
 changes an execution except through the store's transitions. There is no force-execute or force-success command.

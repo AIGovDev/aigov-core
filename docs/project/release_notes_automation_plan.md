@@ -1,8 +1,8 @@
-# GovAI Release Notes Automation Plan
+# AIGov Release Notes Automation Plan
 
 ## Purpose
 
-This document defines the plan for release notes automation in GovAI.
+This document defines the plan for release notes automation in AIGov.
 
 Release notes automation should make releases consistent, auditable, and easier to prepare. It should reduce manual work while preserving human review for security, governance, and compatibility-sensitive changes.
 
@@ -129,4 +129,4 @@ This work is complete when:
 
 ## Summary
 
-Release notes automation should make GovAI releases easier to prepare without weakening governance discipline. The process should stay human-reviewed for security, compatibility, and auditability-sensitive changes.
+Release notes automation should make AIGov releases easier to prepare without weakening governance discipline. The process should stay human-reviewed for security, compatibility, and auditability-sensitive changes.

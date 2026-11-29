@@ -23,10 +23,10 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 pub const PURPOSE_EXECUTION_AUTHORIZATION: &str = "execution_authorization";
-pub const EVENT_SCHEMA: &str = "govai.key_event.v2";
-pub const OP_SCHEMA: &str = "govai.key_op.v2";
-pub const OP_DOMAIN: &[u8] = b"govai.key_op.v2\0";
-pub const TRUST_SCHEMA: &str = "govai.key_registry_trust.v1";
+pub const EVENT_SCHEMA: &str = "aigov.key_event.v2";
+pub const OP_SCHEMA: &str = "aigov.key_op.v2";
+pub const OP_DOMAIN: &[u8] = b"aigov.key_op.v2\0";
+pub const TRUST_SCHEMA: &str = "aigov.key_registry_trust.v1";
 pub const GENESIS: &str = "GENESIS";
 const NONCE_MIN_LENGTH: usize = 16;
 pub const PROVENANCE_LEGACY_V1: &str = "legacy_v1_unsigned";

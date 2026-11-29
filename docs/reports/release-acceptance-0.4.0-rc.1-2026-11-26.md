@@ -98,7 +98,7 @@ Hosted CI on the final head is the separate gate and is recorded on the pull req
 
 ## Deployment preflight
 
-`scripts/deploy_preflight.py` checks names only (never values) against a supplied environment file. The new requirement is `GOVAI_PRINCIPALS_JSON` in
+`scripts/deploy_preflight.py` checks names only (never values) against a supplied environment file. The new requirement is `AIGOV_PRINCIPALS_JSON` in
 staging and production. The incompatibilities with an existing staging configuration, and the migration, backup, rollback, and smoke-test steps, are in
 `docs/release/deployment-preflight.md`. No remote environment was contacted, and Railway was not changed.
 

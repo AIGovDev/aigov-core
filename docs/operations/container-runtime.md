@@ -39,7 +39,7 @@ The image scan needs Trivy's vulnerability database. CI runs it with the pinned 
   the health check uses.
 - `/app/policies`, an empty directory, owned by root and read-only to the service. Signed policy bundles
   are mounted here at runtime. Production refuses to start without one.
-- `/var/lib/govai/ledger`, the writable ledger directory, owned by the service user.
+- `/var/lib/aigov/ledger`, the writable ledger directory, owned by the service user.
 
 It does not contain: source code, Cargo manifests, the migrations directory, compilers or build tools,
 `curl`, unsigned policy files (`policy*.json`), private keys, API secrets, or production credentials.
@@ -49,9 +49,9 @@ The container tests check each of these.
 
 | Property | Setting |
 |----------|---------|
-| User | `1000:1000` (`govai`), no login shell, home `/nonexistent` |
+| User | `1000:1000` (`aigov`), no login shell, home `/nonexistent` |
 | Root filesystem | read-only (`read_only: true` in compose; `readOnlyRootFilesystem: true` in Kubernetes and Helm) |
-| Writable paths | `/var/lib/govai/ledger` (volume) and `/tmp` (tmpfs or emptyDir, 64 MiB, `noexec,nosuid`) |
+| Writable paths | `/var/lib/aigov/ledger` (volume) and `/tmp` (tmpfs or emptyDir, 64 MiB, `noexec,nosuid`) |
 | Capabilities | all dropped (`cap_drop: ALL`) |
 | Privilege escalation | disabled (`no-new-privileges`, `allowPrivilegeEscalation: false`) |
 | Seccomp | `RuntimeDefault` in Kubernetes and Helm |
@@ -61,7 +61,7 @@ The container tests check each of these.
 
 Secrets and policy are supplied at deploy time, never in the image:
 
-- `DATABASE_URL`, `GOVAI_API_KEYS`, `GOVAI_API_KEYS_JSON`: environment (from a secret store).
+- `DATABASE_URL`, `AIGOV_API_KEYS`, `AIGOV_API_KEYS_JSON`: environment (from a secret store).
 - `AIGOV_POLICY_BUNDLE_FILE` and `AIGOV_POLICY_TRUST_ED25519_JSON`: environment and the read-only mount.
   The trust store must contain public keys only.
 
@@ -70,9 +70,9 @@ Secrets and policy are supplied at deploy time, never in the image:
 The migrations in `rust/migrations/` are compiled into the binary with `sqlx::migrate!`. At runtime the
 binary applies them from its own embedded copy, so the runtime image needs no source tree. Before this
 change the binary read the migrations from a build-time path that the runtime image did not contain, so
-an image with `GOVAI_AUTO_MIGRATE=true` could not start.
+an image with `AIGOV_AUTO_MIGRATE=true` could not start.
 
-- `GOVAI_AUTO_MIGRATE=true`: apply pending migrations at startup. The image default is `false`.
+- `AIGOV_AUTO_MIGRATE=true`: apply pending migrations at startup. The image default is `false`.
 - With `false`, readiness requires that every expected migration is recorded in `_sqlx_migrations`.
   Apply them out-of-band, or enable auto-migrate.
 - The container tests check that the number of recorded successful migrations equals the number of

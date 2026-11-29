@@ -8,7 +8,7 @@ PR `feat/security-and-benchmark-p2` → `staging` adds:
    20 tests verifying that tenant A cannot read, modify, or retrieve audit evidence
    belonging to tenant B.
 
-2. **HTTP 404 fix** (`rust/src/govai_api.rs`):
+2. **HTTP 404 fix** (`rust/src/aigov_api.rs`):
    Three read endpoints (`bundle_for_run`, `compliance_summary_for_run`, `verify_ledger`)
    returned HTTP 200 with `{ok: false}` for missing run IDs. Fixed to return 404.
 
@@ -43,7 +43,7 @@ PR `feat/security-and-benchmark-p2` → `staging` adds:
 **Test run:** 20/20 pass with rebuilt binary (Rust HTTP status code fix applied).
 **Combined with existing E2E suite:** 38/38 pass (18 staging E2E + 20 security).
 
-### 2. HTTP 404 fix (rust/src/govai_api.rs)
+### 2. HTTP 404 fix (rust/src/aigov_api.rs)
 
 Three run_not_found paths now return `(StatusCode::NOT_FOUND, Json(...)).into_response()`:
 - `bundle_for_run`: was defaulting to 200 when events list was empty.

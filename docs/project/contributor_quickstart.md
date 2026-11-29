@@ -1,6 +1,6 @@
 # Contributor Quickstart
 
-This guide helps new contributors make their first GovAI contribution. For the **canonical** machine-oriented setup (venv location, Compose, gates, tests), prefer **[`local_development.md`](local_development.md)** — this page stays aligned with that flow.
+This guide helps new contributors make their first AIGov contribution. For the **canonical** machine-oriented setup (venv location, Compose, gates, tests), prefer **[`local_development.md`](local_development.md)** — this page stays aligned with that flow.
 
 **Documentation changes:** Canonical Markdown lives under `docs/`. The dashboard serves a curated subset at `/docs` and `/help` via `dashboard/lib/publicSite/publicDocsRegistry.ts` — add or update registry entries when introducing reader-facing pages.
 
@@ -104,7 +104,7 @@ Your PR should include:
 
 If your change affects enforcement behavior, audit evidence, tenant isolation, approvals, or policy evaluation, explain the governance impact clearly.
 
-GovAI prioritizes:
+AIGov prioritizes:
 
 - deterministic behavior
 - fail-closed enforcement

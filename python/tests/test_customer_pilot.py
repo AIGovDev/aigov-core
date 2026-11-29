@@ -89,7 +89,7 @@ def test_generated_identities_are_distinct_and_role_correct():
         "owner",
         "outsider",
     }
-    principals = json.loads(built["env"]["GOVAI_PRINCIPALS_JSON"])
+    principals = json.loads(built["env"]["AIGOV_PRINCIPALS_JSON"])
     roles: dict[str, list[str]] = {}
     for entry in principals.values():
         roles.setdefault(entry["role"], []).append(entry["principal"])
@@ -100,7 +100,7 @@ def test_generated_identities_are_distinct_and_role_correct():
     ]
     assert roles["agent"] == [pilot_config.AGENT_IDENTITY]
     assert roles["executor"] == [pilot_config.EXECUTOR_IDENTITY]
-    assert built["env"]["GOVAI_EXECUTOR_AUDIENCE"] == pilot_config.EXECUTOR_AUDIENCE
+    assert built["env"]["AIGOV_EXECUTOR_AUDIENCE"] == pilot_config.EXECUTOR_AUDIENCE
 
 
 def test_synthetic_records_behave_as_the_workflow_assumes():

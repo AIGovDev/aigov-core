@@ -32,7 +32,7 @@ def main():
         parser.error("use a disposable loopback HTTP Core")
     if not 1 <= args.events <= 10000 or not 1 <= args.workers <= 32:
         parser.error("events must be 1–10000 and workers 1–32")
-    key = os.environ["GOVAI_API_KEY"]
+    key = os.environ["AIGOV_API_KEY"]
     base = args.url.rstrip("/")
     run = "http-benchmark-" + uuid.uuid4().hex
     headers = {"Authorization": "Bearer " + key}

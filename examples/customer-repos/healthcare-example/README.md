@@ -1,4 +1,4 @@
-# GovAI + healthcare-oriented AI (example customer pattern)
+# AIGov + healthcare-oriented AI (example customer pattern)
 
 ## Target user
 
@@ -6,18 +6,18 @@ Compliance, risk, and engineering leads building **clinical or operational decis
 
 ## Scenario
 
-A hospital system or vendor trains or fine-tunes a model, runs validation on curated cohorts, performs clinical safety review, and only then enables inference endpoints — with GovAI recording each milestone.
+A hospital system or vendor trains or fine-tunes a model, runs validation on curated cohorts, performs clinical safety review, and only then enables inference endpoints — with AIGov recording each milestone.
 
 ## Architecture
 
 ```text
 Regulated data zone (training / eval)
   -> documented evidence artefacts (SOP version, eval protocol digest)
-  -> GovAI evidence + approvals
+  -> AIGov evidence + approvals
   -> deployment to controlled inference environment
 ```
 
-## How GovAI is used
+## How AIGov is used
 
 - Captures **who approved what**, under which **policy version**, with references to validation artefacts.
 - Supports **tenant isolation** so separate hospital networks or business units do not cross-read ledgers.
@@ -36,9 +36,9 @@ Regulated data zone (training / eval)
 
 ```bash
 export RUN_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
-govai emit --run-id "$RUN_ID" --event-type evaluation_completed --payload @clinical_eval_summary.json
-govai emit --run-id "$RUN_ID" --event-type approval_recorded --payload @clinical_safety_board.json
-govai check --run-id "$RUN_ID"
+aigov emit --run-id "$RUN_ID" --event-type evaluation_completed --payload @clinical_eval_summary.json
+aigov emit --run-id "$RUN_ID" --event-type approval_recorded --payload @clinical_safety_board.json
+aigov check --run-id "$RUN_ID"
 ```
 
 ## Non-goals

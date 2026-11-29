@@ -223,6 +223,6 @@
     ],
     "summary": "Runtime safety snapshots are JSON objects describing guardrail telemetry, escalation queues, human oversight coverage, override readiness signals, and diagnostic checks for offline scoring; they are not ledger entries."
   },
-  "summary": "Runtime safety manifest for GovAI Phase 21: machine-readable index of guardrails, escalation, human oversight, override readiness, and assurance reporting. Operators use it to compute deterministic scores and generate oversight reports without changing runtime enforcement, billing, ledger, or schema semantics.",
+  "summary": "Runtime safety manifest for AIGov Phase 21: machine-readable index of guardrails, escalation, human oversight, override readiness, and assurance reporting. Operators use it to compute deterministic scores and generate oversight reports without changing runtime enforcement, billing, ledger, or schema semantics.",
   "version": 1
 }
