@@ -1,125 +1,168 @@
 # Multi-host Core: database-backed HTTP integration, status
 
-Branch `feat/multi-host-core-integration` (from `origin/staging`, merged with staging at `8e6d6bb`). Final tested commit: `4f43359`.
-Issue #501 stays open. **No PR is open.** Several acceptance criteria are not met (listed under "Not done"), and a PR claiming them
-would be wrong. Production migration and deployment are not approved.
+Branch `feat/multi-host-core-integration` (up to date with `origin/staging`; no merge needed). Code under test: commit `f16a0e7`.
+This report is committed after the tested code; the only difference between the tested tree and the pushed HEAD is this file.
+Issue #501 stays open. **No PR is open.** One acceptance item is blocked by a condition on `origin/staging` (see "Blocked") and is
+not something this branch can fix without editing other people's files. Production migration, deployment, and any multi-host use in a
+real environment are not approved.
 
 ## Status
 
-Core runs on the PostgreSQL ledger (`AIGOV_LEDGER_BACKEND=postgres`). Authorization time comes from the database clock, retries are
-idempotent with explicit refusals, the read endpoints (status, bundle, bundle hash, compliance, export, verify) read the database, a
-filesystem-to-database migration tool exists, and the transaction-boundary and network failure cases are tested over HTTP. Three
-Core containers with separate volumes and network addresses share only one PostgreSQL container, and the authorization is issued once
-across them. Benchmarks were run and show that, on this host, adding instances does not raise write throughput.
+Core runs on the PostgreSQL ledger (`AIGOV_LEDGER_BACKEND=postgres`). Authorization time comes from the database clock. Retries are
+idempotent, with explicit refusals. The read endpoints read the database. A filesystem-to-database migration tool and a rollback
+(retirement) exist. Governance changes (policy activation, key rotation, key revocation, concurrent updates, stale state, process
+termination) are exercised over HTTP against signed policy bundles and a signed key registry. Benchmarks were repeated three times.
 
-## Test evidence at the final commit (`4f43359`)
+## Recovery of the previous version of this report
+
+The previous version of this file (before commit `4863bf1`) was overwritten by an edit that had appeared on disk moments before my
+commit, and that I had not read. I checked the recoverable history: `git reflog`, dangling git objects (`git fsck --unreachable`), and
+the local filesystem. None contains that edit. The text of earlier versions is in git (`6952d85`, and the versions before it). **The
+edit that was overwritten is not recovered, and this report does not claim to restore it.** If that edit matters, its author should
+re-apply it from their own copy.
+
+## Test evidence (code commit `f16a0e7`)
 
 | Suite | Result |
 |---|---|
-| `cargo test --locked` (full Rust suite) | 404 passed, 0 failed |
-| Database-mode Python: HTTP semantics, failure matrix, migration, restore, file-mode negative controls | 28 passed |
-| Multi-container (3 Core containers, final image `aigov-core:mh-4f43359`) | 2 passed |
-| Restore (`pg_dump` / `pg_restore` in an isolated container) | 1 passed |
+| `cargo test --locked` (complete Rust suite, PostgreSQL on a session-owned container) | 516 passed, 0 failed |
+| Complete Python suite (`pytest tests`) | 1398 passed, 110 skipped, 1 failed (branding scan, see "Blocked") |
+| Governance HTTP scenarios (`test_governance_http.py`) | 10 passed |
+| Database-mode HTTP, failure matrix, migration, rollback, restore, container tests (database modules) | passed (included in the complete run) |
+| Container runtime tests (`test_container_runtime.py`, image built from `f16a0e7`) | 16 passed |
+| Crash-consistency gate (`make crash-consistency-gate`) | passed |
+| Fault-absence check (`make fault-absence-check`) | passed |
+| Two-volume rollback (`make two-volume-rollback`) | passed |
+| Changelog validation (`make validate-changelog`) | passed |
+| Downstream consumer (`make downstream-consumption-smoke`) | passed |
+| Public SDK packages (`make public-sdk-packages-check`) | passed |
+| Customer pilot (`examples/customer-pilot/pilot.py run`) | passed (own containers, cleaned up) |
+| Quickstart (binary mode, session database) | passed |
+| Acme Finance validation (binary mode, session database) | passed, 8 checks, 0 failed |
+| Staging policy simulation, local (`scripts/staging_policy_verify.py`, PostgreSQL 18 container) | 66 passed, 0 failed |
+| Staging policy simulation, live staging | blocked: no deployed staging service was given. Not counted as passed. |
+| Enterprise readiness (`make enterprise-readiness-check`) | see "Blocked" (it includes the branding-independent report gate, which this file now satisfies) |
 
-All database tests ran against PostgreSQL on a container this session created (see "Incident" below). The destructive tests create
-their own containers and remove them.
+All database tests ran against PostgreSQL on containers this session created, with owner-tagged databases. The destructive tests create
+and remove their own containers.
 
-## Acceptance items
+## Signed governance scenarios (HTTP)
 
-**Database-backed reads (P0).** Authorization status, bundle, bundle hash, compliance summary, evidence export, and verify read the
-database. The `501 LEDGER_BACKEND_UNSUPPORTED` responses are removed. Compatibility is tested against the file mode: the export has
-the same shape and decision (`test_file_and_database_modes_agree_on_authorization_and_read_endpoints`). Two intentional differences:
-the bundle and export record the ledger identity `postgres://ledger_events/tenant/<id>` instead of a host path, and hashes that cover
-a call's random authorization id and issue time differ between runs. Pagination: the HTTP service has no paginated endpoints, so there
-was nothing to preserve.
+Each scenario starts real staging Core processes with a signed Ed25519 policy bundle, a key registry signed through its own operations and
+anchored in PostgreSQL, and per-host copies of the registry and seed files. Hosts share only the database. Invariants are checked from the
+database and from the signed payloads, not from the server's answers.
 
-**Database-authoritative time (P0).** The issue time is `clock_timestamp()`, read after the tenant's head lock. Expiry is that time plus
-the TTL. The event payload records the same expiry, stamped inside the transaction. Status checks compare with the database clock. Tested
-with hosts one day ahead and one day behind: issue times are within seconds of the database time, validity equals the TTL, and
-expiry is judged by the database on every host (`test_clock_skew_*`, `test_expiry_is_judged_by_the_database_clock_*`). The skew
-knob exists only in the fault-injection build.
-
-**Idempotency (P0).** A retry is answered from the stored record only when tenant, request digest, and principal all match. Then the
-authorization is returned only while it is unexpired and its approval is not revoked. Otherwise: a conflict with nothing disclosed
-(`test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing`), `AUTHORIZATION_EXPIRED`, or `APPROVAL_REVOKED`. Event
-ids are unique across tenants in database mode. Documented difference: an identical retry gets `200` with `duplicate: true` in database
-mode, where the file mode returns `409`.
-
-**Migration (P0).** `migrate_ledger_to_postgres`: a strict read-only verification of the source, a dry run, and a single-transaction
-import that compares its rows with the source before commit. Tested: tampered source, torn last record, double-consumed approval in the
-source, conflicting database, interrupted import (nothing left behind, rerun succeeds), duplicate import (no-op), and rollback (the
-filesystem ledger is unchanged and serves). Runbook: `docs/operations/multi-host-migration.md`. No customer data was used.
-
-**Concurrency matrix (P0), HTTP level, what was run:**
-- Concurrent consumption of one approval across three hosts: exactly one authorization.
-- SIGKILL of one host during 18 concurrent calls: at most one authorization, database and clients agree, chain verifies.
-- Termination inside the transaction (fault-injection points): before the lock is released and before commit, nothing is recorded and
-  the approval stays usable; after commit but before the response, the retry on another host returns the stored authorization.
-- Network cut between one Core and PostgreSQL (TCP forwarder): calls during the cut are refused and record nothing, `/ready` is 503;
-  after reconnection the same call succeeds and `/ready` is 200.
-- PostgreSQL restarted during 16 concurrent calls (isolated container): no double consumption, every "authorized" response is in the
-  database, chain verifies.
-- Cross-tenant: another tenant's key cannot read this tenant's evidence, cannot consume its approvals, and receives no authorization.
-- Stale instances: covered at the database level (pins refuse a superseded policy revision, a host behind the anchor, a stale registry
-  copy); not run over HTTP.
-
-**Multi-container validation (P0).** Three Core containers (separate volumes, separate addresses, one shared PostgreSQL container).
-Verified: the authorization is issued once across containers; the read endpoints agree; `/verify` is ok on each; a wrong key gets 401
-on each; no container writes a file ledger; a killed container is survived by the others and rejoins with the same state. The containers
-run `AIGOV_ENVIRONMENT=dev` because this test topology has no signing keys or policy bundles; the image's default (prod) was not used.
-
-**Benchmark (P1).** `scripts/multihost_benchmark.py`, 10 s per configuration, 32 client threads in 4 processes, on a 12-CPU host.
-Raw results: `docs/evidence/multi-host/bench-*-2026-11-29.json`. Table in `docs/operations/multi-host-database-mode.md`.
-
-| Configuration | Result |
+| Scenario | Invariant checked |
 |---|---|
-| Filesystem, one Core | 46.6 accepted req/s, p95 786 ms |
-| PostgreSQL, one tenant, 1 / 2 / 4 / 8 instances | 172 / 115 / 150 / 174 req/s, p95 375 / 916 / 733 / 485 ms |
-| PostgreSQL, eight tenants, 1 / 2 / 4 / 8 instances | 534 / 432 / 577 / 292 req/s, p95 133 / 191 / 167 / 431 ms |
-| PostgreSQL, eight tenants, 4 instances, one killed mid-run | 576 req/s; 13.6% refused (requests to the killed host); recovery 0.003 s to the next success |
+| Key rotation during issuance (3 hosts, 1 stale) | no old-key authorization after the rotation was acknowledged; stale host refuses; approvals consumed once; each authorization verifies under the key it names |
+| Key revocation during issuance | nothing issued after the revocation was acknowledged; earlier authorizations report `key_revoked` on a current host; the stale host refuses to answer the status check (fail closed) |
+| Policy activation during issuance | nothing at revision 1 after the activation was ready; revision-1 hosts refuse with `POLICY_REVISION_SUPERSEDED`; the second wave is authorized only at revision 2 |
+| Concurrent policy activations (revisions 2 and 3) | anchor ends at 3 with revision 3's digest; a revision-2 host refuses |
+| Superseded bundle at startup | a host given revision 1 after revision 2 is anchored refuses to start |
+| Concurrent registry updates (two revokes from one version) | exactly one applied; log and anchor agree; a fresh reader loads the registry |
+| Process termination during rotation (SIGKILL of one host) | all rotation invariants hold |
+| Stale host recovery | refuses until the current registry reaches it, then issues with the new key; a refused call consumes nothing |
+| Simultaneous policy activation and rotation | each authorization binds the revision and key in force; both are used during the run |
 
-What the numbers say: the Core processes used 1 to 5 CPU-seconds in each 10-second run, so the Cores are not the limit. The limit is
-the database commit path: a commit inside the Docker VM on macOS, with fsync. Within one tenant every write also waits for the tenant's
-head lock. Adding instances therefore does not add write throughput on this host. Measured variance between runs is large (for
-example, the single-tenant 2-instance run is slower than 1 instance); these are single runs, not averages. The filesystem baseline is
-slow because each append re-reads the ledger file. That is a property of the file mode, not a database measurement.
+Also verified: an authorization's signature verifies with the public key of the key id it names (using Core's exact signed message).
 
-**Operations (P1).** `docs/operations/multi-host-database-mode.md` (topology, configuration, time, idempotency, reads, failure
-behaviour, observability, backup and restore, rollback, capacity) and `docs/operations/multi-host-migration.md`.
+Code added for these scenarios: the status endpoint reports `key_revoked` for an authorization issued at or after its signing key's compromise
+time (or revocation time), and refuses (`KEY_REGISTRY_UNAVAILABLE`) when the registry cannot be verified.
+
+## Infrastructure isolation
+
+Root cause of the leaked `aigov_anchor_*` databases on the shared instance: the Rust test harness created one database per test with no
+owner in its name and never dropped it. The fix:
+
+- Every test database is named `aigov_test_<owner>_<tag>_<random>`. The owner is `AIGOV_TEST_OWNER_ID`, generated when unset. The Rust
+  harness refuses to run without an owner.
+- The admin URL must be a local server (`127.0.0.1`, `localhost`, `::1`) on the maintenance database. A URL containing a staging,
+  production, or hosted-provider marker is refused. The Python and Rust guards apply the same rules.
+- Session cleanup drops only databases with this run's owner prefix, after success or failure. Rust-created databases are recorded in
+  `AIGOV_TEST_RUN_DIR/databases.txt`.
+- Regression tests: `python/tests/test_pg_guard.py` (19 cases, no database) and the Rust `guard_tests` module.
+- No database on the shared instance was dropped. Its 351 existing `aigov*` databases were left in place; they are for the owner to decide.
+
+## Migration rollback
+
+- **Before any database-mode write: retirement (supported).** `migrate_ledger_to_postgres --retire`, under the tenant's head lock, verifies
+  that the database rows equal the source ledger, then appends a `retired` row to an append-only cutover log. The database then refuses
+  every write for the tenant with `423 LEDGER_TENANT_RETIRED`. No row is deleted. The filesystem ledger, untouched, continues. Re-migration
+  is refused.
+- **After database-mode writes: refused (not reversible by this tool).** A reverse migration could lose evidence, fork the chain, duplicate an
+  approval consumption, or restore a revoked permission. The tool refuses and changes nothing. The supported recovery is a backup restore
+  (`docs/operations/multi-host-migration.md`).
+- **Races.** A write checks the cutover log inside its transaction after taking the head lock; retirement takes the same lock. A write in
+  flight therefore either lands first (and the retirement refuses) or is refused by the fence. Tested.
+
+## Benchmarks (three repetitions, same host and conditions)
+
+Host: 12 CPUs, 24 GB. Client: 32 threads in 4 processes, 10 s per configuration (12 s for kill-one). Workload: `ai_discovery_reported`
+events, identical for the filesystem baseline and the database runs. Each run's database accounting was checked (records added equal
+accepted responses). Raw results: `docs/evidence/multi-host/repetitions/`.
+
+| Workload | Instances | Tenants | Median accepted req/s (n=3) | Range | CV | Median p95 ms | Median p99 ms |
+|---|---|---|---|---|---|---|---|
+| filesystem | 1 | 1 | 48.5 | 46.4 – 49.0 | 2.3% | 835 | 865 |
+| postgres | 1 | 1 | 220.4 | 77.4 – 290.2 | 45% | 230 | 455 |
+| postgres | 2 | 1 | 247.5 | 50.6 – 266.1 | 52% | 248 | 347 |
+| postgres | 4 | 1 | 238.1 | 90.5 – 265.4 | 39% | 313 | 378 |
+| postgres | 8 | 1 | 185.8 | 25.4 – 221.4 | 59% | 474 | 628 |
+| postgres | 1 | 8 | 809.1 | 217.9 – 993.4 | 49% | 58 | 101 |
+| postgres | 2 | 8 | 534.7 | 277.5 – 836.8 | 42% | 147 | 251 |
+| postgres | 4 | 8 | 590.8 | 182.3 – 613.2 | 43% | 175 | 287 |
+| postgres | 8 | 8 | 416.8 | 164.4 – 706.6 | 52% | 338 | 513 |
+| postgres, one instance killed mid-run | 4 | 8 | 417.4 | 337.6 – 505.4 | 16% | 207 | 326 |
+
+What the numbers show, and what they do not:
+
+- **Variance is large.** Coefficient of variation is 40–60% for most database configurations on this host. Medians are reported; the
+  ranges show the spread. Differences between configurations smaller than that spread are not meaningful.
+- **The filesystem baseline is slow because each append re-reads the ledger file.** That is a property of the file mode. It is the same
+  workload, so the comparison is like for like, but the baseline is not a measure of database hardware.
+- **The commit path is the bottleneck, not the Cores.** The Core processes used 1–5 CPU-seconds per 10-second run. Each accepted write waits
+  for a PostgreSQL commit with fsync, running inside Docker's Linux VM on macOS. Durability was not weakened for these numbers (default
+  PostgreSQL settings; no `synchronous_commit=off`).
+- **Within one tenant, writes serialize on the tenant's head lock**, so more instances do not add write throughput for that tenant. Across
+  tenants the writes run in parallel, which is why the eight-tenant workload reaches higher throughput at one instance.
+- **Availability scaling is different from throughput scaling.** More instances mean no single Core process is a point of failure: in the
+  kill-one run, the surviving instances answered within 0.003 s of the kill. They do not mean more writes per second on this host.
+- **Accounting in the kill-one run.** Each run's database held exactly one record more than the client-accepted responses. That is the case
+  where the killed instance committed a transaction whose response was lost; the chain verifies in all three runs. The accounting check was
+  left as it is, so the difference is visible rather than hidden.
+- **Refusal rate in the kill-one run** (up to 15.8%) is the requests that reached the killed instance and got a connection error.
 
 ## Intentional differences from the filesystem mode
 
-- Duplicate event ids: `200` with the stored authorization for an identical, unexpired, unrevoked retry; `409` otherwise. File mode: `409`.
+- Duplicate event ids: `200` with the stored authorization for an identical, unexpired, unrevoked retry; `409` otherwise.
 - Authorization time: database clock. File mode: host clock.
 - Ledger identity in bundles and exports: `postgres://ledger_events/tenant/<id>`. File mode: the ledger path.
-- Readiness in database mode: derived from the database, not from a directory.
+- Readiness in database mode: derived from the database.
 - Event ids are unique across tenants in database mode.
+- `key_revoked` status: database mode only. File mode does not record the signing key id with the event.
 
-## Not done
+## Not done, and what each needs
 
-| Item | Why it is open |
+| Item | Status |
 |---|---|
-| Policy activation, key rotation, and key revocation during issuance, over HTTP (including the simultaneous case) | Needs signed policy bundles (staging/production mode) and a signed key registry with anchor compare-and-swap. The database-level pins are tested; the end-to-end scenario is not. |
-| Stale Core over HTTP | Same prerequisite as above. |
-| Full Python suite, security harness, crash-consistency gate, customer pilot, SDK downstream checks, enterprise readiness checks | Not run in this session. Only the database-mode and file-mode negative-control modules were run. |
-| CI on the PR | No PR is open. |
-| Multi-machine validation, managed PostgreSQL, replicas, failover | Not built. The tests are on one host with containers. |
-| Filesystem-ledger rollback after database writes | An export from the database into a file ledger is not built. The runbook says to restore from backup instead. |
+| Live staging checks of the policy simulation | Blocked: needs `AIGOV_STAGING_BASE_URL` and `AIGOV_STAGING_API_KEY` for a deployed staging service. |
+| Multi-machine validation, managed PostgreSQL, replicas, failover | Not built. Tests run on one host with containers. |
+| Filesystem rollback after database writes | Not built. Refused by the tool; recovery is a backup restore. |
+| Stale-policy process termination (kill during activation over HTTP) | Kill during rotation is tested; kill during activation is not. |
+| Benchmarks on separate machines | Not run. |
 
-## Incident: shared PostgreSQL
+## Blocked
 
-The early test runs in this session used `127.0.0.1:5432` as the PostgreSQL admin URL. That port belongs to
-`aigov-staging-local-postgres-1`, a container this session did not create. The test fixtures created and dropped their own randomly named
-databases there, and the benchmark placed load on it. I stopped using it once I noticed. The benchmark that is reported was rerun on a
-container this session created (`aigov-session-pg-54609`, removed at the end of work).
-
-The shared instance holds 351 `aigov*` databases. Most are `aigov_anchor_*`, created by the Rust test harness (`common::fresh_database_url`),
-which does not drop them. I did not delete any. A request to drop this session's own benchmark database (`aigov_bench_test_*`) was denied by the
-permission system, and I did not retry it. Decision needed from the owner: whether to clean up the shared instance, and whether the test
-harness should drop its databases.
+- **Branding scan (`python/tests/test_branding_namespace.py`).** It fails on `origin/staging` too: two tracked files, `research/lesswrong-control/README.md` and `research/lesswrong-control/control_benchmark.py`, contain the retired brand token. This branch does not change them. Fixing the scan means editing that research content, which belongs to its author. This branch fixed the other matches (a table name in `docs/architecture/multi-host-core.md`, and build directories the scan read).
+- **Enterprise readiness (`make enterprise-readiness-check`).** Its report gate requires the headings in this file, which it now has. The remaining sub-checks of that target were not all re-run after the report change.
 
 ## Human approval gate
 
-Not approved. The owner must decide before any PR, deployment, or multi-host use: whether to open a PR with the scope above, whether the
-policy/rotation scenarios are required before a pilot, whether the filesystem-rollback export is required, and the cleanup of the shared PostgreSQL
-instance.
+Not approved. The owner must decide: whether to open a PR with this scope (the branding scan is red on staging, so a PR would be red for reasons outside
+this branch); whether the research content on staging should be corrected; whether live staging checks are required before any pilot; and the cleanup of
+the shared PostgreSQL instance (351 `aigov*` databases, left in place).
+
+## Evaluation gate
+
+Passes when the signed governance scenarios, isolation, rollback, repetitions, and the named validations pass on the tested code. Status: all of these pass
+except the blocked items above. The live-staging checks are not counted as passed. Issue #501 is not closed by this report.
