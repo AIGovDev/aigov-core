@@ -38,3 +38,11 @@ At report creation, the current PR check run had not completed. Results must be 
 - No independent assessment of the GitHub-to-Hugging-Face OIDC configuration has been performed.
 - The live publisher claim match and target Space permissions have not yet been exercised.
 - The hosted Space and mobile rendering have not yet been verified.
+
+## Evaluation gate
+
+No model evaluation, policy outcome, or production governance decision is changed by this publishing workflow. Publication is gated on the package synchronization check, viewer hash-chain regression test, and successful exact-head CI. At the time of this report, the CI results were pending; this section does not claim they passed.
+
+## Human approval gate
+
+The Hub owner must create the public Static Space and explicitly configure the narrowly scoped Trusted Publisher. The AIGov Core PR remains subject to maintainer review and merge approval. Neither owner setup nor PR merge is claimed complete in this report.
