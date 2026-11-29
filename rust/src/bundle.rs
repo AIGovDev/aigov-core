@@ -362,10 +362,7 @@ fn extract_model_version(events: &[EvidenceEvent]) -> Option<serde_json::Value> 
         .rev()
         .find(|e| e.event_type == "model_promoted");
 
-    let trained = match trained {
-        Some(t) => t,
-        None => return None,
-    };
+    let trained = trained?;
 
     let p = &trained.payload;
     let model_version_id = payload_get_str(p, "model_version_id")?;

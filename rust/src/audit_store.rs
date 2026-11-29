@@ -123,13 +123,14 @@ fn lock_for_ledger(log_path: &str) -> Result<Arc<Mutex<()>>, String> {
 /// ledger directory on one host must serialize their writes through it. The in-process mutex above is not enough: two
 /// processes each hold their own mutex, and they interleave appends and corrupt the hash chain. The lock is released when the
 /// descriptor is closed, which happens on drop, including after a panic.
-pub struct LedgerFileLock(File);
+pub struct LedgerFileLock { _file: File }
 
 impl LedgerFileLock {
     pub fn acquire(log_path: &str) -> Result<Self, String> {
         let lock_path = format!("{log_path}.lock");
         let file = OpenOptions::new()
             .create(true)
+            .truncate(false)
             .read(true)
             .write(true)
             .open(&lock_path)
@@ -147,7 +148,7 @@ impl LedgerFileLock {
         {
             return Err("ledger writes require flock on this platform; refusing to write without the lock".to_string());
         }
-        Ok(LedgerFileLock(file))
+        Ok(LedgerFileLock { _file: file })
     }
 }
 

@@ -5,12 +5,14 @@
 //! on this host, so any number of hosts can call `append` against one database.
 //!
 //! Lock order inside an anchored append (fixed, so transactions cannot deadlock against anchor updates):
-//!   1. the policy anchor (`policy_revision_anchor`, `FOR SHARE`);
-//!   2. the registry anchor (`key_registry_anchor`, `FOR SHARE`);
-//!   3. the tenant's head row (`ledger_heads`, `FOR UPDATE`): one writer per tenant at a time, and the chain tail;
-//!   4. the approval consumption row (`approval_consumptions`, unique key): the single-use gate;
-//!   5. the event row and the head update (chain);
-//!   6. the issued authorization row, after signing.
+//!
+//! 1. the policy anchor (`policy_revision_anchor`, `FOR SHARE`);
+//! 2. the registry anchor (`key_registry_anchor`, `FOR SHARE`);
+//! 3. the tenant's head row (`ledger_heads`, `FOR UPDATE`): one writer per tenant at a time, and the chain tail;
+//! 4. the approval consumption row (`approval_consumptions`, unique key): the single-use gate;
+//! 5. the event row and the head update (chain);
+//! 6. the issued authorization row, after signing.
+//!
 //! Unanchored `append` starts at the tenant head and is intended for tests and controlled migration paths, not multi-host authorization.
 //! The transaction commits last. A failure at any step rolls the whole transaction back: nothing is recorded, nothing is consumed.
 //!

@@ -6,6 +6,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+pub type CheckpointBytesFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<Option<Vec<u8>>, String>> + Send + 'a>>;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ImmutableBackendKind {
@@ -189,7 +192,7 @@ pub trait EnterpriseImmutableS3Adapter: Send + Sync {
         cfg: &'a ImmutableStoreConfig,
         tenant_id: &'a str,
         anchor_id: &'a str,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<Vec<u8>>, String>> + Send + 'a>>;
+    ) -> CheckpointBytesFuture<'a>;
 }
 
 #[derive(Clone)]

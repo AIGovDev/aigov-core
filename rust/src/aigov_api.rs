@@ -923,7 +923,7 @@ fn policy_violation_response(policy_version: &str, message: &str) -> axum::respo
         message
             .split(':')
             .nth(1)
-            .map(|s| s.trim().split_whitespace().next().unwrap_or("policy_violation"))
+            .map(|s| s.split_whitespace().next().unwrap_or("policy_violation"))
             .unwrap_or("policy_violation")
     } else {
         "policy_violation"

@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use sqlx::Row;
 use sqlx::{postgres::PgPoolOptions, PgPool};
-use std::path::Path;
 use uuid::Uuid;
 
 pub type DbPool = PgPool;

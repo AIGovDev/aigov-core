@@ -5,6 +5,8 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
+pub type EventChainRow = (i64, String, String, String, String, String, DateTime<Utc>, Value);
+
 pub const GENESIS_PREV: &str = "GENESIS_ALL_ZERO";
 pub const DIGEST_CANONICAL: &str = "canonical_json_v1";
 pub const DIGEST_LEGACY: &str = "legacy_pg_jsonb_text_sha256";
@@ -333,16 +335,7 @@ impl IntegrityStatus {
 pub fn verify_event_chain_rows(
     ledger_tenant_id: &str,
     run_id: &str,
-    rows: &[(
-        i64,
-        String,
-        String,
-        String,
-        String,
-        String,
-        DateTime<Utc>,
-        Value,
-    )],
+    rows: &[EventChainRow],
 ) -> (IntegrityStatus, Value) {
     if rows.is_empty() {
         return (
@@ -350,9 +343,9 @@ pub fn verify_event_chain_rows(
             json!({ "integrity_status": "ok", "detail": "empty" }),
         );
     }
-    let mut expected_seq = 1i64;
     let mut prev_expected = GENESIS_PREV.to_string();
-    for (seq, etype, digest, prev_stored, hash_stored, algo, created_at, payload) in rows {
+    for (index, (seq, etype, digest, prev_stored, hash_stored, algo, created_at, payload)) in rows.iter().enumerate() {
+        let expected_seq = i64::try_from(index + 1).unwrap_or(i64::MAX);
         if *seq != expected_seq {
             return (
                 IntegrityStatus::SeqGap,
@@ -363,7 +356,6 @@ pub fn verify_event_chain_rows(
                 }),
             );
         }
-        expected_seq += 1;
         if algo == DIGEST_CANONICAL {
             let recomputed = canonical_payload_digest_hex(payload);
             if &recomputed != digest {
@@ -421,16 +413,7 @@ pub fn verify_integrity_from_api_events(
     run_id: &str,
     events: &[Value],
 ) -> (IntegrityStatus, Value) {
-    let mut rows: Vec<(
-        i64,
-        String,
-        String,
-        String,
-        String,
-        String,
-        DateTime<Utc>,
-        Value,
-    )> = Vec::new();
+    let mut rows: Vec<EventChainRow> = Vec::new();
     for e in events {
         let seq = e.get("event_seq").and_then(|v| v.as_i64()).unwrap_or(0);
         let et = e
