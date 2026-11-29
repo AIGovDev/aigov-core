@@ -38,6 +38,7 @@ pub mod lineage_validation;
 pub mod governance_graph;
 pub mod ledger_view;
 pub mod clock;
+pub mod ledger_migration;
 pub mod metering;
 pub mod aigov_api;
 
