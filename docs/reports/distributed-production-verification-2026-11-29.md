@@ -26,3 +26,12 @@ the staging-start exception for the fault-injection build.
 Test-run note: two earlier runs shared one owner ID. Each run drops every database with its owner prefix when it ends, so a run could drop
 another run's live database. One full run failed for that reason. Rerunning alone with a unique owner passed. Regression runs must use a
 unique owner ID per run.
+
+
+## Evaluation gate
+
+This report records internal validation only. It is not an independent security audit, a production-readiness approval, or evidence of live staging or multi-machine verification. The dedicated multi-host PostgreSQL workflow and all exact-head checks must pass on the final PR commit before CI validation is claimed. The critical stale-primary fencing gap and the unimplemented failover/rejoin procedure remain release blockers.
+
+## Human approval gate
+
+No production deployment, live staging exercise, Docker Desktop restart, destructive cleanup, VM provisioning, paid service, or financial commitment is authorized by this report. The required owner decisions listed above remain pending. Keep multi-host production use disabled until those decisions, the fencing design, independent review, and deployment-specific validation are complete.
