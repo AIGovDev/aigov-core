@@ -694,8 +694,6 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
     insert_anchors(&pool, 8, &"a".repeat(64), 3, "registry-head-3").await;
     let in_policy_check = Arc::new(Notify::new());
     let signal = in_policy_check.clone();
-    let release_policy_check = Arc::new(std::sync::Barrier::new(2));
-    let release = release_policy_check.clone();
     let writer = pool.clone();
     let append_task = tokio::spawn(async move {
         let json = event_json("anchor-lock-call");
@@ -711,7 +709,7 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
             anchors(8, &"a".repeat(64), 3, "registry-head-3"),
             |_| {
                 signal.notify_one();
-                release.wait();
+                std::thread::sleep(std::time::Duration::from_secs(3));
                 Ok(())
             },
             no_sign(),
@@ -721,17 +719,20 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
 
     in_policy_check.notified().await;
     let mut update = second_host.begin().await.unwrap();
-    sqlx::query("SET LOCAL lock_timeout = '50ms'")
+    sqlx::query("SET LOCAL lock_timeout = '200ms'")
         .execute(&mut *update)
         .await
         .unwrap();
-    let result = sqlx::query(
-        "UPDATE policy_revision_anchor SET revision = 9, digest_sha256 = $1 WHERE policy_id = 'policy-1'",
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        sqlx::query(
+            "UPDATE policy_revision_anchor SET revision = 9, digest_sha256 = $1 WHERE policy_id = 'policy-1'",
+        )
+        .bind("c".repeat(64))
+        .execute(&mut *update),
     )
-    .bind("c".repeat(64))
-    .execute(&mut *update)
-    .await;
-    release_policy_check.wait();
+    .await
+    .expect("the policy lock attempt must not hang");
     assert_eq!(
         result
             .unwrap_err()
