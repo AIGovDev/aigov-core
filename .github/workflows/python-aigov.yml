@@ -47,6 +47,13 @@ jobs:
           ruff check ../mcp/aigov_mcp_server.py ../examples/mcp-trusted-execution/approve_template_request.py ../examples/integrations/huggingface/smolagents_live.py aigov_py/runtime/adapters/smolagents.py tests/test_mcp_preexecution_authorization.py tests/test_smolagents_adapter.py ../scripts/oss_metrics_snapshot.py tests/test_oss_metrics_snapshot.py ../scripts/prepare_hf_space.py tests/test_hf_space_package.py
           ruff format --check ../examples/mcp-trusted-execution/approve_template_request.py ../examples/integrations/huggingface/smolagents_live.py aigov_py/runtime/adapters/smolagents.py tests/test_mcp_preexecution_authorization.py tests/test_smolagents_adapter.py ../scripts/oss_metrics_snapshot.py tests/test_oss_metrics_snapshot.py ../scripts/prepare_hf_space.py tests/test_hf_space_package.py
 
+      - name: Branding namespace check (no retired brand token in the repository)
+        working-directory: python
+        run: |
+          set -euo pipefail
+          . .venv/bin/activate
+          python -m pytest tests/test_branding_namespace.py -q -p no:cacheprovider
+
       - name: Write Python smoke summary
         if: always()
         run: |

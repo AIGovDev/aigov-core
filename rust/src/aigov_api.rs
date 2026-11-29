@@ -683,8 +683,12 @@ fn crash_point(_name: &str) {}
 #[cfg(feature = "fault-injection")]
 fn refuse_fault_injection_outside_test(deployment_env: AIGovEnvironment) -> Result<(), String> {
     let enabled = std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1");
-    if enabled && !matches!(deployment_env, AIGovEnvironment::Dev) {
-        return Err("AIGOV_TEST_FAULT_INJECTION is set; refusing to start outside the dev environment".to_string());
+    // Policy anchoring runs only outside dev, so the activation crash points need a non-dev test start. That is allowed only when the
+    // test names staging explicitly. prod is never allowed. This branch exists only in the fault-injection build.
+    let staging_test = std::env::var("AIGOV_TEST_FAULT_ALLOW_ENV").as_deref() == Ok("staging")
+        && matches!(deployment_env, AIGovEnvironment::Staging);
+    if enabled && !matches!(deployment_env, AIGovEnvironment::Dev) && !staging_test {
+        return Err("AIGOV_TEST_FAULT_INJECTION is set; refusing to start outside the dev environment (or staging with AIGOV_TEST_FAULT_ALLOW_ENV=staging)".to_string());
     }
     Ok(())
 }
@@ -1268,6 +1272,14 @@ async fn append_postgres(
             "POLICY_ANCHOR_UNAVAILABLE",
             &m,
             "Retry when the database is reachable and the anchors are in place.",
+            None,
+        )
+        .into_response(),
+        Err(AppendError::DurabilityUnverified(m)) => api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "DURABILITY_UNVERIFIED",
+            &m,
+            "Restore a synchronous standby, or deploy explicitly with AIGOV_DB_DURABILITY=single_node (not zero-loss HA). Nothing was recorded.",
             None,
         )
         .into_response(),

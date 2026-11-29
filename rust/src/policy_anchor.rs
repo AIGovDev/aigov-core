@@ -244,6 +244,19 @@ fn db_err(e: sqlx::Error) -> String {
 ///
 /// There is no atomicity across PostgreSQL and the filesystem. The protocol above fixes the order so that every failure
 /// point has a defined outcome.
+/// Test-only crash points at the policy activation boundaries (feature `fault-injection`; never in a release build). The process
+/// exits without cleanup, so PostgreSQL rolls back whatever was not committed.
+#[cfg(feature = "fault-injection")]
+fn crash_point(name: &str) {
+    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1") && std::env::var("AIGOV_TEST_CRASH_AT").as_deref() == Ok(name) {
+        std::process::exit(137);
+    }
+}
+
+#[cfg(not(feature = "fault-injection"))]
+#[inline(always)]
+fn crash_point(_name: &str) {}
+
 pub async fn reconcile_all_and_commit(
     pool: &DbPool,
     pendings: &[PendingAnchor],
@@ -323,6 +336,7 @@ pub async fn reconcile_all_and_commit(
         plans.push((p, plan));
     }
 
+    crash_point("policy_before_anchor_write");
     // Step 4: database writes, inside the transaction, before the filesystem write.
     for (p, plan) in &plans {
         let candidate_rev = policy_watermark::parse_version(&p.version_raw)?;
@@ -353,6 +367,7 @@ pub async fn reconcile_all_and_commit(
         }
     }
 
+    crash_point("policy_after_anchor_write_in_transaction");
     // Step 5: one filesystem write covering every policy. A failure here returns, and the transaction rolls back.
     let mut wm = fs_wm.clone().unwrap_or_else(Watermark::empty);
     let mut changed = false;
@@ -371,9 +386,11 @@ pub async fn reconcile_all_and_commit(
     if changed {
         policy_watermark::write_record(&dir, &wm)?;
     }
+    crash_point("policy_after_filesystem_write_before_commit");
 
     // Step 6: commit.
     tx.commit().await.map_err(db_err)?;
+    crash_point("policy_after_commit_before_return");
     Ok(())
 }
 

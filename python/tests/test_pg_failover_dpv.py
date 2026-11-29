@@ -282,7 +282,7 @@ def test_synchronous_failover_under_load_keeps_every_acknowledged_authorization(
     is consumed once, and retries of the unknown outcomes resolve to a single authorization."""
     db = cluster.create_db("fo")
     primary_url = cluster.url(cluster.p_port, db)
-    host = Core(tmp_path, "primary-host", db_url=primary_url, migrate=True)
+    host = Core(tmp_path, "primary-host", db_url=primary_url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
 
     acknowledged: dict[str, str] = {}  # event_id -> approval, for 200 with an authorization
     for _ in range(10):
@@ -327,7 +327,10 @@ def test_synchronous_failover_under_load_keeps_every_acknowledged_authorization(
     cluster.promote()
     standby_url = cluster.url(cluster.s_port, db)
     cluster.hand_over(standby_url)
-    new_host = Core(tmp_path, "standby-host", db_url=standby_url)
+    # After failover the promoted server has no standby. Default (sync) durability refuses issuance, which is correct (see
+    # test_pg_durability_dpv.py). Continuing requires the operator to choose single_node explicitly: a visible availability trade-off,
+    # not zero-loss HA, until a standby is attached again.
+    new_host = Core(tmp_path, "standby-host", db_url=standby_url, extra_env={"AIGOV_DB_DURABILITY": "single_node"})
     try:
         standby_events = _issued_event_ids(standby_url)
         missing = [e for e in acknowledged if e not in standby_events]
@@ -361,7 +364,7 @@ def test_standby_partition_blocks_commit_and_retry_is_exactly_once(tmp_path, clu
     the same event resolves to one authorization, and the approval is consumed exactly once."""
     db = cluster.create_db("part")
     url = cluster.url(cluster.p_port, db)
-    host = Core(tmp_path, "part-host", db_url=url, migrate=True)
+    host = Core(tmp_path, "part-host", db_url=url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
     approval, call = _new_approval(url)
     ev = _event(approval, call)
 
@@ -382,12 +385,12 @@ def test_standby_partition_blocks_commit_and_retry_is_exactly_once(tmp_path, clu
     host.close()
 
 
-@pytest.mark.xfail(strict=True, reason="asynchronous replication can lose an acknowledged consumption on failover; the promoted "
-                   "standby then issues a second authorization for the same approval")
-def test_asynchronous_failover_must_not_authorize_an_acknowledged_approval_twice(tmp_path, async_cluster):
+def test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose(tmp_path, async_cluster):
+    """Converted from a recorded violation. The durability guard refuses issuance on an asynchronous primary, so the first
+    consumption is never acknowledged, and a promoted standby cannot authorize it a second time. See test_pg_durability_dpv.py."""
     db = async_cluster.create_db("async")
     url = async_cluster.url(async_cluster.p_port, db)
-    host = Core(tmp_path, "async-host", db_url=url, migrate=True)
+    host = Core(tmp_path, "async-host", db_url=url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
     approval, call = _new_approval(url)
     async_cluster.wait_caught_up()
 
@@ -402,7 +405,7 @@ def test_asynchronous_failover_must_not_authorize_an_acknowledged_approval_twice
             c.execute("select pg_terminate_backend(%s)", (pid,))
         print(f"EVIDENCE walsenders terminated: {len(pids)}")
     status, body = _post(host, first, timeout=30)
-    assert status == 200 and _authorization(body), (status, body)
+    assert status == 503 and "DURABILITY_UNVERIFIED" in json.dumps(body), (status, body)
     async_cluster.kill_primary()
     host.close()
     async_cluster.promote()
@@ -412,7 +415,6 @@ def test_asynchronous_failover_must_not_authorize_an_acknowledged_approval_twice
     new_host = Core(tmp_path, "async-standby-host", db_url=standby_url)
     try:
         status, body = _post(new_host, _event(approval, call), timeout=30)
-        print(f"EVIDENCE async-standby second request: status={status} body={json.dumps(body)[:200]}")
         # The first consumption was acknowledged to the client. A second authorization for the same approval is the violation.
         assert not (status == 200 and _authorization(body)), (
             f"second authorization issued for an acknowledged approval: {status} {json.dumps(body)[:300]}")
@@ -420,8 +422,8 @@ def test_asynchronous_failover_must_not_authorize_an_acknowledged_approval_twice
         new_host.close()
 
 
-@pytest.mark.xfail(strict=True, reason="a promoted standby inherits synchronous_standby_names and blocks every commit until an "
-                   "operator clears it; no automatic hand-over exists")
+@pytest.mark.xfail(strict=True, reason="OPEN, availability only: a raw database write on a promoted standby still waits for the stale "
+                   "synchronous setting. Core refuses fast with DURABILITY_UNVERIFIED (test_pg_durability_dpv.py).")
 def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_path, cluster):
     """statement_timeout does not bound the synchronous commit wait, so the write runs in a thread and is observed from outside."""
     import psycopg
@@ -460,12 +462,12 @@ def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_pa
     )
 
 
-@pytest.mark.xfail(strict=True, reason="Core has no application-level fencing: a stale primary that accepts writes again can issue "
-                   "a second authorization for the same approval. Safety depends on the operator's fencing.")
+@pytest.mark.xfail(strict=True, reason="OPEN, CRITICAL: no fencing. A stale primary whose synchronous requirement is removed by an "
+                   "operator authorizes an approval already authorized on the new primary. Fencing architecture not yet implemented.")
 def test_stale_primary_must_not_authorize_after_promotion(tmp_path, cluster):
     db = cluster.create_db("split")
     old_url = cluster.url(cluster.p_port, db)
-    old_host = Core(tmp_path, "old-host", db_url=old_url, migrate=True)
+    old_host = Core(tmp_path, "old-host", db_url=old_url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
     approval, call = _new_approval(old_url)
     cluster.wait_caught_up()
 

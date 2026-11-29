@@ -119,6 +119,68 @@ pub enum AppendError {
     Store(String),
     /// The tenant was retired back to the filesystem. This database no longer serves it. Nothing was recorded.
     TenantRetired,
+    /// The durability configuration could not be verified on the primary, so the write is refused. Nothing was recorded.
+    DurabilityUnverified(String),
+}
+
+/// How the database ledger is made durable.
+///
+/// `Sync` (the default, and the only mode that supports authorization HA): every append verifies, on the primary, that commits wait
+/// for a synchronous standby and that one is streaming. If not, the append is refused. Nothing falls back to asynchronous commits.
+///
+/// `SingleNode`: explicitly no standby. A commit is durable on this server only. This is not zero-loss high availability and is not
+/// a failover configuration. It must be chosen deliberately with `AIGOV_DB_DURABILITY=single_node`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DurabilityMode {
+    Sync,
+    SingleNode,
+}
+
+/// Reads `AIGOV_DB_DURABILITY`. Unset or empty means `Sync`. Any other unknown value is an error, so it refuses rather than guessing.
+pub fn durability_mode_from_env() -> Result<DurabilityMode, String> {
+    match std::env::var("AIGOV_DB_DURABILITY") {
+        Err(_) => Ok(DurabilityMode::Sync),
+        Ok(v) => match v.trim() {
+            "" | "sync" => Ok(DurabilityMode::Sync),
+            "single_node" => Ok(DurabilityMode::SingleNode),
+            other => Err(format!("AIGOV_DB_DURABILITY={other:?} is not a known mode (use sync or single_node)")),
+        },
+    }
+}
+
+/// Verifies, on the connected server and inside the append transaction, the durability configuration for `mode`.
+async fn verify_durability(conn: &mut sqlx::PgConnection, mode: DurabilityMode) -> Result<(), AppendError> {
+    let unverified = |m: String| AppendError::DurabilityUnverified(m);
+    let (in_recovery,): (bool,) = sqlx::query_as("SELECT pg_is_in_recovery()")
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(store)?;
+    if in_recovery {
+        return Err(unverified("this server is a standby; it does not issue authorizations".to_string()));
+    }
+    let (sync_commit,): (String,) = sqlx::query_as("SHOW synchronous_commit").fetch_one(&mut *conn).await.map_err(store)?;
+    if !matches!(sync_commit.as_str(), "on" | "remote_write" | "remote_apply") {
+        return Err(unverified(format!(
+            "synchronous_commit is {sync_commit:?}: commits would be acknowledged without a standby copy"
+        )));
+    }
+    if mode == DurabilityMode::Sync {
+        let (names,): (String,) = sqlx::query_as("SHOW synchronous_standby_names").fetch_one(&mut *conn).await.map_err(store)?;
+        if names.trim().is_empty() {
+            return Err(unverified(
+                "synchronous_standby_names is empty: no standby is required to acknowledge a commit".to_string(),
+            ));
+        }
+        let (streaming_sync,): (i64,) =
+            sqlx::query_as("SELECT count(*)::bigint FROM pg_stat_replication WHERE sync_state IN ('sync', 'quorum')")
+                .fetch_one(&mut *conn)
+                .await
+                .map_err(store)?;
+        if streaming_sync == 0 {
+            return Err(unverified("no synchronous standby is streaming: refusing rather than committing without one".to_string()));
+        }
+    }
+    Ok(())
 }
 
 /// The result of signing an authorization inside the transaction.
@@ -195,6 +257,8 @@ where
     F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
 {
     let mut tx = pool.begin().await.map_err(store)?;
+    let mode = durability_mode_from_env().map_err(AppendError::DurabilityUnverified)?;
+    verify_durability(&mut tx, mode).await?;
 
     sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
         .bind(req.tenant)
@@ -271,10 +335,12 @@ where
         }
     }
 
-    // 3. Duplicate event ids, in any tenant. The stored record is returned for the caller to check.
+    // 3. Duplicate event ids within this tenant only. Another tenant's event id never matches (migration 0009).
+    //    The stored record is returned for the caller to check.
     let existing: Option<(String, i64, String, String, String)> = sqlx::query_as(
-        "SELECT tenant_id, seq, record_hash, request_digest, principal_id FROM ledger_events WHERE event_id = $1",
+        "SELECT tenant_id, seq, record_hash, request_digest, principal_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2",
     )
+    .bind(req.tenant)
     .bind(req.event_id)
     .fetch_optional(&mut *tx)
     .await

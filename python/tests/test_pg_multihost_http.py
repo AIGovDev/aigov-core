@@ -131,6 +131,9 @@ class Core:
             "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
             "AIGOV_EXECUTION_AUTH_TTL_SECONDS": str(ttl),
             "AIGOV_BIND": f"127.0.0.1:{self.port}",
+            # Standalone test databases have no synchronous standby. The durability guard is tested separately with
+            # explicit modes (test_pg_durability_dpv.py); everything else opts in to single_node here.
+            "AIGOV_DB_DURABILITY": "single_node",
         })
         binary = BIN
         if db_url is not None:
@@ -497,7 +500,10 @@ def test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing(
     }
     for name, (host, body, key) in cases.items():
         status, reply = host.post(body, key=key)
-        assert status == 409, (name, status, reply)
+        # Same tenant: a retry that differs is a refused duplicate (409). Another tenant: its event id is its own namespace
+        # (migration 0009), so the request is a new event for that tenant, refused because the approval is not theirs (400).
+        expected = (400,) if name == "different tenant" else (409,)
+        assert status in expected, (name, status, reply)
         text = json.dumps(reply)
         assert authorization_id not in text, f"{name}: the stored authorization was disclosed"
         assert "execution_authorization" not in reply, name
