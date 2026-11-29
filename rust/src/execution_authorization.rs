@@ -1050,3 +1050,88 @@ mod approval_tests {
         );
     }
 }
+
+/// The signing material for one consequential ingest, read before its database transaction. The transaction pins the registry
+/// head this plan was built from, so the key is still the active one when the authorization is signed (see `pg_ledger::append`).
+pub struct IssuancePlan {
+    pub prepared: Prepared,
+    pub audience: String,
+    pub signer: PlannedSigner,
+    /// Registry mode: the registry the key was verified against. `None` in environment-seed mode.
+    pub registry: Option<PlannedRegistry>,
+}
+
+pub enum PlannedSigner {
+    Env { key: SigningKey, key_id: Option<String> },
+    Registry { kid: String, key: SigningKey },
+}
+
+pub struct PlannedRegistry {
+    pub registry_id: String,
+    pub version: u64,
+    pub head_hash: String,
+}
+
+/// Build the issuance plan for the configured mode. `None` when execution authorization is not enabled.
+pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<IssuancePlan>, String> {
+    match mode() {
+        None => Ok(None),
+        Some(Mode::EnvKey(cfg)) => Ok(Some(IssuancePlan {
+            prepared: Prepared {
+                authorization_id: format!("auth_{}", uuid::Uuid::new_v4().simple()),
+                issued_at: now,
+                expires_at: now + chrono::Duration::seconds(cfg.ttl_seconds),
+                signing_kid: None,
+            },
+            audience: cfg.executor_audience.clone(),
+            signer: PlannedSigner::Env { key: cfg.key.clone(), key_id: cfg.key_id.clone() },
+            registry: None,
+        })),
+        Some(Mode::Registry(r)) => {
+            let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
+            let active = crate::key_registry::active_for(&view, crate::key_registry::PURPOSE_EXECUTION_AUTHORIZATION)
+                .cloned()
+                .ok_or_else(|| "no active execution authorization key in the trusted key registry".to_string())?;
+            let key = signing_key_for(r, &active.kid).await?;
+            Ok(Some(IssuancePlan {
+                prepared: Prepared {
+                    authorization_id: format!("auth_{}", uuid::Uuid::new_v4().simple()),
+                    issued_at: now,
+                    expires_at: now + chrono::Duration::seconds(r.ttl_seconds),
+                    signing_kid: Some(active.kid.clone()),
+                },
+                audience: r.executor_audience.clone(),
+                signer: PlannedSigner::Registry { kid: active.kid.clone(), key },
+                registry: Some(PlannedRegistry {
+                    registry_id: r.trust.registry_id.clone(),
+                    version: view.version,
+                    head_hash: view.head_hash.clone(),
+                }),
+            }))
+        }
+    }
+}
+
+/// Sign a planned authorization for a call the transaction has recorded. Synchronous: the key and the registry were read before the
+/// transaction, and the transaction checked the registry head.
+pub fn sign_planned(plan: &IssuancePlan, call: &CallBinding<'_>) -> SignedAuthorization {
+    let (key, key_id) = match &plan.signer {
+        PlannedSigner::Env { key, key_id } => (key, key_id.clone()),
+        PlannedSigner::Registry { kid, key } => (key, Some(kid.clone())),
+    };
+    let payload = AuthorizationPayload {
+        schema: SCHEMA.to_string(),
+        authorization_id: plan.prepared.authorization_id.clone(),
+        run_id: call.run_id.to_string(),
+        tool_name: call.tool_name.to_string(),
+        args_binding_hash: call.args_binding_hash.to_string(),
+        policy_revision: call.policy_revision.to_string(),
+        executor_audience: plan.audience.clone(),
+        approval_event_id: call.approval_event_id.to_string(),
+        consequential_record_hash: call.consequential_record_hash.to_string(),
+        issued_at_utc: plan.prepared.issued_at.to_rfc3339(),
+        expires_at_utc: plan.prepared.expires_at.to_rfc3339(),
+        signing_key_id: key_id,
+    };
+    sign(key, payload)
+}
