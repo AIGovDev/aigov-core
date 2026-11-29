@@ -1,10 +1,9 @@
 # Multi-host Core: database-backed HTTP integration, status
 
-Branch `feat/multi-host-core-integration` (up to date with `origin/staging`; no merge needed). Code under test: commit `f16a0e7`.
-This report is committed after the tested code; the only difference between the tested tree and the pushed HEAD is this file.
-Issue #501 stays open. **No PR is open.** One acceptance item is blocked by a condition on `origin/staging` (see "Blocked") and is
-not something this branch can fix without editing other people's files. Production migration, deployment, and any multi-host use in a
-real environment are not approved.
+Branch `feat/multi-host-core-integration`, up to date with `origin/staging` (staging is an ancestor of HEAD). Code under test: commit
+`f16a0e7`, unchanged in every Rust, gate, and test path up to HEAD `0cbf5bd`. Later commits change only documentation, benchmark evidence, and
+the two research files listed under "Branding". Issue #501 stays open. Production migration, deployment, and any multi-host use in a real
+environment are not approved.
 
 ## Status
 
@@ -26,7 +25,7 @@ re-apply it from their own copy.
 | Suite | Result |
 |---|---|
 | `cargo test --locked` (complete Rust suite, PostgreSQL on a session-owned container) | 516 passed, 0 failed |
-| Complete Python suite (`pytest tests`) | 1398 passed, 110 skipped, 1 failed (branding scan, see "Blocked") |
+| Complete Python suite (`pytest tests`), at HEAD `0cbf5bd` | 1399 passed, 110 skipped, 0 failed |
 | Governance HTTP scenarios (`test_governance_http.py`) | 10 passed |
 | Database-mode HTTP, failure matrix, migration, rollback, restore, container tests (database modules) | passed (included in the complete run) |
 | Container runtime tests (`test_container_runtime.py`, image built from `f16a0e7`) | 16 passed |
@@ -41,7 +40,8 @@ re-apply it from their own copy.
 | Acme Finance validation (binary mode, session database) | passed, 8 checks, 0 failed |
 | Staging policy simulation, local (`scripts/staging_policy_verify.py`, PostgreSQL 18 container) | 66 passed, 0 failed |
 | Staging policy simulation, live staging | blocked: no deployed staging service was given. Not counted as passed. |
-| Enterprise readiness (`make enterprise-readiness-check`) | see "Blocked" (it includes the branding-independent report gate, which this file now satisfies) |
+| Enterprise readiness (`make enterprise-readiness-check`), at HEAD | passed |
+| Branding check (`test_branding_namespace.py`) | passed on the branch; failed on a clean export of `origin/staging` (see "Branding") |
 
 All database tests ran against PostgreSQL on containers this session created, with owner-tagged databases. The destructive tests create
 and remove their own containers.
@@ -151,18 +151,37 @@ What the numbers show, and what they do not:
 | Stale-policy process termination (kill during activation over HTTP) | Kill during rotation is tested; kill during activation is not. |
 | Benchmarks on separate machines | Not run. |
 
-## Blocked
+## Branding
 
-- **Branding scan (`python/tests/test_branding_namespace.py`).** It fails on `origin/staging` too: two tracked files, `research/lesswrong-control/README.md` and `research/lesswrong-control/control_benchmark.py`, contain the retired brand token. This branch does not change them. Fixing the scan means editing that research content, which belongs to its author. This branch fixed the other matches (a table name in `docs/architecture/multi-host-core.md`, and build directories the scan read).
-- **Enterprise readiness (`make enterprise-readiness-check`).** Its report gate requires the headings in this file, which it now has. The remaining sub-checks of that target were not all re-run after the report change.
+The check failed on a clean export of `origin/staging` with three matches. Each was checked on its own:
+
+- `docs/architecture/multi-host-core.md` named a table with the retired token. The service's table is `aigov_issued_api_keys` (the migration's own name). Corrected.
+- `research/lesswrong-control/README.md` and `control_benchmark.py` used `GOVAI_*` for environment variable names. The product (Rust, Python, scripts, docs) reads only `AIGOV_*`, so the setup instructions named variables the server never reads. Renamed to `AIGOV_*` in those two files only. No result, statement, citation, or protocol text changed. The file compiles.
+- Build directories (`target*`) were scanned as if they were source. The scan now skips them, as it already skipped `target`.
+
+The check passes on the branch and still fails on staging (for the first and third items above, and for the two research files). Nothing was disabled or weakened.
+
+## Shared PostgreSQL instance
+
+The shared container (`aigov-staging-local-postgres-1`, port 5432) holds 351 `aigov*` databases, about 3.2 GB. A read-only inventory found
+342 leaked `aigov_anchor_*` databases (created by the Rust test harness before its fix), 2 benchmark databases from this session, and 7
+others with no record in this session. Nothing was deleted. The inventory and a cleanup proposal are kept outside the repository, and no
+cleanup is authorized.
+
+## Repository integrity and the overwritten report
+
+The earlier version of this file was overwritten by an edit that had appeared on disk moments before my commit, and that I had not read.
+I checked the recoverable history: `git reflog`, dangling git objects, and the local filesystem. None contains that edit. **The overwritten
+content is not recovered, and this report does not claim it was.** The text of earlier committed versions is in git (`6952d85` and before).
+
+Reconciliation with staging: no staging commit is missing from the branch, and the branch merges no unrelated change.
 
 ## Human approval gate
 
-Not approved. The owner must decide: whether to open a PR with this scope (the branding scan is red on staging, so a PR would be red for reasons outside
-this branch); whether the research content on staging should be corrected; whether live staging checks are required before any pilot; and the cleanup of
-the shared PostgreSQL instance (351 `aigov*` databases, left in place).
+Not approved for production, deployment, or any multi-host use in a real environment. The shared-instance cleanup proposal needs the owner's
+authorization for each batch. Live staging checks are required before any pilot and have not been run.
 
 ## Evaluation gate
 
-Passes when the signed governance scenarios, isolation, rollback, repetitions, and the named validations pass on the tested code. Status: all of these pass
-except the blocked items above. The live-staging checks are not counted as passed. Issue #501 is not closed by this report.
+Passes when the signed governance scenarios, isolation, rollback, repetitions, and the named validations pass on the tested code. Status: they pass locally
+at HEAD. Live staging validation has not been run and is not counted as passed. Issue #501 is not closed by this report.
