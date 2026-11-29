@@ -42,9 +42,9 @@ node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
 
 ## One-time publishing setup
 
-1. Create a **public Static Space** named `aigov-core-evidence-viewer` under the
-   Hugging Face `aigovdev` organization. The Space must exist before its
-   repository-scoped trusted publisher can be configured.
+1. The public Static Space is owned by the Hugging Face account
+   `MonikaDvorackova` and is named `aigov-core-evidence-viewer`. It must exist
+   before its repository-scoped trusted publisher can be configured.
 2. In that Space's **Settings → Trusted Publishers**, add a GitHub Actions
    publisher with these exact claims:
    - Repository: `AIGovDev/aigov-core`
