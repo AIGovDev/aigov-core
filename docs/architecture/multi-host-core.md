@@ -23,7 +23,7 @@ Every place where a Core instance holds state that other instances cannot see.
 | Request limits and in-flight counter | `request_limits.rs` | per process | Limits are per host by design |
 
 Not host-local: the PostgreSQL policy anchor (`policy_revision_anchor`), the registry head anchor (`key_registry_anchor`), the executor store, and
-the DB-issued API keys (`govai_issued_api_keys`).
+the DB-issued API keys (`aigov_issued_api_keys`).
 
 ## 2. Requirements that the inventory breaks
 

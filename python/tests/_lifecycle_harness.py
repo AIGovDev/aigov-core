@@ -334,6 +334,9 @@ def run_child(job: dict[str, Any], workdir: Path) -> tuple[int, str]:
     tests_dir = str(Path(__file__).resolve().parent)
     code = f"import sys; sys.path.insert(0, {tests_dir!r}); import _lifecycle_harness as h; sys.exit(h.child_main({str(job_path)!r}))"
     # The working directory is the scratch directory, never the repository root (its aigov_py shim would shadow the package).
+    # The child imports the repository's package from the python/ directory, as the parent does; the package need not be installed.
+    package_root = str(Path(__file__).resolve().parents[1])
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [package_root, os.environ.get("PYTHONPATH", "")]))}
     proc = subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
@@ -341,6 +344,7 @@ def run_child(job: dict[str, Any], workdir: Path) -> tuple[int, str]:
         text=True,
         timeout=120,
         cwd=str(workdir),
+        env=env,
     )
     return proc.returncode, proc.stdout
 
