@@ -244,7 +244,7 @@ pub async fn build_app_state() -> Result<AppState, String> {
     let pool = pool_from_env().await?;
     if ledger_backend == LedgerBackend::Postgres && crate::db::postgres_url_configured_nonempty().is_err() {
         return Err(
-            "Invalid configuration: GOVAI_LEDGER_BACKEND=postgres requires GOVAI_DATABASE_URL (or DATABASE_URL)".to_string(),
+            "Invalid configuration: AIGOV_LEDGER_BACKEND=postgres requires AIGOV_DATABASE_URL (or DATABASE_URL)".to_string(),
         );
     }
     if crate::db::postgres_url_configured_nonempty().is_ok() {
@@ -570,13 +570,13 @@ async fn get_execution_authorization_status(
         .into_response()
 }
 
-/// The ledger backend from `GOVAI_LEDGER_BACKEND`: `filesystem` (default) or `postgres`. Anything else refuses to start.
+/// The ledger backend from `AIGOV_LEDGER_BACKEND`: `filesystem` (default) or `postgres`. Anything else refuses to start.
 pub fn ledger_backend_from_env() -> Result<LedgerBackend, String> {
-    let raw = std::env::var("GOVAI_LEDGER_BACKEND").unwrap_or_default();
+    let raw = std::env::var("AIGOV_LEDGER_BACKEND").unwrap_or_default();
     match raw.trim().to_ascii_lowercase().as_str() {
         "" | "filesystem" => Ok(LedgerBackend::Filesystem),
         "postgres" => Ok(LedgerBackend::Postgres),
-        other => Err(format!("Invalid configuration: GOVAI_LEDGER_BACKEND must be filesystem or postgres, got {other:?}")),
+        other => Err(format!("Invalid configuration: AIGOV_LEDGER_BACKEND must be filesystem or postgres, got {other:?}")),
     }
 }
 
@@ -995,7 +995,7 @@ fn postgres_unsupported(st: &AppState, endpoint: &str) -> Option<axum::response:
         api_error(
             StatusCode::NOT_IMPLEMENTED,
             "LEDGER_BACKEND_UNSUPPORTED",
-            &format!("{endpoint} is not yet served from the database ledger (GOVAI_LEDGER_BACKEND=postgres)"),
+            &format!("{endpoint} is not yet served from the database ledger (AIGOV_LEDGER_BACKEND=postgres)"),
             "Use the filesystem backend for this endpoint, or wait for the database-backed implementation.",
             None,
         )
