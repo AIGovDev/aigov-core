@@ -5,6 +5,8 @@ Change: Replace the long-lived Hugging Face write-token secret in the evidence-v
 
 ## Scope
 
+The Space owner confirmed the existing public Space URL under the personal account `MonikaDvorackova`: `https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer`. This follow-up corrects the earlier organization target; it does not claim the workflow has successfully published or verified the deployed page.
+
 The workflow validates that the canonical viewer and packaged Space match, runs the Python package test and JavaScript chain verification, then uploads the packaged static viewer to the fixed Space. It is triggered by relevant changes on `staging` and supports manual dispatch.
 
 This report covers the CI-to-Hugging-Face publishing identity only. It is not an independent security audit and does not verify the deployed Space.
@@ -14,8 +16,8 @@ This report covers the CI-to-Hugging-Face publishing identity only. It is not an
 - GitHub Actions is the OIDC identity provider; the Hugging Face Hub validates the workflow identity claims.
 - The workflow requests `id-token: write` only at job scope and requests no repository write permission.
 - The intended trusted-publisher claims are pinned to repository `AIGovDev/aigov-core`, branch `staging`, and workflow `.github/workflows/sync-huggingface-space.yml`.
-- `HF_OIDC_RESOURCE` identifies only `spaces/aigovdev/aigov-core-evidence-viewer`. Hugging Face's exchanged credential is short-lived and repository-scoped.
-- The upload target is fixed and checked against `aigovdev/aigov-core-evidence-viewer`.
+- `HF_OIDC_RESOURCE` identifies only `spaces/MonikaDvorackova/aigov-core-evidence-viewer`. Hugging Face's exchanged credential is short-lived and repository-scoped.
+- The upload target is fixed and checked against `MonikaDvorackova/aigov-core-evidence-viewer`.
 - No long-lived Hugging Face credential is stored in GitHub Actions or in the repository.
 - The workflow does not configure Trusted Publishers or create the Space. Those are one-time owner actions; the Space must exist first.
 
@@ -31,12 +33,13 @@ Before upload, the workflow runs:
 - `python3 -m unittest python.tests.test_hf_space_package -v`
 - `node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs`
 
-At report creation, the current PR check run had not completed. Results must be taken from the checks attached to the final PR head SHA; no pass is claimed here. The deployment remains unverified until the Space exists, the owner configures the pinned Trusted Publisher, and a successful workflow run is followed by public browser verification.
+At report creation, the follow-up PR check run had not completed. Results must be taken from checks attached to the final PR head SHA; no pass is claimed here. In a live browser on 2026-11-29, the public Space URL resolved and showed status `Running`, but the embedded app was Hugging Face's default “Welcome to your static Space!” placeholder. Therefore the viewer package is not yet verified as deployed. Deployment requires a successful workflow run followed by public browser verification.
 
 ## Remaining verification gaps
 
 - No independent assessment of the GitHub-to-Hugging-Face OIDC configuration has been performed.
 - The live publisher claim match and target Space permissions have not yet been exercised.
+- The public Space page exists under the personal account, but the viewer package upload has not yet completed.
 - The hosted Space and mobile rendering have not yet been verified.
 
 ## Evaluation gate
@@ -45,4 +48,4 @@ No model evaluation, policy outcome, or production governance decision is change
 
 ## Human approval gate
 
-The Hub owner must create the public Static Space and explicitly configure the narrowly scoped Trusted Publisher. The AIGov Core PR remains subject to maintainer review and merge approval. Neither owner setup nor PR merge is claimed complete in this report.
+The public Static Space exists under `MonikaDvorackova`. The Hub owner must confirm that the narrowly scoped Trusted Publisher claims match the workflow. The AIGov Core follow-up PR remains subject to maintainer review and merge approval. Neither the publisher claim match nor PR merge is claimed complete in this report.
