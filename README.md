@@ -1,10 +1,10 @@
 # AIGov Core
 
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/MonikaDvorackova/aigov-core/govai-ci.yml)](https://github.com/AIGovDev/aigov-core/actions/workflows/govai-ci.yml) [![GitHub License](https://img.shields.io/github/license/MonikaDvorackova/aigov-core)](https://github.com/AIGovDev/aigov-core/blob/main/LICENSE) [![Crates.io](https://img.shields.io/badge/crates.io-not%20published-lightgrey)]() [![PyPI Version](https://img.shields.io/pypi/v/aigov-py)](https://pypi.org/project/aigov-py/) [![Documentation](https://img.shields.io/badge/docs-GitHub-blue)](https://github.com/AIGovDev/aigov-core/tree/main/docs)
+[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AIGovDev/aigov-core/aigov-ci.yml)](https://github.com/AIGovDev/aigov-core/actions/workflows/aigov-ci.yml) [![GitHub License](https://img.shields.io/github/license/AIGovDev/aigov-core)](https://github.com/AIGovDev/aigov-core/blob/main/LICENSE) [![Crates.io](https://img.shields.io/badge/crates.io-not%20published-lightgrey)]() [![PyPI Version](https://img.shields.io/pypi/v/aigov-py)](https://pypi.org/project/aigov-py/) [![Documentation](https://img.shields.io/badge/docs-GitHub-blue)](https://github.com/AIGovDev/aigov-core/tree/main/docs)
 
 AIGov Core is the **open-source**, ledger-authoritative audit runtime for reconstructible AI governance. The `aigov_audit` service appends evidence to tenant-scoped ledgers, enforces policy at ingest, derives **VALID / INVALID / BLOCKED** from ledger projection (`GET /compliance-summary`), exports `aigov.audit_export.v1`, and verifies hash chains.
 
-**Quickstart:** [`docs/quickstart-runtime.md`](docs/quickstart-runtime.md) · **Architecture and data flow:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · **Mounted API contract:** [`docs/runtime-api-contract.md`](docs/runtime-api-contract.md) · **Repository scope:** [`OPEN_SOURCE_SCOPE.md`](OPEN_SOURCE_SCOPE.md) · **Verification and release checks:** [`docs/releases/release-checklist.md`](docs/releases/release-checklist.md) · **Test scope and limits:** [`docs/test-scope.md`](docs/test-scope.md)
+**Quickstart:** [`docs/quickstart-5min.md`](docs/quickstart-5min.md) · [full runtime walkthrough](docs/quickstart-runtime.md) · **Architecture and data flow:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · **Mounted API contract:** [`docs/runtime-api-contract.md`](docs/runtime-api-contract.md) · **Repository scope:** [`OPEN_SOURCE_SCOPE.md`](OPEN_SOURCE_SCOPE.md) · **Verification and release checks:** [`docs/releases/release-checklist.md`](docs/releases/release-checklist.md) · **Test scope and limits:** [`docs/test-scope.md`](docs/test-scope.md)
 
 ## What this repository is
 
@@ -159,7 +159,7 @@ All targets are defined in the repository **`Makefile`**. Common checks:
 
 **Fail-closed BLOCKED demo:** after Compose + `python/.venv` + `GOVAI_*` are aligned, run **`bash examples/blocked_deployment.sh`** (checks **`GET /ready`**, posts minimal evidence, asserts **`govai check`** exit code **3**). See **`examples/local-demo/CONTRACT.md`**.
 
-**CI workflows:** `.github/workflows/govai-ci.yml` (portable Core CI), `.github/workflows/oss-developer-experience.yml` (`make cursor-plugin-check`, `make enterprise-readiness-check`), `.github/workflows/supply-chain-audit.yml` (`cargo audit`, `pip-audit`), `.github/workflows/security-scan.yml` (gitleaks, Trivy).
+**CI workflows:** `.github/workflows/aigov-ci.yml` (portable Core CI), `.github/workflows/oss-developer-experience.yml` (`make cursor-plugin-check`, `make enterprise-readiness-check`), `.github/workflows/supply-chain-audit.yml` (`cargo audit`, `pip-audit`), `.github/workflows/security-scan.yml` (gitleaks, Trivy).
 
 Contributor-oriented Makefile targets also include evidence-pack flows (`make bundle`, `make verify_cli`), demo drivers (`make demo`, `make flow`), and engineering helpers (`make env_check`, `make engineering_loc`). These require **`GOVAI_AUDIT_BASE_URL`** / **`RUN_ID`** where noted in the Makefile — Core does not background-manage a localhost audit server.
 
@@ -244,6 +244,17 @@ More context: **`examples/docker-compose-local-demo/README.md`**, canonical cont
 - **Troubleshooting matrix (customers + operators)**: `docs/troubleshooting.md`
 - **Operator runbook (hosted/self-hosted)**: `docs/operator-runbook.md`
 - **Runtime governance (preview / `POST /v1/runtime/evaluate`)**: default **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT=off`**; optional **`shadow`** or **`enforced`** — see `docs/governance/runtime_enforcement_gate.md` and `docs/governance/runtime_integration.md`. Tenant allowlist (**`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS`**) scopes hard blocking under **`enforced`**. Operational snapshot: **`GET /ready`** and **`GET /status`** include **`runtime_governance_enforcement`** (informational; not an infra readiness signal on its own).
+
+## Customer pilot (synthetic data, one command)
+
+To evaluate AIGov Core on a synthetic enterprise workflow, with no account or external service:
+
+```bash
+python examples/customer-pilot/pilot.py run
+```
+
+It starts Core, runs read, approval, refusal, impersonation, execution, replay, and outage scenarios, verifies the
+evidence, writes `pilot-output/<timestamp>/pilot-report.md`, and cleans up. See [docs/customer-pilot.md](docs/customer-pilot.md).
 
 ## Quickstart (5 minutes)
 
@@ -614,13 +625,19 @@ Hosted **Stripe billing** is supported for operator-managed pilots (checkout, we
 
 ## Community and Launch
 
-Publication-ready **channel playbooks**, **FAQ**, and **positioning** live under `docs/launch/` (see [launch checklist](docs/launch/launch-checklist.md)). **Integration examples** and **reference hubs** explain practical adoption paths without duplicating the canonical GitHub Action spec.
+Draft **channel announcements**, **FAQ**, **technical article**, **benchmark summary**, and **positioning** live under `docs/launch/` (see [launch checklist](docs/launch/launch-checklist.md)). They are not published announcements. The browser evidence viewer is packaged in [`spaces/aigov-core-evidence-viewer/`](spaces/aigov-core-evidence-viewer/README.md). The public Static Space exists at [huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer); its current page is still the Hugging Face default because the repository sync workflow has not yet completed. **Integration examples** and **reference hubs** explain practical adoption paths without duplicating the canonical GitHub Action spec.
 
 **Launch materials**
 
 - [Product Hunt](docs/launch/product-hunt.md) · [Hacker News](docs/launch/hacker-news.md) · [Reddit](docs/launch/reddit.md) · [LinkedIn](docs/launch/linkedin.md)
 - [Community outreach](docs/launch/community-outreach.md) · [Design partners](docs/launch/design-partners.md)
-- [FAQ](docs/launch/faq.md) · [Competitive positioning](docs/launch/competitive-positioning.md) · [Launch checklist](docs/launch/launch-checklist.md)
+- [FAQ](docs/launch/faq.md) · [Technical article](docs/launch/technical-article.md) · [Benchmark report](docs/launch/benchmark-report.md)
+- [Competitive positioning](docs/launch/competitive-positioning.md) · [Launch checklist](docs/launch/launch-checklist.md)
+- [Adoption metrics baseline and weekly reporting](docs/community/public-adoption-baseline-2026-11-27.md) · [metrics process](docs/community/metrics-tracking.md)
+- [Independent security audit preparation](docs/security/external-audit-preparation.md)
+- [Audit funding eligibility and outreach drafts](docs/security/audit-funding-opportunities-2026-11-27.md)
+- [Third-party catalog submission research](docs/community/awesome-list-opportunities.md)
+- [Static evidence viewer package and synthetic export](spaces/aigov-core-evidence-viewer/README.md)
 
 **Reference examples**
 
@@ -635,10 +652,6 @@ Publication-ready **channel playbooks**, **FAQ**, and **positioning** live under
 - [`examples/adoption/self-hosted-enterprise/`](examples/adoption/self-hosted-enterprise/) — Compose + `.env.example`
 - [`examples/adoption/ai-act-evidence-workflow/`](examples/adoption/ai-act-evidence-workflow/) — interchange JSON samples
 - [`examples/adoption/standards-conformance-kit/`](examples/adoption/standards-conformance-kit/) — offline `run-conformance.sh`
-
-**Contributor growth**
-
-- [First external contributor playbook](docs/community/first-external-contributor-playbook.md) · [Maintainer outreach checklist](docs/community/maintainer-outreach-checklist.md) · [Contributor recognition](docs/community/contributor-recognition.md)
 
 **Readiness checks**
 
@@ -673,11 +686,7 @@ Contributions to **AIGov Core** belong in this repository. See [`CONTRIBUTING.md
 
 ## Community operations
 
-Structured **contributor funnel**, **issue triage**, maintainer cadence, label playbooks (`good first issue`, `help wanted`), adoption feedback, and project-board routines:
-
-- [docs/community/contributor-funnel.md](docs/community/contributor-funnel.md)
-- [docs/community/issue-triage.md](docs/community/issue-triage.md)
-- [docs/community/maintainer-operating-model.md](docs/community/maintainer-operating-model.md)
+Use [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`GOVERNANCE.md`](GOVERNANCE.md) for contributor and maintainer processes. Adoption reporting is documented in [metrics tracking](docs/community/metrics-tracking.md) and the [weekly report template](docs/community/weekly-adoption-report-template.md).
 
 ## Project governance
 
