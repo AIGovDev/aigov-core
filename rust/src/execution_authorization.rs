@@ -1144,3 +1144,15 @@ pub fn sign_planned_at(
     };
     (sign(key, payload), expires_at)
 }
+
+/// The registry's record of a key, in registry mode. `Ok(None)` when execution authorization is not in registry mode, or the key is
+/// not in the registry. An unverifiable registry is an error: a status check must not answer from an unverified registry.
+pub async fn registry_key_record(kid: &str) -> Result<Option<crate::key_registry::RegistryKey>, String> {
+    match mode() {
+        Some(Mode::Registry(r)) => {
+            let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
+            Ok(view.keys.get(kid).cloned())
+        }
+        _ => Ok(None),
+    }
+}
