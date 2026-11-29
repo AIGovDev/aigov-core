@@ -1,0 +1,40 @@
+# Hugging Face Space OIDC publishing change
+
+Date: 2026-11-29  
+Change: Replace the long-lived Hugging Face write-token secret in the evidence-viewer publishing workflow with a GitHub Actions OIDC publisher scoped to the target Space.
+
+## Scope
+
+The workflow validates that the canonical viewer and packaged Space match, runs the Python package test and JavaScript chain verification, then uploads the packaged static viewer to the fixed Space. It is triggered by relevant changes on `staging` and supports manual dispatch.
+
+This report covers the CI-to-Hugging-Face publishing identity only. It is not an independent security audit and does not verify the deployed Space.
+
+## Trust boundaries and controls
+
+- GitHub Actions is the OIDC identity provider; the Hugging Face Hub validates the workflow identity claims.
+- The workflow requests `id-token: write` only at job scope and requests no repository write permission.
+- The intended trusted-publisher claims are pinned to repository `AIGovDev/aigov-core`, branch `staging`, and workflow `.github/workflows/sync-huggingface-space.yml`.
+- `HF_OIDC_RESOURCE` identifies only `spaces/aigovdev/aigov-core-evidence-viewer`. Hugging Face's exchanged credential is short-lived and repository-scoped.
+- The upload target is fixed and checked against `aigovdev/aigov-core-evidence-viewer`.
+- No long-lived Hugging Face credential is stored in GitHub Actions or in the repository.
+- The workflow does not configure Trusted Publishers or create the Space. Those are one-time owner actions; the Space must exist first.
+
+## Security properties and limits
+
+OIDC limits credential persistence and narrows the Hub credential to the configured Space. It does not protect against a compromised authorized GitHub workflow, a compromised dependency/action, an overly broad publisher claim, or a compromised Hugging Face organization account. The publisher claims must remain pinned as documented. A successful upload establishes that GitHub Actions uploaded these files; it does not establish that evidence records describe factual events, identify a signer, or demonstrate legal compliance.
+
+## Verification
+
+Before upload, the workflow runs:
+
+- `python3 scripts/prepare_hf_space.py --check`
+- `python3 -m unittest python.tests.test_hf_space_package -v`
+- `node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs`
+
+At report creation, the current PR check run had not completed. Results must be taken from the checks attached to the final PR head SHA; no pass is claimed here. The deployment remains unverified until the Space exists, the owner configures the pinned Trusted Publisher, and a successful workflow run is followed by public browser verification.
+
+## Remaining verification gaps
+
+- No independent assessment of the GitHub-to-Hugging-Face OIDC configuration has been performed.
+- The live publisher claim match and target Space permissions have not yet been exercised.
+- The hosted Space and mobile rendering have not yet been verified.
