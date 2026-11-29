@@ -191,3 +191,20 @@ concurrency tests. The workflow has not yet completed on the updated branch; the
 The recorded PostgreSQL, governance, isolation, rollback, and benchmark results are local internal validation. Exact-head GitHub Actions,
 including the new dedicated multi-host PostgreSQL job, must pass before treating the implementation as CI-verified. Live staging and
 multi-machine validation have not been run and are not counted as passed. Issue #501 is not closed by this report.
+
+
+## Durability guard, failure cases, and latest CI status (2026-11-29)
+
+- The PostgreSQL write path defaults to `AIGOV_DB_DURABILITY=sync` and refuses consequential writes unless a synchronous standby is streaming and required to acknowledge commits. `single_node` is an explicit availability-versus-durability opt-in; it is used only by the disposable one-node container consistency tests and is not a production HA claim.
+- Database event IDs are tenant-scoped. Policy activation has crash tests at four persistence boundaries. These changes and their test details were recorded in the remediation report; its findings are consolidated here so this PR changes exactly one audit report.
+- A prior focused CI run on the earlier code head completed 77 tests successfully and reported 2 failures in the one-node container tests, because those test containers had not opted into `single_node`. The tests now set that mode explicitly. The workflow is rerunning on the current PR head; no result is claimed until that run completes.
+- Two strict expected failures remain intentionally visible: a promoted standby needs operator reconfiguration for writes, and a stale primary can authorize after an operator removes its synchronous requirement. The latter is a critical split-brain/fencing gap. No external fencing authority, automatic failover procedure, multi-machine test, or production approval exists.
+- Internal CI and local testing are not an independent security audit. Hash-chain consistency is not proof of factual truth, signer identity, action occurrence, or regulatory compliance.
+
+## Evaluation gate
+
+Keep multi-host production use disabled until the exact-head PostgreSQL workflow passes, the stale-primary fencing risk is resolved or explicitly contained by an externally verified operator fence, and deployment-specific staging validation is completed. The current workflow tests isolated local primary/standby processes and separate Core processes/containers; it does not establish multi-machine availability or production readiness.
+
+## Human approval gate
+
+No production deployment, live staging exercise, shared database cleanup, Docker Desktop restart, VM provisioning, paid service, or financial commitment is authorized. The owner decisions in the remediation notes remain pending. No independent external audit has been completed.
