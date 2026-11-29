@@ -104,7 +104,7 @@ class Core:
     """One Core process. backend "postgres" shares the database; "filesystem" uses only its ledger directory."""
 
     def __init__(self, root: Path, name: str, *, db_url: str | None = None, ttl: int = 60, skew: int | None = None,
-                 migrate: bool = False) -> None:
+                 migrate: bool = False, crash_at: str | None = None) -> None:
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.ledger = root / name
@@ -141,6 +141,12 @@ class Core:
                 pytest.skip("clock-skew tests need the fault-injection build (AIGOV_TEST_FAULT_CORE_BIN)")
             binary = FAULT_BIN
             env["AIGOV_TEST_CLOCK_SKEW_SECONDS"] = str(skew)
+        if crash_at is not None:
+            if not FAULT_BIN.exists():
+                pytest.skip("crash-point tests need the fault-injection build (AIGOV_TEST_FAULT_CORE_BIN)")
+            binary = FAULT_BIN
+            env["AIGOV_TEST_FAULT_INJECTION"] = "1"
+            env["AIGOV_TEST_CRASH_AT"] = crash_at
         self.log = open(root / f"core-{name}.log", "w")  # noqa: SIM115
         self.proc = subprocess.Popen([str(binary)], env=env, stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.time() + 30

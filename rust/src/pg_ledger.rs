@@ -20,6 +20,20 @@ use chrono::{DateTime, Utc};
 
 pub const GENESIS: &str = "GENESIS";
 
+/// Test-only process-termination points inside the consequential transaction. Compiled only with the `fault-injection` feature
+/// (never in a release build; `make fault-absence-check`). The process exits without running any cleanup, so PostgreSQL rolls back
+/// whatever was not committed, which is the failure the points exist to test.
+#[cfg(feature = "fault-injection")]
+fn crash_point(name: &str) {
+    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1") && std::env::var("AIGOV_TEST_CRASH_AT").as_deref() == Ok(name) {
+        std::process::exit(137);
+    }
+}
+
+#[cfg(not(feature = "fault-injection"))]
+#[inline(always)]
+fn crash_point(_name: &str) {}
+
 #[derive(Debug, Clone, Copy)]
 pub struct PolicyPin<'a> {
     pub policy_id: &'a str,
@@ -193,6 +207,7 @@ where
         .await
         .map_err(store)?;
     let (now,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()").fetch_one(&mut *tx).await.map_err(store)?;
+    crash_point("pg_after_lock");
 
     // 2. The pins. Shared locks: a commit that moves an anchor waits for this transaction.
     for pin in pins.policies {
@@ -373,8 +388,10 @@ where
         expires_at = Some(signed.expires_at);
     }
 
+    crash_point("pg_before_commit");
     // 7. Commit last. Until this returns, nothing is visible to any host.
     tx.commit().await.map_err(store)?;
+    crash_point("pg_after_commit");
     Ok(Appended {
         seq: next_seq,
         record_hash: hash,
