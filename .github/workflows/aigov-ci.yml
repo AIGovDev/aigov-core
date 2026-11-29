@@ -38,6 +38,11 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt
+
+      - name: Rust formatting check for PostgreSQL regressions
+        run: rustfmt --check --edition 2021 rust/tests/pg_ledger_pg.rs
 
       - name: Build audit runtime and portable digest helper
         run: |
