@@ -14,12 +14,9 @@ tags:
 
 A static, browser-only viewer for AIGov Core audit-export JSON. The packaged `index.html` is generated from the canonical viewer at `examples/reconstructible-agent-demo/viewer/index.html` in the AIGov Core repository.
 
-## Try the public demo
+## Public Space and demo status
 
-After this Space is published, open it and load `sample-evidence-export.json` with
-the file picker. The file is deterministic synthetic data; its record hash should
-verify, and editing the event without recomputing the chain should fail verification.
-You can also open the bundled file using the same-origin path field.
+The public Static Space is [huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer). It currently serves Hugging Face's default placeholder until the repository's OIDC sync workflow is merged and succeeds. After synchronization, load `sample-evidence-export.json` with the file picker. The deterministic synthetic record should verify; editing the event without recomputing its chain should fail. You can also load the bundled sample using the same-origin path field.
 
 ## Prepare or check the package
 
