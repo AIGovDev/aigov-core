@@ -817,7 +817,10 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
         .await
         .unwrap();
     assert!(terminated, "the isolated test backend should terminate");
-    assert!(matches!(append_task.await.unwrap(), Err(AppendError::Store(_))));
+    assert!(matches!(
+        append_task.await.unwrap(),
+        Err(AppendError::Store(_))
+    ));
 
     assert_eq!(verify_chain(&admin, "t1").await.unwrap(), 1);
     let (consumed,): (i64,) = sqlx::query_as(
@@ -826,7 +829,10 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
     .fetch_one(&admin)
     .await
     .unwrap();
-    assert_eq!(consumed, 0, "backend termination rolls the reservation back");
+    assert_eq!(
+        consumed, 0,
+        "backend termination rolls the reservation back"
+    );
 
     let retry_json = event_json("kill-call");
     let retry = append_anchored(
@@ -840,7 +846,9 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
         },
         anchors(8, &"a".repeat(64), 3, "registry-head-3"),
         |_| Ok(()),
-        Some(|hash: &str, _now: DateTime<Utc>| Ok::<String, String>(format!("authorization-{hash}"))),
+        Some(|hash: &str, _now: DateTime<Utc>| {
+            Ok::<String, String>(format!("authorization-{hash}"))
+        }),
     )
     .await
     .unwrap();
