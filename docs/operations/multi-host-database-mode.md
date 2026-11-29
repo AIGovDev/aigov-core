@@ -77,7 +77,7 @@ end-to-end HTTP scenario needs signed bundles and a signed key registry).
 - `GET /health` (liveness), `GET /ready` (database reachable, schema in place, tenant tables readable in database mode), `GET /metrics`.
 - Ingest outcomes are logged as `evidence_ingest` lines with the HTTP status and the ledger scope.
 - A refusal always carries a stable error code (`APPROVAL_REVOKED`, `AUTHORIZATION_EXPIRED`, `LEDGER_UNAVAILABLE`, `REGISTRY_STALE`,
-  `POLICY_REVISION_SUPERSEDED`, `POLICY_ANCHOR_UNAVAILABLE`, `LEDGER_BACKEND_UNSUPPORTED` is no longer returned for supported reads).
+  `POLICY_REVISION_SUPERSEDED`, `POLICY_ANCHOR_UNAVAILABLE`,).
 - Alert on: `/ready` not `200` for more than a minute; any `REGISTRY_STALE` or `POLICY_REVISION_SUPERSEDED` (a host serves an old
   revision or key state); any `DUPLICATE_EVENT_ID` spike (client retry storms).
 
@@ -108,9 +108,20 @@ migrated. Store the dumps and the manifests of migrated tenants in the offsite b
 
 Measured with `scripts/multihost_benchmark.py` on this host (12 CPUs, 24 GB) with 32 client threads on the same host, each request an
 `ai_discovery_reported` event. The clients and every Core share the CPUs, so these are relative numbers for this host and this
-generator, not a production forecast. Numbers are copied from the result files, `docs/evidence/multi-host/benchmark-2026-11-29.md`.
+generator, not a production forecast. The raw results are in `docs/evidence/multi-host/bench-*-2026-11-29.json`.
 
-CAPACITY_TABLE_PLACEHOLDER
+| Mode | Instances | Tenants | Accepted req/s | p50 ms | p95 ms | p99 ms | Refusal rate | Core CPU s (10 s) | Client CPU s | Recovery s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| filesystem (baseline) | 1 | 1 | 46.6 | 734.89 | 785.81 | 795.85 | 0.0 | 1.1 | 0.43 | - |
+| postgres | 1 | 1 | 171.5 | 156.01 | 375.1 | 644.45 | 0.0 | 1.5 | 0.81 | - |
+| postgres | 2 | 1 | 114.6 | 232.55 | 915.66 | 1282.29 | 0.0 | 1.3 | 0.68 | - |
+| postgres | 4 | 1 | 149.9 | 138.32 | 733.16 | 1176.8 | 0.0 | 1.6 | 0.67 | - |
+| postgres | 8 | 1 | 174.1 | 137.26 | 484.5 | 783.14 | 0.0 | 2.1 | 0.7 | - |
+| postgres | 1 | 8 | 533.5 | 47.23 | 133.21 | 237.13 | 0.0 | 3.6 | 1.47 | - |
+| postgres | 2 | 8 | 432.3 | 56.35 | 191.49 | 369.16 | 0.0 | 3.4 | 1.39 | - |
+| postgres | 4 | 8 | 576.8 | 34.24 | 167.24 | 285.22 | 0.0 | 5.0 | 1.64 | - |
+| postgres | 8 | 8 | 292.1 | 33.09 | 431.13 | 1235.61 | 0.0 | 3.5 | 1.16 | - |
+| postgres, one killed | 4 | 8 | 575.8 | 37.83 | 156.67 | 263.06 | 0.1358 | 5.4 | 2.08 | 0.003 |
 
 What the numbers say, in terms that matter for sizing:
 - Within one tenant, every write waits for the tenant's head lock. Adding instances does not add write throughput for that tenant.
