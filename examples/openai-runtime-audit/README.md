@@ -8,16 +8,16 @@ No OpenAI API key is required. Model I/O is simulated locally.
 
 | Variable | Purpose |
 |----------|---------|
-| `GOVAI_AUDIT_BASE_URL` | `aigov_audit` base URL (default `http://127.0.0.1:8088`) |
-| `GOVAI_API_KEY` | Bearer secret mapped in `GOVAI_API_KEYS_JSON` |
-| `GOVAI_RUN_ID` | Ledger run identifier |
-| `GOVAI_PROJECT` | Optional metadata label (`X-GovAI-Project`, not tenant isolation) |
-| `GOVAI_EXAMPLE_EXECUTE` | Set to `1` to call the live runtime |
+| `AIGOV_AUDIT_BASE_URL` | `aigov_audit` base URL (default `http://127.0.0.1:8088`) |
+| `AIGOV_API_KEY` | Bearer secret mapped in `AIGOV_API_KEYS_JSON` |
+| `AIGOV_RUN_ID` | Ledger run identifier |
+| `AIGOV_PROJECT` | Optional metadata label (`X-AIGov-Project`, not tenant isolation) |
+| `AIGOV_EXAMPLE_EXECUTE` | Set to `1` to call the live runtime |
 
 ## Run
 
 ```bash
-export GOVAI_EXAMPLE_EXECUTE=1
+export AIGOV_EXAMPLE_EXECUTE=1
 python3 examples/openai-runtime-audit/run_openai_runtime_audit.py
 ```
 

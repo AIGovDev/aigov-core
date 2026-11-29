@@ -65,6 +65,6 @@
       "residual_risk": "Some deployments cannot reach VALID without vendor cooperation."
     }
   ],
-  "description": "Structured threat rows aligned with GovAI research documentation; illustrative, not exhaustive.",
+  "description": "Structured threat rows aligned with AIGov research documentation; illustrative, not exhaustive.",
   "version": 1
 }

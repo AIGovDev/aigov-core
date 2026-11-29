@@ -17,7 +17,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE_DIR="$REPO/deployments/docker-compose"
-STATE_DIR="${GOVAI_STAGING_STATE_DIR:-$HOME/.config/aigov-staging}"
+STATE_DIR="${AIGOV_STAGING_STATE_DIR:-$HOME/.config/aigov-staging}"
 PROJECT="aigov-staging-local"
 IMAGE="aigov-core:staging-local"
 CONTAINER="${PROJECT}-aigov-core-1"
@@ -45,9 +45,9 @@ ensure_env() {
   api_key="$("$PY" -c 'import secrets; print(secrets.token_urlsafe(32))')"
   db_password="$("$PY" -c 'import secrets; print(secrets.token_urlsafe(24))')"
   {
-    echo "GOVAI_STAGING_API_KEY='$api_key'"
-    echo "GOVAI_STAGING_API_KEYS_JSON='{\"$api_key\":\"tenant-staging-verify\"}'"
-    echo "GOVAI_STAGING_DB_PASSWORD='$db_password'"
+    echo "AIGOV_STAGING_API_KEY='$api_key'"
+    echo "AIGOV_STAGING_API_KEYS_JSON='{\"$api_key\":\"tenant-staging-verify\"}'"
+    echo "AIGOV_STAGING_DB_PASSWORD='$db_password'"
   } > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   echo "created $ENV_FILE (secrets generated locally, not printed)"
@@ -73,9 +73,9 @@ ensure_bundle() {
 }
 
 export_trust() {
-  GOVAI_STAGING_TRUST_JSON="$(cat "$BUNDLE_DIR/trust.json")"
-  export GOVAI_STAGING_TRUST_JSON
-  export GOVAI_STAGING_BUNDLE_DIR="$LIVE_DIR"
+  AIGOV_STAGING_TRUST_JSON="$(cat "$BUNDLE_DIR/trust.json")"
+  export AIGOV_STAGING_TRUST_JSON
+  export AIGOV_STAGING_BUNDLE_DIR="$LIVE_DIR"
 }
 
 cmd_up() {
@@ -87,7 +87,7 @@ cmd_up() {
   ensure_bundle
   load_env
   export_trust
-  export GOVAI_STAGING_IMAGE="$IMAGE"
+  export AIGOV_STAGING_IMAGE="$IMAGE"
   compose up -d --no-build
   echo "waiting for readiness at $BASE_URL/ready"
   for _ in $(seq 1 60); do
@@ -110,7 +110,7 @@ cmd_verify() {
     --skip-local \
     --target-kind local_container \
     --base-url "$BASE_URL" \
-    --api-key-env GOVAI_STAGING_API_KEY \
+    --api-key-env AIGOV_STAGING_API_KEY \
     --container "$CONTAINER" \
     --image "$IMAGE" \
     --manifest "$BUNDLE_DIR/expected-manifest.json" \

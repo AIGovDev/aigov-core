@@ -8,15 +8,15 @@ Source: https://github.com/AIGovDev/aigov-core/pull/442
 
 ## Evaluation gate
 
-### 1. Staging E2E fixture — GOVAI_API_KEYS mismatch (python/tests/test_staging_e2e.py)
+### 1. Staging E2E fixture — AIGOV_API_KEYS mismatch (python/tests/test_staging_e2e.py)
 
-**Root cause:** The `api_base` fixture set `GOVAI_API_KEYS=key1` (single key) while
-`GOVAI_API_KEYS_JSON={key1: tenant1, key2: tenant2}` (two keys). The binary requires
-all keys present in `GOVAI_API_KEYS_JSON` to also appear in `GOVAI_API_KEYS`; keys
-absent from `GOVAI_API_KEYS` receive HTTP 401. This caused `api_key_2` requests to
+**Root cause:** The `api_base` fixture set `AIGOV_API_KEYS=key1` (single key) while
+`AIGOV_API_KEYS_JSON={key1: tenant1, key2: tenant2}` (two keys). The binary requires
+all keys present in `AIGOV_API_KEYS_JSON` to also appear in `AIGOV_API_KEYS`; keys
+absent from `AIGOV_API_KEYS` receive HTTP 401. This caused `api_key_2` requests to
 be rejected, so `test_tenant_isolation_separate_ledgers` was permanently skipped.
 
-**Fix:** `GOVAI_API_KEYS=f"{api_key},{api_key_2}"`. Both keys now accepted.
+**Fix:** `AIGOV_API_KEYS=f"{api_key},{api_key_2}"`. Both keys now accepted.
 
 **Result:** 18/18 staging E2E tests pass. `test_tenant_isolation_separate_ledgers`
 exercises that two tenants can submit evidence concurrently without key-rejection.

@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 from aigov_py.trusted import keys as K
-from aigov_py.trusted.registry_anchor import SqliteAnchor
+from _sqlite_anchor import SqliteAnchor
 
 
 def build(out: Path) -> None:

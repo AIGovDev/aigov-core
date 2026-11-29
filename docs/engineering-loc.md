@@ -19,7 +19,7 @@ The script prints three subtotals (all derived from the category table):
 - **Frontend/dashboard LOC** = **dashboard**
 - **Product engineering LOC** = **core_source + dashboard**
 
-- **core_source** includes, among others: `rust/` production `.rs` and SQL migrations, `python/aigov_py/` and `python/govai/` application modules, `ai_discovery/` TypeScript, `api/` OpenAPI, `docs/schemas/`, and `examples/` sample code. Test paths, the top-level `experiments/` tree, and `python/aigov_py/experiments/` are **not** in this bucket.
+- **core_source** includes, among others: `rust/` production `.rs` and SQL migrations, `python/aigov_py/` and `python/aigov/` application modules, `ai_discovery/` TypeScript, `api/` OpenAPI, `docs/schemas/`, and `examples/` sample code. Test paths, the top-level `experiments/` tree, and `python/aigov_py/experiments/` are **not** in this bucket.
 - **dashboard** is the Next.js application under `dashboard/`, excluding dashboard-local config files (for example `package.json`, `eslint.config.mjs`, `next.config.ts`) which are counted under **config_ci**.
 
 Excluded from engineering LOC (but still reported in their own rows): **tests**, **experiments**, **docs**, **config_ci**, **generated_build**, **data_fixtures_assets**, and **other**.

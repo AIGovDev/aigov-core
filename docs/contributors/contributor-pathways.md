@@ -1,6 +1,6 @@
 # Contributor pathways
 
-GovAI benefits from contributors who deepen **auditability**, **interoperability**, and **operator clarity**—while preserving **fail-closed** defaults and **single-verdict authority**.
+AIGov benefits from contributors who deepen **auditability**, **interoperability**, and **operator clarity**—while preserving **fail-closed** defaults and **single-verdict authority**.
 
 ## Pathway A — Documentation and education
 
@@ -12,11 +12,11 @@ GovAI benefits from contributors who deepen **auditability**, **interoperability
 
 ## Pathway B — Examples and integrations
 
-**Outcome:** copy-pasteable pipelines that respect **`GOVAI_RUN_ID`** discipline.
+**Outcome:** copy-pasteable pipelines that respect **`AIGOV_RUN_ID`** discipline.
 
 - Start: extend `examples/ci/` or `examples/public-demo/` README flows
 - Grow: language-specific snippets (GitLab CI, Buildkite) **without** weakening digest/export narrative
-- Guardrail: document **`govai check`** vs **composite verify-evidence-pack** honestly ([github-action.md](../github-action.md))
+- Guardrail: document **`aigov check`** vs **composite verify-evidence-pack** honestly ([github-action.md](../github-action.md))
 
 ## Pathway C — Standards and interchange
 

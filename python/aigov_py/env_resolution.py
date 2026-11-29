@@ -1,18 +1,18 @@
-"""GovAI deployment environment: ``dev`` | ``staging`` | ``prod``.
+"""AIGov deployment environment: ``dev`` | ``staging`` | ``prod``.
 
 **Source of truth:** ``docs/env-resolution.md`` at the repository root (kept in sync with
-``rust/src/govai_environment.rs``).
+``rust/src/aigov_environment.rs``).
 """
 
 from __future__ import annotations
 
 import os
 
-_ENV_KEYS = ("AIGOV_ENVIRONMENT", "AIGOV_ENV", "GOVAI_ENV")
+_ENV_KEYS = ("AIGOV_ENVIRONMENT", "AIGOV_ENV")
 
 
 def raw_aigov_environment_from_os() -> str:
-    """First non-whitespace value among ``AIGOV_ENVIRONMENT``, ``AIGOV_ENV``, ``GOVAI_ENV``."""
+    """First non-whitespace value among ``AIGOV_ENVIRONMENT`` and ``AIGOV_ENV``."""
     for key in _ENV_KEYS:
         v = os.environ.get(key)
         if v is not None and v.strip():

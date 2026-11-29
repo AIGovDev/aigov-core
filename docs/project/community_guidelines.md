@@ -1,6 +1,6 @@
 # Community Guidelines
 
-GovAI aims to maintain a technically rigorous and contributor-friendly open source community.
+AIGov aims to maintain a technically rigorous and contributor-friendly open source community.
 
 ## Expectations
 
@@ -21,7 +21,7 @@ Good reviews are:
 
 ## Governance-oriented mindset
 
-GovAI prioritizes:
+AIGov prioritizes:
 - deterministic behavior
 - fail-closed enforcement
 - auditability

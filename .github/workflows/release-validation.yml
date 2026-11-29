@@ -113,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "# GovAI release validation"
+            echo "# AIGov release validation"
             echo
             echo "Status: ${{ job.status }}"
             echo "Repository: ${{ github.repository }}"

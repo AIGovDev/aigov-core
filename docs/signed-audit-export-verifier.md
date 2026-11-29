@@ -1,6 +1,6 @@
 # Signed audit export verifier (offline)
 
-AIGov Core ships a **Rust-native** verifier for signed audit export zip bundles. Auditors and downstream tooling can validate exports **without a running GovAI instance**.
+AIGov Core ships a **Rust-native** verifier for signed audit export zip bundles. Auditors and downstream tooling can validate exports **without a running AIGov instance**.
 
 ## Command
 
@@ -12,7 +12,7 @@ cd rust && cargo build --bin verify_audit_export_bundle_once && cd ..
 export AIGOV_POLICY_TRUST_ED25519_JSON="$(cat examples/signed-audit-export-bundle/trust-demo.json)"
 
 # Structured JSON output (recommended)
-govai verify-evidence-pack \
+aigov verify-evidence-pack \
   --bundle examples/signed-audit-export-bundle/demo.valid.zip \
   --json
 ```

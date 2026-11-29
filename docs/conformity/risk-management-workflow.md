@@ -16,7 +16,7 @@ Each stage lists `activities` and `outputs`; the `evaluate` stage records `human
 
 ## Risk tier taxonomy
 
-The taxonomy (`high`, `medium`, `low`) is a documentation aid for operators. GovAI does **not** assign tiers automatically; the criteria are intended to support consistent classification decisions across releases.
+The taxonomy (`high`, `medium`, `low`) is a documentation aid for operators. AIGov does **not** assign tiers automatically; the criteria are intended to support consistent classification decisions across releases.
 
 ## Cadence and triggers
 

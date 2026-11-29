@@ -229,15 +229,15 @@ def make_aigov_post_fn(client: Any) -> Callable[[dict[str, Any]], dict[str, Any]
     Return a post_fn that submits evidence to the real AIGov HTTP API.
 
     Usage:
-        from govai.client import GovAIClient
-        from govai.evidence import submit_event
-        client = GovAIClient(base_url=..., api_key=...)
+        from aigov.client import AIGovClient
+        from aigov.evidence import submit_event
+        client = AIGovClient(base_url=..., api_key=...)
         recorder = EvidenceRecorder(post_fn=make_aigov_post_fn(client))
 
     This wires EvidenceRecorder to the actual append-only ledger instead of
     the in-memory stub used by unit tests and the portable demo.
     """
-    from govai.evidence import submit_event  # type: ignore[import]
+    from aigov.evidence import submit_event  # type: ignore[import]
     return lambda event: submit_event(client, event)
 
 

@@ -1,6 +1,6 @@
 # Research and academic publication
 
-This section supports **reproducible**, **citable**, and **publication-ready** use of GovAI in academic and industrial research.
+This section supports **reproducible**, **citable**, and **publication-ready** use of AIGov in academic and industrial research.
 
 ## Where to start
 

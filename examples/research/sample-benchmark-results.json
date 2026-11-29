@@ -10,7 +10,7 @@
       "storage-benchmarks.json"
     ],
     "environment": {
-      "GOVAI_EMPIRICAL_QUICK": "True"
+      "AIGOV_EMPIRICAL_QUICK": "True"
     },
     "ok": true,
     "total_seconds": 0.0,

@@ -1,14 +1,14 @@
 # AIGov Core
 
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/MonikaDvorackova/aigov-core/govai-ci.yml)](https://github.com/AIGovDev/aigov-core/actions/workflows/govai-ci.yml) [![GitHub License](https://img.shields.io/github/license/MonikaDvorackova/aigov-core)](https://github.com/AIGovDev/aigov-core/blob/main/LICENSE) [![Crates.io](https://img.shields.io/badge/crates.io-not%20published-lightgrey)]() [![PyPI Version](https://img.shields.io/pypi/v/aigov-py)](https://pypi.org/project/aigov-py/) [![Documentation](https://img.shields.io/badge/docs-GitHub-blue)](https://github.com/AIGovDev/aigov-core/tree/main/docs)
+[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AIGovDev/aigov-core/aigov-ci.yml)](https://github.com/AIGovDev/aigov-core/actions/workflows/aigov-ci.yml) [![GitHub License](https://img.shields.io/github/license/AIGovDev/aigov-core)](https://github.com/AIGovDev/aigov-core/blob/main/LICENSE) [![Crates.io](https://img.shields.io/badge/crates.io-not%20published-lightgrey)]() [![PyPI Version](https://img.shields.io/pypi/v/aigov-py)](https://pypi.org/project/aigov-py/) [![Documentation](https://img.shields.io/badge/docs-GitHub-blue)](https://github.com/AIGovDev/aigov-core/tree/main/docs)
 
 AIGov Core is the **open-source**, ledger-authoritative audit runtime for reconstructible AI governance. The `aigov_audit` service appends evidence to tenant-scoped ledgers, enforces policy at ingest, derives **VALID / INVALID / BLOCKED** from ledger projection (`GET /compliance-summary`), exports `aigov.audit_export.v1`, and verifies hash chains.
 
-**Quickstart:** [`docs/quickstart-runtime.md`](docs/quickstart-runtime.md) · **Architecture and data flow:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · **Mounted API contract:** [`docs/runtime-api-contract.md`](docs/runtime-api-contract.md) · **Repository scope:** [`OPEN_SOURCE_SCOPE.md`](OPEN_SOURCE_SCOPE.md) · **Verification and release checks:** [`docs/releases/release-checklist.md`](docs/releases/release-checklist.md) · **Test scope and limits:** [`docs/test-scope.md`](docs/test-scope.md)
+**Quickstart:** [`docs/quickstart-5min.md`](docs/quickstart-5min.md) · [full runtime walkthrough](docs/quickstart-runtime.md) · **Architecture and data flow:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · **Mounted API contract:** [`docs/runtime-api-contract.md`](docs/runtime-api-contract.md) · **Repository scope:** [`OPEN_SOURCE_SCOPE.md`](OPEN_SOURCE_SCOPE.md) · **Verification and release checks:** [`docs/releases/release-checklist.md`](docs/releases/release-checklist.md) · **Test scope and limits:** [`docs/test-scope.md`](docs/test-scope.md)
 
 ## What this repository is
 
-| In scope (AIGov Core) | Out of scope (GovAI Platform — separate product) |
+| In scope (AIGov Core) | Out of scope (AIGov Platform — separate product) |
 |----------------------|--------------------------------------------------|
 | Append-only evidence ingest (`POST /evidence`) | Hosted SaaS operations |
 | Ledger integrity and `GET /verify` | Stripe / billing / pricing |
@@ -27,11 +27,11 @@ From a clean clone with **Rust** and **Python 3** only — no hosted platform or
 ```bash
 cd python && python3 -m venv .venv && source .venv/bin/activate && pip install -e . && cd ..
 
-export GOVAI_LEDGER_DIR="$(pwd)/.govai-ledger"
-mkdir -p "$GOVAI_LEDGER_DIR"
-export GOVAI_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export GOVAI_API_KEYS="$GOVAI_API_KEY"
-export GOVAI_API_KEYS_JSON="{\"$GOVAI_API_KEY\":\"local-dev\"}"
+export AIGOV_LEDGER_DIR="$(pwd)/.aigov-ledger"
+mkdir -p "$AIGOV_LEDGER_DIR"
+export AIGOV_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export AIGOV_API_KEYS="$AIGOV_API_KEY"
+export AIGOV_API_KEYS_JSON="{\"$AIGOV_API_KEY\":\"local-dev\"}"
 export AIGOV_ENVIRONMENT=dev
 export AIGOV_POLICY_DIR="$(pwd)/rust"
 ```
@@ -47,9 +47,9 @@ make run-audit
 Terminal B:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"
-export GOVAI_API_KEY="<same value as above>"
-export GOVAI_RUN_ID="local-$(date +%s)"
+export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"
+export AIGOV_API_KEY="<same value as above>"
+export AIGOV_RUN_ID="local-$(date +%s)"
 ./examples/basic-runtime-client/smoke-runtime.sh
 ```
 
@@ -60,8 +60,8 @@ The smoke script posts one discovery event, then reads compliance summary, audit
 The smoke script already calls `GET /api/export/:run_id`. To save the JSON:
 
 ```bash
-curl -sS -H "Authorization: Bearer $GOVAI_API_KEY" \
-  "$GOVAI_AUDIT_BASE_URL/api/export/$GOVAI_RUN_ID" | jq . > "/tmp/$GOVAI_RUN_ID-export.json"
+curl -sS -H "Authorization: Bearer $AIGOV_API_KEY" \
+  "$AIGOV_AUDIT_BASE_URL/api/export/$AIGOV_RUN_ID" | jq . > "/tmp/$AIGOV_RUN_ID-export.json"
 ```
 
 ### 4. Verify a signed export bundle (offline)
@@ -69,7 +69,7 @@ curl -sS -H "Authorization: Bearer $GOVAI_API_KEY" \
 ```bash
 cd rust && cargo build --bin verify_audit_export_bundle_once && cd ..
 export AIGOV_POLICY_TRUST_ED25519_JSON="$(cat examples/signed-audit-export-bundle/trust-demo.json)"
-govai verify-evidence-pack \
+aigov verify-evidence-pack \
   --bundle examples/signed-audit-export-bundle/demo.valid.zip \
   --json
 ```
@@ -78,16 +78,16 @@ Regenerate the demo fixture locally: `python3 scripts/generate_signed_audit_expo
 
 Verifier reference: [`docs/signed-audit-export-verifier.md`](docs/signed-audit-export-verifier.md) · Full runtime walkthrough: [`docs/quickstart-runtime.md`](docs/quickstart-runtime.md)
 
-Historical documentation under `docs/hosted/`, `docs/billing/`, `docs/pricing/`, and `dashboard/` describes the **GovAI Platform** and is retained for reference only — it is **not** part of the core runtime surface mounted by `aigov_audit`.
+Historical documentation under `docs/hosted/`, `docs/billing/`, `docs/pricing/`, and `dashboard/` describes the **AIGov Platform** and is retained for reference only — it is **not** part of the core runtime surface mounted by `aigov_audit`.
 
 ## Strategy: audit engine, portable standards, interchange, and offline validation
 
-GovAI is positioned at four complementary ideas:
+AIGov Core is positioned at four complementary ideas:
 
 1. **Audit-backed governance engine** — hosted or self-hosted service that ingests evidence, enforces policy at write time, and exposes **`GET /compliance-summary`** with **VALID / INVALID / BLOCKED** semantics (**evidence-first**, **fail-closed** where configured).
 2. **Portable AI governance standards layer** — machine-readable artefacts (capability policies, delegation graphs, trace verification plans, governance evidence packs) with **deterministic validators** and **canonical digests** under `python/aigov_py/standards/` and `docs/standards/`.
 3. **Standards interchange format** — partners can exchange JSON/YAML documents and digests **without** implying a hosted verdict; the same shapes can be validated offline and later bound to audit evidence when appropriate.
-4. **Offline validator toolkit** — `govai standards …` and `python -m aigov_py.standards.cli` validate files locally; the evaluation harness (`python/aigov_py/standards/evaluation.py`) regression-checks all `examples/standards/*.valid.json` files.
+4. **Offline validator toolkit** — `aigov standards …` and `python -m aigov_py.standards.cli` validate files locally; the evaluation harness (`python/aigov_py/standards/evaluation.py`) regression-checks all `examples/standards/*.valid.json` files.
 
 **Hosted vs portable:** the **hosted audit service** (or self-hosted equivalent) proves append-only ledger behaviour, tenant isolation, and artefact-bound CI paths. **Portable standards** prove **structural** conformance and digest stability on disk — they do **not** by themselves prove ledger history or billing state.
 
@@ -95,16 +95,16 @@ GovAI is positioned at four complementary ideas:
 
 ### Governance standards registry (interchange)
 
-GovAI publishes an **explicit, versioned registry** of portable governance JSON artefacts (`governance_evidence_pack`, `governance_policy_module`, `governance_decision_trace`, `delegation_graph`, `capability_policy`, `trace_verification_plan`) with matching **JSON Schema** files under `schemas/` and deterministic validators in `python/aigov_py/standards/`. External implementers should start with `docs/standards/interchange-specification.md`, `docs/standards/registry.md`, and `docs/standards/conformance.md`.
+AIGov Core publishes an **explicit, versioned registry** of portable governance JSON artefacts (`governance_evidence_pack`, `governance_policy_module`, `governance_decision_trace`, `delegation_graph`, `capability_policy`, `trace_verification_plan`) with matching **JSON Schema** files under `schemas/` and deterministic validators in `python/aigov_py/standards/`. External implementers should start with `docs/standards/interchange-specification.md`, `docs/standards/registry.md`, and `docs/standards/conformance.md`.
 
 **Conformance validation** (one JSON object on stdout with `--json`; fields include `ok`, `artifact_type`, `version`, `checks`, `failures`, `warnings`, `digest`):
 
 ```bash
-govai standards validate --json examples/standards/evidence-pack.valid.json
+aigov standards validate --json examples/standards/evidence-pack.valid.json
 make standards-conformance
 ```
 
-`make governance-standards-check` is a no-op placeholder in Core (platform-specific validation lives in GovAI Platform).
+`make governance-standards-check` is a no-op placeholder in Core (platform-specific validation lives in AIGov Platform).
 
 ### Standards registry and policy pack catalogs
 
@@ -157,15 +157,15 @@ All targets are defined in the repository **`Makefile`**. Common checks:
 
 **Local demo:** read-only probes against an **operator-provided** audit URL — see **`examples/local-demo/README.md`**. `make local-demo` exits with instructions when Platform scripts are absent (Core does not start a server).
 
-**Fail-closed BLOCKED demo:** after Compose + `python/.venv` + `GOVAI_*` are aligned, run **`bash examples/blocked_deployment.sh`** (checks **`GET /ready`**, posts minimal evidence, asserts **`govai check`** exit code **3**). See **`examples/local-demo/CONTRACT.md`**.
+**Fail-closed BLOCKED demo:** after Compose + `python/.venv` + `AIGOV_*` are aligned, run **`bash examples/blocked_deployment.sh`** (checks **`GET /ready`**, posts minimal evidence, asserts **`aigov check`** exit code **3**). See **`examples/local-demo/CONTRACT.md`**.
 
-**CI workflows:** `.github/workflows/govai-ci.yml` (portable Core CI), `.github/workflows/oss-developer-experience.yml` (`make cursor-plugin-check`, `make enterprise-readiness-check`), `.github/workflows/supply-chain-audit.yml` (`cargo audit`, `pip-audit`), `.github/workflows/security-scan.yml` (gitleaks, Trivy).
+**CI workflows:** `.github/workflows/aigov-ci.yml` (portable Core CI), `.github/workflows/oss-developer-experience.yml` (`make cursor-plugin-check`, `make enterprise-readiness-check`), `.github/workflows/supply-chain-audit.yml` (`cargo audit`, `pip-audit`), `.github/workflows/security-scan.yml` (gitleaks, Trivy).
 
-Contributor-oriented Makefile targets also include evidence-pack flows (`make bundle`, `make verify_cli`), demo drivers (`make demo`, `make flow`), and engineering helpers (`make env_check`, `make engineering_loc`). These require **`GOVAI_AUDIT_BASE_URL`** / **`RUN_ID`** where noted in the Makefile — Core does not background-manage a localhost audit server.
+Contributor-oriented Makefile targets also include evidence-pack flows (`make bundle`, `make verify_cli`), demo drivers (`make demo`, `make flow`), and engineering helpers (`make env_check`, `make engineering_loc`). These require **`AIGOV_AUDIT_BASE_URL`** / **`RUN_ID`** where noted in the Makefile — Core does not background-manage a localhost audit server.
 
 ## Cursor / IDE integration
 
-GovAI ships a **repository-bundled Cursor plugin pack** under **`.cursor-plugin/`** (rules, Agent skills in **`skills/<name>/SKILL.md`**, Marketplace-oriented **`plugin.json`**, plugin-level **`mcp.json`**, and a local **stdio MCP** bridge to **`mcp/govai_mcp_server.py`**). It aligns local agent behaviour with the same scripts and gates used in CI; **hosted audit services, Rust enforcement, and database policy remain authoritative** for production compliance.
+AIGov Core ships a **repository-bundled Cursor plugin pack** under **`.cursor-plugin/`** (rules, Agent skills in **`skills/<name>/SKILL.md`**, Marketplace-oriented **`plugin.json`**, plugin-level **`mcp.json`**, and a local **stdio MCP** bridge to **`mcp/aigov_mcp_server.py`**). It aligns local agent behaviour with the same scripts and gates used in CI; **hosted audit services, Rust enforcement, and database policy remain authoritative** for production compliance.
 
 - **Start here:** [`.cursor-plugin/quickstart.md`](.cursor-plugin/quickstart.md) — install steps, MCP wiring, first gate, troubleshooting.
 - **Reference:** [`.cursor-plugin/README.md`](.cursor-plugin/README.md) — tools, security model, and marketplace readiness notes.
@@ -181,7 +181,7 @@ make cursor-plugin-check
 
 ## Local fail-closed demo (Docker, copy-paste)
 
-This path proves **incomplete evidence → `govai check` exits with code 3** (BLOCKED contract), using the same **`examples/blocked_deployment.sh`** script exercised in CI. The wrapper script exits **0** only after it confirms **`govai check`** returned exit code **3** (so your shell shows `0` from `bash` when the demo succeeded).
+This path proves **incomplete evidence → `aigov check` exits with code 3** (BLOCKED contract), using the same **`examples/blocked_deployment.sh`** script exercised in CI. The wrapper script exits **0** only after it confirms **`aigov check`** returned exit code **3** (so your shell shows `0` from `bash` when the demo succeeded).
 
 **Prerequisites:** Docker Compose v2, Python **3.10+**, this repository cloned.
 
@@ -197,9 +197,9 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:8088/ready
 ```
 
-Root **`docker-compose.yml`** sets **`GOVAI_API_KEYS`** to include the bearer secret **`test-key`**. Your CLI must use the **same** value.
+Root **`docker-compose.yml`** sets **`AIGOV_API_KEYS`** to include the bearer secret **`test-key`**. Your CLI must use the **same** value.
 
-**3. Install the `govai` CLI** (venv inside `python/`, matches contributor docs):
+**3. Install the `aigov` CLI** (venv inside `python/`, matches contributor docs):
 
 ```bash
 cd python
@@ -213,22 +213,22 @@ cd ..
 **4. Run the blocked deployment example** (repository root) **or** the Makefile wrapper (same behaviour):
 
 ```bash
-export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8088
-export GOVAI_API_KEY=test-key
+export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088
+export AIGOV_API_KEY=test-key
 bash examples/blocked_deployment.sh
 ```
 
 Equivalent wrapper (same script; JSON summary on stdout, progress on stderr):
 
 ```bash
-export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8088
-export GOVAI_API_KEY=test-key
+export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088
+export AIGOV_API_KEY=test-key
 bash examples/blocked_deployment.sh
 ```
 
 **Expected:**
 
-- **`govai check`** prints a **BLOCKED** outcome and exits with code **3** (the script checks this).
+- **`aigov check`** prints a **BLOCKED** outcome and exits with code **3** (the script checks this).
 - The **`bash examples/blocked_deployment.sh`** process exits **0** after verification (`blocked_deployment_example: OK ...` on stderr).
 
 **5. Cleanup:**
@@ -243,7 +243,7 @@ More context: **`examples/docker-compose-local-demo/README.md`**, canonical cont
 
 - **Troubleshooting matrix (customers + operators)**: `docs/troubleshooting.md`
 - **Operator runbook (hosted/self-hosted)**: `docs/operator-runbook.md`
-- **Runtime governance (preview / `POST /v1/runtime/evaluate`)**: default **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT=off`**; optional **`shadow`** or **`enforced`** — see `docs/governance/runtime_enforcement_gate.md` and `docs/governance/runtime_integration.md`. Tenant allowlist (**`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS`**) scopes hard blocking under **`enforced`**. Operational snapshot: **`GET /ready`** and **`GET /status`** include **`runtime_governance_enforcement`** (informational; not an infra readiness signal on its own).
+- **Runtime governance (preview / `POST /v1/runtime/evaluate`)**: default **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT=off`**; optional **`shadow`** or **`enforced`** — see `docs/governance/runtime_enforcement_gate.md` and `docs/governance/runtime_integration.md`. Tenant allowlist (**`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS`**) scopes hard blocking under **`enforced`**. Operational snapshot: **`GET /ready`** and **`GET /status`** include **`runtime_governance_enforcement`** (informational; not an infra readiness signal on its own).
 
 ## Customer pilot (synthetic data, one command)
 
@@ -270,7 +270,7 @@ git clone https://github.com/AIGovDev/aigov-core.git
 cd aigov-core
 ```
 
-2. Run GovAI (Docker)
+2. Run AIGov Core (Docker)
 
 ```bash
 docker compose up -d --build
@@ -299,12 +299,12 @@ Join the community:
 https://discord.gg/sRBSafRtE
 
 If you joined from Discord:
-- ask questions in `#govai-help`
+- ask questions in `#aigov-help`
 - share your use case in `#use-cases`
 
 ## Product Scope
 
-**Protected branches:** merges that must imply artefact-bound hosted validation should require **`.github/workflows/compliance.yml`** (**`govai-compliance-gate`**) — not **`govai-smoke.yml`** (manual smoke only) or **`govai check` alone**. Details: **[docs/github-action.md](docs/github-action.md)**.
+**Protected branches:** merges that must imply artefact-bound hosted validation should require **`.github/workflows/compliance.yml`** (**`aigov-compliance-gate`**) — not **`aigov-smoke.yml`** (manual smoke only) or **`aigov check` alone**. Details: **[docs/github-action.md](docs/github-action.md)**.
 
 It:
 
@@ -315,7 +315,7 @@ It:
 - exports audit data via GET /api/export/:run_id
 - optionally enforces hosted Stripe subscription state for metered APIs (see docs/billing.md)
 
-**Multi-tenant ledger:** the ledger tenant is always derived from **API key mapping** (`GOVAI_API_KEYS_JSON` on the server). **`X-GovAI-Project` / `GOVAI_PROJECT` are metadata** (metering, labels, client hints) and **do not** determine which tenant ledger is used.
+**Multi-tenant ledger:** the ledger tenant is always derived from **API key mapping** (`AIGOV_API_KEYS_JSON` on the server). **`X-AIGov-Project` / `AIGOV_PROJECT` are metadata** (metering, labels, client hints) and **do not** determine which tenant ledger is used.
 
 Guarantees:
 
@@ -331,18 +331,18 @@ Non-guarantees:
 
 ## Bring your own policy
 
-GovAI is **policy-agnostic**: the engine enforces evidence completeness and deterministic decision semantics, not a specific legal framework.
+AIGov Core is **policy-agnostic**: the engine enforces evidence completeness and deterministic decision semantics, not a specific legal framework.
 Policy is a **configuration layer** that compiles into a flat `required_evidence` set (static mapping, no runtime logic).
-Customers can replace the AI Act mapping with an internal policy module **without changing the core GovAI engine**.
+Customers can replace the AI Act mapping with an internal policy module **without changing the AIGov Core engine**.
 The engine remains deterministic: evidence log + policy requirements → `GET /compliance-summary` → `VALID` / `BLOCKED` / `INVALID`.
-Use `govai policy compile --path <policy.yaml>` to inspect the flat `required_evidence` set for a policy module.
+Use `aigov policy compile --path <policy.yaml>` to inspect the flat `required_evidence` set for a policy module.
 See `docs/customer-policy-modules.md` and `docs/policies/`.
 
-## How GovAI decides what is required
+## How AIGov Core decides what is required
 
-GovAI compiles “what is required” into a deterministic **flat set**:
+AIGov Core compiles “what is required” into a deterministic **flat set**:
 
-`discovery (context detection)` + `policy modules (static mapping)` → `required_evidence (flat set)` → existing GovAI engine → verdict (`VALID` / `INVALID` / `BLOCKED`)
+`discovery (context detection)` + `policy modules (static mapping)` → `required_evidence (flat set)` → existing AIGov Core engine → verdict (`VALID` / `INVALID` / `BLOCKED`)
 
 Key constraints:
 
@@ -355,15 +355,15 @@ See:
 - `docs/discovery-v2.md`
 - `docs/customer-policy-modules.md`
 
-## When to use GovAI
+## When to use AIGov Core
 
 - deploying ML models via CI/CD
 - enforcing approval workflows before release
 - requiring audit evidence for decisions
 
-## GovAI Platform (not in AIGov Core)
+## AIGov Platform (not in AIGov Core)
 
-Commercial hosting, billing, pricing, dashboard ACL, onboarding, and managed tenant provisioning belong to the **GovAI Platform** product (separate from this repository). Reference material may appear under `docs/pricing/`, `docs/billing/`, `docs/hosted/`, and `dashboard/` for historical context only.
+Commercial hosting, billing, pricing, dashboard ACL, onboarding, and managed tenant provisioning belong to the **AIGov Platform** product (separate from this repository). Reference material may appear under `docs/pricing/`, `docs/billing/`, `docs/hosted/`, and `dashboard/` for historical context only.
 
 ## Decision states
 
@@ -380,7 +380,7 @@ Not eligible for promotion: **missing required evidence**, **missing risk/human 
 
 ## Install
 
-**GovAI CLI (PyPI — official):**
+**AIGov Core CLI (PyPI — official):**
 
 ```bash
 python -m pip install --upgrade pip
@@ -408,11 +408,11 @@ Quickstarts:
 - `docs/customer-quickstart.md` (legacy customer / CI quickstart)
 - `docs/pilot-onboarding.md` (private pilot onboarding)
 - `docs/billing.md` (minimal Stripe webhook + usage summary)
-- `docs/product/differentiation.md` (GovAI as **decision enforcement** vs supply-chain attestation)
+- `docs/product/differentiation.md` (AIGov Core as **decision enforcement** vs supply-chain attestation)
 
 ## Hosted pilot prerequisites
 
-GovAI is **ready for GitHub Marketplace draft and hosted pilot onboarding**.
+AIGov Core is **ready for GitHub Marketplace draft and hosted pilot onboarding**.
 
 It is **not yet a full self-serve SaaS**.
 
@@ -425,33 +425,33 @@ Repeatable operator + customer steps (pilot runbook):
 
 Minimum hosted-pilot path (what must exist before a new pilot user can reach `VALID`):
 
-- **How a pilot user gets `base_url`**: the operator provides a hosted HTTPS audit API base URL (the GovAI audit service), for example `https://audit.example.com`.
-- **Example**: `GOVAI_AUDIT_BASE_URL=https://audit.govbase.dev`
+- **How a pilot user gets `base_url`**: the operator provides a hosted HTTPS audit API base URL (the AIGov Core audit service), for example `https://audit.example.com`.
+- **Example**: `AIGOV_AUDIT_BASE_URL=https://audit.govbase.dev`
 - **How a pilot user gets an API key**: the operator provisions and distributes a bearer token (one per customer/team). This is manual or semi-automated in a pilot.
 - **How a pilot user creates/receives `run_id`**: the pilot user generates a UUID (or the operator provides one). The same `run_id` must be reused for evidence submission, the CI gate, and export.
-- **How evidence is submitted**: evidence events are appended to the hosted audit service via `POST /evidence` (either via `govai run demo-deterministic` for onboarding, or via your CI/app pipeline emitting evidence events).
+- **How evidence is submitted**: evidence events are appended to the hosted audit service via `POST /evidence` (either via `aigov run demo-deterministic` for onboarding, or via your CI/app pipeline emitting evidence events).
 - **How the run reaches `VALID`**: the run transitions `BLOCKED → VALID` only after all required evidence is appended for the same `run_id` and policy rules pass; the authoritative source is `GET /compliance-summary`.
-- **How CI gate checks `VALID`**: the **published composite GitHub Action** (root `action.yml`) runs **`govai submit-evidence-pack`** then **`govai verify-evidence-pack`** (digest continuity via hosted **`GET /bundle-hash`**, then **`GET /compliance-summary`** for a **`VALID`** verdict). By default it passes **`--require-export`** so **`GET /api/export/:run_id`** must cross-check unless callers set **`require_export: false`**. See **`docs/github-action.md`**.
+- **How CI gate checks `VALID`**: the **published composite GitHub Action** (root `action.yml`) runs **`aigov submit-evidence-pack`** then **`aigov verify-evidence-pack`** (digest continuity via hosted **`GET /bundle-hash`**, then **`GET /compliance-summary`** for a **`VALID`** verdict). By default it passes **`--require-export`** so **`GET /api/export/:run_id`** must cross-check unless callers set **`require_export: false`**. See **`docs/github-action.md`**.
 
 ## Canonical flow (discovery → requirements → BLOCKED → evidence → VALID → export → CI)
 
-GovAI is designed around **one evidence run id** (`run_id`) and **one authoritative decision projection** exposed through `GET /compliance-summary`. Use CI gates when you also need artefact-bound digests.
+AIGov Core is designed around **one evidence run id** (`run_id`) and **one authoritative decision projection** exposed through `GET /compliance-summary`. Use CI gates when you also need artefact-bound digests.
 
 Canonical customer flow:
 
 1. **Discovery finds AI usage** (signals are recorded as evidence for a specific `run_id`).
-2. **GovAI derives requirements** from the current policy and any discovery signals (required evidence can increase when discovery indicates AI usage).
+2. **AIGov Core derives requirements** from the current policy and any discovery signals (required evidence can increase when discovery indicates AI usage).
 3. **The run is `BLOCKED` while it is not eligible for promotion** (the summary reports `verdict: BLOCKED` and explains why, via `missing_evidence` and/or `blocked_reasons`).
 4. **The customer submits the missing evidence** for the same `run_id` (additional events are appended via `POST /evidence`).
 5. **The run becomes `VALID`** once the required evidence is present and policy rules pass (the authoritative source is still `GET /compliance-summary`).
-6. **The customer exports audit JSON** for archiving and review (`govai export-run` or `GET /api/export/<run_id>`).
-7. **The CI gate passes only on `VALID`** for the artefact-bound path above (verify exit **`0`** only when digest + export rules (if required) + verdict **`VALID`**). For a **lighter** readout without digest/export binding, **`govai check`** still calls **`GET /compliance-summary`** and exits non-zero unless the verdict is **`VALID`** — that is not the same guarantee as **`verify-evidence-pack`**.
+6. **The customer exports audit JSON** for archiving and review (`aigov export-run` or `GET /api/export/<run_id>`).
+7. **The CI gate passes only on `VALID`** for the artefact-bound path above (verify exit **`0`** only when digest + export rules (if required) + verdict **`VALID`**). For a **lighter** readout without digest/export binding, **`aigov check`** still calls **`GET /compliance-summary`** and exits non-zero unless the verdict is **`VALID`** — that is not the same guarantee as **`verify-evidence-pack`**.
 
-## Why GovAI
+## Why AIGov Core
 
 If you cannot prove why a specific model version was deployed, you do not have a deployment decision — you have a story.
 
-GovAI makes deployment decisions verifiable and reproducible by:
+AIGov Core makes deployment decisions verifiable and reproducible by:
 
 - accepting lifecycle events as structured evidence (POST /evidence) into an append-only ledger
 - enforcing policy at write time (out-of-order or missing prerequisites are rejected)
@@ -483,7 +483,7 @@ Minimal event flow (in order):
 
 The result is never inferred locally. The decision is read from:
 
-    curl -sS "http://127.0.0.1:8088/compliance-summary?run_id=$GOVAI_RUN_ID"
+    curl -sS "http://127.0.0.1:8088/compliance-summary?run_id=$AIGOV_RUN_ID"
 
 and interpreted only by its returned fields (verdict, current_state, and the policy metadata).
 
@@ -507,9 +507,9 @@ Non-happy paths:
 
 For **production** merges, prefer the **artefact-bound** path: **`submit-evidence-pack`** + **`verify-evidence-pack`** (as in **`docs/github-action.md`** and this repo’s **`compliance.yml`**), including export cross-check when **`require_export`** is left at its default **`true`** on the composite action.
 
-**`govai check`** is a **convenience readout**: it does not bind CI artefacts to the ledger digest; it calls **`GET /compliance-summary`** and exits non-zero unless the server verdict is **`VALID`**. Use it for quick checks or smoke, not as a substitute for **`verify-evidence-pack`** when you need cryptographic continuity to CI outputs.
+**`aigov check`** is a **convenience readout**: it does not bind CI artefacts to the ledger digest; it calls **`GET /compliance-summary`** and exits non-zero unless the server verdict is **`VALID`**. Use it for quick checks or smoke, not as a substitute for **`verify-evidence-pack`** when you need cryptographic continuity to CI outputs.
 
-Use **one** GovAI evidence run id (`GOVAI_RUN_ID`) for every evidence submission, the gate, and export.
+Use **one** AIGov Core evidence run id (`AIGOV_RUN_ID`) for every evidence submission, the gate, and export.
 
 If you are onboarding a new pilot customer, follow `docs/hosted-pilot-runbook.md` end-to-end first (hosted backend + key + deterministic demo + CI gate + export).
 
@@ -517,46 +517,46 @@ If you are onboarding a new pilot customer, follow `docs/hosted-pilot-runbook.md
 
 1) Set repository configuration in **Settings → Secrets and variables → Actions**:
 
-- Variable `GOVAI_AUDIT_BASE_URL`: `https://<your GovAI audit API base URL>`
-- Variable `GOVAI_RUN_ID`: `<your evidence run id>` (not GitHub’s `github.run_id`)
-- Secret `GOVAI_API_KEY`: `<your API key>` (required; missing key fails CI immediately)
+- Variable `AIGOV_AUDIT_BASE_URL`: `https://<your AIGov Core audit API base URL>`
+- Variable `AIGOV_RUN_ID`: `<your evidence run id>` (not GitHub’s `github.run_id`)
+- Secret `AIGOV_API_KEY`: `<your API key>` (required; missing key fails CI immediately)
 
 2) Wire the **composite action** after you have a directory of CI evidence artefacts (`evidence_digest_manifest.json` and `<run_id>.json`). Example step (paths depend on your artefact download layout):
 
 ```yaml
-      - name: GovAI artefact-bound gate (submit + verify digest + VALID)
-        uses: MonikaDvorackova/aigov-core@v1
+      - name: AIGov Core artefact-bound gate (submit + verify digest + VALID)
+        uses: AIGovDev/aigov-core@v1
         with:
-          run_id: ${{ vars.GOVAI_RUN_ID }}
+          run_id: ${{ vars.AIGOV_RUN_ID }}
           artifacts_path: ${{ github.workspace }}/downloaded-artifacts
-          base_url: ${{ vars.GOVAI_AUDIT_BASE_URL }}
-          api_key: ${{ secrets.GOVAI_API_KEY }}
+          base_url: ${{ vars.AIGOV_AUDIT_BASE_URL }}
+          api_key: ${{ secrets.AIGOV_API_KEY }}
 ```
 
-In **this** repo, **`.github/workflows/compliance.yml`** is the production artefact-bound gate; **`.github/workflows/govai-smoke.yml`** is an optional **manual synthetic smoke** workflow only.
+In **this** repo, **`.github/workflows/compliance.yml`** is the production artefact-bound gate; **`.github/workflows/aigov-smoke.yml`** is an optional **manual synthetic smoke** workflow only.
 
 See `docs/github-action.md` for inputs, exit codes, and hosted semantics.
 
 ### First-time end-to-end (reach `BLOCKED` then `VALID`)
 
-To validate your setup before relying on the CI gate, run the hosted deterministic onboarding flow locally against your GovAI audit API:
+To validate your setup before relying on the CI gate, run the hosted deterministic onboarding flow locally against your AIGov Core audit API:
 
 ```bash
 python -m pip install --upgrade pip
 python -m pip install "aigov-py==0.2.1"
 
-export GOVAI_AUDIT_BASE_URL="https://<your GovAI audit API base URL>"
-export GOVAI_API_KEY="YOUR_API_KEY"
+export AIGOV_AUDIT_BASE_URL="https://<your AIGov Core audit API base URL>"
+export AIGOV_API_KEY="YOUR_API_KEY"
 
-export GOVAI_RUN_ID="$(python3 - <<'PY'
+export AIGOV_RUN_ID="$(python3 - <<'PY'
 import uuid
 print(uuid.uuid4())
 PY
 )"
 
-export GOVAI_DEMO_RUN_ID="$GOVAI_RUN_ID"
-govai run demo-deterministic
-govai check --run-id "$GOVAI_RUN_ID"
+export AIGOV_DEMO_RUN_ID="$AIGOV_RUN_ID"
+aigov run demo-deterministic
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 Expected behavior:
@@ -586,11 +586,11 @@ Details and limitations: `docs/hosted-backend-deployment.md` → “Operator-hos
 
 To export a run into a **stable JSON** document that includes the **decision** fields and **hashes** (bundle SHA-256 + append-only chain hashes), use:
 
-    govai export-run --run-id "$GOVAI_RUN_ID"
+    aigov export-run --run-id "$AIGOV_RUN_ID"
 
 HTTP equivalent:
 
-    curl -sS "http://127.0.0.1:8088/api/export/$GOVAI_RUN_ID"
+    curl -sS "http://127.0.0.1:8088/api/export/$AIGOV_RUN_ID"
 
 Note: a run can be `BLOCKED` even when `missing_evidence: []` if approval/promotion prerequisites are not satisfied; the export explains this via `decision.blocked_reasons`. See `docs/examples/audit_export_v1.example.json`.
 
@@ -601,7 +601,7 @@ Note: a run can be `BLOCKED` even when `missing_evidence: []` if approval/promot
 
 ## API usage tiers
 
-Hosted platform plans expose usage limits via `GET /usage` (runs and events per billing period). Commercial packaging is a GovAI Platform concern (not documented in this Core repository); engineering limits follow your deployment configuration and order form.
+Hosted platform plans expose usage limits via `GET /usage` (runs and events per billing period). Commercial packaging is a AIGov Platform concern (not documented in this Core repository); engineering limits follow your deployment configuration and order form.
 
 ## Auditability and Trust
 
@@ -617,7 +617,7 @@ Minimal definitions and non-claims:
 
 ## Current maturity
 
-GovAI is **ready for hosted pilots with manual or semi-automated onboarding** (for example: an admin provisions `GOVAI_AUDIT_BASE_URL` and an API key, and you run the canonical onboarding flow).
+AIGov Core is **ready for hosted pilots with manual or semi-automated onboarding** (for example: an admin provisions `AIGOV_AUDIT_BASE_URL` and an API key, and you run the canonical onboarding flow).
 
 It is **not yet a full self-serve SaaS** (no productized signup, automated provisioning, or account lifecycle).
 
@@ -625,13 +625,19 @@ Hosted **Stripe billing** is supported for operator-managed pilots (checkout, we
 
 ## Community and Launch
 
-Publication-ready **channel playbooks**, **FAQ**, and **positioning** live under `docs/launch/` (see [launch checklist](docs/launch/launch-checklist.md)). **Integration examples** and **reference hubs** explain practical adoption paths without duplicating the canonical GitHub Action spec.
+Draft **channel announcements**, **FAQ**, **technical article**, **benchmark summary**, and **positioning** live under `docs/launch/` (see [launch checklist](docs/launch/launch-checklist.md)). They are not published announcements. The browser evidence viewer is packaged in [`spaces/aigov-core-evidence-viewer/`](spaces/aigov-core-evidence-viewer/README.md). The public Static Space exists at [huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer); its current page is still the Hugging Face default because the repository sync workflow has not yet completed. **Integration examples** and **reference hubs** explain practical adoption paths without duplicating the canonical GitHub Action spec.
 
 **Launch materials**
 
 - [Product Hunt](docs/launch/product-hunt.md) · [Hacker News](docs/launch/hacker-news.md) · [Reddit](docs/launch/reddit.md) · [LinkedIn](docs/launch/linkedin.md)
 - [Community outreach](docs/launch/community-outreach.md) · [Design partners](docs/launch/design-partners.md)
-- [FAQ](docs/launch/faq.md) · [Competitive positioning](docs/launch/competitive-positioning.md) · [Launch checklist](docs/launch/launch-checklist.md)
+- [FAQ](docs/launch/faq.md) · [Technical article](docs/launch/technical-article.md) · [Benchmark report](docs/launch/benchmark-report.md)
+- [Competitive positioning](docs/launch/competitive-positioning.md) · [Launch checklist](docs/launch/launch-checklist.md)
+- [Adoption metrics baseline and weekly reporting](docs/community/public-adoption-baseline-2026-11-27.md) · [metrics process](docs/community/metrics-tracking.md)
+- [Independent security audit preparation](docs/security/external-audit-preparation.md)
+- [Audit funding eligibility and outreach drafts](docs/security/audit-funding-opportunities-2026-11-27.md)
+- [Third-party catalog submission research](docs/community/awesome-list-opportunities.md)
+- [Static evidence viewer package and synthetic export](spaces/aigov-core-evidence-viewer/README.md)
 
 **Reference examples**
 
@@ -647,10 +653,6 @@ Publication-ready **channel playbooks**, **FAQ**, and **positioning** live under
 - [`examples/adoption/ai-act-evidence-workflow/`](examples/adoption/ai-act-evidence-workflow/) — interchange JSON samples
 - [`examples/adoption/standards-conformance-kit/`](examples/adoption/standards-conformance-kit/) — offline `run-conformance.sh`
 
-**Contributor growth**
-
-- [First external contributor playbook](docs/community/first-external-contributor-playbook.md) · [Maintainer outreach checklist](docs/community/maintainer-outreach-checklist.md) · [Contributor recognition](docs/community/contributor-recognition.md)
-
 **Readiness checks**
 
 - `make enterprise-readiness-check` — aggregate Core readiness checks (see Makefile targets section above)
@@ -664,7 +666,7 @@ Publication-ready **channel playbooks**, **FAQ**, and **positioning** live under
 - **strict gate fails on missing config**: missing `run_id`, `base_url`, or `api_key` fails fast.
 - **gate passes only on VALID**: the action exits 0 only when the backend verdict is `VALID`.
 - **BLOCKED output explains why promotion is blocked**: `BLOCKED` is surfaced as a compliance failure, not a silent skip (it may be missing evidence and/or missing approval/promotion prerequisites).
-- **hosted base URL and API key are required**: customers must configure `GOVAI_AUDIT_BASE_URL` and `GOVAI_API_KEY`.
+- **hosted base URL and API key are required**: customers must configure `AIGOV_AUDIT_BASE_URL` and `AIGOV_API_KEY`.
 - **support contact is listed**: support contact for Marketplace users is `support@govbase.dev`.
 
 ---
@@ -684,11 +686,7 @@ Contributions to **AIGov Core** belong in this repository. See [`CONTRIBUTING.md
 
 ## Community operations
 
-Structured **contributor funnel**, **issue triage**, maintainer cadence, label playbooks (`good first issue`, `help wanted`), adoption feedback, and project-board routines:
-
-- [docs/community/contributor-funnel.md](docs/community/contributor-funnel.md)
-- [docs/community/issue-triage.md](docs/community/issue-triage.md)
-- [docs/community/maintainer-operating-model.md](docs/community/maintainer-operating-model.md)
+Use [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`GOVERNANCE.md`](GOVERNANCE.md) for contributor and maintainer processes. Adoption reporting is documented in [metrics tracking](docs/community/metrics-tracking.md) and the [weekly report template](docs/community/weekly-adoption-report-template.md).
 
 ## Project governance
 

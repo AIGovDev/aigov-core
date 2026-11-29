@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from aigov_py.fetch_bundle_from_govai import audit_base_url
+from aigov_py.fetch_bundle_from_aigov import audit_base_url
 
 
 def _repo_root() -> Path:
@@ -33,7 +33,7 @@ def assert_non_fallback_bundle(run_id: str) -> None:
     if "ci_fallback_used" in types:
         raise SystemExit(
             "refusing fallback-only evidence bundle (ci_fallback_used). "
-            "Sync from the audit ledger with fetch_bundle_from_govai or fix audit connectivity."
+            "Sync from the audit ledger with fetch_bundle_from_aigov or fix audit connectivity."
         )
     if "ai_discovery_reported" not in types:
         raise SystemExit(
@@ -48,7 +48,7 @@ def assert_non_fallback_bundle(run_id: str) -> None:
 
 
 def print_pre_upload_diagnostic(run_id: str) -> None:
-    """Log bundle path, audit URL resolution, and event_type list (same env as fetch_bundle_from_govai)."""
+    """Log bundle path, audit URL resolution, and event_type list (same env as fetch_bundle_from_aigov)."""
     rid = run_id.strip()
     root = _repo_root()
     path = root / "docs" / "evidence" / f"{rid}.json"
@@ -56,10 +56,10 @@ def print_pre_upload_diagnostic(run_id: str) -> None:
     print("evidence bundle pre-upload diagnostic")
     print(f"RUN_ID={rid}")
     print(f"EVIDENCE_JSON_PATH={path}")
-    print(f"GOVAI_AUDIT_BASE_URL={os.environ.get('GOVAI_AUDIT_BASE_URL', '')}")
+    print(f"AIGOV_AUDIT_BASE_URL={os.environ.get('AIGOV_AUDIT_BASE_URL', '')}")
     print(f"AUDIT_URL={os.environ.get('AUDIT_URL', '')}")
     print(f"resolved_audit_base_url_for_fetch={audit_base_url()}")
-    print(f"GOVAI_API_KEY_set={'yes' if (os.environ.get('GOVAI_API_KEY') or '').strip() else 'no'}")
+    print(f"AIGOV_API_KEY_set={'yes' if (os.environ.get('AIGOV_API_KEY') or '').strip() else 'no'}")
     if not path.is_file():
         print("EVENT_TYPES=(file missing)")
         return

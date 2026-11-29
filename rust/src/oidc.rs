@@ -33,7 +33,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 use crate::principals::{Principal, Role};
 
 pub const ALGORITHM: Algorithm = Algorithm::RS256;
@@ -98,7 +98,7 @@ fn parse_role(raw: &str) -> Result<Role, String> {
         "agent" => Ok(Role::Agent),
         "approver" => Ok(Role::Approver),
         "executor" => Ok(Role::Executor),
-        other => Err(format!("unknown role {other:?} in GOVAI_OIDC_RULES_JSON")),
+        other => Err(format!("unknown role {other:?} in AIGOV_OIDC_RULES_JSON")),
     }
 }
 
@@ -121,14 +121,14 @@ pub fn validate_endpoint(label: &str, url: &str, allow_loopback: bool) -> Result
 
 impl OidcConfig {
     /// Read the configuration. `None` when no OIDC variable is set. A partial configuration is an error, not a fallback.
-    pub fn from_env(deployment_env: GovaiEnvironment) -> Result<Option<Self>, String> {
+    pub fn from_env(deployment_env: AIGovEnvironment) -> Result<Option<Self>, String> {
         let get = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-        let issuer = get("GOVAI_OIDC_ISSUER");
-        let audience = get("GOVAI_OIDC_AUDIENCE");
-        let jwks_url = get("GOVAI_OIDC_JWKS_URL");
-        let rules_json = get("GOVAI_OIDC_RULES_JSON");
-        let loopback = get("GOVAI_OIDC_ALLOW_LOOPBACK_JWKS").as_deref() == Some("1");
-        let leeway = get("GOVAI_OIDC_LEEWAY_SECONDS");
+        let issuer = get("AIGOV_OIDC_ISSUER");
+        let audience = get("AIGOV_OIDC_AUDIENCE");
+        let jwks_url = get("AIGOV_OIDC_JWKS_URL");
+        let rules_json = get("AIGOV_OIDC_RULES_JSON");
+        let loopback = get("AIGOV_OIDC_ALLOW_LOOPBACK_JWKS").as_deref() == Some("1");
+        let leeway = get("AIGOV_OIDC_LEEWAY_SECONDS");
 
         if issuer.is_none() && audience.is_none() && jwks_url.is_none() && rules_json.is_none() {
             return Ok(None);
@@ -136,12 +136,12 @@ impl OidcConfig {
         let (Some(issuer), Some(audience), Some(jwks_url), Some(rules_json)) = (issuer, audience, jwks_url, rules_json)
         else {
             return Err(
-                "OIDC is partially configured: set GOVAI_OIDC_ISSUER, GOVAI_OIDC_AUDIENCE, GOVAI_OIDC_JWKS_URL and GOVAI_OIDC_RULES_JSON together"
+                "OIDC is partially configured: set AIGOV_OIDC_ISSUER, AIGOV_OIDC_AUDIENCE, AIGOV_OIDC_JWKS_URL and AIGOV_OIDC_RULES_JSON together"
                     .to_string(),
             );
         };
-        if loopback && deployment_env == GovaiEnvironment::Prod {
-            return Err("GOVAI_OIDC_ALLOW_LOOPBACK_JWKS is a test-only setting and is refused in production".to_string());
+        if loopback && deployment_env == AIGovEnvironment::Prod {
+            return Err("AIGOV_OIDC_ALLOW_LOOPBACK_JWKS is a test-only setting and is refused in production".to_string());
         }
         let leeway_seconds = match leeway {
             None => DEFAULT_LEEWAY_SECONDS,
@@ -149,7 +149,7 @@ impl OidcConfig {
                 .parse::<u64>()
                 .ok()
                 .filter(|v| *v <= MAX_LEEWAY_SECONDS)
-                .ok_or_else(|| format!("GOVAI_OIDC_LEEWAY_SECONDS must be an integer from 0 to {MAX_LEEWAY_SECONDS}"))?,
+                .ok_or_else(|| format!("AIGOV_OIDC_LEEWAY_SECONDS must be an integer from 0 to {MAX_LEEWAY_SECONDS}"))?,
         };
         let bounded = |name: &str, default: u64, bounds: (u64, u64)| -> Result<u64, String> {
             match get(name) {
@@ -162,23 +162,23 @@ impl OidcConfig {
             }
         };
         let jwks_max_age = Duration::from_secs(bounded(
-            "GOVAI_OIDC_JWKS_MAX_AGE_SECONDS",
+            "AIGOV_OIDC_JWKS_MAX_AGE_SECONDS",
             JWKS_MAX_AGE.as_secs(),
             JWKS_MAX_AGE_BOUNDS,
         )?);
         let jwks_min_refresh = Duration::from_secs(bounded(
-            "GOVAI_OIDC_JWKS_MIN_REFRESH_SECONDS",
+            "AIGOV_OIDC_JWKS_MIN_REFRESH_SECONDS",
             JWKS_MIN_REFRESH_INTERVAL.as_secs(),
             JWKS_MIN_REFRESH_BOUNDS,
         )?);
         let docs: Vec<RuleDoc> =
-            serde_json::from_str(&rules_json).map_err(|e| format!("GOVAI_OIDC_RULES_JSON is not valid: {e}"))?;
+            serde_json::from_str(&rules_json).map_err(|e| format!("AIGOV_OIDC_RULES_JSON is not valid: {e}"))?;
         let mut rules = Vec::with_capacity(docs.len());
         for d in docs {
             let kind = match d.kind.trim() {
                 "human" => IdentityKind::Human,
                 "workload" => IdentityKind::Workload,
-                other => return Err(format!("unknown identity kind {other:?} in GOVAI_OIDC_RULES_JSON")),
+                other => return Err(format!("unknown identity kind {other:?} in AIGOV_OIDC_RULES_JSON")),
             };
             let principal_id = d.principal.trim().to_string();
             let identity = d.identity.trim().to_string();
@@ -200,15 +200,15 @@ impl OidcConfig {
             });
         }
         let cfg = Self { issuer, audience, jwks_url, leeway_seconds, jwks_max_age, jwks_min_refresh, rules };
-        cfg.validate(loopback && deployment_env != GovaiEnvironment::Prod)?;
+        cfg.validate(loopback && deployment_env != AIGovEnvironment::Prod)?;
         Ok(Some(cfg))
     }
 
     pub fn validate(&self, allow_loopback: bool) -> Result<(), String> {
-        validate_endpoint("GOVAI_OIDC_ISSUER", &self.issuer, allow_loopback)?;
-        validate_endpoint("GOVAI_OIDC_JWKS_URL", &self.jwks_url, allow_loopback)?;
+        validate_endpoint("AIGOV_OIDC_ISSUER", &self.issuer, allow_loopback)?;
+        validate_endpoint("AIGOV_OIDC_JWKS_URL", &self.jwks_url, allow_loopback)?;
         if self.audience.is_empty() {
-            return Err("GOVAI_OIDC_AUDIENCE must not be empty".to_string());
+            return Err("AIGOV_OIDC_AUDIENCE must not be empty".to_string());
         }
         if self.leeway_seconds > MAX_LEEWAY_SECONDS {
             return Err(format!("leeway must be at most {MAX_LEEWAY_SECONDS} seconds"));
@@ -518,7 +518,7 @@ impl OidcVerifier {
 static VERIFIER: OnceCell<Option<OidcVerifier>> = OnceCell::new();
 
 /// Load OIDC at startup. Fails the startup on a partial or invalid configuration.
-pub fn init_from_env(deployment_env: GovaiEnvironment) -> Result<(), String> {
+pub fn init_from_env(deployment_env: AIGovEnvironment) -> Result<(), String> {
     let cfg = OidcConfig::from_env(deployment_env)?;
     let verifier = match cfg {
         None => None,
@@ -613,7 +613,7 @@ mod tests {
 
     const TEST_EXPONENT_B64URL: &str = "AQAB";
     const ISSUER: &str = "https://idp.test.invalid/realm";
-    const AUDIENCE: &str = "govai-audit";
+    const AUDIENCE: &str = "aigov-audit";
 
     fn cfg() -> OidcConfig {
         OidcConfig {

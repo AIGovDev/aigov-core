@@ -32,19 +32,19 @@ BENCHMARK_RUNS_DIR = ROOT / "benchmark-runs" / "latest"
 
 
 def quick_mode() -> bool:
-    """CI enables quick mode by default; set GOVAI_EMPIRICAL_QUICK=0 for full mode."""
-    return os.environ.get("GOVAI_EMPIRICAL_QUICK", "1").strip() != "0"
+    """CI enables quick mode by default; set AIGOV_EMPIRICAL_QUICK=0 for full mode."""
+    return os.environ.get("AIGOV_EMPIRICAL_QUICK", "1").strip() != "0"
 
 
 def http_probe_enabled() -> bool:
-    return os.environ.get("GOVAI_BENCHMARK_HTTP", "0").strip() == "1"
+    return os.environ.get("AIGOV_BENCHMARK_HTTP", "0").strip() == "1"
 
 
 def env_metadata() -> dict[str, Any]:
     return {
         "python_version": platform.python_version(),
         "platform": platform.platform(),
-        "govai_empirical_quick": quick_mode(),
+        "aigov_empirical_quick": quick_mode(),
     }
 
 

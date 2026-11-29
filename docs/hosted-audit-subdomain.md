@@ -1,6 +1,6 @@
 # Hosted audit subdomain: `audit.govbase.dev`
 
-Goal: serve the GovAI Rust audit service (Docker Compose backend, port `8088`) at the public HTTPS origin `https://audit.govbase.dev`.
+Goal: serve the AIGov Rust audit service (Docker Compose backend, port `8088`) at the public HTTPS origin `https://audit.govbase.dev`.
 
 Constraints:
 
@@ -71,7 +71,7 @@ After issuance, Certbot will install the TLS server block and manage renewals.
 
 Ensure the audit service has API keys enabled (example key for verification):
 
-- `GOVAI_API_KEYS=test-key`
+- `AIGOV_API_KEYS=test-key`
 
 In Docker Compose, this should be set on the audit service container environment.
 

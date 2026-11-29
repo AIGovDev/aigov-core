@@ -15,7 +15,7 @@ jobs:
   enforce-branch-policy:
     runs-on: ubuntu-latest
     steps:
-      - name: Enforce GovAI branch workflow
+      - name: Enforce AIGov branch workflow
         run: |
           set -euo pipefail
 
@@ -31,4 +31,4 @@ jobs:
             exit 1
           fi
 
-          echo "GovAI branch policy passed."
+          echo "AIGov branch policy passed."

@@ -1,5 +1,5 @@
 {
-  "schema": "govai.release_provenance.v1",
+  "schema": "aigov.release_provenance.v1",
   "generated_at_utc": "2026-11-26T14:06:29Z",
   "source": {
     "commit": "9ee9c19d9ab577a54ee5a28fb94f7e3bb8e09cb2",

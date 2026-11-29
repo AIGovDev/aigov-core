@@ -36,7 +36,7 @@ async fn bundle(app: &axum::Router, key: &str) -> (u16, String) {
 #[tokio::test]
 async fn adversarial_tenants_are_isolated_over_http() {
     let dir = tempfile::tempdir().expect("tempdir");
-    std::env::set_var("GOVAI_LEDGER_DIR", dir.path());
+    std::env::set_var("AIGOV_LEDGER_DIR", dir.path());
     let long_a = format!("{}a", "L".repeat(140));
     let long_b = format!("{}b", "L".repeat(140));
     let tenants: Vec<(String, String)> = vec![
@@ -55,13 +55,13 @@ async fn adversarial_tenants_are_isolated_over_http() {
         .map(|(k, t)| (k.clone(), Value::String(t.clone())))
         .collect();
     let keys: Vec<String> = tenants.iter().map(|(k, _)| k.clone()).collect();
-    std::env::set_var("GOVAI_API_KEYS", keys.join(","));
-    std::env::set_var("GOVAI_API_KEYS_JSON", Value::Object(map).to_string());
+    std::env::set_var("AIGOV_API_KEYS", keys.join(","));
+    std::env::set_var("AIGOV_API_KEYS_JSON", Value::Object(map).to_string());
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
     std::env::set_var("AIGOV_POLICY_FILE", concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"));
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
-    std::env::remove_var("GOVAI_DATABASE_URL");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
+    std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
     std::env::remove_var("AIGOV_LEDGER_LEGACY_TENANTS");
 

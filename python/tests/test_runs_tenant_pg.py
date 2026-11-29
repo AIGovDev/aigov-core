@@ -10,7 +10,7 @@ import uuid
 
 import psycopg
 import pytest
-from aigov_py.govai_postgres_runs import upsert_run_row_postgres
+from aigov_py.aigov_postgres_runs import upsert_run_row_postgres
 from aigov_py.tenant_ledger import RunOwnershipError
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -18,13 +18,13 @@ MIGRATION = REPO / "docs" / "operations" / "runs-tenant-migration.sql"
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("AIGOV_TEST_PG_RUNS", "").strip() != "1",
-    reason="NOT RUN: set AIGOV_TEST_PG_RUNS=1 and GOVAI_DATABASE_URL to a disposable test database",
+    reason="NOT RUN: set AIGOV_TEST_PG_RUNS=1 and AIGOV_DATABASE_URL to a disposable test database",
 )
 
 
 def _dsn():
-    dsn = (os.environ.get("GOVAI_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
-    assert dsn, "AIGOV_TEST_PG_RUNS=1 but no GOVAI_DATABASE_URL/DATABASE_URL (fail closed)"
+    dsn = (os.environ.get("AIGOV_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
+    assert dsn, "AIGOV_TEST_PG_RUNS=1 but no AIGOV_DATABASE_URL/DATABASE_URL (fail closed)"
     name = dsn.split("?")[0].rsplit("/", 1)[-1]
     assert "test" in name, f"refusing to run against database {name!r}: name must contain 'test'"
     assert "@localhost" in dsn or "@127.0.0.1" in dsn, "refusing non-local database"
@@ -43,7 +43,7 @@ def _row(run_id, tenant):
 @pytest.fixture
 def db(monkeypatch):
     dsn = _dsn()
-    monkeypatch.setenv("GOVAI_DATABASE_URL", dsn)
+    monkeypatch.setenv("AIGOV_DATABASE_URL", dsn)
     with psycopg.connect(dsn, autocommit=True) as conn:
         conn.execute("drop schema if exists console cascade")
         conn.execute("create schema console")

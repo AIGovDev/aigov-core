@@ -69,20 +69,20 @@ class Process:
         (d / "policies").mkdir()
         self.port = harness._free_port()
         self.url = f"http://127.0.0.1:{self.port}"
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("AIGOV_", "GOVAI_")) and k != "DATABASE_URL"}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("AIGOV_", "AIGOV_")) and k != "DATABASE_URL"}
         env.update({
             "AIGOV_ENVIRONMENT": "staging",
-            "GOVAI_LEDGER_DIR": str(d / "ledger"),
+            "AIGOV_LEDGER_DIR": str(d / "ledger"),
             "AIGOV_BIND": f"127.0.0.1:{self.port}",
             "AIGOV_POLICY_DIR": str(d / "policies"),
             "AIGOV_POLICY_BUNDLE_FILE": str(bundle),
             "AIGOV_POLICY_TRUST_ED25519_JSON": trust,
-            "GOVAI_API_KEYS": AGENT,
-            "GOVAI_API_KEYS_JSON": json.dumps({AGENT: TENANT}),
-            "GOVAI_PRINCIPALS_JSON": json.dumps({AGENT: {"principal": "agent:r6", "identity": "agent:r6", "role": "agent", "tenant": TENANT}}),
-            "GOVAI_DATABASE_URL": pg,
-            "GOVAI_AUTO_MIGRATE": "true",
-            "GOVAI_API_USAGE_STORE": "memory",
+            "AIGOV_API_KEYS": AGENT,
+            "AIGOV_API_KEYS_JSON": json.dumps({AGENT: TENANT}),
+            "AIGOV_PRINCIPALS_JSON": json.dumps({AGENT: {"principal": "agent:r6", "identity": "agent:r6", "role": "agent", "tenant": TENANT}}),
+            "AIGOV_DATABASE_URL": pg,
+            "AIGOV_AUTO_MIGRATE": "true",
+            "AIGOV_API_USAGE_STORE": "memory",
         })
         self.log_path = d / "core.log"
         self.log = open(self.log_path, "w")  # noqa: SIM115

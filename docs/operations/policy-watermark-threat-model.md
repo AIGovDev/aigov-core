@@ -1,6 +1,6 @@
 # Policy watermark: threat model, architecture, and recovery
 
-Status: 2026-11-24. Applies to the record `<GOVAI_LEDGER_DIR>/policy_watermark.json` in staging and production.
+Status: 2026-11-24. Applies to the record `<AIGOV_LEDGER_DIR>/policy_watermark.json` in staging and production.
 Tracked in issue #501 (design review before multi-instance or production use).
 
 ## 1. Definitions

@@ -11,7 +11,7 @@
   "run_id": "demo-signed-export",
   "export_schema_version": "aigov.audit_export.v1",
   "bundle_schema_version": "aigov.audit_export_bundle.v1",
-  "signature_issuer_id": "govai-export-signer",
+  "signature_issuer_id": "aigov-export-signer",
   "replay_ok": true,
   "failures": []
 }

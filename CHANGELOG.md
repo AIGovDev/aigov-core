@@ -13,7 +13,7 @@ and this project adheres to the [versioning policy](docs/releases/versioning-pol
 - Protected event types belong to one role each (approvals and risk reviews to the approver, receipts to the executor). Other event types are pipeline or agent evidence, posted by the agent role. Before this, the role table refused most SDK event types in principal-configured environments.
 - Ledger routes have a request time limit, a concurrency limit, and a body size limit (`AIGOV_REQUEST_TIMEOUT_SECS`, `AIGOV_MAX_CONCURRENT_REQUESTS`, `AIGOV_MAX_BODY_BYTES`). Invalid values stop startup. The main PostgreSQL pool waits at most 5 s for a connection.
 - Execution receipts are accepted only from an authenticated executor principal, and only for an authorization Core issued in the same run. Previously any key could record a receipt for an authorization that was never issued.
-- Production refuses to start without authenticated principals (`GOVAI_PRINCIPALS_JSON` or OIDC).
+- Production refuses to start without authenticated principals (`AIGOV_PRINCIPALS_JSON` or OIDC).
 - Crash-point instrumentation moved behind the non-default `fault-injection` Cargo feature; a normal build refuses to start if the fault-injection variables are set.
 
 ### Fixed
@@ -24,11 +24,14 @@ and this project adheres to the [versioning policy](docs/releases/versioning-pol
 
 ### Changed
 
-- Repository slug and documentation branding: **`govai-core` → `aigov-core`** (GitHub rename prepared in-tree). Runtime package names unchanged (`aigov_audit`, `aigov-py`, `govai` CLI compat). Helm chart, Kubernetes manifests, Docker tags, and CI job `aigov-core-portable` use the new slug.
+- Breaking public-interface rename: command names, environment variables, HTTP headers and routes, schema identifiers, Rust modules, and Python imports now use the canonical AIGov namespace. No aliases for retired identifiers remain. Upgrade from the previous release requires updating configuration, scripts, integrations, and stored schema references.
+- Assign package version `0.3.0` when releasing this pre-1.0 breaking change; package manifests stay aligned with the latest published release until then.
+- Repository slug and documentation branding use the canonical `aigov-core` identity. Helm chart, Kubernetes manifests, Docker tags, and CI job `aigov-core-portable` use the canonical slug.
 
 ### Added
 
-- *(none yet)*
+- An opt-in release-mode benchmark now measures the Rust file-backed ledger verifier on valid and tampered long ledgers; machine-readable results record workload and environment metadata.
+- MCP report-template writes now use the existing signed trusted-execution flow, with a separate human approval request tool and pre-migrated executor store.
 
 ## [0.2.1] - 2026-06-10
 

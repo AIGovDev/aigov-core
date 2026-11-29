@@ -1,0 +1,64 @@
+name: Sync static evidence viewer to Hugging Face
+
+on:
+  push:
+    branches:
+      - staging
+    paths:
+      - ".github/workflows/sync-huggingface-space.yml"
+      - "spaces/aigov-core-evidence-viewer/**"
+      - "examples/reconstructible-agent-demo/viewer/**"
+      - "scripts/prepare_hf_space.py"
+      - "scripts/generate_hf_space_sample.py"
+      - "python/tests/test_hf_space_package.py"
+  workflow_dispatch:
+    inputs:
+      space_id:
+        description: "Authorized Hugging Face owner/organization and Space name"
+        required: true
+        default: "MonikaDvorackova/aigov-core-evidence-viewer"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+
+      - name: Verify canonical package and viewer behavior
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_hf_space.py --check
+          python3 -m unittest python.tests.test_hf_space_package -v
+          node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
+
+      - name: Install pinned Hugging Face CLI
+        run: python3 -m pip install --disable-pip-version-check "huggingface_hub==1.19.0"
+
+      - name: Validate target and publish static files
+        env:
+          HF_OIDC_RESOURCE: spaces/MonikaDvorackova/aigov-core-evidence-viewer
+          SPACE_ID: ${{ inputs.space_id || 'MonikaDvorackova/aigov-core-evidence-viewer' }}
+        run: |
+          set -euo pipefail
+          if [[ "${SPACE_ID}" != "MonikaDvorackova/aigov-core-evidence-viewer" ]]; then
+            echo "Unexpected Space ID. Review and update this workflow before targeting another owner."
+            exit 1
+          fi
+          hf upload "${SPACE_ID}" spaces/aigov-core-evidence-viewer . --repo-type space --commit-message "Sync verified AIGov Core evidence viewer from ${GITHUB_SHA::7}"
+          echo "Space URL: https://huggingface.co/spaces/${SPACE_ID}"

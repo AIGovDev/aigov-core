@@ -25,7 +25,7 @@ _SPEC.loader.exec_module(svf)
 @pytest.mark.parametrize(
     "host,expected",
     [
-        ("govai-staging.example.com", True),
+        ("aigov-staging.example.com", True),
         ("staging.example.com", True),
         ("api.stg.example.com", True),
         ("api.test.example.com", True),
@@ -47,7 +47,7 @@ def _live_args(**overrides):
 
     base = {
         "base_url": "",
-        "api_key_env": "GOVAI_STAGING_API_KEY",
+        "api_key_env": "AIGOV_STAGING_API_KEY",
         "target_kind": "remote",
         "container": "",
         "image": "",
@@ -59,8 +59,8 @@ def _live_args(**overrides):
 
 
 def test_live_checks_are_blocked_not_passed_without_configuration(monkeypatch):
-    monkeypatch.delenv("GOVAI_STAGING_BASE_URL", raising=False)
-    monkeypatch.delenv("GOVAI_STAGING_API_KEY", raising=False)
+    monkeypatch.delenv("AIGOV_STAGING_BASE_URL", raising=False)
+    monkeypatch.delenv("AIGOV_STAGING_API_KEY", raising=False)
     ev = svf.Evidence(mode="live")
     svf.run_live_target(ev, _live_args())
     assert ev.checks, "live checks must be recorded even when not configured"
@@ -69,7 +69,7 @@ def test_live_checks_are_blocked_not_passed_without_configuration(monkeypatch):
 
 
 def test_remote_target_refuses_a_non_staging_host(monkeypatch):
-    monkeypatch.setenv("GOVAI_STAGING_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("AIGOV_STAGING_API_KEY", "not-a-real-key")
     ev = svf.Evidence(mode="live")
     svf.run_live_target(
         ev, _live_args(base_url="https://api.example.com", target_kind="remote")
@@ -83,7 +83,7 @@ def test_remote_target_refuses_a_non_staging_host(monkeypatch):
 
 
 def test_remote_target_refuses_loopback(monkeypatch):
-    monkeypatch.setenv("GOVAI_STAGING_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("AIGOV_STAGING_API_KEY", "not-a-real-key")
     ev = svf.Evidence(mode="live")
     svf.run_live_target(
         ev, _live_args(base_url="http://127.0.0.1:9", target_kind="remote")
@@ -92,7 +92,7 @@ def test_remote_target_refuses_loopback(monkeypatch):
 
 
 def test_container_target_refuses_a_non_loopback_host(monkeypatch):
-    monkeypatch.setenv("GOVAI_STAGING_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("AIGOV_STAGING_API_KEY", "not-a-real-key")
     ev = svf.Evidence(mode="live")
     svf.run_live_target(
         ev,
@@ -107,7 +107,7 @@ def test_container_target_refuses_a_non_loopback_host(monkeypatch):
 
 def test_unverified_bundle_blocks_bundle_dependent_checks(monkeypatch):
     """Without a verified deployed bundle, bundle-dependent behavior must not be reported as passed."""
-    monkeypatch.setenv("GOVAI_STAGING_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("AIGOV_STAGING_API_KEY", "not-a-real-key")
     ev = svf.Evidence(mode="live")
     # Port 9 is closed, so infrastructure checks fail; the bundle gate must still block the rest.
     svf.run_live_target(
@@ -119,8 +119,8 @@ def test_unverified_bundle_blocks_bundle_dependent_checks(monkeypatch):
 
 
 def test_require_live_exits_2_when_blocked(monkeypatch, tmp_path):
-    monkeypatch.delenv("GOVAI_STAGING_BASE_URL", raising=False)
-    monkeypatch.delenv("GOVAI_STAGING_API_KEY", raising=False)
+    monkeypatch.delenv("AIGOV_STAGING_BASE_URL", raising=False)
+    monkeypatch.delenv("AIGOV_STAGING_API_KEY", raising=False)
     out = tmp_path / "evidence.json"
     rc = svf.main(["--skip-local", "--require-live", "--out", str(out)])
     assert rc == 2
@@ -135,7 +135,7 @@ def test_evidence_document_schema_and_summary_are_consistent():
     ev.record("b", "live_staging", "d", "e", "o", "blocked")
     ev.record("c", "local_simulation", "d", "e", "o", "failed")
     doc = ev.document()
-    assert doc["schema"] == "govai.staging_policy_verification.v1"
+    assert doc["schema"] == "aigov.staging_policy_verification.v1"
     assert doc["summary"]["total"] == 3
     assert (
         doc["summary"]["passed"] == 1

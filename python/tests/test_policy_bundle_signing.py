@@ -14,7 +14,7 @@ from aigov_py.policy_bundle_signing import (
 
 def _minimal_policy(tmp_path: Path) -> Path:
     doc = {
-        "schema": "govai.policy.v1",
+        "schema": "aigov.policy.v1",
         "policy_id": "p1",
         "version": "1",
         "created_at_utc": "2026-01-01T00:00:00Z",

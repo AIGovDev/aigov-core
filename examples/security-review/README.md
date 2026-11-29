@@ -1,6 +1,6 @@
 # Security review example
 
-This folder supports **enterprise security reviews** of the GovAI repository: a frozen **sample JSON** shape and a **non-networking shell driver** that runs the same diagnostics CI uses for Phase 8.
+This folder supports **enterprise security reviews** of the AIGov repository: a frozen **sample JSON** shape and a **non-networking shell driver** that runs the same diagnostics CI uses for Phase 8.
 
 ## What gets exercised
 

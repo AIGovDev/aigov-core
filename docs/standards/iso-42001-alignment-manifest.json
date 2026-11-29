@@ -2,21 +2,21 @@
   "alignment_scope": {
     "deployment_contexts": [
       "organizations_assembling_an_ai_management_system_evidence_narrative",
-      "teams_mapping_govai_audit_and_standards_artefacts_to_iso_42001_clauses"
+      "teams_mapping_aigov_audit_and_standards_artefacts_to_iso_42001_clauses"
     ],
     "standard_reference": "ISO/IEC 42001:2023",
-    "summary": "This manifest indexes GovAI repository artefacts that support technical readiness narratives aligned with ISO/IEC 42001 themes. It does not assert certification, legal compliance, or suitability for any jurisdiction or sector."
+    "summary": "This manifest indexes AIGov repository artefacts that support technical readiness narratives aligned with ISO/IEC 42001 themes. It does not assert certification, legal compliance, or suitability for any jurisdiction or sector."
   },
   "boundaries": {
     "billing": "no_billing_or_usage_semantics_in_iso_readiness_tooling",
     "certification": "no_certification_mark_or_conformity_decision_emitted_by_validators",
     "enforcement": "no_runtime_enforcement_semantics_changes",
     "ledger": "no_ledger_writes_or_mutations",
-    "summary": "ISO/IEC 42001 readiness tooling validates manifests and clause indices, references existing governance documentation, and does not change GovAI verdict semantics, billing, ledger storage, or database schemas."
+    "summary": "ISO/IEC 42001 readiness tooling validates manifests and clause indices, references existing governance documentation, and does not change AIGov verdict semantics, billing, ledger storage, or database schemas."
   },
   "clause_index": "docs/standards/iso-42001-clause-index.json",
   "non_goals": [
-    "GovAI does not provide ISO/IEC 42001 certification, accredited audit outcomes, or legal opinions.",
+    "AIGov does not provide ISO/IEC 42001 certification, accredited audit outcomes, or legal opinions.",
     "Clause mappings are indicative readiness support; gap analysis and management system operation remain with the organization.",
     "Validators confirm repository artefact presence and structure only; they do not assess control effectiveness in production."
   ],
@@ -100,6 +100,6 @@
     "make iso-42001-readiness-check",
     "make governance-standards-check"
   ],
-  "summary": "GovAI ISO/IEC 42001 alignment manifest indexes clause mappings, readiness themes, portable standards examples, and stdlib validation probes. It frames readiness as evidence-backed repository scaffolding, not certification.",
+  "summary": "AIGov ISO/IEC 42001 alignment manifest indexes clause mappings, readiness themes, portable standards examples, and stdlib validation probes. It frames readiness as evidence-backed repository scaffolding, not certification.",
   "version": 1
 }

@@ -2,20 +2,20 @@ services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_DB: govai
+      POSTGRES_DB: aigov
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
       - "5432:5432"
     volumes:
-      - govai-postgres-data:/var/lib/postgresql/data
+      - aigov-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d govai"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aigov"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  govai-audit:
+  aigov-audit:
     build:
       context: ./rust
       dockerfile: Dockerfile
@@ -24,16 +24,16 @@ services:
         condition: service_healthy
     environment:
       AIGOV_BIND: "0.0.0.0:8088"
-      GOVAI_AUTO_MIGRATE: "true"
-      DATABASE_URL: "postgres://postgres:postgres@db:5432/govai"
-      # Required together: GOVAI_API_KEYS and GOVAI_API_KEYS_JSON must agree
+      AIGOV_AUTO_MIGRATE: "true"
+      DATABASE_URL: "postgres://postgres:postgres@db:5432/aigov"
+      # Required together: AIGOV_API_KEYS and AIGOV_API_KEYS_JSON must agree
       # (see rust/src/audit_api_key.rs) or ledger-touching routes 400 with
       # TENANT_RESOLUTION_FAILED even though the key itself is accepted.
-      GOVAI_API_KEYS: "test-key"
-      GOVAI_API_KEYS_JSON: '{"test-key":"local-dev"}'
-      # GOVAI_BASE_URL: "http://localhost:8088"
+      AIGOV_API_KEYS: "test-key"
+      AIGOV_API_KEYS_JSON: '{"test-key":"local-dev"}'
+      # AIGOV_BASE_URL: "http://localhost:8088"
     ports:
       - "8088:8088"
 
 volumes:
-  govai-postgres-data:
+  aigov-postgres-data:

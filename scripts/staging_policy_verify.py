@@ -10,7 +10,7 @@ Two scopes, recorded separately in the evidence file so they are never mixed:
   file. Keys never leave process memory; only public keys appear in the evidence.
 
 * ``live_staging``: runs infrastructure-level checks against a deployed staging service identified by
-  ``GOVAI_STAGING_BASE_URL`` and ``GOVAI_STAGING_API_KEY``. It refuses any host without an explicit
+  ``AIGOV_STAGING_BASE_URL`` and ``AIGOV_STAGING_API_KEY``. It refuses any host without an explicit
   ``staging`` (or ``stg``/``test``) label, and it refuses localhost unless ``--allow-local-for-self-test``
   is given, which labels the result as a self-test rather than staging evidence. If the variables are
   absent, the live checks are recorded as ``blocked``, never as passed.
@@ -47,7 +47,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BINARY = REPO_ROOT / "rust" / "target" / "release" / "aigov_audit"
 
-ISSUER = "govai-staging-verify"
+ISSUER = "aigov-staging-verify"
 CREATED = "2026-11-23T00:00:00Z"
 FUTURE = "2999-01-01T00:00:00Z"
 PAST = "2020-01-01T00:00:00Z"
@@ -103,7 +103,7 @@ class Evidence:
 
     def document(self) -> dict[str, Any]:
         return {
-            "schema": "govai.staging_policy_verification.v1",
+            "schema": "aigov.staging_policy_verification.v1",
             "mode": self.mode,
             "started_at_utc": self.started_at,
             "finished_at_utc": dt.datetime.now(dt.UTC).isoformat(),
@@ -155,7 +155,7 @@ def synthetic_policy(
     policy_id: str = "staging-verify-policy", version: str = "1"
 ) -> dict[str, Any]:
     return {
-        "schema": "govai.policy.v1",
+        "schema": "aigov.policy.v1",
         "policy_id": policy_id,
         "version": version,
         "created_at_utc": CREATED,
@@ -334,7 +334,7 @@ def _database_url_for(ledger: Path) -> str | None:
     import psycopg
     from psycopg import sql
 
-    name = "govai_h_" + hashlib.sha256(str(ledger).encode("utf-8")).hexdigest()[:16]
+    name = "aigov_h_" + hashlib.sha256(str(ledger).encode("utf-8")).hexdigest()[:16]
     with psycopg.connect(admin, autocommit=True) as conn:
         exists = conn.execute(
             "select 1 from pg_database where datname = %s", (name,)
@@ -372,28 +372,28 @@ def base_env(
     api_key: str,
     bind: str,
 ) -> dict[str, str]:
-    # Start from a clean environment so no ambient AIGOV_/GOVAI_ variable can change the outcome.
+    # Start from a clean environment so no ambient AIGOV_/AIGOV_ variable can change the outcome.
     env = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("AIGOV_", "GOVAI_")) and k not in {"DATABASE_URL"}
+        if not k.startswith(("AIGOV_", "AIGOV_")) and k not in {"DATABASE_URL"}
     }
     # Staging and production require principals. One key per role: the agent key posts pipeline evidence, the approver
     # key posts human decisions, and the executor key posts receipts. See `principal_keys` and `http`.
     keys = principal_keys(api_key)
     env.update(
         {
-            "GOVAI_LEDGER_DIR": str(ledger),
-            "GOVAI_API_KEYS": ",".join(keys.values()),
-            "GOVAI_API_KEYS_JSON": json.dumps({k: "tenant-staging-verify" for k in keys.values()}),
-            "GOVAI_PRINCIPALS_JSON": json.dumps(
+            "AIGOV_LEDGER_DIR": str(ledger),
+            "AIGOV_API_KEYS": ",".join(keys.values()),
+            "AIGOV_API_KEYS_JSON": json.dumps({k: "tenant-staging-verify" for k in keys.values()}),
+            "AIGOV_PRINCIPALS_JSON": json.dumps(
                 {
                     keys["agent"]: {"principal": "agent:staging-verify", "identity": "agent:staging-verify", "role": "agent", "tenant": "tenant-staging-verify"},
                     keys["approver"]: {"principal": "approver:staging-verify", "identity": "approver:staging-verify", "role": "approver", "tenant": "tenant-staging-verify"},
                     keys["executor"]: {"principal": "executor:staging-verify", "identity": "executor:staging-verify", "role": "executor", "tenant": "tenant-staging-verify"},
                 }
             ),
-            "GOVAI_API_USAGE_STORE": "memory",
+            "AIGOV_API_USAGE_STORE": "memory",
             "AIGOV_ENVIRONMENT": environment,
             "AIGOV_BIND": bind,
             "AIGOV_POLICY_DIR": str(policy_dir),
@@ -402,8 +402,8 @@ def base_env(
     )
     db = _database_url_for(ledger)
     if db is not None:
-        env["GOVAI_DATABASE_URL"] = db
-        env["GOVAI_AUTO_MIGRATE"] = "true"
+        env["AIGOV_DATABASE_URL"] = db
+        env["AIGOV_AUTO_MIGRATE"] = "true"
     return env
 
 
@@ -419,7 +419,7 @@ def start_server(
             [str(BINARY)], env=env, stdout=fh, stderr=subprocess.STDOUT
         )
     # The first configured key is the agent key; the other keys are the approver and executor for the same run.
-    server = Server(proc, base_url, env["GOVAI_API_KEYS"].split(",")[0], log)
+    server = Server(proc, base_url, env["AIGOV_API_KEYS"].split(",")[0], log)
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         if proc.poll() is not None:
@@ -833,7 +833,7 @@ def run_revision_e2e(ev: Evidence, work: Path, keys: Keys, trust: str) -> None:
         bundle_path=v3,
         expect_start=False,
         needle="DB connect failed",
-        extra={"GOVAI_DATABASE_URL": "postgres://nobody:nothing@127.0.0.1:9/none"},
+        extra={"AIGOV_DATABASE_URL": "postgres://nobody:nothing@127.0.0.1:9/none"},
         timeout_s=60.0,
     )
     ev.record(
@@ -1071,7 +1071,7 @@ def _authentic_record_text(policy_id: str, version: int, digest: str) -> str:
     """A watermark record whose integrity tag is recomputed: authentic in form, but not authenticated."""
     from aigov_py.canonical_json import canonical_bytes
 
-    schema = "govai.policy_watermark.v2"
+    schema = "aigov.policy_watermark.v2"
     policies = {policy_id: {"version": version, "digest_sha256": digest}}
     tag = hashlib.sha256(
         canonical_bytes({"schema": schema, "policies": policies})
@@ -1397,7 +1397,7 @@ def run_anchor_e2e(ev: Evidence, work: Path, keys: Keys, trust: str) -> None:
     )
     (work / "anchor-ledger-d").mkdir(exist_ok=True)
     env["AIGOV_POLICY_BUNDLE_FILE"] = str(bundle("d2", "2"))
-    env["GOVAI_DATABASE_URL"] = ""
+    env["AIGOV_DATABASE_URL"] = ""
     env["DATABASE_URL"] = ""
     server, err = start_server(env, work)
     if server is not None:
@@ -1881,7 +1881,7 @@ def _host_is_staging(host: str) -> bool:
     """Guard against pointing the live checks at production by mistake.
 
     A host qualifies when one of its dot- or hyphen-separated tokens is ``staging``, ``stg`` or
-    ``test`` (for example ``api.staging.example.com`` or ``govai-staging.example.com``). Whole tokens
+    ``test`` (for example ``api.staging.example.com`` or ``aigov-staging.example.com``). Whole tokens
     only, so ``teststaging`` does not qualify. This is a safety check on the operator's input, not an
     authentication of the host.
     """
@@ -2146,9 +2146,9 @@ def check_image_refusals(
                 "-e",
                 f"AIGOV_POLICY_TRUST_ED25519_JSON={trust}",
                 "-e",
-                "GOVAI_API_KEYS=refusal-probe",
+                "AIGOV_API_KEYS=refusal-probe",
                 "-e",
-                'GOVAI_API_KEYS_JSON={"refusal-probe":"tenant-probe"}',
+                'AIGOV_API_KEYS_JSON={"refusal-probe":"tenant-probe"}',
                 image,
                 timeout=120,
             )
@@ -2187,9 +2187,9 @@ def check_image_refusals(
             "-e",
             "AIGOV_POLICY_FILE=/app/policy.staging.json",
             "-e",
-            "GOVAI_API_KEYS=refusal-probe",
+            "AIGOV_API_KEYS=refusal-probe",
             "-e",
-            'GOVAI_API_KEYS_JSON={"refusal-probe":"tenant-probe"}',
+            'AIGOV_API_KEYS_JSON={"refusal-probe":"tenant-probe"}',
             image,
             timeout=120,
         )
@@ -2208,7 +2208,7 @@ def check_image_refusals(
 
 
 def run_live_target(ev: Evidence, args: argparse.Namespace) -> None:
-    base = (args.base_url or os.environ.get("GOVAI_STAGING_BASE_URL", "")).strip()
+    base = (args.base_url or os.environ.get("AIGOV_STAGING_BASE_URL", "")).strip()
     key = os.environ.get(args.api_key_env, "").strip()
     if not base or not key:
         for cid, desc in [
@@ -2356,7 +2356,7 @@ def prepare(out_dir: Path, expires_days: int) -> dict[str, Any]:
     (out_dir / "trust.json").write_text(trust + "\n", encoding="utf-8")
 
     manifest: dict[str, Any] = {
-        "schema": "govai.staging_bundle_manifest.v1",
+        "schema": "aigov.staging_bundle_manifest.v1",
         "prepared_at_utc": dt.datetime.now(dt.UTC).isoformat(),
         "git_sha": _git_sha(),
         "issuer_id": ISSUER,
@@ -2417,11 +2417,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--base-url",
         default="",
-        help="service base URL (default: $GOVAI_STAGING_BASE_URL)",
+        help="service base URL (default: $AIGOV_STAGING_BASE_URL)",
     )
     ap.add_argument(
         "--api-key-env",
-        default="GOVAI_STAGING_API_KEY",
+        default="AIGOV_STAGING_API_KEY",
         help="name of the environment variable holding the API key (never passed on the command line)",
     )
     ap.add_argument(

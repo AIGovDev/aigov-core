@@ -89,7 +89,7 @@ reachable from a successful startup; it was fixed anyway, because a future chang
 - Migration `0003_policy_revision_anchor` creates one table and touches no existing table. It is additive.
 - The expected migration count is 5 (0005 adds the database-authoritative ledger tables; see `docs/architecture/multi-host-core.md`). A database that has not applied it refuses startup with
   `apply migrations (0003_policy_revision_anchor)`.
-- Apply it with the normal migration step (`GOVAI_AUTO_MIGRATE=true`, or your existing migration procedure), before
+- Apply it with the normal migration step (`AIGOV_AUTO_MIGRATE=true`, or your existing migration procedure), before
   starting the new version.
 
 ## 6. Bootstrap (existing deployment with a filesystem record and no anchor row)

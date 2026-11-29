@@ -22,11 +22,11 @@ Reference: `docs/hosted-backend-deployment.md`.
 
 ### Stripe operator checklist (when billing is enabled)
 
-- **`GOVAI_STRIPE_SECRET_KEY`** — Stripe secret key (test or live) for Checkout, portal, invoices, and metered usage API calls.
-- **`GOVAI_STRIPE_WEBHOOK_SECRET`** — signing secret from the Stripe Dashboard (or `stripe listen`); required for **`POST /stripe/webhook`**.
+- **`AIGOV_STRIPE_SECRET_KEY`** — Stripe secret key (test or live) for Checkout, portal, invoices, and metered usage API calls.
+- **`AIGOV_STRIPE_WEBHOOK_SECRET`** — signing secret from the Stripe Dashboard (or `stripe listen`); required for **`POST /stripe/webhook`**.
 - **Webhook URL** — `https://<audit-host>/stripe/webhook` with the event types listed in **[billing.md](billing.md)**.
-- **Price IDs ↔ billing units** — set `GOVAI_STRIPE_PRICE_*` env vars (per unit) as documented in **[billing.md](billing.md)** so subscription line items map to GovAI units.
-- **`GOVAI_BILLING_ENFORCEMENT`** — `off` (default) or `on` (`1` / `true` / `yes` / `on`) to gate billable hosted routes on an active/trialing subscription row.
+- **Price IDs ↔ billing units** — set `AIGOV_STRIPE_PRICE_*` env vars (per unit) as documented in **[billing.md](billing.md)** so subscription line items map to AIGov Core units.
+- **`AIGOV_BILLING_ENFORCEMENT`** — `off` (default) or `on` (`1` / `true` / `yes` / `on`) to gate billable hosted routes on an active/trialing subscription row.
 
 Full behaviour, endpoints, and limitations: **[billing.md](billing.md)**.
 
@@ -36,7 +36,7 @@ Full behaviour, endpoints, and limitations: **[billing.md](billing.md)**.
 
 For the hosted pilot environment, the audit service is exposed as a **public HTTPS origin**:
 
-- **Correct `GOVAI_AUDIT_BASE_URL`**: `https://audit.govbase.dev`
+- **Correct `AIGOV_AUDIT_BASE_URL`**: `https://audit.govbase.dev`
 - **Origin-only**: it must point to the audit service origin and be usable as-is.
   - Do **not** point it to a dashboard or login page.
   - Do **not** include path prefixes like `/api` or `/v1`.
@@ -77,15 +77,15 @@ Pilot users need the **public** audit API base URL:
   - `GET /health`
   - `GET /status`
 
-If you are using the Docker Compose quickstart, set `GOVAI_BASE_URL` in `docker-compose.yml` so `GET /status` reports the canonical URL.
+If you are using the Docker Compose quickstart, set `AIGOV_BASE_URL` in `docker-compose.yml` so `GET /status` reports the canonical URL.
 
 ---
 
 ## Provision API key (operator)
 
-In hosted mode, hosted pilots **MUST** enable authentication and tenant isolation by setting **`GOVAI_API_KEYS_JSON`** on the server. This is a JSON object mapping **raw API key string → tenant id** (the tenant id selects the per-tenant ledger file). **Dev mode without API keys is not suitable for pilots**.
+In hosted mode, hosted pilots **MUST** enable authentication and tenant isolation by setting **`AIGOV_API_KEYS_JSON`** on the server. This is a JSON object mapping **raw API key string → tenant id** (the tenant id selects the per-tenant ledger file). **Dev mode without API keys is not suitable for pilots**.
 
-- For local pilot setups, you can use: `GOVAI_API_KEYS_JSON='{"test-key":"default"}'`
+- For local pilot setups, you can use: `AIGOV_API_KEYS_JSON='{"test-key":"default"}'`
 
 - **Support contact**: `support@govbase.dev`
 
@@ -102,16 +102,16 @@ PY
 
 2) Configure the audit service with that token mapped to a tenant id:
 
-- In Compose: set `GOVAI_API_KEYS_JSON='{"<token>":"<tenant_id>"}'` under `govai-audit.environment` (escape quotes as needed for your shell).
-- In a hosted deployment: set a single JSON object, e.g. `GOVAI_API_KEYS_JSON='{"<token1>":"tenant-a","<token2>":"tenant-b"}'`.
+- In Compose: set `AIGOV_API_KEYS_JSON='{"<token>":"<tenant_id>"}'` under `aigov-audit.environment` (escape quotes as needed for your shell).
+- In a hosted deployment: set a single JSON object, e.g. `AIGOV_API_KEYS_JSON='{"<token1>":"tenant-a","<token2>":"tenant-b"}'`.
 
-3) Distribute one token to the pilot user as `GOVAI_API_KEY`.
+3) Distribute one token to the pilot user as `AIGOV_API_KEY`.
 
-**Note:** `X-GovAI-Project` / client `GOVAI_PROJECT` do **not** determine the ledger tenant; they are optional metadata (for example metering). Ledger isolation follows the API key mapping only.
+**Note:** `X-AIGov-Project` / client `AIGOV_PROJECT` do **not** determine the ledger tenant; they are optional metadata (for example metering). Ledger isolation follows the API key mapping only.
 
 Expected failure if not configured correctly:
 
-- `govai run ...` or `govai check ...` returns an auth error (typically HTTP 401/403).
+- `aigov run ...` or `aigov check ...` returns an auth error (typically HTTP 401/403).
 
 ---
 
@@ -120,16 +120,16 @@ Expected failure if not configured correctly:
 Pilot users generate a UUID and reuse it for:
 
 - evidence submission
-- `govai check`
+- `aigov check`
 - export
 
 ```bash
-export GOVAI_RUN_ID="$(python3 - <<'PY'
+export AIGOV_RUN_ID="$(python3 - <<'PY'
 import uuid
 print(uuid.uuid4())
 PY
 )"
-echo "$GOVAI_RUN_ID"
+echo "$AIGOV_RUN_ID"
 ```
 
 ---
@@ -142,11 +142,11 @@ This is the canonical proof that the hosted backend + key work.
 python -m pip install --upgrade pip
 python -m pip install "aigov-py==0.2.1"
 
-export GOVAI_AUDIT_BASE_URL="https://audit.govbase.dev"
-export GOVAI_API_KEY="YOUR_API_KEY"
+export AIGOV_AUDIT_BASE_URL="https://audit.govbase.dev"
+export AIGOV_API_KEY="YOUR_API_KEY"
 
-export GOVAI_DEMO_RUN_ID="$GOVAI_RUN_ID"
-govai run demo-deterministic
+export AIGOV_DEMO_RUN_ID="$AIGOV_RUN_ID"
+aigov run demo-deterministic
 ```
 
 Expected:
@@ -157,7 +157,7 @@ Expected:
 Verify explicitly:
 
 ```bash
-govai check --run-id "$GOVAI_RUN_ID"
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 ---
@@ -168,11 +168,11 @@ In the pilot user’s GitHub repo:
 
 **Settings → Secrets and variables → Actions**
 
-- Variable `GOVAI_AUDIT_BASE_URL` = `https://audit.govbase.dev`
-- Variable `GOVAI_RUN_ID` = `<the same run id used above>`
-- Secret `GOVAI_API_KEY` = `<the bearer token>`
+- Variable `AIGOV_AUDIT_BASE_URL` = `https://audit.govbase.dev`
+- Variable `AIGOV_RUN_ID` = `<the same run id used above>`
+- Secret `AIGOV_API_KEY` = `<the bearer token>`
 
-Then use the artefact-bound gate from `README.md` / `docs/github-action.md`. Optional manual smoke lives in `.github/workflows/govai-smoke.yml` (**not** a production digest gate).
+Then use the artefact-bound gate from `README.md` / `docs/github-action.md`. Optional manual smoke lives in `.github/workflows/aigov-smoke.yml` (**not** a production digest gate).
 
 Expected:
 
@@ -185,8 +185,8 @@ Expected:
 ## Export audit JSON (pilot user)
 
 ```bash
-govai export-run --run-id "$GOVAI_RUN_ID" > "govai-export-${GOVAI_RUN_ID}.json"
-ls -la "govai-export-${GOVAI_RUN_ID}.json"
+aigov export-run --run-id "$AIGOV_RUN_ID" > "aigov-export-${AIGOV_RUN_ID}.json"
+ls -la "aigov-export-${AIGOV_RUN_ID}.json"
 ```
 
 Archive this JSON with the build artifacts or attach it to the pilot report.
@@ -198,12 +198,12 @@ Archive this JSON with the build artifacts or attach it to the pilot report.
 Capture the onboarding session (example):
 
 ```bash
-mkdir -p govai-evidence
-script -q "govai-evidence/onboarding-${GOVAI_RUN_ID}.typescript" <<'SH'
+mkdir -p aigov-evidence
+script -q "aigov-evidence/onboarding-${AIGOV_RUN_ID}.typescript" <<'SH'
 set -e
-govai run demo-deterministic
-govai check --run-id "$GOVAI_RUN_ID"
-govai export-run --run-id "$GOVAI_RUN_ID" > "govai-evidence/export-${GOVAI_RUN_ID}.json"
+aigov run demo-deterministic
+aigov check --run-id "$AIGOV_RUN_ID"
+aigov export-run --run-id "$AIGOV_RUN_ID" > "aigov-evidence/export-${AIGOV_RUN_ID}.json"
 SH
 ```
 
@@ -226,16 +226,16 @@ Collect:
 ## Troubleshooting (common, pilot-focused)
 
 - **CI fails immediately: Missing required input: base_url**
-  - Root cause: `GOVAI_AUDIT_BASE_URL` variable not set or not passed.
+  - Root cause: `AIGOV_AUDIT_BASE_URL` variable not set or not passed.
   - Fix: set the variable in GitHub Actions and ensure the workflow passes it to the action.
 
 - **CI fails immediately: Missing required input: api_key**
-  - Root cause: `GOVAI_API_KEY` secret not set or not passed.
+  - Root cause: `AIGOV_API_KEY` secret not set or not passed.
   - Fix: set the secret and pass it to the action.
 
-- **GovAI check failed (cannot fetch verdict)**
+- **AIGov Core check failed (cannot fetch verdict)**
   - Root cause: invalid URL, auth rejected, or server not reachable.
-  - Fix: curl `GET /health` and `GET /status`; verify the bearer token is a key in `GOVAI_API_KEYS_JSON` on the server.
+  - Fix: curl `GET /health` and `GET /status`; verify the bearer token is a key in `AIGOV_API_KEYS_JSON` on the server.
 
 - **Onboarding demo never reaches `VALID`**
   - Root cause: server policy differs from what the demo expects, or evidence submission is failing.

@@ -17,12 +17,12 @@ _EXAMPLES = _REPO / "examples" / "standards"
 @pytest.mark.parametrize(
     "schema_version,example_file",
     [
-        ("govai.standards.governance_evidence_pack.v1", "evidence-pack.valid.json"),
-        ("govai.standards.governance_policy_module.v1", "policy-module.valid.json"),
-        ("govai.standards.governance_decision_trace.v1", "decision-trace.valid.json"),
-        ("govai.standards.delegation_graph.v1", "delegation_graph.valid.json"),
-        ("govai.standards.capability_policy.v1", "capability_policy.valid.json"),
-        ("govai.standards.trace_verification_plan.v1", "trace_verification_plan.valid.json"),
+        ("aigov.standards.governance_evidence_pack.v1", "evidence-pack.valid.json"),
+        ("aigov.standards.governance_policy_module.v1", "policy-module.valid.json"),
+        ("aigov.standards.governance_decision_trace.v1", "decision-trace.valid.json"),
+        ("aigov.standards.delegation_graph.v1", "delegation_graph.valid.json"),
+        ("aigov.standards.capability_policy.v1", "capability_policy.valid.json"),
+        ("aigov.standards.trace_verification_plan.v1", "trace_verification_plan.valid.json"),
     ],
 )
 def test_registry_validator_dispatch(schema_version: str, example_file: str) -> None:

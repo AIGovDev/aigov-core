@@ -7,7 +7,7 @@ pub mod canonical_json;
 pub mod audit_export_signing;
 pub mod audit_export_bundle;
 pub mod audit_export_verification;
-pub mod govai_environment;
+pub mod aigov_environment;
 pub mod immutable_store;
 pub mod ledger_storage;
 pub mod policy;
@@ -38,7 +38,7 @@ pub mod lineage_validation;
 pub mod governance_graph;
 pub mod ledger_view;
 pub mod metering;
-pub mod govai_api;
+pub mod aigov_api;
 
 pub mod ai_decision_audit;
 pub mod ai_decision_integrity;
@@ -60,7 +60,7 @@ pub mod trace_context;
 pub mod api_usage;
 pub mod tenant_api_keys;
 
-pub use govai_api::{build_app_state, build_router};
+pub use aigov_api::{build_app_state, build_router};
 
 /// Start the audit HTTP server (bind address from `AIGOV_BIND`, default `127.0.0.1:8088`).
 pub async fn run() -> Result<(), String> {
@@ -75,7 +75,7 @@ pub async fn run() -> Result<(), String> {
     // The activation commits only once the listener is bound. If the commit fails, the process exits before
     // serving, and the anchor is not advanced by the failed activation.
     policy_store.commit_revisions(&pool).await?;
-    eprintln!("govai listening on http://{bind}");
+    eprintln!("aigov listening on http://{bind}");
     axum::serve(listener, app)
         .await
         .map_err(|e| format!("server error: {e}"))?;

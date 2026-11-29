@@ -150,18 +150,18 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_DB: govai
+          POSTGRES_DB: aigov
           POSTGRES_USER: aigov_test
           POSTGRES_PASSWORD: aigov_ci_only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U aigov_test -d govai"
+          --health-cmd "pg_isready -U aigov_test -d aigov"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai
+      DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -238,18 +238,18 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_DB: govai
+          POSTGRES_DB: aigov
           POSTGRES_USER: aigov_test
           POSTGRES_PASSWORD: aigov_ci_only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U aigov_test -d govai"
+          --health-cmd "pg_isready -U aigov_test -d aigov"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai
+      DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -305,8 +305,8 @@ jobs:
           python - <<'PY'
           import psycopg
 
-          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai", autocommit=True) as conn:
-              for name in ("govai_acme_validation", "govai_quickstart"):
+          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov", autocommit=True) as conn:
+              for name in ("aigov_acme_validation", "aigov_quickstart"):
                   conn.execute(f"DROP DATABASE IF EXISTS {name}")
                   conn.execute(f"CREATE DATABASE {name}")
           print("created isolated databases")
@@ -318,7 +318,7 @@ jobs:
           python examples/customer-integration/acme/validate.py run \
             --mode binary \
             --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" \
-            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai_acme_validation" \
+            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_acme_validation" \
             --port 18288 \
             --out "${RUNNER_TEMP}/acme-validation"
           python - "${RUNNER_TEMP}/acme-validation/validation.json" <<'PY'
@@ -338,8 +338,21 @@ jobs:
           python examples/customer-integration/quickstart.py \
             --mode binary \
             --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" \
-            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai_quickstart" \
+            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_quickstart" \
             --port 18299
+
+      - name: Validate smolagents against release Core
+        run: |
+          set -euo pipefail
+          python -m pip install smolagents==1.26.0
+          python -c "import smolagents"
+          python -m pytest python/tests/test_smolagents_adapter.py -q
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov", autocommit=True) as conn:
+              conn.execute("CREATE DATABASE aigov_smolagents")
+          PY
+          python examples/integrations/huggingface/smolagents_live.py --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_smolagents"
 
       - name: Create an isolated database for the recovery validation
         run: |
@@ -348,10 +361,10 @@ jobs:
           python - <<'PY'
           import psycopg
 
-          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai", autocommit=True) as conn:
-              conn.execute("DROP DATABASE IF EXISTS govai_recovery")
-              conn.execute("CREATE DATABASE govai_recovery")
-          print("created govai_recovery")
+          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov", autocommit=True) as conn:
+              conn.execute("DROP DATABASE IF EXISTS aigov_recovery")
+              conn.execute("CREATE DATABASE aigov_recovery")
+          print("created aigov_recovery")
           PY
 
       - name: Executor recovery against a release Core and PostgreSQL (crashes, reconciliation, outage, upgrades)
@@ -360,7 +373,7 @@ jobs:
           python scripts/executor_recovery_live.py \
             --mode binary \
             --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" \
-            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai_recovery" \
+            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_recovery" \
             --port 18455 \
             --out "${RUNNER_TEMP}/executor-recovery"
           python - "${RUNNER_TEMP}/executor-recovery/recovery-live.json" <<'PY'
@@ -428,13 +441,13 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_DB: govai
+          POSTGRES_DB: aigov
           POSTGRES_USER: aigov_test
           POSTGRES_PASSWORD: aigov_ci_only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U aigov_test -d govai"
+          --health-cmd "pg_isready -U aigov_test -d aigov"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -501,21 +514,21 @@ jobs:
 
       - name: Downstream check, live against a release Core (installed wheel, its own database)
         env:
-          DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai
+          DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov
         run: |
           set -euo pipefail
           python -m pip install -q "psycopg[binary]>=3.3.9"
           python - <<'PY'
           import psycopg
 
-          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai", autocommit=True) as conn:
-              conn.execute("DROP DATABASE IF EXISTS govai_downstream")
-              conn.execute("CREATE DATABASE govai_downstream")
-          print("created govai_downstream")
+          with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov", autocommit=True) as conn:
+              conn.execute("DROP DATABASE IF EXISTS aigov_downstream")
+              conn.execute("CREATE DATABASE aigov_downstream")
+          print("created aigov_downstream")
           PY
           cd "${RUNNER_TEMP}/downstream"
           "${RUNNER_TEMP}/clean-venv/bin/python" trusted_sdk_downstream_check.py live \
             --mode binary \
             --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" \
-            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai_downstream" \
+            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_downstream" \
             --port 18377

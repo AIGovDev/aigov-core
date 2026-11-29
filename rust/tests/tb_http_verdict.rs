@@ -65,8 +65,8 @@ async fn signed_policy_governs_ingest_and_verdict_in_production() {
     let Some(url) = common::fresh_database_url().await else {
         panic!("requires AIGOV_TEST_PG_ADMIN_URL (run with --ignored against a PostgreSQL server)");
     };
-    std::env::set_var("GOVAI_DATABASE_URL", url);
-    std::env::set_var("GOVAI_AUTO_MIGRATE", "true");
+    std::env::set_var("AIGOV_DATABASE_URL", url);
+    std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
     // Startup order as in `run`: build the state, then commit the verified revision to the anchor. Evidence writes are
     // refused until the anchor row exists.
     let state = build_app_state()

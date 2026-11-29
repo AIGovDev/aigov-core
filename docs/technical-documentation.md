@@ -1,6 +1,6 @@
 # Technical documentation
 
-**Authoritative layout for the current implementation:** [ARCHITECTURE.md](../ARCHITECTURE.md), [DEMO_FLOW.md](../DEMO_FLOW.md), [OPEN_SOURCE_SCOPE.md](../OPEN_SOURCE_SCOPE.md). **Canonical HTTP v1 contract:** [`api/govai-http-v1.openapi.yaml`](../api/govai-http-v1.openapi.yaml). This file retains a compact technical summary.
+**Authoritative layout for the current implementation:** [ARCHITECTURE.md](../ARCHITECTURE.md), [DEMO_FLOW.md](../DEMO_FLOW.md), [OPEN_SOURCE_SCOPE.md](../OPEN_SOURCE_SCOPE.md). **Canonical HTTP v1 contract:** [`api/aigov-http-v1.openapi.yaml`](../api/aigov-http-v1.openapi.yaml). This file retains a compact technical summary.
 
 ## Scope
 
@@ -15,11 +15,11 @@ Implemented scope:
 
 ## Product Scope
 
-GovAI is a CI compliance gate for AI systems with audit evidence export.
+AIGov is a CI compliance gate for AI systems with audit evidence export.
 
-**Production semantics** (recommended for release / promoted branches): artefact-bound flow — **`govai submit-evidence-pack`** replays CI-generated **`events`**, **`govai verify-evidence-pack`** **requires** hosted **`events_content_sha256`** from **`GET /bundle-hash`** to match **`evidence_digest_manifest.json`**, **then** **`GET /compliance-summary`** **`VALID`**. A cross-check against **`GET /api/export/:run_id`** is **optional** by default (if the export is unavailable, the CLI logs that the cross-check was skipped). Pass **`--require-export`** to treat a missing or inconsistent export as exit code **1** (ERROR), not a silent pass.
+**Production semantics** (recommended for release / promoted branches): artefact-bound flow — **`aigov submit-evidence-pack`** replays CI-generated **`events`**, **`aigov verify-evidence-pack`** **requires** hosted **`events_content_sha256`** from **`GET /bundle-hash`** to match **`evidence_digest_manifest.json`**, **then** **`GET /compliance-summary`** **`VALID`**. A cross-check against **`GET /api/export/:run_id`** is **optional** by default (if the export is unavailable, the CLI logs that the cross-check was skipped). Pass **`--require-export`** to treat a missing or inconsistent export as exit code **1** (ERROR), not a silent pass.
 
-Synthetic smoke or **`govai check`** without digest verification proves policy reachability for *some* evidence stream, **not** that *your CI bundle* was cryptographically anchored on the ledger. The authoritative production gate in this repository is **`.github/workflows/compliance.yml`** (job **`govai-compliance-gate`**) and the root **`action.yml`** / **`.github/actions/govai-check`** composite action when wired to real CI **`artifacts_path`**. Do **not** treat **`.github/workflows/govai-smoke.yml`** (manual smoke only) or **`govai check` alone** as a production release gate. Every protected-branch merge that ships report evidence should require a workflow that runs hosted **`submit-evidence-pack`** + **`verify-evidence-pack`** (same semantics as the production gate).
+Synthetic smoke or **`aigov check`** without digest verification proves policy reachability for *some* evidence stream, **not** that *your CI bundle* was cryptographically anchored on the ledger. The authoritative production gate in this repository is **`.github/workflows/compliance.yml`** (job **`aigov-compliance-gate`**) and the root **`action.yml`** / **`.github/actions/aigov-check`** composite action when wired to real CI **`artifacts_path`**. Do **not** treat **`.github/workflows/aigov-smoke.yml`** (manual smoke only) or **`aigov check` alone** as a production release gate. Every protected-branch merge that ships report evidence should require a workflow that runs hosted **`submit-evidence-pack`** + **`verify-evidence-pack`** (same semantics as the production gate).
 
 Core HTTP surface:
 
@@ -41,7 +41,7 @@ Non-guarantees:
 - not full compliance coverage
 - does not generate missing evidence
 
-## When to use GovAI
+## When to use AIGov
 
 - deploying ML models via CI/CD
 - enforcing approval workflows before release
@@ -101,7 +101,7 @@ Limits are exposed via GET /usage.
 - **Summary:** `GET /compliance-summary?run_id=…` — `ok`, `schema_version` (`aigov.compliance_summary.v2`), `policy_version`, `run_id`; when `ok` is true — `verdict` (`VALID` / `INVALID` / `BLOCKED`) and `current_state` (inner `schema_version`: `aigov.compliance_current_state.v2`, same projection as bundle `identifiers` for canonical fields).
 - **Storage:** append-only JSONL ledger files.
   - Dev default: relative to process cwd (local-friendly).
-  - Staging/prod: requires `GOVAI_LEDGER_DIR` pointing to a **persistent** directory (service fails fast otherwise).
+  - Staging/prod: requires `AIGOV_LEDGER_DIR` pointing to a **persistent** directory (service fails fast otherwise).
 - **Other:** `GET /status` (`ok`, `policy_version`, `environment`); `GET /ready` and `GET /health` are defined canonically in **`docs/hosted-backend-deployment.md` → “HTTP startup and operational probes”**.
 
 Authenticated routes (Supabase JWT; **stable** enterprise surface): `GET /api/me`, `POST /api/assessments`, `/api/compliance-workflow*` — see OpenAPI.

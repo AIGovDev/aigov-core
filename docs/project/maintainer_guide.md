@@ -1,6 +1,6 @@
-# GovAI Maintainer Guide
+# AIGov Maintainer Guide
 
-This guide defines maintainer expectations for GovAI.
+This guide defines maintainer expectations for AIGov.
 
 ## Maintainer responsibilities
 
@@ -78,4 +78,4 @@ Maintainers should keep reviews:
 - respectful
 - actionable
 
-The goal is to make GovAI contributor-friendly while preserving high governance and auditability standards.
+The goal is to make AIGov contributor-friendly while preserving high governance and auditability standards.

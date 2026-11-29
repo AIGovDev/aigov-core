@@ -14,7 +14,7 @@ no weakening of existing controls.
 
 No, not in this repository's configuration, as checked on 2026-11-23:
 
-- `gh api .../actions/variables` returns 0 variables; `GOVAI_AUDIT_BASE_URL` (used by the smoke workflow on
+- `gh api .../actions/variables` returns 0 variables; `AIGOV_AUDIT_BASE_URL` (used by the smoke workflow on
   another branch) is not set.
 - `gh api .../actions/secrets` returns 0 secrets.
 - `gh api .../environments` returns 0 environments.
@@ -36,7 +36,7 @@ production.
 
 **Fix in this PR:** when a signed bundle is configured in staging, the legacy policy path is not read,
 and `AIGOV_POLICY_FILE`, `AIGOV_ALLOW_UNSIGNED_POLICY_FILE`, and `AIGOV_APPROVER_ALLOWLIST` are refused
-(`rust/src/govai_api.rs`, `signed_bundle_configured`, `enforce_signed_bundle_only`). Staging without a
+(`rust/src/aigov_api.rs`, `signed_bundle_configured`, `enforce_signed_bundle_only`). Staging without a
 bundle keeps its previous behavior. This is stricter than before, not weaker.
 
 Regression tests: `rust/tests/tb_staging_bundle_starts.rs`, `tb_staging_policy_file_refused.rs`,
@@ -64,12 +64,12 @@ which is git-ignored).
 - Live checks: infrastructure-level only (health, unauthenticated and invalid-key rejection, authorized
   verdict read). The target must carry a `staging`, `stg`, or `test` token; localhost requires an explicit
   self-test flag, and such a run is not staging evidence.
-- Evidence: JSON with schema `govai.staging_policy_verification.v1`, each check labelled with its scope
+- Evidence: JSON with schema `aigov.staging_policy_verification.v1`, each check labelled with its scope
   and status (`passed`, `failed`, or `blocked`), the git SHA, and the release binary's SHA-256.
 - Reproducibility: two consecutive runs produced identical check IDs, scopes, and statuses.
 
 Workflow: `.github/workflows/staging-policy-verify.yml`. The local job runs on pull requests into
-`staging`. The live job runs only on manual dispatch, only when `GOVAI_STAGING_BASE_URL` is set, and uses
+`staging`. The live job runs only on manual dispatch, only when `AIGOV_STAGING_BASE_URL` is set, and uses
 the `staging` environment. Actions are pinned to the SHAs already used in this repository. The workflow
 is not a required check.
 
@@ -106,7 +106,7 @@ Run on the final code in this PR.
 | `make gate` | passes ("Report gate passed.") |
 | `ruff` and `mypy` on changed Python | clean |
 | `clippy` on changed Rust | no findings in changed or new code |
-| `rustfmt --check` on `govai_api.rs` | 9 diffs, all pre-existing (baseline 9) |
+| `rustfmt --check` on `aigov_api.rs` | 9 diffs, all pre-existing (baseline 9) |
 
 Of the 12 skips in the PostgreSQL Python run, 8 are binary-backed integration tests. They skip when the
 database URL is inherited, because the server then fails closed on the empty database with no schema,
@@ -124,8 +124,8 @@ harness.
 2. A hostname with an explicit `staging`, `stg`, or `test` token.
 3. The service's signed bundle configured (`AIGOV_POLICY_BUNDLE_FILE` or `policy.bundle.staging.json`) and
    `AIGOV_POLICY_TRUST_ED25519_JSON` listing only staging public keys.
-4. A staging API key stored as the secret `GOVAI_STAGING_API_KEY` in the `staging` environment.
-5. The repository variable `GOVAI_STAGING_BASE_URL` set to the service's base URL.
+4. A staging API key stored as the secret `AIGOV_STAGING_API_KEY` in the `staging` environment.
+5. The repository variable `AIGOV_STAGING_BASE_URL` set to the service's base URL.
 
 Live checks cover infrastructure behavior only. The harness cannot confirm which bundle a deployed
 service runs; an operator must confirm the bundle hash out of band.

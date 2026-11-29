@@ -1,10 +1,10 @@
-# GovAI Investor Narrative
+# AIGov Investor Narrative
 
 ## Purpose
 
-This document defines the investment narrative for GovAI.
+This document defines the investment narrative for AIGov.
 
-GovAI is building the decision-level auditability layer for AI systems. The platform turns governance requirements into enforceable technical controls and addresses the auditability gap between model-centric validation and real deployment accountability.
+AIGov is building the decision-level auditability layer for AI systems. The platform turns governance requirements into enforceable technical controls and addresses the auditability gap between model-centric validation and real deployment accountability.
 
 ## Problem
 
@@ -16,7 +16,7 @@ This creates an auditability gap.
 
 ## Solution
 
-GovAI provides a fail-closed governance platform that verifies evidence completeness, approvals, artifact continuity, and decision traceability.
+AIGov provides a fail-closed governance platform that verifies evidence completeness, approvals, artifact continuity, and decision traceability.
 
 The platform can block decisions that are unsupported, incomplete, or insufficiently documented.
 
@@ -32,7 +32,7 @@ Several trends make decision-level governance increasingly important:
 
 ## Product Strategy
 
-GovAI combines:
+AIGov combines:
 
 - Open source governance core
 - Hosted compliance services
@@ -52,7 +52,7 @@ Potential revenue sources include:
 
 ## Strategic Advantages
 
-GovAI benefits from:
+AIGov benefits from:
 
 - Distinctive conceptual framing around the auditability gap
 - Strong technical implementation
@@ -71,7 +71,7 @@ GovAI benefits from:
 
 ## Market Vision
 
-GovAI aims to become the standard infrastructure layer for decision-level AI governance and governance-as-code.
+AIGov aims to become the standard infrastructure layer for decision-level AI governance and governance-as-code.
 
 ## Milestones
 
@@ -88,4 +88,4 @@ Key milestones include:
 
 ## Summary
 
-GovAI addresses a fundamental gap in AI deployment accountability and has the potential to become a foundational governance platform for enterprise and regulated AI systems.
+AIGov addresses a fundamental gap in AI deployment accountability and has the potential to become a foundational governance platform for enterprise and regulated AI systems.

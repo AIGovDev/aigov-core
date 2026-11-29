@@ -49,14 +49,14 @@ def _rss_kb(pid: int) -> int | None:
 
 class Core:
     def __init__(self, binary: Path, ledger: Path, port: int, extra_env: dict[str, str], log: Path) -> None:
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("AIGOV_", "GOVAI_")) and k != "DATABASE_URL"}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("AIGOV_", "AIGOV_")) and k != "DATABASE_URL"}
         env.update({
             "AIGOV_ENVIRONMENT": "dev",
-            "GOVAI_LEDGER_DIR": str(ledger),
+            "AIGOV_LEDGER_DIR": str(ledger),
             "AIGOV_BIND": f"127.0.0.1:{port}",
-            "GOVAI_API_KEYS": AGENT,
-            "GOVAI_API_KEYS_JSON": json.dumps({AGENT: TENANT}),
-            "GOVAI_PRINCIPALS_JSON": json.dumps({AGENT: {"principal": "agent:load", "identity": "agent:load", "role": "agent", "tenant": TENANT}}),
+            "AIGOV_API_KEYS": AGENT,
+            "AIGOV_API_KEYS_JSON": json.dumps({AGENT: TENANT}),
+            "AIGOV_PRINCIPALS_JSON": json.dumps({AGENT: {"principal": "agent:load", "identity": "agent:load", "role": "agent", "tenant": TENANT}}),
         })
         env.update(extra_env)
         self.port = port

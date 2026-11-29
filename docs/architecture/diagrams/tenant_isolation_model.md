@@ -1,6 +1,6 @@
-# GovAI Tenant Isolation Model
+# AIGov Tenant Isolation Model
 
-This document describes the tenant isolation model used by GovAI.
+This document describes the tenant isolation model used by AIGov.
 
 ## Core rule
 
@@ -40,6 +40,6 @@ The tenant used for ledger isolation must not be derived from user-controlled he
 
 ## Non-security metadata
 
-X-GovAI-Project may be used as project metadata, billing context, or display context.
+X-AIGov-Project may be used as project metadata, billing context, or display context.
 
 It must not determine ledger isolation.

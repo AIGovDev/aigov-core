@@ -22,7 +22,7 @@ def req(
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
-        "x-govai-team-id": team_id,
+        "x-aigov-team-id": team_id,
     }
     if body is not None:
         raw = json.dumps(body).encode("utf-8")
@@ -44,11 +44,11 @@ def req(
 
 
 def main() -> int:
-    base = os.environ.get("GOVAI_BASE_URL", "").rstrip("/")
-    token = os.environ.get("GOVAI_ACCESS_TOKEN", "")
-    team = os.environ.get("GOVAI_TEAM_ID", "")
+    base = os.environ.get("AIGOV_BASE_URL", "").rstrip("/")
+    token = os.environ.get("AIGOV_ACCESS_TOKEN", "")
+    team = os.environ.get("AIGOV_TEAM_ID", "")
     if not base or not token or not team:
-        print("Set GOVAI_BASE_URL, GOVAI_ACCESS_TOKEN, GOVAI_TEAM_ID", file=sys.stderr)
+        print("Set AIGOV_BASE_URL, AIGOV_ACCESS_TOKEN, AIGOV_TEAM_ID", file=sys.stderr)
         return 2
 
     sfx = uuid.uuid4().hex[:12]

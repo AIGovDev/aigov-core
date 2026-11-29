@@ -2,12 +2,12 @@
   "ai_act_mapping_scope": {
     "deployment_contexts": [
       "deployer_obligations_where_documentation_supports_operator_work",
-      "provider_obligations_where_govai_maps_to_technical_measures"
+      "provider_obligations_where_aigov_maps_to_technical_measures"
     ],
     "risk_focus": [
       "high_risk_annex_iii_indicative_mapping_only"
     ],
-    "summary": "This manifest indexes GovAI repository artefacts that help operators assemble technical evidence narratives aligned with EU AI Act themes. It does not assert legal conformity, CE marking, or Notified Body outcomes."
+    "summary": "This manifest indexes AIGov repository artefacts that help operators assemble technical evidence narratives aligned with EU AI Act themes. It does not assert legal conformity, CE marking, or Notified Body outcomes."
   },
   "evidence_themes": [
     {
@@ -33,7 +33,7 @@
     {
       "guide": "docs/regulatory/conformity-assessment.md",
       "id": "conformity_assessment",
-      "summary": "Explains how internal QA and external assessment workflows can reference GovAI exports as supplementary technical evidence."
+      "summary": "Explains how internal QA and external assessment workflows can reference AIGov exports as supplementary technical evidence."
     },
     {
       "guide": "docs/regulatory/post-market-monitoring.md",
@@ -42,7 +42,7 @@
     }
   ],
   "non_goals": [
-    "GovAI does not provide legal advice, regulatory interpretation, or EU conformity decisions.",
+    "AIGov does not provide legal advice, regulatory interpretation, or EU conformity decisions.",
     "Validators and exports are technical scaffolding only; they do not replace Notified Body review or national authority submissions.",
     "No runtime enforcement, billing, ledger, or database semantics are modified by this regulatory evidence layer."
   ],
@@ -128,6 +128,6 @@
     "make regulatory-export",
     "make regulatory-check"
   ],
-  "summary": "Regulatory evidence manifest for GovAI: machine-readable index of EU AI Act–oriented documentation, validators, diagnostics, and export tooling. Operators use it to assemble technical files alongside legal counsel; it remains non-authoritative for statutory compliance.",
+  "summary": "Regulatory evidence manifest for AIGov: machine-readable index of EU AI Act–oriented documentation, validators, diagnostics, and export tooling. Operators use it to assemble technical files alongside legal counsel; it remains non-authoritative for statutory compliance.",
   "version": 1
 }

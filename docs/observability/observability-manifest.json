@@ -150,7 +150,7 @@
     {
       "guide": "docs/observability/runtime-health.md",
       "id": "open_incidents_count",
-      "summary": "Count of currently open operational incidents tracked outside GovAI; included only for risk weighting."
+      "summary": "Count of currently open operational incidents tracked outside AIGov; included only for risk weighting."
     }
   ],
   "score_weights": {
@@ -179,6 +179,6 @@
     ],
     "summary": "Operational snapshots are JSON objects describing a deterministic point-in-time view of audit service runtime, readiness, evidence flow, and diagnostic checks for offline scoring; they are not ledger entries."
   },
-  "summary": "Observability manifest for GovAI Phase 17: machine-readable index of runtime health, readiness, evidence-flow, diagnostics, and operational-intelligence tooling. Operators use it to compute deterministic scores and generate diagnostic reports without changing runtime enforcement, billing, ledger, or schema semantics.",
+  "summary": "Observability manifest for AIGov Phase 17: machine-readable index of runtime health, readiness, evidence-flow, diagnostics, and operational-intelligence tooling. Operators use it to compute deterministic scores and generate diagnostic reports without changing runtime enforcement, billing, ledger, or schema semantics.",
   "version": 1
 }

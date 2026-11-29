@@ -118,57 +118,57 @@ pub fn render_prometheus_text() -> String {
     let mut out = String::new();
     fmt_u64(
         &mut out,
-        "govai_http_requests_total",
-        "Total HTTP requests handled by the GovAI audit process.",
+        "aigov_http_requests_total",
+        "Total HTTP requests handled by the AIGov audit process.",
         "counter",
         HTTP_REQUESTS.load(Ordering::Relaxed),
     );
     fmt_u64(
         &mut out,
-        "govai_http_errors_total",
+        "aigov_http_errors_total",
         "HTTP responses with status code >= 400.",
         "counter",
         HTTP_ERRORS.load(Ordering::Relaxed),
     );
     fmt_u64(
         &mut out,
-        "govai_http_request_duration_nanoseconds_sum",
+        "aigov_http_request_duration_nanoseconds_sum",
         "Sum of observed handler latency in nanoseconds (aggregate; divide by count for mean).",
         "counter",
         HTTP_DURATION_SUM_NS.load(Ordering::Relaxed),
     );
     fmt_u64(
         &mut out,
-        "govai_http_request_duration_nanoseconds_count",
-        "Sample count for govai_http_request_duration_nanoseconds_sum.",
+        "aigov_http_request_duration_nanoseconds_count",
+        "Sample count for aigov_http_request_duration_nanoseconds_sum.",
         "counter",
         HTTP_DURATION_COUNT.load(Ordering::Relaxed),
     );
 
     fmt_u64(
         &mut out,
-        "govai_evidence_ingest_accepted_total",
+        "aigov_evidence_ingest_accepted_total",
         "Evidence ingest requests accepted (HTTP 200 on POST /evidence).",
         "counter",
         EVIDENCE_INGEST_ACCEPTED.load(Ordering::Relaxed),
     );
     fmt_u64(
         &mut out,
-        "govai_evidence_ingest_rejected_total",
+        "aigov_evidence_ingest_rejected_total",
         "Evidence ingest requests rejected (non-200 on POST /evidence).",
         "counter",
         EVIDENCE_INGEST_REJECTED.load(Ordering::Relaxed),
     );
     fmt_u64(
         &mut out,
-        "govai_compliance_summary_generated_total",
+        "aigov_compliance_summary_generated_total",
         "Successful compliance summary projections served.",
         "counter",
         COMPLIANCE_SUMMARY.load(Ordering::Relaxed),
     );
     fmt_u64(
         &mut out,
-        "govai_ai_decision_trace_events_appended_total",
+        "aigov_ai_decision_trace_events_appended_total",
         "AI decision trace events persisted.",
         "counter",
         AI_TRACE_EVENTS.load(Ordering::Relaxed),
@@ -178,7 +178,7 @@ pub fn render_prometheus_text() -> String {
     if r >= 0 {
         fmt_i64_gauge(
             &mut out,
-            "govai_audit_readiness_ok",
+            "aigov_audit_readiness_ok",
             "1 if the last readiness probe succeeded, else 0 (-1 if never probed).",
             r,
         );
@@ -187,7 +187,7 @@ pub fn render_prometheus_text() -> String {
     if h >= 0 {
         fmt_i64_gauge(
             &mut out,
-            "govai_audit_health_ok",
+            "aigov_audit_health_ok",
             "1 if the last liveness probe succeeded, else 0 (-1 if never probed).",
             h,
         );
@@ -197,27 +197,27 @@ pub fn render_prometheus_text() -> String {
         let mut keys: Vec<&String> = map.keys().collect();
         keys.sort();
         if !keys.is_empty() {
-            out.push_str("# HELP govai_http_requests_by_route_total Requests per normalized route template.\n");
-            out.push_str("# TYPE govai_http_requests_by_route_total counter\n");
-            out.push_str("# HELP govai_http_route_errors_total HTTP errors (>=400) per normalized route.\n");
-            out.push_str("# TYPE govai_http_route_errors_total counter\n");
-            out.push_str("# HELP govai_http_route_duration_nanoseconds_sum Sum of latency nanoseconds per route.\n");
-            out.push_str("# TYPE govai_http_route_duration_nanoseconds_sum counter\n");
+            out.push_str("# HELP aigov_http_requests_by_route_total Requests per normalized route template.\n");
+            out.push_str("# TYPE aigov_http_requests_by_route_total counter\n");
+            out.push_str("# HELP aigov_http_route_errors_total HTTP errors (>=400) per normalized route.\n");
+            out.push_str("# TYPE aigov_http_route_errors_total counter\n");
+            out.push_str("# HELP aigov_http_route_duration_nanoseconds_sum Sum of latency nanoseconds per route.\n");
+            out.push_str("# TYPE aigov_http_route_duration_nanoseconds_sum counter\n");
             for k in keys {
                 let st = map.get(k).expect("key");
-                out.push_str("govai_http_requests_by_route_total{route=\"");
+                out.push_str("aigov_http_requests_by_route_total{route=\"");
                 out.push_str(k);
                 out.push_str("\"} ");
                 out.push_str(&st.count.load(Ordering::Relaxed).to_string());
                 out.push('\n');
 
-                out.push_str("govai_http_route_errors_total{route=\"");
+                out.push_str("aigov_http_route_errors_total{route=\"");
                 out.push_str(k);
                 out.push_str("\"} ");
                 out.push_str(&st.errors.load(Ordering::Relaxed).to_string());
                 out.push('\n');
 
-                out.push_str("govai_http_route_duration_nanoseconds_sum{route=\"");
+                out.push_str("aigov_http_route_duration_nanoseconds_sum{route=\"");
                 out.push_str(k);
                 out.push_str("\"} ");
                 out.push_str(&st.sum_ns.load(Ordering::Relaxed).to_string());

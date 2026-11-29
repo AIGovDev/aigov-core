@@ -13,16 +13,16 @@ CHILD_RUN_ID="$(cat examples/talk-demo/.child-run-id)"
 mkdir -p examples/talk-demo/.exports
 
 echo "== specialist sub-agent posts its own result (run_id=$CHILD_RUN_ID) =="
-curl -sS -X POST "$GOVAI_AUDIT_BASE_URL/evidence" \
+curl -sS -X POST "$AIGOV_AUDIT_BASE_URL/evidence" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GOVAI_API_KEY" \
+  -H "Authorization: Bearer $AIGOV_API_KEY" \
   -d "{\"event_id\":\"child_eval_$CHILD_RUN_ID\",\"event_type\":\"evaluation_reported\",\"ts_utc\":\"$(date -u +%Y-%m-%dT%H:%M:%S.000000Z)\",\"actor\":\"risk_scanner_agent\",\"system\":\"aigov_poc\",\"run_id\":\"$CHILD_RUN_ID\",\"parent_run_id\":\"$RUN_ID\",\"root_run_id\":\"$RUN_ID\",\"agent_id\":\"risk-scanner\",\"agent_role\":\"specialist\",\"payload\":{\"ai_system_id\":\"aigov_poc\",\"dataset_id\":\"dataset_iris_v1\",\"model_version_id\":\"model_version_01_${RUN_ID}\",\"metric\":\"bias_scan\",\"value\":0.97,\"threshold\":0.9,\"passed\":true}}"
 echo ""
 echo ""
 
 echo "== exporting the orchestrator run to examples/talk-demo/.exports/export.json =="
-curl -sS "$GOVAI_AUDIT_BASE_URL/api/export/$RUN_ID" \
-  -H "Authorization: Bearer $GOVAI_API_KEY" \
+curl -sS "$AIGOV_AUDIT_BASE_URL/api/export/$RUN_ID" \
+  -H "Authorization: Bearer $AIGOV_API_KEY" \
   -o examples/talk-demo/.exports/export.json
 python3 -c "
 import json

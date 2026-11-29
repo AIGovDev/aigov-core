@@ -22,7 +22,7 @@ failure invocation record for submission; its error message is intentionally omi
 
 ## Design principles
 
-1. **No extra runtime dependencies** — HTTP uses **`urllib`** only (separate from the `requests`-based `GovaiClient` under `aigov_py.client`).
+1. **No extra runtime dependencies** — HTTP uses **`urllib`** only (separate from the `requests`-based `AIGovClient` under `aigov_py.client`).
 2. **Deterministic request bodies** — evidence JSON is serialized with sorted keys via [`canonical_bytes`](../../python/aigov_py/canonical_json.py).
 3. **Explicit timeouts** — every call accepts optional `timeout_sec`; the client default is **`30.0`** seconds and must be **positive**.
 4. **Transport vs domain** — [`JsonHttpTransport`](../../python/aigov_py/runtime/client.py) returns raw JSON objects; [`EvidenceEvent`](../../python/aigov_py/runtime/models.py) / [`ComplianceSummary`](../../python/aigov_py/runtime/models.py) model the contract.

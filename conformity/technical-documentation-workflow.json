@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "workflow_id": "govai.conformity.technical_documentation_workflow.v1",
-  "summary": "Workflow for assembling the EU AI Act Annex IV technical documentation dossier. The structure follows Annex IV sections; GovAI exports provide supporting evidence for selected items where counsel approves.",
+  "workflow_id": "aigov.conformity.technical_documentation_workflow.v1",
+  "summary": "Workflow for assembling the EU AI Act Annex IV technical documentation dossier. The structure follows Annex IV sections; AIGov exports provide supporting evidence for selected items where counsel approves.",
   "annex_iv_sections": [
     {
       "section_id": "system_description",
@@ -115,6 +115,6 @@
   ],
   "boundaries": [
     "Annex IV legal sufficiency is determined by counsel and competent authorities.",
-    "GovAI artefacts are appendices, not stand-alone dossier sections."
+    "AIGov artefacts are appendices, not stand-alone dossier sections."
   ]
 }

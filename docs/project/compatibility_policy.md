@@ -1,14 +1,14 @@
-# GovAI Compatibility Policy
+# AIGov Compatibility Policy
 
 ## Purpose
 
-This document defines GovAI's compatibility and stability guarantees.
+This document defines AIGov's compatibility and stability guarantees.
 
 The goal of this policy is to provide clear expectations for users, contributors, and enterprise adopters regarding API stability, semantic versioning, deprecation, and backward compatibility.
 
 ## Semantic Versioning
 
-GovAI follows Semantic Versioning.
+AIGov follows Semantic Versioning.
 
 Version numbers are structured as:
 
@@ -96,4 +96,4 @@ Compatibility is a core requirement for regulated and enterprise deployments. Ch
 
 ## Summary
 
-GovAI aims to provide predictable, stable interfaces while preserving the ability to evolve the platform. Compatibility guarantees are governed by Semantic Versioning and explicit deprecation procedures.
+AIGov aims to provide predictable, stable interfaces while preserving the ability to evolve the platform. Compatibility guarantees are governed by Semantic Versioning and explicit deprecation procedures.

@@ -358,7 +358,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "# GovAI PR verification"
+            echo "# AIGov PR verification"
             echo
             echo "Status: ${{ job.status }}"
             echo "Repository: ${{ github.repository }}"
@@ -382,7 +382,7 @@ jobs:
     needs: [changes, make_verify]
     if: ${{ always() }}
     outputs:
-      run_id: ${{ steps.govai_emit_run_id.outputs.run_id }}
+      run_id: ${{ steps.aigov_emit_run_id.outputs.run_id }}
     env:
       RUN_ARTIFACT_GATE: ${{ needs.changes.outputs.run_artifact_gate }}
       BASE_SHA: ${{ needs.changes.outputs.base_sha }}
@@ -412,7 +412,7 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           python -m pip install -e "./python[dev]"
-          govai --help >/dev/null
+          aigov --help >/dev/null
 
       - name: Build portable evidence digest helper
         if: ${{ env.RUN_ARTIFACT_GATE == 'true' }}
@@ -420,7 +420,7 @@ jobs:
           set -euo pipefail
           cd rust && cargo build --locked --bin portable_evidence_digest_once
 
-      - id: govai_emit_run_id
+      - id: aigov_emit_run_id
         if: success()
         env:
           # Prefer pull_request payload fields (always present for PR events),
@@ -438,7 +438,7 @@ jobs:
           if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ "${PR_BASE_REF:-}" = "main" ] && [ "${PR_HEAD_REF:-}" = "staging" ]; then
             is_release_promotion="true"
           fi
-          REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**' || true)"
+          REPORTS_CHANGED="$(python3 scripts/changed_compliance_reports.py --base "${BASE_SHA}" --head "${HEAD_SHA}")"
           SORTED_UNIQ="$(
             printf '%s\n' "${REPORTS_CHANGED}" |
               awk 'NF' |
@@ -465,7 +465,7 @@ jobs:
               exit 0
             fi
             joined="$(printf '%s\n' "${SORTED_UNIQ}" | awk 'NF' | paste -sd ',' - | sed 's/,/, /g')"
-            echo "::error::GovAI compliance gate: ${c} distinct report run IDs in one change set (${joined}). Split into one docs/reports/*.md change per PR (or one basename) so a single run_id is validated."
+            echo "::error::AIGov compliance gate: ${c} distinct report run IDs in one change set (${joined}). Split into one docs/reports/*.md change per PR (or one basename) so a single run_id is validated."
             exit 1
           fi
           only="$(printf '%s\n' "${SORTED_UNIQ}" | awk 'NF{print; exit}')"
@@ -477,16 +477,16 @@ jobs:
         if: ${{ env.RUN_ARTIFACT_GATE == 'true' }}
         run: |
           set -euo pipefail
-          rid="${{ steps.govai_emit_run_id.outputs.run_id }}"
+          rid="${{ steps.aigov_emit_run_id.outputs.run_id }}"
           if [ -z "${rid}" ]; then
             echo "::error::Artefact-bound gate required but evidence_pack did not emit run_id."
             exit 1
           fi
 
       - name: Portable artefact-bound bundle (offline, no audit HTTP server)
-        if: ${{ env.RUN_ARTIFACT_GATE == 'true' && steps.govai_emit_run_id.outputs.run_id != '' }}
+        if: ${{ env.RUN_ARTIFACT_GATE == 'true' && steps.aigov_emit_run_id.outputs.run_id != '' }}
         env:
-          RUN_ID: ${{ steps.govai_emit_run_id.outputs.run_id }}
+          RUN_ID: ${{ steps.aigov_emit_run_id.outputs.run_id }}
         run: |
           set -euo pipefail
           ART="${GITHUB_WORKSPACE}/.aigov_ci_artifacts"
@@ -501,7 +501,7 @@ jobs:
             ARGS+=(--report-basename "${BASENAME}")
           fi
           python3 scripts/ci_portable_artifact_bundle.py "${ARGS[@]}"
-          govai verify-evidence-pack --portable-only --path "${ART}" --run-id "${RUN_ID}"
+          aigov verify-evidence-pack --portable-only --path "${ART}" --run-id "${RUN_ID}"
 
       - name: Ensure artifacts exist
         if: always()

@@ -37,8 +37,8 @@ Railway staging environment
 Required configuration (names only):
 
 - Service variables: `AIGOV_ENVIRONMENT=staging`, `AIGOV_POLICY_BUNDLE_FILE`, `AIGOV_POLICY_TRUST_ED25519_JSON`
-  (public keys only), `AIGOV_POLICY_DIR`, `GOVAI_API_KEYS`, `GOVAI_API_KEYS_JSON` (staging keys only),
-  `DATABASE_URL` (the staging Postgres private URL), `GOVAI_AUTO_MIGRATE`, `AIGOV_LEDGER_DIR`.
+  (public keys only), `AIGOV_POLICY_DIR`, `AIGOV_API_KEYS`, `AIGOV_API_KEYS_JSON` (staging keys only),
+  `DATABASE_URL` (the staging Postgres private URL), `AIGOV_AUTO_MIGRATE`, `AIGOV_LEDGER_DIR`.
 - GitHub `staging` environment: secret `RAILWAY_STAGING_TOKEN` (scoped to `aigov-staging`); variables
   `STAGING_DEPLOY_ENABLED`, `RAILWAY_STAGING_PROJECT_ID`, `RAILWAY_STAGING_ENVIRONMENT_ID`,
   `RAILWAY_STAGING_SERVICE_ID`.
@@ -79,7 +79,7 @@ identity out of band. A blocked check is never counted as passed.
 2. Run the `staging-deploy` workflow with that SHA. Approve the `staging` environment when prompted.
 3. Read the job summary: the commit and the image digest. Record both with the run ID.
 4. Run `scripts/staging_policy_verify.py --target-kind remote --base-url https://<staging host>` with the staging
-   key in `GOVAI_STAGING_API_KEY`. Store the evidence under `artifacts/`; do not commit it.
+   key in `AIGOV_STAGING_API_KEY`. Store the evidence under `artifacts/`; do not commit it.
 
 **Rollback:**
 

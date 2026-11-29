@@ -1,6 +1,6 @@
 # Governance interchange specification
 
-This specification defines **portable JSON artefacts** for exchanging governance metadata between tools, repositories, and audit systems **without** requiring a live GovAI ledger connection. All artefacts:
+This specification defines **portable JSON artefacts** for exchanging governance metadata between tools, repositories, and audit systems **without** requiring a live AIGov ledger connection. All artefacts:
 
 - declare an exact `schema_version` string registered in `docs/standards/registry.md` (and `python/aigov_py/standards/registry.py`);
 - are validated **deterministically** by Python under `python/aigov_py/standards/`;
@@ -13,7 +13,7 @@ This specification defines **portable JSON artefacts** for exchanging governance
 
 **Required fields:**
 
-- `schema_version`: exactly `govai.standards.governance_evidence_pack.v1`.
+- `schema_version`: exactly `aigov.standards.governance_evidence_pack.v1`.
 - `pack_id`, `tenant_scope`: non-empty strings.
 - `artifacts`: non-empty array of objects with `artifact_id`, `artifact_type`, `content_digest`, `evidence_type` (`GOVERNED` or `REFERENCE`), `control_refs`, `ai_act_refs`, optional `uri`.
 - `digest_manifest.entries`: must match the **canonical manifest** derived from `artifacts` (sorted by `artifact_id`), each entry `{artifact_id, content_digest}`.
@@ -32,7 +32,7 @@ This specification defines **portable JSON artefacts** for exchanging governance
 
 **Required fields:**
 
-- `schema_version`: exactly `govai.standards.governance_policy_module.v1`.
+- `schema_version`: exactly `aigov.standards.governance_policy_module.v1`.
 - `policy`: `{id, name, version}` non-empty strings.
 - `requirements`: non-empty array of `{code, required_evidence}`; `required_evidence` is a non-empty string array; `code` values must be unique.
 
@@ -46,7 +46,7 @@ This specification defines **portable JSON artefacts** for exchanging governance
 
 **Required fields:**
 
-- `schema_version`: exactly `govai.standards.governance_decision_trace.v1`.
+- `schema_version`: exactly `aigov.standards.governance_decision_trace.v1`.
 - `trace_id`, `tenant_scope`, `run_id`: non-empty strings.
 - `recorded_gate_verdict`: `VALID`, `INVALID`, or `BLOCKED`.
 - `gate_inputs`: object whose keys are **exactly** the closed field bundle aligned with `aigov_py.experiments.scenario_fields.make_base_fields` (no unknown keys, no missing keys). Values follow JSON types expected by the gate model (`evaluation_result` is `"pass"` or `"fail"`, booleans for flags, `approval` is a string, and so on).

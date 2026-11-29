@@ -2,7 +2,7 @@
 Write `.aigov_ci_artifacts/evidence_digest_manifest.json`.
 
 Modes:
-- Default: GET /bundle-hash from an operator-provided audit base URL (GovAI Platform or self-host).
+- Default: GET /bundle-hash from an operator-provided audit base URL (AIGov Platform or self-host).
 - ``--from-evidence``: offline portable digest from a local evidence bundle JSON (AIGov Core CI).
 """
 
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         default=(
             os.environ.get("AUDIT_URL")
             or os.environ.get("AIGOV_AUDIT_BASE_URL")
-            or os.environ.get("GOVAI_AUDIT_BASE_URL")
+            or os.environ.get("AIGOV_AUDIT_BASE_URL")
             or "http://127.0.0.1:8088"
         ),
     )
@@ -84,13 +84,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument(
         "--api-key",
-        default=os.environ.get("AIGOV_API_KEY") or os.environ.get("GOVAI_API_KEY") or "ci-test-api-key",
+        default=os.environ.get("AIGOV_API_KEY") or "ci-test-api-key",
         help="Bearer token for local/hosted CI audit",
     )
     p.add_argument(
         "--project",
-        default=os.environ.get("GOVAI_PROJECT") or "github-actions",
-        help="X-GovAI-Project header",
+        default=os.environ.get("AIGOV_PROJECT") or "github-actions",
+        help="X-AIGov-Project header",
     )
     args = p.parse_args(argv)
 
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.api_key:
         headers["Authorization"] = f"Bearer {args.api_key}"
     if args.project:
-        headers["X-GovAI-Project"] = str(args.project)
+        headers["X-AIGov-Project"] = str(args.project)
 
     r = requests.get(url, headers=headers, timeout=30)
     if not r.ok:

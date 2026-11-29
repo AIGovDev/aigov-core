@@ -46,9 +46,9 @@ use std::path::{Path, PathBuf};
 
 pub const WATERMARK_FILE: &str = "policy_watermark.json";
 pub const LOCK_FILE: &str = "policy_watermark.lock";
-const SCHEMA: &str = "govai.policy_watermark.v2";
+const SCHEMA: &str = "aigov.policy_watermark.v2";
 /// Legacy format written by earlier revisions. Read once, migrated on the next commit, never written again.
-const SCHEMA_V1: &str = "govai.policy_watermark.v1";
+const SCHEMA_V1: &str = "aigov.policy_watermark.v1";
 
 /// On-disk v1 record: no integrity tag.
 #[derive(Deserialize)]
@@ -644,7 +644,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
             watermark_path(dir.path()),
-            r#"{"schema":"govai.policy_watermark.v1","policies":{},"extra":1}"#,
+            r#"{"schema":"aigov.policy_watermark.v1","policies":{},"extra":1}"#,
         )
         .unwrap();
         assert!(enforce(dir.path(), "p", "1", D1).is_err());
@@ -762,7 +762,7 @@ mod tests {
         std::fs::create_dir(&dir).unwrap();
         // An older, stand-alone record that an attacker wants the service to read.
         let older = root.path().join("older.json");
-        std::fs::write(&older, r#"{"schema":"govai.policy_watermark.v1","policies":{"p":{"version":1,"digest_sha256":"1111111111111111111111111111111111111111111111111111111111111111"}}}"#).unwrap();
+        std::fs::write(&older, r#"{"schema":"aigov.policy_watermark.v1","policies":{"p":{"version":1,"digest_sha256":"1111111111111111111111111111111111111111111111111111111111111111"}}}"#).unwrap();
         std::os::unix::fs::symlink(&older, watermark_path(&dir)).unwrap();
         std::fs::write(dir.join("audit_log__t.jsonl"), "{}\n").unwrap();
         assert!(
@@ -839,7 +839,7 @@ mod tests {
     #[test]
     fn legacy_v1_record_migrates_to_the_checksummed_format_on_commit() {
         let dir = tempfile::tempdir().unwrap();
-        let legacy = r#"{"schema":"govai.policy_watermark.v1","policies":{"p":{"version":2,"digest_sha256":"2222222222222222222222222222222222222222222222222222222222222222"}}}"#;
+        let legacy = r#"{"schema":"aigov.policy_watermark.v1","policies":{"p":{"version":2,"digest_sha256":"2222222222222222222222222222222222222222222222222222222222222222"}}}"#;
         std::fs::write(watermark_path(dir.path()), legacy).unwrap();
         assert_eq!(
             record(dir.path()).policies["p"].version,
@@ -849,7 +849,7 @@ mod tests {
         enforce(dir.path(), "p", "3", D1).unwrap();
         let migrated = std::fs::read_to_string(watermark_path(dir.path())).unwrap();
         assert!(
-            migrated.contains("govai.policy_watermark.v2"),
+            migrated.contains("aigov.policy_watermark.v2"),
             "commit must write the current format: {migrated}"
         );
         assert!(
@@ -862,7 +862,7 @@ mod tests {
     #[test]
     fn legacy_record_is_migrated_even_when_the_revision_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
-        let legacy = r#"{"schema":"govai.policy_watermark.v1","policies":{"p":{"version":2,"digest_sha256":"2222222222222222222222222222222222222222222222222222222222222222"}}}"#;
+        let legacy = r#"{"schema":"aigov.policy_watermark.v1","policies":{"p":{"version":2,"digest_sha256":"2222222222222222222222222222222222222222222222222222222222222222"}}}"#;
         std::fs::write(watermark_path(dir.path()), legacy).unwrap();
         enforce(
             dir.path(),
@@ -873,7 +873,7 @@ mod tests {
         .unwrap();
         let migrated = std::fs::read_to_string(watermark_path(dir.path())).unwrap();
         assert!(
-            migrated.contains("govai.policy_watermark.v2"),
+            migrated.contains("aigov.policy_watermark.v2"),
             "idempotent commit must still migrate: {migrated}"
         );
     }

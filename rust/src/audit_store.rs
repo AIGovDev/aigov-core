@@ -246,7 +246,7 @@ fn write_state_atomic(log_path: &str, state: &LedgerState) -> Result<(), String>
     f.write_all(b"\n").map_err(|e| e.to_string())?;
     f.flush().map_err(|e| e.to_string())?;
 
-    let skip_fsync = crate::aigov_env::required("AIGOV_SKIP_FSYNC", "GOVAI_SKIP_FSYNC")
+    let skip_fsync = crate::aigov_env::required("AIGOV_SKIP_FSYNC")
         .ok()
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
@@ -569,7 +569,7 @@ pub fn append_record_checked(
     }
 
     // Ensure the ledger directory exists *before* we canonicalize for locking or open the file.
-    // This avoids surprising "No such file or directory" failures when GOVAI_LEDGER_DIR points to
+    // This avoids surprising "No such file or directory" failures when AIGOV_LEDGER_DIR points to
     // a not-yet-created path (common in CI/container environments).
     ensure_parent_dir_exists(log_path)?;
 

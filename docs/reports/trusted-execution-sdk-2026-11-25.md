@@ -13,7 +13,7 @@ deployment, and no merge. The Rust service and Core are unchanged.
 |---|---|
 | `aigov_py.runtime.client.RuntimeGovernanceClient` | Evidence submission and a compliance summary. Used by the new client, not duplicated |
 | `aigov_py.canonical_json`, `aigov_py.policy_bundle_signing` | Canonical bytes and policy signing. Used as they are |
-| `python/pyproject.toml` | Packages `aigov_py*` and `govai*`. A new subpackage ships automatically; `examples/` never ships |
+| `python/pyproject.toml` | Packages `aigov_py*` and `aigov*`. A new subpackage ships automatically; `examples/` never ships |
 | Reference trusted layer (`core_trusted.py`, `core_gate.py`, `core_policy.py`, `trust_setup.py`) | Imported three example-only modules (`sandboxed_tools`, `execution_token`, `tool_gateway`). The argument digest came from `sandboxed_tools`, a security contract; the capability map and the sandbox are benchmark data |
 | Customer integration (`aigov_integration.py`, `pilot_launch.py`) | Customer applications imported the interface from `examples/`; the launcher had fixed resource names |
 

@@ -109,13 +109,13 @@ def provision(
         "AIGOV_POLICY_TRUST_ED25519_JSON": trust_store_json(
             policy_issuer_id, policy_pub
         ),
-        "GOVAI_API_KEYS": ",".join(keys.values()),
-        "GOVAI_API_KEYS_JSON": json.dumps({k: tenant for k in keys.values()}),
-        "GOVAI_PRINCIPALS_JSON": json.dumps(principals),
-        "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX": auth_seed_hex,
-        "GOVAI_EXECUTOR_AUDIENCE": audience,
-        "GOVAI_EXECUTION_AUTH_TTL_SECONDS": str(auth_ttl_seconds),
-        "GOVAI_AUTO_MIGRATE": "true",
+        "AIGOV_API_KEYS": ",".join(keys.values()),
+        "AIGOV_API_KEYS_JSON": json.dumps({k: tenant for k in keys.values()}),
+        "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
+        "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": auth_seed_hex,
+        "AIGOV_EXECUTOR_AUDIENCE": audience,
+        "AIGOV_EXECUTION_AUTH_TTL_SECONDS": str(auth_ttl_seconds),
+        "AIGOV_AUTO_MIGRATE": "true",
     }
     state = {
         "tenant": tenant,

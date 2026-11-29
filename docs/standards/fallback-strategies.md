@@ -10,7 +10,7 @@ When upstream providers decline to expose metadata, governance programmes need *
 4. **Conservative policy** — treat missing metadata as failing required evidence (fail-closed).
 5. **Scoped deployment** — restrict high-risk use until metadata arrives.
 
-## GovAI mechanism
+## AIGov mechanism
 
 - Policy modules express **required evidence**; missing items surface in `GET /compliance-summary` (`docs/trust-model.md`).
 

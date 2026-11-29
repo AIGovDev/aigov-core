@@ -27,8 +27,8 @@ from typing import Any
 
 MARKER = ".aigov-trusted-state"
 PG_IMAGE = "postgres:18-alpine"
-DB_NAME = "govai"
-DB_USER = "govai"
+DB_NAME = "aigov"
+DB_USER = "aigov"
 Generator = Callable[[Path], dict[str, Any]]
 
 
@@ -177,7 +177,7 @@ def start_docker(
             "-v",
             f"{state_dir / 'policies'}:/app/policies:ro",
             "-v",
-            f"{prefix}-ledger:/var/lib/govai/ledger",
+            f"{prefix}-ledger:/var/lib/aigov/ledger",
         ]
         for key, value in env.items():
             run_args += ["-e", f"{key}={value}"]
@@ -218,8 +218,8 @@ def start_binary(
         **os.environ,
         **built["env"],
         "AIGOV_BIND": f"127.0.0.1:{port}",
-        "GOVAI_DATABASE_URL": database_url,
-        "GOVAI_LEDGER_DIR": str(ledger),
+        "AIGOV_DATABASE_URL": database_url,
+        "AIGOV_LEDGER_DIR": str(ledger),
     }
     log = open(state_dir / "core.log", "w", encoding="utf-8")  # noqa: SIM115 - lives with the process
     proc = subprocess.Popen(

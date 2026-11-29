@@ -1,6 +1,6 @@
 {
   "dataset_governance": {
-    "ai_system_id": "govai",
+    "ai_system_id": "aigov",
     "dataset": "migration-test",
     "dataset_fingerprint": "fp",
     "dataset_governance_commitment": "c",
@@ -21,7 +21,7 @@
       "event_id": "47920b56-024f-4428-b156-c3c41da09434",
       "event_type": "data_registered",
       "payload": {
-        "ai_system_id": "govai",
+        "ai_system_id": "aigov",
         "dataset": "migration-test",
         "dataset_fingerprint": "fp",
         "dataset_governance_commitment": "c",
@@ -35,13 +35,13 @@
         "source": "repo"
       },
       "run_id": "export-migration-and-test-stability",
-      "system": "govai-ci",
+      "system": "aigov-ci",
       "ts_utc": "2026-04-24T14:40:00Z"
     }
   ],
   "human_approval": null,
   "identifiers": {
-    "ai_system_id": "govai",
+    "ai_system_id": "aigov",
     "dataset_id": "export-migration-test",
     "model_version_id": null,
     "primary_risk_id": null,

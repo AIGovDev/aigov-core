@@ -53,7 +53,7 @@ def _key_for(api_key: str, body) -> str:
 
 
 def _principals_env(keys_by_tenant: dict[str, str]) -> dict[str, str]:
-    """Agent, approver, and executor principals for each tenant key, as GOVAI_API_KEYS / GOVAI_PRINCIPALS_JSON."""
+    """Agent, approver, and executor principals for each tenant key, as AIGOV_API_KEYS / AIGOV_PRINCIPALS_JSON."""
     api_keys, keys_json, principals = [], {}, {}
     for key, tenant in keys_by_tenant.items():
         for role, k in (("agent", key), ("approver", key + "-approver"), ("executor", key + "-executor")):
@@ -61,9 +61,9 @@ def _principals_env(keys_by_tenant: dict[str, str]) -> dict[str, str]:
             keys_json[k] = tenant
             principals[k] = {"principal": f"{role}:{tenant}", "identity": f"{role}:{tenant}", "role": role, "tenant": tenant}
     return {
-        "GOVAI_API_KEYS": ",".join(api_keys),
-        "GOVAI_API_KEYS_JSON": json.dumps(keys_json),
-        "GOVAI_PRINCIPALS_JSON": json.dumps(principals),
+        "AIGOV_API_KEYS": ",".join(api_keys),
+        "AIGOV_API_KEYS_JSON": json.dumps(keys_json),
+        "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
     }
 
 
@@ -161,7 +161,7 @@ def two_tenant_server() -> Generator[tuple[str, str, str], None, None]:
     env = os.environ.copy()
     env.update(_principals_env({key_a: TENANT_A, key_b: TENANT_B}))
     env.update({
-        "GOVAI_LEDGER_DIR": ledger,
+        "AIGOV_LEDGER_DIR": ledger,
 
         "AIGOV_ENVIRONMENT": "staging",
         # Test fixture uses the repository policy file (unsigned). Production must sign policy verdicts.

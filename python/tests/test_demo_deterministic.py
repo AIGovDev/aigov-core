@@ -13,32 +13,32 @@ from aigov_py.cli import main
 def test_demo_deterministic_missing_base_url_exits_2(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("GOVAI_AUDIT_BASE_URL", raising=False)
-    monkeypatch.setenv("GOVAI_API_KEY", "secret")
+    monkeypatch.delenv("AIGOV_AUDIT_BASE_URL", raising=False)
+    monkeypatch.setenv("AIGOV_API_KEY", "secret")
     code = main(["run", "demo-deterministic"])
     assert code == cli_exit.EX_USAGE
     err = capsys.readouterr().err
-    assert "Missing GOVAI_AUDIT_BASE_URL" in err
+    assert "Missing AIGOV_AUDIT_BASE_URL" in err
 
 
 def test_demo_deterministic_missing_api_key_exits_2(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("GOVAI_AUDIT_BASE_URL", "https://audit.example.test")
-    monkeypatch.delenv("GOVAI_API_KEY", raising=False)
+    monkeypatch.setenv("AIGOV_AUDIT_BASE_URL", "https://audit.example.test")
+    monkeypatch.delenv("AIGOV_API_KEY", raising=False)
     code = main(["run", "demo-deterministic"])
     assert code == cli_exit.EX_USAGE
     err = capsys.readouterr().err
-    assert "Missing GOVAI_API_KEY" in err
+    assert "Missing AIGOV_API_KEY" in err
 
 
 def test_demo_deterministic_happy_path_mocked_http(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("GOVAI_AUDIT_BASE_URL", "https://audit.example.test")
-    monkeypatch.setenv("GOVAI_API_KEY", "secret")
-    monkeypatch.setenv("GOVAI_DEMO_RUN_ID", "550e8400-e29b-41d4-a716-446655440000")
+    monkeypatch.setenv("AIGOV_AUDIT_BASE_URL", "https://audit.example.test")
+    monkeypatch.setenv("AIGOV_API_KEY", "secret")
+    monkeypatch.setenv("AIGOV_DEMO_RUN_ID", "550e8400-e29b-41d4-a716-446655440000")
 
     summary1 = {
         "ok": True,
@@ -54,7 +54,7 @@ def test_demo_deterministic_happy_path_mocked_http(
     summary2 = {"ok": True, "verdict": "VALID"}
     export_payload = {"ok": True, "schema_version": "aigov.audit_export.v1", "run": {"run_id": "r1"}}
 
-    with patch("aigov_py.cli.GovAIClient") as client_cls:
+    with patch("aigov_py.cli.AIGovClient") as client_cls:
         client_cls.return_value = MagicMock()
         with patch("aigov_py.cli.submit_event", return_value={"ok": True}) as submit:
             with patch("aigov_py.cli.get_compliance_summary", side_effect=[summary1, summary2]):

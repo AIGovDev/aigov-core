@@ -1,6 +1,6 @@
 # Runtime observability and operational intelligence
 
-This directory hosts the **Phase 17** observability layer for GovAI: a machine-readable manifest, deterministic validators, an offline scoring tool, an aggregated diagnostics check, and a Markdown report generator. The layer summarises **runtime health**, **readiness**, **evidence flow**, and **diagnostics** signals collected outside the audit service and turns them into operator-facing artefacts. It does **not** change the **VALID / INVALID / BLOCKED** verdict surface, billing, ledger, or database schema semantics — those remain governed by the hosted audit service and existing phases.
+This directory hosts the **Phase 17** observability layer for AIGov: a machine-readable manifest, deterministic validators, an offline scoring tool, an aggregated diagnostics check, and a Markdown report generator. The layer summarises **runtime health**, **readiness**, **evidence flow**, and **diagnostics** signals collected outside the audit service and turns them into operator-facing artefacts. It does **not** change the **VALID / INVALID / BLOCKED** verdict surface, billing, ledger, or database schema semantics — those remain governed by the hosted audit service and existing phases.
 
 ## Contents
 

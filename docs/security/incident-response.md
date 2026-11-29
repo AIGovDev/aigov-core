@@ -1,6 +1,6 @@
 # Security incident response
 
-This document outlines a **practical incident response outline** for teams operating GovAI. Adapt roles, SLAs, and tooling to your organization.
+This document outlines a **practical incident response outline** for teams operating AIGov. Adapt roles, SLAs, and tooling to your organization.
 
 ## Detection
 
@@ -21,7 +21,7 @@ Potential signals include: unexpected **401/403** spikes, **digest verification 
 ## Communication
 
 - Follow your legal and PR playbooks for customer notification.
-- For **upstream vulnerabilities** in GovAI OSS, use the process in [../trust/responsible-disclosure.md](../trust/responsible-disclosure.md) and root [SECURITY.md](../../SECURITY.md).
+- For **upstream vulnerabilities** in AIGov OSS, use the process in [../trust/responsible-disclosure.md](../trust/responsible-disclosure.md) and root [SECURITY.md](../../SECURITY.md).
 
 ## Post-incident
 

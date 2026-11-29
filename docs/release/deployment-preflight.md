@@ -15,7 +15,7 @@ The tool reports, for each name, whether it is set. It never prints a value. It 
 
 ## 2. The new requirement: principals
 
-Since this release, staging and production refuse to start without `GOVAI_PRINCIPALS_JSON` (or OIDC). The JSON maps each key to a principal, role, and
+Since this release, staging and production refuse to start without `AIGOV_PRINCIPALS_JSON` (or OIDC). The JSON maps each key to a principal, role, and
 tenant. The roles are:
 
 | Role | Posts | Key |
@@ -24,25 +24,25 @@ tenant. The roles are:
 | approver | `human_approved`, `human_approval_revoked`, `risk_reviewed` | one per named approver |
 | executor | `execution_receipt` | one per executor |
 
-Every key in `GOVAI_PRINCIPALS_JSON` must also appear in `GOVAI_API_KEYS` and in `GOVAI_API_KEYS_JSON`, for the same tenant.
+Every key in `AIGOV_PRINCIPALS_JSON` must also appear in `AIGOV_API_KEYS` and in `AIGOV_API_KEYS_JSON`, for the same tenant.
 
 ## 3. Incompatibilities with an existing staging configuration
 
 | Existing setting | Effect with this release | Action |
 |---|---|---|
-| No `GOVAI_PRINCIPALS_JSON` | staging refuses to start | add principals, one agent key at least, and an approver and an executor if they are used |
+| No `AIGOV_PRINCIPALS_JSON` | staging refuses to start | add principals, one agent key at least, and an approver and an executor if they are used |
 | `AIGOV_POLICY_FILE` or `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` | refused in staging and production | use the signed bundle (`AIGOV_POLICY_BUNDLE_FILE`) and the trust file |
 | `AIGOV_APPROVER_ALLOWLIST` (environment) | refused in staging and production | the approver allowlist is in the signed policy |
-| `GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX` (environment seed) | refused in staging and production | use the key registry (`AIGOV_KEY_REGISTRY_*`) and a seeds directory |
+| `AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX` (environment seed) | refused in staging and production | use the key registry (`AIGOV_KEY_REGISTRY_*`) and a seeds directory |
 | An approval or receipt posted by a key with the wrong role | refused (`ROLE_NOT_PERMITTED`, `RECEIPT_REQUIRES_EXECUTOR`) | give each key the role it uses |
 | A receipt for an authorization Core did not issue in the run | refused (`RECEIPT_FOR_UNISSUED_AUTHORIZATION`) | the executor must send only the receipts it received |
 | Container with a published port and no `AIGOV_BIND` | the image now binds `0.0.0.0:8088` | no action; publish the port only where intended |
 | Load on a single Core above its measured ceiling | refusals with 503 OVERLOADED (nothing recorded) | size the deployment (`docs/evidence/release-candidate/load/`) |
-| `GOVAI_DATABASE_URL` missing in staging or production | refused at start | set it; the policy anchor and the registry anchor need it |
+| `AIGOV_DATABASE_URL` missing in staging or production | refused at start | set it; the policy anchor and the registry anchor need it |
 
 ## 4. Migration
 
-Core migrations are forward-only (`rust/migrations/0001` to `0004`). They run at start with `GOVAI_AUTO_MIGRATE=true`, or out of band.
+Core migrations are forward-only (`rust/migrations/0001` to `0004`). They run at start with `AIGOV_AUTO_MIGRATE=true`, or out of band.
 The executor store migrates with `python -m aigov_py.trusted.store_admin migrate-pg --url "$EXECUTOR_DB_URL"`, and `status-pg` checks it.
 
 Order: stop executors; take the backup (section 5); apply the migrations; check `GET /ready` returns 200 with `migrations_complete: true`;

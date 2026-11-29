@@ -35,7 +35,7 @@ def _with_db(url: str, db: str) -> str:
 def pg_url():
     import psycopg
 
-    db = f"govai_exec_{uuid.uuid4().hex[:10]}"
+    db = f"aigov_exec_{uuid.uuid4().hex[:10]}"
     with psycopg.connect(ADMIN, autocommit=True) as conn:
         conn.execute(f'CREATE DATABASE "{db}"')
     url = _with_db(ADMIN, db)
@@ -52,7 +52,7 @@ def fresh_url():
     """A database of its own, for tests that alter history on purpose. Dropped afterwards."""
     import psycopg
 
-    db = f"govai_exec_{uuid.uuid4().hex[:10]}"
+    db = f"aigov_exec_{uuid.uuid4().hex[:10]}"
     with psycopg.connect(ADMIN, autocommit=True) as conn:
         conn.execute(f'CREATE DATABASE "{db}"')
     url = _with_db(ADMIN, db)
@@ -87,7 +87,7 @@ def test_migration_is_versioned_and_idempotent(pg_url):
 def test_the_store_refuses_an_unmigrated_database(pg_url):
     import psycopg
 
-    db = f"govai_unmigrated_{uuid.uuid4().hex[:8]}"
+    db = f"aigov_unmigrated_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(ADMIN, autocommit=True) as conn:
         conn.execute(f'CREATE DATABASE "{db}"')
     try:

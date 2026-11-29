@@ -30,11 +30,11 @@ def _workflow_job_declaration_body(lines: list[str], job_key: str) -> str:
     return "\n".join(parts)
 
 
-def test_compliance_ci_does_not_define_hosted_govai_compliance_gate_job() -> None:
-    """Hosted artefact gate (GOVAI_AUDIT_BASE_URL) lives in GovAI Platform, not Core CI."""
+def test_compliance_ci_does_not_define_hosted_aigov_compliance_gate_job() -> None:
+    """Hosted artefact gate (AIGOV_AUDIT_BASE_URL) lives in AIGov Platform, not Core CI."""
     text = _compliance_yml()
-    assert "  govai-compliance-gate:" not in text
-    assert "  govai-compliance-gate-fork-pr-block:" not in text
+    assert "  aigov-compliance-gate:" not in text
+    assert "  aigov-compliance-gate-fork-pr-block:" not in text
 
 
 def test_evidence_pack_is_portable_offline_not_localhost_audit_server() -> None:
@@ -45,7 +45,7 @@ def test_evidence_pack_is_portable_offline_not_localhost_audit_server() -> None:
     assert "verify-evidence-pack --portable-only" in block
     assert "portable_evidence_digest_once" in block
     assert "${AUDIT_URL%/}/ready" not in block
-    assert "GOVAI_AUDIT_BASE_URL: http://127.0.0.1:8088" not in block
+    assert "AIGOV_AUDIT_BASE_URL: http://127.0.0.1:8088" not in block
     assert "nohup" not in block
     assert "cargo build --locked --bin aigov_audit" not in block
 
@@ -55,7 +55,7 @@ def test_workflow_still_uses_editable_dev_for_repo_local_ci_build() -> None:
     assert 'pip install -e ".[dev]"' in text or 'pip install -e "./python[dev]"' in text
 
 
-def test_govai_emit_run_id_appends_github_workflow_identity() -> None:
+def test_aigov_emit_run_id_appends_github_workflow_identity() -> None:
     """Portable CI run_id must differ per workflow run while basename PR rules stay strict."""
     text = _compliance_yml()
     assert 'echo "run_id=${only}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"' in text

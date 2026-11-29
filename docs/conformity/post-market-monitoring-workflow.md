@@ -23,4 +23,4 @@ Three escalation routes are documented: internal engineering, internal governanc
 
 ## Boundaries
 
-Thresholds, on-call coverage, and exact metric definitions remain **operator-defined**. GovAI does not enforce regulator-specific thresholds automatically.
+Thresholds, on-call coverage, and exact metric definitions remain **operator-defined**. AIGov does not enforce regulator-specific thresholds automatically.

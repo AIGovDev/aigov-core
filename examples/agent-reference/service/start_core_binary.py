@@ -11,7 +11,7 @@ Keys are written only to ``<state-dir>/state.json``, with owner-only permissions
 Usage:
     python examples/agent-reference/service/start_core_binary.py \
         --binary rust/target/release/aigov_audit \
-        --database-url postgres://user:pass@127.0.0.1:5432/govai \
+        --database-url postgres://user:pass@127.0.0.1:5432/aigov \
         --port 18088 --state-dir /tmp/aigov-ref-core
 """
 
@@ -56,8 +56,8 @@ def main() -> int:
         **os.environ,
         **built["env"],
         "AIGOV_BIND": f"127.0.0.1:{args.port}",
-        "GOVAI_DATABASE_URL": args.database_url,
-        "GOVAI_LEDGER_DIR": str(state / "ledger"),
+        "AIGOV_DATABASE_URL": args.database_url,
+        "AIGOV_LEDGER_DIR": str(state / "ledger"),
     }
     log = open(state / "core.log", "w", encoding="utf-8")  # noqa: SIM115 - lives as long as the process
     proc = subprocess.Popen(
@@ -94,7 +94,7 @@ def main() -> int:
     if github_env:
         print(f"::add-mask::{state_file}")
         with open(github_env, "a", encoding="utf-8") as fh:
-            fh.write(f"GOVAI_CORE_URL={url}\nGOVAI_TRUST_STATE={state_file}\n")
+            fh.write(f"AIGOV_CORE_URL={url}\nAIGOV_TRUST_STATE={state_file}\n")
     print(
         f"Core is up at {url} (pid {proc.pid}). Identities and keys are in {state_file} (owner-only), not printed."
     )

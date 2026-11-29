@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any, Sequence
 from urllib.parse import urlparse
 
-from govai import (
-    GovAIAPIError,
-    GovAIClient,
-    GovAIHTTPError,
+from aigov import (
+    AIGovAPIError,
+    AIGovClient,
+    AIGovHTTPError,
     __version__,
     export_run,
     get_usage,
@@ -26,7 +26,6 @@ from govai import (
 from aigov_py import cli_config
 from aigov_py import cli_exit
 from aigov_py import evidence_artifact_gate as eag
-from aigov_py.client import GovaiClient
 from aigov_py.discovery_scan import scan_repo
 from aigov_py.discovery_policy_mapping import (
     coerce_discovery_signals,
@@ -45,7 +44,7 @@ from aigov_py.policy_bundle_signing import (
 )
 from aigov_py.sigstore_verify import SigstoreIdentity, load_bundle_bytes, parse_json_payload, verify_dsse_bundle
 from aigov_py import export_bundle as export_bundle_mod
-from aigov_py import fetch_bundle_from_govai
+from aigov_py import fetch_bundle_from_aigov
 from aigov_py.prototype_domain import (
     approved_human_event_id_for_run,
     assessment_id_for_run,
@@ -53,7 +52,7 @@ from aigov_py.prototype_domain import (
     risk_id_for_run,
 )
 from aigov_py import report as report_mod
-from aigov_py.types import AssessmentCreate, GovaiError
+from aigov_py.types import AssessmentCreate, AIGovError
 from aigov_py import verify as verify_mod
 from aigov_py.demo_golden_path import generate_demo_golden_path
 from aigov_py.portable_evidence_digest import portable_evidence_digest_v1
@@ -61,7 +60,7 @@ from aigov_py.portable_evidence_digest import portable_evidence_digest_v1
 # Thin wrappers — same package
 
 
-class GovaiArgumentParser(argparse.ArgumentParser):
+class AIGovArgumentParser(argparse.ArgumentParser):
     """argparse wired to ``EX_USAGE`` (4), keeping policy verdict exits on 2/3 only."""
 
     def error(self, message: str) -> None:
@@ -117,7 +116,7 @@ def _resolve_project(ns: argparse.Namespace) -> str | None:
     flag = (getattr(ns, "project", None) or "").strip()
     if flag:
         return flag
-    env = (os.environ.get("GOVAI_PROJECT") or os.environ.get("X_GOVAI_PROJECT") or "").strip()
+    env = (os.environ.get("AIGOV_PROJECT") or os.environ.get("X_AIGOV_PROJECT") or "").strip()
     return env if env else None
 
 
@@ -125,7 +124,7 @@ def _resolve_run_id(ns: argparse.Namespace) -> str | None:
     rid = (getattr(ns, "run_id", None) or "").strip()
     if rid:
         return rid
-    env = (os.environ.get("GOVAI_RUN_ID") or os.environ.get("RUN_ID") or "").strip()
+    env = (os.environ.get("AIGOV_RUN_ID") or os.environ.get("RUN_ID") or "").strip()
     if env:
         return env
     return None
@@ -348,11 +347,11 @@ def _category_for_verdict(verdict: str) -> str:
 
 
 def _shell_argv_join(argv: Sequence[str]) -> str:
-    """Join argv for copy/paste into bash; preserve ``$GOVAI_API_KEY`` without quoting so it expands."""
+    """Join argv for copy/paste into bash; preserve ``$AIGOV_API_KEY`` without quoting so it expands."""
     parts: list[str] = []
     for a in argv:
         s = str(a)
-        if s == "$GOVAI_API_KEY":
+        if s == "$AIGOV_API_KEY":
             parts.append(s)
         else:
             parts.append(shlex.quote(s))
@@ -361,7 +360,7 @@ def _shell_argv_join(argv: Sequence[str]) -> str:
 
 def _format_repro_command(args_list: Sequence[str]) -> str:
     # Exact CLI reproduction command, with stable shell quoting.
-    return _shell_argv_join(["govai", *[str(a) for a in args_list]])
+    return _shell_argv_join(["aigov", *[str(a) for a in args_list]])
 
 
 def _print_final_summary(
@@ -386,7 +385,7 @@ def _print_final_summary(
 
     # Printed to stderr so existing stdout remains machine-friendly (verdict-only / JSON-only).
     print("--------------------------------", file=sys.stderr, flush=True)
-    print("GovAI summary", file=sys.stderr, flush=True)
+    print("AIGov summary", file=sys.stderr, flush=True)
     print(f"verdict: {v}", file=sys.stderr, flush=True)
     print(f"category: {cat}", file=sys.stderr, flush=True)
     print(f"reason_codes: {rc}", file=sys.stderr, flush=True)
@@ -430,7 +429,7 @@ def _summary_for_compliance(
         next_action = "Fix the failed evaluation evidence and rerun the same command."
     else:
         codes.append("INTEGRATION_ERROR")
-        next_action = "Check GOVAI_AUDIT_BASE_URL and GOVAI_API_KEY (and network), then rerun the same command."
+        next_action = "Check AIGOV_AUDIT_BASE_URL and AIGOV_API_KEY (and network), then rerun the same command."
 
     return v if v in {"VALID", "INVALID", "BLOCKED"} else "ERROR", _stable_reason_codes(codes), next_action, repro
 
@@ -478,14 +477,14 @@ def _triggered_by_from_repo_scan(path: Path) -> list[str]:
 
 def doctor(audit_url: str, api_key: str | None, *, timeout_sec: float) -> int:
     """
-    ``govai doctor``: read-only preflight checks for first-time success.
+    ``aigov doctor``: read-only preflight checks for first-time success.
 
     This does not change compliance semantics; it probes `/status` and `/ready` for operator clarity.
     """
-    client = GovAIClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("GOVAI_PROJECT"))
+    client = AIGovClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
 
-    _print_doctor_block("GovAI doctor")
-    print(f"govai_cli_version: {__version__}")
+    _print_doctor_block("AIGov doctor")
+    print(f"aigov_cli_version: {__version__}")
     print(f"audit_base_url: {audit_url}")
     print(f"api_key_configured: {bool(api_key)}")
 
@@ -503,7 +502,7 @@ def doctor(audit_url: str, api_key: str | None, *, timeout_sec: float) -> int:
         else:
             msg = status.get("message") if isinstance(status, dict) else None
             print(f"FAIL /status ({msg or 'unexpected response'})")
-    except GovAIHTTPError as e:
+    except AIGovHTTPError as e:
         hint = ""
         if e.status_code == 404:
             hint = " hint: base_url must point to audit service origin (no /api or /v1 prefix)."
@@ -519,10 +518,10 @@ def doctor(audit_url: str, api_key: str | None, *, timeout_sec: float) -> int:
         else:
             msg = ready.get("message") if isinstance(ready, dict) else None
             print(f"FAIL /ready ({msg or 'not ready'})")
-    except GovAIHTTPError as e:
+    except AIGovHTTPError as e:
         if e.status_code in (401, 403):
             print(
-                "FAIL /ready (auth rejected). hint: verify GOVAI_API_KEY and server GOVAI_API_KEYS_JSON / GOVAI_API_KEYS configuration."
+                "FAIL /ready (auth rejected). hint: verify AIGOV_API_KEY and server AIGOV_API_KEYS_JSON / AIGOV_API_KEYS configuration."
             )
         else:
             print(f"FAIL /ready ({e})")
@@ -552,7 +551,7 @@ def _preflight_local_evidence_pack_check(*, timeout_sec: float) -> tuple[bool, s
     _ = timeout_sec  # reserved for future local timeouts
     run_id = str(uuid.uuid4())
     try:
-        with tempfile.TemporaryDirectory(prefix="govai_preflight_") as td:
+        with tempfile.TemporaryDirectory(prefix="aigov_preflight_") as td:
             out_dir = Path(td)
             generate_demo_golden_path(run_id=run_id, output_dir=out_dir)
 
@@ -607,7 +606,7 @@ def _preflight_local_evidence_pack_check(*, timeout_sec: float) -> tuple[bool, s
 
 def _preflight_audit_ready_check(*, audit_url: str, api_key: str | None, timeout_sec: float) -> tuple[bool, str | None]:
     try:
-        client = GovAIClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("GOVAI_PROJECT"))
+        client = AIGovClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
         _ = client.request_json("GET", "/ready", timeout=timeout_sec, raise_on_body_ok_false=False)
     except Exception:
         return False, "audit service not ready (/ready != 200)"
@@ -622,13 +621,13 @@ def _preflight_submit_capability_check(
 ) -> tuple[bool, str | None]:
     run_id = str(uuid.uuid4())
     try:
-        with tempfile.TemporaryDirectory(prefix="govai_preflight_submit_") as td:
+        with tempfile.TemporaryDirectory(prefix="aigov_preflight_submit_") as td:
             out_dir = Path(td)
             generate_demo_golden_path(run_id=run_id, output_dir=out_dir)
             bundle, _bundle_path = eag.load_bundle(run_id, out_dir)
             manifest = eag.load_manifest(out_dir)
 
-            client = GovAIClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("GOVAI_PROJECT"))
+            client = AIGovClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
             # Submit all evidence for this new run_id.
             eag.submit_evidence_bundle_events(client, bundle=bundle, progress=None)
 
@@ -637,7 +636,7 @@ def _preflight_submit_capability_check(
             got = str(got_body.get("events_content_sha256") or "").strip().lower()
             if expected and got and expected != got:
                 return False, "submitted evidence digest mismatch (/bundle-hash != manifest)"
-    except GovAIHTTPError as exc:
+    except AIGovHTTPError as exc:
         payload = getattr(exc, "payload", None)
         code: str | None = None
         if isinstance(payload, dict):
@@ -649,7 +648,7 @@ def _preflight_submit_capability_check(
         if code:
             return False, f"submit capability check failed ({code})"
         return False, "submit capability check failed (HTTP error)"
-    except GovAIAPIError as exc:
+    except AIGovAPIError as exc:
         payload = getattr(exc, "payload", None)
         code: str | None = None
         if isinstance(payload, dict) and isinstance(payload.get("code"), str):
@@ -721,7 +720,7 @@ def _exit_for_compliance_verdict(verdict: str) -> int:
 
 
 def _verify_artifact_digest_continuity(
-    client: GovAIClient,
+    client: AIGovClient,
     *,
     artifact_dir: Path,
     run_id: str,
@@ -820,7 +819,7 @@ def _verify_artifact_digest_continuity(
         msg = str(exc).lower()
         if "connection refused" in msg or "failed to establish a new connection" in msg:
             print(
-                "hint: Configure GOVAI_AUDIT_BASE_URL to your operator runtime (GovAI Platform or self-host), "
+                "hint: Configure AIGOV_AUDIT_BASE_URL to your operator runtime (AIGov Platform or self-host), "
                 "or use verify-evidence-pack --portable-only for offline CI.",
                 file=sys.stderr,
             )
@@ -859,7 +858,7 @@ def _verify_artifact_digest_continuity(
     return cli_exit.EX_OK, "OK"
 
 
-def _compliance_verdict_or_err(client: GovAIClient, run_id: str, *, timeout: float) -> tuple[int, dict[str, Any] | None]:
+def _compliance_verdict_or_err(client: AIGovClient, run_id: str, *, timeout: float) -> tuple[int, dict[str, Any] | None]:
     try:
         summary = get_compliance_summary(client, run_id, timeout=timeout)
     except Exception as exc:
@@ -883,7 +882,7 @@ def _compliance_verdict_or_err(client: GovAIClient, run_id: str, *, timeout: flo
 
 def run_demo_deterministic(*, timeout_sec: float) -> int:
     """
-    ``govai run demo-deterministic``: deterministic, hosted-friendly demo flow.
+    ``aigov run demo-deterministic``: deterministic, hosted-friendly demo flow.
 
     Required flow:
     1) create a run id
@@ -896,32 +895,32 @@ def run_demo_deterministic(*, timeout_sec: float) -> int:
 
     Requirements:
     - Must not require local Postgres when hosted env vars are provided.
-    - Requires GOVAI_AUDIT_BASE_URL and GOVAI_API_KEY; if missing, exit 4 with clear instructions.
+    - Requires AIGOV_AUDIT_BASE_URL and AIGOV_API_KEY; if missing, exit 4 with clear instructions.
     """
-    base_url = _require_env_nonempty("GOVAI_AUDIT_BASE_URL")
-    api_key = _require_env_nonempty("GOVAI_API_KEY")
+    base_url = _require_env_nonempty("AIGOV_AUDIT_BASE_URL")
+    api_key = _require_env_nonempty("AIGOV_API_KEY")
     if not base_url or not api_key:
         print("error: deterministic demo requires hosted env vars", file=sys.stderr)
         if not base_url:
             print("", file=sys.stderr)
-            print("Missing GOVAI_AUDIT_BASE_URL.", file=sys.stderr)
-            print('Set it, e.g. export GOVAI_AUDIT_BASE_URL="https://YOUR_GOVAI_AUDIT_SERVICE"', file=sys.stderr)
+            print("Missing AIGOV_AUDIT_BASE_URL.", file=sys.stderr)
+            print('Set it, e.g. export AIGOV_AUDIT_BASE_URL="https://YOUR_AIGOV_AUDIT_SERVICE"', file=sys.stderr)
         if not api_key:
             print("", file=sys.stderr)
-            print("Missing GOVAI_API_KEY.", file=sys.stderr)
-            print('Set it, e.g. export GOVAI_API_KEY="YOUR_API_KEY"', file=sys.stderr)
+            print("Missing AIGOV_API_KEY.", file=sys.stderr)
+            print('Set it, e.g. export AIGOV_API_KEY="YOUR_API_KEY"', file=sys.stderr)
         print("", file=sys.stderr)
         print(
-            "This demo does not need local Postgres when GOVAI_AUDIT_BASE_URL points to a hosted GovAI audit service.",
+            "This demo does not need local Postgres when AIGOV_AUDIT_BASE_URL points to a hosted AIGov audit service.",
             file=sys.stderr,
         )
         return cli_exit.EX_USAGE
 
-    actor = (os.environ.get("AIGOV_ACTOR") or "govai_demo").strip() or "govai_demo"
-    system = (os.environ.get("AIGOV_SYSTEM") or "govai_demo_cli").strip() or "govai_demo_cli"
+    actor = (os.environ.get("AIGOV_ACTOR") or "aigov_demo").strip() or "aigov_demo"
+    system = (os.environ.get("AIGOV_SYSTEM") or "aigov_demo_cli").strip() or "aigov_demo_cli"
 
     # Prefer uuid4; allow override for deterministic tests.
-    run_id = (os.environ.get("GOVAI_DEMO_RUN_ID") or "").strip() or str(uuid.uuid4())
+    run_id = (os.environ.get("AIGOV_DEMO_RUN_ID") or "").strip() or str(uuid.uuid4())
     print(f"run_id: {run_id}")
 
     ai_system_id = "demo-ai-system"
@@ -932,7 +931,7 @@ def run_demo_deterministic(*, timeout_sec: float) -> int:
     risk_id = risk_id_for_run(run_id)
     human_event_id = approved_human_event_id_for_run(run_id)
 
-    client = GovAIClient(base_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("GOVAI_PROJECT"))
+    client = AIGovClient(base_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
 
     # (2) Submit incomplete evidence.
     incomplete_seq: list[dict[str, Any]] = [
@@ -971,7 +970,7 @@ def run_demo_deterministic(*, timeout_sec: float) -> int:
                 "dataset_id": dataset_id,
                 "model_type": "LogisticRegression",
                 "artifact_path": f"registry://demo/model/{model_version_id}",
-                "artifact_sha256": "govai_demo_placeholder",
+                "artifact_sha256": "aigov_demo_placeholder",
             },
         },
     ]
@@ -1144,7 +1143,7 @@ def run_demo_deterministic(*, timeout_sec: float) -> int:
 
     try:
         print("(7/7) export audit JSON")
-        exported = export_run(client, run_id, project=os.environ.get("GOVAI_PROJECT"))
+        exported = export_run(client, run_id, project=os.environ.get("AIGOV_PROJECT"))
     except Exception as e:
         print(f"error: export failed: {e}", file=sys.stderr)
         return cli_exit.EX_ERR
@@ -1159,9 +1158,9 @@ def run_demo_deterministic(*, timeout_sec: float) -> int:
 
 
 def run_demo(audit_url: str, api_key: str | None) -> int:
-    """``govai run demo``: submit a full compliance sequence; print server verdict."""
-    actor = (os.environ.get("AIGOV_ACTOR") or "govai_demo").strip() or "govai_demo"
-    system = (os.environ.get("AIGOV_SYSTEM") or "govai_demo_cli").strip() or "govai_demo_cli"
+    """``aigov run demo``: submit a full compliance sequence; print server verdict."""
+    actor = (os.environ.get("AIGOV_ACTOR") or "aigov_demo").strip() or "aigov_demo"
+    system = (os.environ.get("AIGOV_SYSTEM") or "aigov_demo_cli").strip() or "aigov_demo_cli"
 
     run_id = str(uuid.uuid4())
     dataset_gov: dict[str, Any] = {
@@ -1267,7 +1266,7 @@ def run_demo(audit_url: str, api_key: str | None) -> int:
                 "dataset_id": dataset_id,
                 "model_type": "LogisticRegression",
                 "artifact_path": artifact_path,
-                "artifact_sha256": "govai_cli_demo_deterministic_placeholder",
+                "artifact_sha256": "aigov_cli_demo_deterministic_placeholder",
             },
         },
         {
@@ -1356,12 +1355,12 @@ def run_demo(audit_url: str, api_key: str | None) -> int:
         },
     ]
 
-    client = GovAIClient(audit_url, api_key=api_key, default_project=os.environ.get("GOVAI_PROJECT"))
+    client = AIGovClient(audit_url, api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
     try:
         for ev in seq:
             submit_event(client, ev)
         summary = get_compliance_summary(client, run_id)
-    except (GovAIAPIError, GovAIHTTPError, OSError, TypeError, ValueError):
+    except (AIGovAPIError, AIGovHTTPError, OSError, TypeError, ValueError):
         return cli_exit.EX_ERR
 
     if isinstance(summary, dict) and summary.get("ok") is False:
@@ -1378,10 +1377,10 @@ def run_demo(audit_url: str, api_key: str | None) -> int:
     return _exit_for_compliance_verdict(verdict)
 
 
-def build_parser() -> GovaiArgumentParser:
-    p = GovaiArgumentParser(
-        prog="govai",
-        description=f"GovAI Terminal SDK — audit service workflow and assessment API (v{__version__}).",
+def build_parser() -> AIGovArgumentParser:
+    p = AIGovArgumentParser(
+        prog="aigov",
+        description=f"AIGov Terminal SDK — audit service workflow and assessment API (v{__version__}).",
     )
     p.add_argument(
         "--version",
@@ -1394,7 +1393,7 @@ def build_parser() -> GovaiArgumentParser:
         "--config",
         type=Path,
         default=None,
-        help=f"Path to config JSON (default: {cli_config.CONFIG_ENV} env or .govai/config.json).",
+        help=f"Path to config JSON (default: {cli_config.CONFIG_ENV} env or .aigov/config.json).",
     )
     p.add_argument(
         "--audit-base-url",
@@ -1404,17 +1403,17 @@ def build_parser() -> GovaiArgumentParser:
     p.add_argument(
         "--api-key",
         default=None,
-        help="Bearer token for the audit API (or GOVAI_API_KEY / config).",
+        help="Bearer token for the audit API (or AIGOV_API_KEY / config).",
     )
     p.add_argument(
         "--project",
         default=None,
-        help="Optional project label for requests via X-GovAI-Project header (or GOVAI_PROJECT / X_GOVAI_PROJECT). Metadata only; does not select the ledger tenant.",
+        help="Optional project label for requests via X-AIGov-Project header (or AIGOV_PROJECT / X_AIGOV_PROJECT). Metadata only; does not select the ledger tenant.",
     )
     p.add_argument(
         "--timeout",
         type=float,
-        default=float(os.environ.get("GOVAI_TIMEOUT_SEC", "30")),
+        default=float(os.environ.get("AIGOV_TIMEOUT_SEC", "30")),
         help="HTTP timeout in seconds.",
     )
     p.add_argument(
@@ -1425,7 +1424,7 @@ def build_parser() -> GovaiArgumentParser:
 
     sub = p.add_subparsers(dest="cmd", required=False, metavar="COMMAND")
 
-    s_init = sub.add_parser("init", help="Write .govai/config.json with audit URL and optional API key.")
+    s_init = sub.add_parser("init", help="Write .aigov/config.json with audit URL and optional API key.")
     s_init.add_argument(
         "--url",
         dest="init_audit_url",
@@ -1445,7 +1444,7 @@ def build_parser() -> GovaiArgumentParser:
     s_run_sub.add_parser("demo", help="Full evidence sequence for one run; prints VALID or BLOCKED.")
     s_run_sub.add_parser(
         "demo-deterministic",
-        help="Deterministic demo: BLOCKED → missing evidence → VALID → export audit JSON (requires GOVAI_* env vars).",
+        help="Deterministic demo: BLOCKED → missing evidence → VALID → export audit JSON (requires AIGOV_* env vars).",
     )
 
     s_demo_gp = sub.add_parser(
@@ -1467,7 +1466,7 @@ def build_parser() -> GovaiArgumentParser:
     s_demo_gp.add_argument(
         "--show-api-key",
         action="store_true",
-        help="Include the resolved api key value in the printed verify command (default: use $GOVAI_API_KEY).",
+        help="Include the resolved api key value in the printed verify command (default: use $AIGOV_API_KEY).",
     )
 
     # Customer-facing evidence pack generator (deterministic by default).
@@ -1507,31 +1506,31 @@ def build_parser() -> GovaiArgumentParser:
         "--local-only",
         action="store_true",
         dest="local_only",
-        help="Run only local evidence-pack validation (does not require GOVAI_AUDIT_BASE_URL).",
+        help="Run only local evidence-pack validation (does not require AIGOV_AUDIT_BASE_URL).",
     )
     g_preflight_mode.add_argument(
         "--with-submit",
         action="store_true",
         dest="with_submit",
-        help="Also submit a fresh evidence pack to the audit service and verify /bundle-hash digest (requires GOVAI_API_KEY).",
+        help="Also submit a fresh evidence pack to the audit service and verify /bundle-hash digest (requires AIGOV_API_KEY).",
     )
 
     s_doctor = sub.add_parser(
         "doctor",
-        help="(Deprecated) Alias for `govai preflight`.",
+        help="(Deprecated) Alias for `aigov preflight`.",
     )
     g_doctor_mode = s_doctor.add_mutually_exclusive_group(required=False)
     g_doctor_mode.add_argument(
         "--local-only",
         action="store_true",
         dest="local_only",
-        help="Run only local evidence-pack validation (does not require GOVAI_AUDIT_BASE_URL).",
+        help="Run only local evidence-pack validation (does not require AIGOV_AUDIT_BASE_URL).",
     )
     g_doctor_mode.add_argument(
         "--with-submit",
         action="store_true",
         dest="with_submit",
-        help="Also submit a fresh evidence pack to the audit service and verify /bundle-hash digest (requires GOVAI_API_KEY).",
+        help="Also submit a fresh evidence pack to the audit service and verify /bundle-hash digest (requires AIGOV_API_KEY).",
     )
 
     s_runtime_diag = sub.add_parser(
@@ -1541,20 +1540,20 @@ def build_parser() -> GovaiArgumentParser:
     s_runtime_diag.add_argument(
         "--base-url",
         default=None,
-        help="Audit service origin (default: GOVAI_AUDIT_BASE_URL or http://127.0.0.1:8088).",
+        help="Audit service origin (default: AIGOV_AUDIT_BASE_URL or http://127.0.0.1:8088).",
     )
     s_runtime_diag.add_argument("--timeout", type=float, default=10.0, help="HTTP timeout seconds.")
     s_runtime_diag.add_argument("--json", action="store_true", help="Machine-readable report on stdout.")
 
     s_verify = sub.add_parser("verify", help="Verify local docs/* artifacts and governance hash chain.")
-    s_verify.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_verify.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
     s_verify.add_argument("--json", action="store_true", help="Machine-readable output on stdout.")
 
     s_fetch = sub.add_parser("fetch-bundle", help="GET /bundle + /bundle-hash → docs/evidence/<run_id>.json")
-    s_fetch.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_fetch.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
 
     s_sum = sub.add_parser("compliance-summary", help="GET /compliance-summary for a run_id.")
-    s_sum.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_sum.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
 
     s_check = sub.add_parser(
         "check",
@@ -1565,9 +1564,9 @@ def build_parser() -> GovaiArgumentParser:
         "--run-id",
         dest="check_run_id",
         default=None,
-        help="Run UUID (overrides positional / GOVAI_RUN_ID / RUN_ID).",
+        help="Run UUID (overrides positional / AIGOV_RUN_ID / RUN_ID).",
     )
-    s_check.add_argument("run_id", nargs="?", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_check.add_argument("run_id", nargs="?", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
     s_check.add_argument(
         "--verify-artifacts",
         dest="verify_artifacts_dir",
@@ -1588,7 +1587,7 @@ def build_parser() -> GovaiArgumentParser:
         type=Path,
         help="Directory containing <run_id>.json (from CI evidence_pack artifacts).",
     )
-    s_submit_pack.add_argument("--run-id", default=None, help="Run id (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_submit_pack.add_argument("--run-id", default=None, help="Run id (fallback: env AIGOV_RUN_ID or RUN_ID).")
 
     s_verify_pack = sub.add_parser(
         "verify-evidence-pack",
@@ -1628,7 +1627,7 @@ def build_parser() -> GovaiArgumentParser:
         default=None,
         help="Optional expected signature issuer_id for --bundle mode.",
     )
-    s_verify_pack.add_argument("--run-id", default=None, help="Run id (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_verify_pack.add_argument("--run-id", default=None, help="Run id (fallback: env AIGOV_RUN_ID or RUN_ID).")
     s_verify_pack.add_argument(
         "--require-export",
         action="store_true",
@@ -1648,27 +1647,27 @@ def build_parser() -> GovaiArgumentParser:
     )
 
     s_submit = sub.add_parser("submit-evidence", help="Submit one evidence event to POST /evidence.")
-    s_submit.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_submit.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
     s_submit.add_argument("--event-type", required=True, help="Evidence event type (e.g. ai_discovery_reported).")
     s_submit.add_argument("--payload-file", default=None, help="Path to JSON file containing payload object.")
     s_submit.add_argument("--payload-json", default=None, help="Inline JSON object payload.")
     s_submit.add_argument("--event-id", default=None, help="Optional event_id override (default: uuid4).")
     s_submit.add_argument(
         "--actor",
-        default=os.environ.get("AIGOV_ACTOR") or "govai_cli",
-        help="Evidence actor label (default: env AIGOV_ACTOR or govai_cli).",
+        default=os.environ.get("AIGOV_ACTOR") or "aigov_cli",
+        help="Evidence actor label (default: env AIGOV_ACTOR or aigov_cli).",
     )
     s_submit.add_argument(
         "--system",
-        default=os.environ.get("AIGOV_SYSTEM") or "govai_cli",
-        help="Evidence system label (default: env AIGOV_SYSTEM or govai_cli).",
+        default=os.environ.get("AIGOV_SYSTEM") or "aigov_cli",
+        help="Evidence system label (default: env AIGOV_SYSTEM or aigov_cli).",
     )
 
     s_discover = sub.add_parser(
         "discover",
-        help="(Deprecated) Use `govai discovery scan`. Scan a repo deterministically and record ai_discovery_reported for the run.",
+        help="(Deprecated) Use `aigov discovery scan`. Scan a repo deterministically and record ai_discovery_reported for the run.",
     )
-    s_discover.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_discover.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
     s_discover.add_argument("--path", default=".", help="Path to scan (default: current directory).")
     s_discover.add_argument("--openai", default=None, help="Override scan result: true|false")
     s_discover.add_argument("--transformers", default=None, help="Override scan result: true|false")
@@ -1680,13 +1679,13 @@ def build_parser() -> GovaiArgumentParser:
     )
     s_discover.add_argument(
         "--actor",
-        default=os.environ.get("AIGOV_ACTOR") or "govai_cli",
-        help="Evidence actor label (default: env AIGOV_ACTOR or govai_cli).",
+        default=os.environ.get("AIGOV_ACTOR") or "aigov_cli",
+        help="Evidence actor label (default: env AIGOV_ACTOR or aigov_cli).",
     )
     s_discover.add_argument(
         "--system",
-        default=os.environ.get("AIGOV_SYSTEM") or "govai_cli",
-        help="Evidence system label (default: env AIGOV_SYSTEM or govai_cli).",
+        default=os.environ.get("AIGOV_SYSTEM") or "aigov_cli",
+        help="Evidence system label (default: env AIGOV_SYSTEM or aigov_cli).",
     )
 
     # New: discovery group
@@ -1722,36 +1721,36 @@ def build_parser() -> GovaiArgumentParser:
     )
     s_discovery_scan.add_argument(
         "--actor",
-        default=os.environ.get("AIGOV_ACTOR") or "govai_cli",
-        help="Evidence actor label (default: env AIGOV_ACTOR or govai_cli).",
+        default=os.environ.get("AIGOV_ACTOR") or "aigov_cli",
+        help="Evidence actor label (default: env AIGOV_ACTOR or aigov_cli).",
     )
     s_discovery_scan.add_argument(
         "--system",
-        default=os.environ.get("AIGOV_SYSTEM") or "govai_cli",
-        help="Evidence system label (default: env AIGOV_SYSTEM or govai_cli).",
+        default=os.environ.get("AIGOV_SYSTEM") or "aigov_cli",
+        help="Evidence system label (default: env AIGOV_SYSTEM or aigov_cli).",
     )
 
     s_explain = sub.add_parser(
         "explain",
         help="Explain verdict + requirements + blocked reasons (CI-friendly).",
     )
-    s_explain.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_explain.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
 
     s_report = sub.add_parser("report", help="Render docs/reports/<run_id>.md from evidence JSON.")
-    s_report.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_report.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
 
     s_export = sub.add_parser("export-bundle", help="Write docs/audit + docs/packs zip for a run.")
-    s_export.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_export.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
 
     s_export_run = sub.add_parser(
         "export-run",
         help="GET /api/export/:run_id (machine-readable JSON).",
     )
-    s_export_run.add_argument("--run-id", default=None, help="Run UUID (fallback: env GOVAI_RUN_ID or RUN_ID).")
+    s_export_run.add_argument("--run-id", default=None, help="Run UUID (fallback: env AIGOV_RUN_ID or RUN_ID).")
     s_export_run.add_argument(
         "--project",
-        default=os.environ.get("GOVAI_PROJECT"),
-        help="Optional X-GovAI-Project header (or GOVAI_PROJECT); metadata/metering only, not ledger tenant.",
+        default=os.environ.get("AIGOV_PROJECT"),
+        help="Optional X-AIGov-Project header (or AIGOV_PROJECT); metadata/metering only, not ledger tenant.",
     )
 
     s_sign_export = sub.add_parser(
@@ -1824,16 +1823,16 @@ def build_parser() -> GovaiArgumentParser:
     s_usage = sub.add_parser("usage", help="GET /usage (machine-readable JSON).")
     s_usage.add_argument(
         "--project",
-        default=os.environ.get("GOVAI_PROJECT"),
-        help="Optional X-GovAI-Project header (or GOVAI_PROJECT); metadata/metering only, not ledger tenant.",
+        default=os.environ.get("AIGOV_PROJECT"),
+        help="Optional X-AIGov-Project header (or AIGOV_PROJECT); metadata/metering only, not ledger tenant.",
     )
 
     c = sub.add_parser("create-assessment", help="Create a new assessment (POST /api/assessments).")
     c.add_argument("--system-name", required=True)
     c.add_argument("--intended-purpose", required=True)
     c.add_argument("--risk-class", required=True)
-    c.add_argument("--team-id", default=os.environ.get("GOVAI_TEAM_ID"), help="Team UUID (or GOVAI_TEAM_ID).")
-    c.add_argument("--created-by", default=os.environ.get("GOVAI_CREATED_BY"), help="User UUID (or GOVAI_CREATED_BY).")
+    c.add_argument("--team-id", default=os.environ.get("AIGOV_TEAM_ID"), help="Team UUID (or AIGOV_TEAM_ID).")
+    c.add_argument("--created-by", default=os.environ.get("AIGOV_CREATED_BY"), help="User UUID (or AIGOV_CREATED_BY).")
 
     s_exp = sub.add_parser(
         "experiment",
@@ -1879,7 +1878,7 @@ def build_parser() -> GovaiArgumentParser:
 
     s_exp_rwci = s_exp_sub.add_parser(
         "real-world-ci-runner",
-        help="Fork repos, inject govai-audit workflow, run real GitHub Actions + govai check (requires tokens).",
+        help="Fork repos, inject aigov-audit workflow, run real GitHub Actions + aigov check (requires tokens).",
     )
     s_exp_rwci.add_argument(
         "--output",
@@ -1962,7 +1961,7 @@ def build_parser() -> GovaiArgumentParser:
 
     s_policy_sign = s_policy_sub.add_parser(
         "sign-bundle",
-        help="Sign a govai.policy.v1 bundle using Ed25519 (governance-as-code).",
+        help="Sign a aigov.policy.v1 bundle using Ed25519 (governance-as-code).",
     )
     s_policy_sign.add_argument("--in", dest="in_path", required=True, help="Input policy bundle JSON path.")
     s_policy_sign.add_argument("--out", dest="out_path", required=True, help="Output policy bundle JSON path.")
@@ -1976,7 +1975,7 @@ def build_parser() -> GovaiArgumentParser:
 
     s_policy_verify = s_policy_sub.add_parser(
         "verify-bundle",
-        help="Verify a govai.policy.v1 bundle signature using trusted public keys in AIGOV_POLICY_TRUST_ED25519_JSON.",
+        help="Verify a aigov.policy.v1 bundle signature using trusted public keys in AIGOV_POLICY_TRUST_ED25519_JSON.",
     )
     s_policy_verify.add_argument("--path", required=True, help="Policy bundle JSON path.")
 
@@ -2101,9 +2100,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cli_exit.EX_OK
 
     if args.cmd == "standards":
-        from aigov_py.standards.cli import dispatch_govai_standards
+        from aigov_py.standards.cli import dispatch_aigov_standards
 
-        return int(dispatch_govai_standards(args))
+        return int(dispatch_aigov_standards(args))
 
     if args.cmd == "policy" and getattr(args, "policy_cmd", None) == "compile":
         raw_path = str(getattr(args, "path", "") or "").strip()
@@ -2277,12 +2276,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Proactive local operator hint: if localhost and /ready is unreachable.
         if audit_url and _is_localhost_url(audit_url):
             try:
-                client = GovAIClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("GOVAI_PROJECT"))
+                client = AIGovClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
                 _ = client.request_json("GET", "/ready", timeout=2.0, raise_on_body_ok_false=False)
             except Exception:
                 print(
-                    "Operator audit runtime not reachable at GOVAI_AUDIT_BASE_URL. "
-                    "Start GovAI Platform / self-host stack, or use offline portable targets.",
+                    "Operator audit runtime not reachable at AIGOV_AUDIT_BASE_URL. "
+                    "Start AIGov Platform / self-host stack, or use offline portable targets.",
                     file=stream,
                 )
                 print("", file=stream)
@@ -2292,7 +2291,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("", file=stream)
         print("next steps (run in order — submit before verify/check):", file=stream)
         print("", file=stream)
-        prefix: list[str] = ["govai"]
+        prefix: list[str] = ["aigov"]
         project = _resolve_project(args)
         if project:
             prefix += ["--project", project]
@@ -2302,7 +2301,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if api_key and bool(getattr(args, "show_api_key", False)):
             prefix += ["--api-key", api_key]
         else:
-            prefix += ["--api-key", "$GOVAI_API_KEY"]
+            prefix += ["--api-key", "$AIGOV_API_KEY"]
         artefacts = str(res.artefacts_path)
         submit_cmd = prefix + ["submit-evidence-pack", "--path", artefacts, "--run-id", res.run_id]
         verify_cmd = prefix + ["verify-evidence-pack", "--path", artefacts, "--run-id", res.run_id]
@@ -2314,12 +2313,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         if not api_key:
             print("", file=stream)
-            print("missing GOVAI_API_KEY. Set it, e.g.:", file=stream)
-            print('export GOVAI_API_KEY="YOUR_LOCAL_KEY"', file=stream)
+            print("missing AIGOV_API_KEY. Set it, e.g.:", file=stream)
+            print('export AIGOV_API_KEY="YOUR_LOCAL_KEY"', file=stream)
         if not audit_url:
             print("", file=stream)
-            print("missing GOVAI_AUDIT_BASE_URL. Set it, e.g.:", file=stream)
-            print('export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"', file=stream)
+            print("missing AIGOV_AUDIT_BASE_URL. Set it, e.g.:", file=stream)
+            print('export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"', file=stream)
         return cli_exit.EX_OK
 
     if args.cmd == "evidence-pack" and getattr(args, "evidence_pack_cmd", None) == "init":
@@ -2371,11 +2370,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         base = (
             getattr(args, "base_url", None)
-            or os.environ.get("GOVAI_AUDIT_BASE_URL")
+            or os.environ.get("AIGOV_AUDIT_BASE_URL")
             or "http://127.0.0.1:8088"
         ).strip()
         if not base:
-            print("error: --base-url or GOVAI_AUDIT_BASE_URL required", file=sys.stderr)
+            print("error: --base-url or AIGOV_AUDIT_BASE_URL required", file=sys.stderr)
             return cli_exit.EX_USAGE
         return run_runtime_diagnostics(
             base,
@@ -2386,15 +2385,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "preflight":
         local_only = bool(getattr(args, "local_only", False))
         with_submit = bool(getattr(args, "with_submit", False))
-        audit_env = _require_env_nonempty("GOVAI_AUDIT_BASE_URL")
-        api_env = _require_env_nonempty("GOVAI_API_KEY")
+        audit_env = _require_env_nonempty("AIGOV_AUDIT_BASE_URL")
+        api_env = _require_env_nonempty("AIGOV_API_KEY")
         if not local_only and not audit_env:
-            print("error: govai preflight requires GOVAI_AUDIT_BASE_URL (unless --local-only)", file=sys.stderr)
-            print('hint: export GOVAI_AUDIT_BASE_URL="https://YOUR_GOVAI_AUDIT_SERVICE"', file=sys.stderr)
+            print("error: aigov preflight requires AIGOV_AUDIT_BASE_URL (unless --local-only)", file=sys.stderr)
+            print('hint: export AIGOV_AUDIT_BASE_URL="https://YOUR_AIGOV_AUDIT_SERVICE"', file=sys.stderr)
             return cli_exit.EX_USAGE
         if with_submit and not api_env:
-            print("error: govai preflight --with-submit requires GOVAI_API_KEY", file=sys.stderr)
-            print('hint: export GOVAI_API_KEY="YOUR_API_KEY"', file=sys.stderr)
+            print("error: aigov preflight --with-submit requires AIGOV_API_KEY", file=sys.stderr)
+            print('hint: export AIGOV_API_KEY="YOUR_API_KEY"', file=sys.stderr)
             return cli_exit.EX_USAGE
         return preflight(
             local_only=local_only,
@@ -2405,18 +2404,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
 
     if args.cmd == "doctor":
-        print("warning: 'govai doctor' is deprecated, use 'govai preflight'", file=sys.stderr, flush=True)
+        print("warning: 'aigov doctor' is deprecated, use 'aigov preflight'", file=sys.stderr, flush=True)
         local_only = bool(getattr(args, "local_only", False))
         with_submit = bool(getattr(args, "with_submit", False))
-        audit_env = _require_env_nonempty("GOVAI_AUDIT_BASE_URL")
-        api_env = _require_env_nonempty("GOVAI_API_KEY")
+        audit_env = _require_env_nonempty("AIGOV_AUDIT_BASE_URL")
+        api_env = _require_env_nonempty("AIGOV_API_KEY")
         if not local_only and not audit_env:
-            print("error: govai preflight requires GOVAI_AUDIT_BASE_URL (unless --local-only)", file=sys.stderr)
-            print('hint: export GOVAI_AUDIT_BASE_URL="https://YOUR_GOVAI_AUDIT_SERVICE"', file=sys.stderr)
+            print("error: aigov preflight requires AIGOV_AUDIT_BASE_URL (unless --local-only)", file=sys.stderr)
+            print('hint: export AIGOV_AUDIT_BASE_URL="https://YOUR_AIGOV_AUDIT_SERVICE"', file=sys.stderr)
             return cli_exit.EX_USAGE
         if with_submit and not api_env:
-            print("error: govai preflight --with-submit requires GOVAI_API_KEY", file=sys.stderr)
-            print('hint: export GOVAI_API_KEY="YOUR_API_KEY"', file=sys.stderr)
+            print("error: aigov preflight --with-submit requires AIGOV_API_KEY", file=sys.stderr)
+            print('hint: export AIGOV_API_KEY="YOUR_API_KEY"', file=sys.stderr)
             return cli_exit.EX_USAGE
         return preflight(
             local_only=local_only,
@@ -2432,11 +2431,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         summary_next_action = "Fix the reported issue, then rerun the same command."
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             _print_final_summary(
                 verdict="ERROR",
                 reason_codes=["USAGE_ERROR"],
-                next_action="Pass --run-id (or set GOVAI_RUN_ID / RUN_ID), then rerun.",
+                next_action="Pass --run-id (or set AIGOV_RUN_ID / RUN_ID), then rerun.",
                 repro=repro,
             )
             return cli_exit.EX_USAGE
@@ -2470,14 +2469,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "fetch-bundle":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
         prev_audit = os.environ.get("AIGOV_AUDIT_URL")
         prev_end = os.environ.get("AIGOV_AUDIT_ENDPOINT")
         try:
             os.environ["AIGOV_AUDIT_URL"] = audit_url
             os.environ["AIGOV_AUDIT_ENDPOINT"] = audit_url
-            fetch_bundle_from_govai.main(["govai", run_id])
+            fetch_bundle_from_aigov.main(["aigov", run_id])
         except SystemExit as se:
             return _system_exit_code(se)
         except Exception as e:
@@ -2497,10 +2496,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "compliance-summary":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             out = client.request_json(
                 "GET",
                 "/compliance-summary",
@@ -2518,7 +2517,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         summary_verdict = "ERROR"
         summary_obj: dict[str, Any] | None = None
         summary_codes: list[str] = ["INTEGRATION_ERROR"]
-        summary_next_action = "Check GOVAI_AUDIT_BASE_URL and GOVAI_API_KEY (and network), then rerun the same command."
+        summary_next_action = "Check AIGOV_AUDIT_BASE_URL and AIGOV_API_KEY (and network), then rerun the same command."
         summary_triggered_by: list[str] | None = None
         opt = (getattr(args, "check_run_id", None) or "").strip()
         run_id = opt or _resolve_run_id(args)
@@ -2527,13 +2526,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             _print_final_summary(
                 verdict="ERROR",
                 reason_codes=["USAGE_ERROR"],
-                next_action="Pass --run-id (or set GOVAI_RUN_ID / RUN_ID), then rerun.",
+                next_action="Pass --run-id (or set AIGOV_RUN_ID / RUN_ID), then rerun.",
                 repro=repro,
             )
             return cli_exit.EX_USAGE
 
         # Optional local enrichment for summary output (append-only).
-        raw_scan_path = (os.environ.get("GOVAI_DISCOVERY_PATH") or "").strip()
+        raw_scan_path = (os.environ.get("AIGOV_DISCOVERY_PATH") or "").strip()
         if raw_scan_path:
             try:
                 scan_path = Path(raw_scan_path).expanduser()
@@ -2542,7 +2541,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             except Exception:
                 summary_triggered_by = None
 
-        client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+        client = AIGovClient(audit_url, api_key=api_key, default_project=project)
         vad = getattr(args, "verify_artifacts_dir", None)
         try:
             if vad is not None:
@@ -2584,7 +2583,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "submit-evidence-pack":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
         base = Path(getattr(args, "evidence_pack_dir")).expanduser().resolve()
         try:
@@ -2592,14 +2591,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (OSError, json.JSONDecodeError, TypeError, FileNotFoundError) as exc:
             print(f"ERROR: cannot load evidence bundle: {exc}", file=sys.stderr)
             return cli_exit.EX_ERR
-        client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+        client = AIGovClient(audit_url, api_key=api_key, default_project=project)
 
         def _progress(i: int, n: int, et: str) -> None:
             print(f"[{i}/{n}] POST /evidence ({et})")
 
         try:
             eag.submit_evidence_bundle_events(client, bundle=bundle, progress=_progress)
-        except (GovAIAPIError, GovAIHTTPError) as exc:
+        except (AIGovAPIError, AIGovHTTPError) as exc:
             print(f"ERROR: evidence submit failed: {exc}", file=sys.stderr)
             return cli_exit.EX_ERR
         except (TypeError, ValueError) as exc:
@@ -2666,22 +2665,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         summary_verdict = "ERROR"
         summary_obj: dict[str, Any] | None = None
         summary_codes: list[str] = ["INTEGRATION_ERROR"]
-        summary_next_action = "Check GOVAI_AUDIT_BASE_URL and GOVAI_API_KEY (and network), then rerun the same command."
+        summary_next_action = "Check AIGOV_AUDIT_BASE_URL and AIGOV_API_KEY (and network), then rerun the same command."
         summary_triggered_by: list[str] | None = None
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             _print_final_summary(
                 verdict="ERROR",
                 reason_codes=["USAGE_ERROR"],
-                next_action="Pass --run-id (or set GOVAI_RUN_ID / RUN_ID), then rerun.",
+                next_action="Pass --run-id (or set AIGOV_RUN_ID / RUN_ID), then rerun.",
                 repro=repro,
             )
             return cli_exit.EX_USAGE
         artifact_dir = Path(verify_pack_dir).expanduser().resolve()
 
         # Optional local enrichment for summary output (append-only).
-        raw_scan_path = (os.environ.get("GOVAI_DISCOVERY_PATH") or "").strip()
+        raw_scan_path = (os.environ.get("AIGOV_DISCOVERY_PATH") or "").strip()
         if raw_scan_path:
             try:
                 scan_path = Path(raw_scan_path).expanduser()
@@ -2690,7 +2689,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             except Exception:
                 summary_triggered_by = None
 
-        client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+        client = AIGovClient(audit_url, api_key=api_key, default_project=project)
         try:
             try:
                 _b, bundle_path = eag.load_bundle(run_id, artifact_dir)
@@ -2729,7 +2728,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 summary_verdict = "VALID"
                 summary_codes = ["PORTABLE_DIGEST_OK"]
                 summary_next_action = (
-                    "Submit pack to operator-hosted runtime when required (GovAI Platform)."
+                    "Submit pack to operator-hosted runtime when required (AIGov Platform)."
                 )
                 return cli_exit.EX_OK
             code_sum, summary = _compliance_verdict_or_err(client, run_id, timeout=args.timeout)
@@ -2760,7 +2759,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "submit-evidence":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
 
         event_type = (getattr(args, "event_type", None) or "").strip()
@@ -2778,8 +2777,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cli_exit.EX_USAGE
 
         event_id = (getattr(args, "event_id", None) or "").strip() or str(uuid.uuid4())
-        actor = (getattr(args, "actor", None) or "govai_cli").strip() or "govai_cli"
-        system = (getattr(args, "system", None) or "govai_cli").strip() or "govai_cli"
+        actor = (getattr(args, "actor", None) or "aigov_cli").strip() or "aigov_cli"
+        system = (getattr(args, "system", None) or "aigov_cli").strip() or "aigov_cli"
 
         ev = {
             "event_id": event_id,
@@ -2792,7 +2791,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
 
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             out = submit_event(client, ev)
         except Exception as e:
             print(str(e), file=sys.stderr)
@@ -2804,7 +2803,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "discover":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID", file=sys.stderr)
             return cli_exit.EX_USAGE
 
         scan_path = Path(getattr(args, "path", ".")).expanduser()
@@ -2882,8 +2881,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(" note: one or more flags overrode scan results", file=sys.stderr)
 
         event_id = (getattr(args, "event_id", None) or "").strip() or f"ai_discovery_reported_{run_id}"
-        actor = (getattr(args, "actor", None) or "govai_cli").strip() or "govai_cli"
-        system = (getattr(args, "system", None) or "govai_cli").strip() or "govai_cli"
+        actor = (getattr(args, "actor", None) or "aigov_cli").strip() or "aigov_cli"
+        system = (getattr(args, "system", None) or "aigov_cli").strip() or "aigov_cli"
 
         ev = {
             "event_id": event_id,
@@ -2896,7 +2895,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
 
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             out = submit_event(client, ev)
         except Exception as e:
             print(str(e), file=sys.stderr)
@@ -2942,7 +2941,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required for submission: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required for submission: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
 
         # Backward-compatible fields used by Rust requirement derivation.
@@ -2963,8 +2962,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
 
         event_id = (getattr(args, "event_id", None) or "").strip() or f"ai_discovery_reported_{run_id}"
-        actor = (getattr(args, "actor", None) or "govai_cli").strip() or "govai_cli"
-        system = (getattr(args, "system", None) or "govai_cli").strip() or "govai_cli"
+        actor = (getattr(args, "actor", None) or "aigov_cli").strip() or "aigov_cli"
+        system = (getattr(args, "system", None) or "aigov_cli").strip() or "aigov_cli"
 
         ev = {
             "event_id": event_id,
@@ -2977,7 +2976,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
 
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             out = submit_event(client, ev)
         except Exception as e:
             print(str(e), file=sys.stderr)
@@ -2989,11 +2988,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "explain":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID", file=sys.stderr)
             return cli_exit.EX_USAGE
 
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             summary = get_compliance_summary(client, run_id, timeout=args.timeout)
         except Exception as e:
             print(str(e), file=sys.stderr)
@@ -3060,7 +3059,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "report":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
         prev = os.environ.get("RUN_ID")
         try:
@@ -3081,10 +3080,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "export-bundle":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
         try:
-            export_bundle_mod.main(["govai", run_id])
+            export_bundle_mod.main(["aigov", run_id])
         except SystemExit as se:
             return _system_exit_code(se)
         except Exception as e:
@@ -3095,10 +3094,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "export-run":
         run_id = _resolve_run_id(args)
         if not run_id:
-            print("run id required: pass --run-id or set GOVAI_RUN_ID (or RUN_ID)", file=sys.stderr)
+            print("run id required: pass --run-id or set AIGOV_RUN_ID (or RUN_ID)", file=sys.stderr)
             return cli_exit.EX_USAGE
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             out = export_run(client, run_id, project=getattr(args, "project", None))
         except Exception as e:
             print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)
@@ -3215,7 +3214,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "usage":
         try:
-            client = GovAIClient(audit_url, api_key=api_key, default_project=project)
+            client = AIGovClient(audit_url, api_key=api_key, default_project=project)
             out = get_usage(client, project=getattr(args, "project", None))
         except Exception as e:
             print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)
@@ -3224,7 +3223,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cli_exit.EX_OK
 
     # Assessment API — same origin as audit service (Rust binary)
-    client = GovaiClient(base_url=audit_url, api_key=api_key, timeout_sec=args.timeout)
+    client = AIGovClient(base_url=audit_url, api_key=api_key, timeout_sec=args.timeout)
 
     try:
         if args.cmd == "create-assessment":
@@ -3240,7 +3239,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             _print_json(out.__dict__, compact=args.compact_json)
             return cli_exit.EX_OK
 
-    except GovaiError as e:
+    except AIGovError as e:
         payload = {"error": str(e), "status_code": e.status_code, "details": e.details}
         print(json.dumps(payload, ensure_ascii=False, indent=2), file=sys.stderr)
         return cli_exit.EX_ERR

@@ -23,5 +23,5 @@ cd rust && cargo test --locked export_full_event_chain_and_schema_shape
 Offline evaluation:
 
 ```bash
-govai epistemic-readiness --export path/to/audit_export.json --json
+aigov epistemic-readiness --export path/to/audit_export.json --json
 ```

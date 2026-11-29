@@ -45,7 +45,7 @@ def test_public_functions_sdk_package_allowed(sdk_mod, tmp_path: Path) -> None:
 
 
 _PUBLIC_FUNCTIONS_SDK_PACKAGE_JSON = """{
-  "name": "@govai/functions-sdk",
+  "name": "@aigov/functions-sdk",
   "version": "0.1.0",
   "publishConfig": { "access": "public" },
   "files": ["dist", "README.md"]
@@ -54,13 +54,13 @@ _PUBLIC_FUNCTIONS_SDK_PACKAGE_JSON = """{
 
 
 def _write_minimal_sdk_repo(sdk_mod, root: Path, *, pkg_text: str) -> None:
-    safe_doc = "GovAIClient\nexportAudit\n@govai/functions-sdk\nRust Core\n"
+    safe_doc = "AIGovClient\nexportAudit\n@aigov/functions-sdk\nRust Core\n"
     for rel in set(sdk_mod.REQUIRED_PATHS) | set(sdk_mod.CLAIM_SCAN_PATHS):
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(safe_doc, encoding="utf-8")
     (root / "typescript-sdk/src/client.ts").parent.mkdir(parents=True, exist_ok=True)
-    (root / "typescript-sdk/src/client.ts").write_text("// GovAIClient exportAudit\n", encoding="utf-8")
+    (root / "typescript-sdk/src/client.ts").write_text("// AIGovClient exportAudit\n", encoding="utf-8")
     (root / "typescript-sdk/src/index.test.ts").write_text("// tests\n", encoding="utf-8")
     (root / "typescript-sdk/package.json").write_text(pkg_text, encoding="utf-8")
     (root / "Makefile").write_text(
@@ -76,16 +76,16 @@ def _write_minimal_sdk_repo(sdk_mod, root: Path, *, pkg_text: str) -> None:
 def test_forbidden_rust_sdk_label_fails(sdk_mod, tmp_path: Path):
     root = tmp_path / "repo"
     (root / "dashboard/lib/landing").mkdir(parents=True)
-    (root / "dashboard/lib/landing/govaiWorkflowStages.ts").write_text(
-        'export const GOVAI_CONNECTORS = [{ label: "Rust SDK" }];',
+    (root / "dashboard/lib/landing/aigovWorkflowStages.ts").write_text(
+        'export const AIGOV_CONNECTORS = [{ label: "Rust SDK" }];',
         encoding="utf-8",
     )
     for rel in sdk_mod.REQUIRED_PATHS:
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("GovAIClient\nexportAudit\ntypescript-sdk/\n", encoding="utf-8")
+        p.write_text("AIGovClient\nexportAudit\ntypescript-sdk/\n", encoding="utf-8")
     (root / "typescript-sdk/src/client.ts").parent.mkdir(parents=True, exist_ok=True)
-    (root / "typescript-sdk/src/client.ts").write_text("// GovAIClient exportAudit\n", encoding="utf-8")
+    (root / "typescript-sdk/src/client.ts").write_text("// AIGovClient exportAudit\n", encoding="utf-8")
     (root / "typescript-sdk/src/validate.ts").write_text("// validate\n", encoding="utf-8")
     (root / "typescript-sdk/package.json").write_text("{}", encoding="utf-8")
     (root / "Makefile").write_text(

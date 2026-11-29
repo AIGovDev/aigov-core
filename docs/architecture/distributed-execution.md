@@ -8,7 +8,7 @@ this with the runbook (`docs/operations/distributed-execution-runbook.md`) and t
 
 | Component | State | Shared across processes by | Authority for |
 |---|---|---|---|
-| Core ledger (`GOVAI_LEDGER_DIR`) | hash-chained JSONL per tenant, sidecar state and run index | a cross-process `flock` on `<ledger>.lock` (one host) | evidence order, duplicate event ids, approval consumption |
+| Core ledger (`AIGOV_LEDGER_DIR`) | hash-chained JSONL per tenant, sidecar state and run index | a cross-process `flock` on `<ledger>.lock` (one host) | evidence order, duplicate event ids, approval consumption |
 | Core policy revision | `policy_watermark.json` (per host), `policy_revision_anchor` (PostgreSQL) | PostgreSQL row lock and advisory lock | accepted policy revision (anti-rollback) |
 | Trusted key registry | signed event log (per registry), `key_registry_anchor` (PostgreSQL) | PostgreSQL row lock; file lock on the log | which keys may sign, and when |
 | Executor store | `executions` and `execution_events` (PostgreSQL, shared) or SQLite (one host) | PostgreSQL transactions, or `BEGIN IMMEDIATE` | at most one execution per authorization; outcomes; receipts |

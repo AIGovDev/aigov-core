@@ -18,7 +18,7 @@ Protocol, crash-consistency analysis, bootstrap, recovery, and residual risks ar
   count check). Staging and production with a bundle require a database URL.
 - `rust/src/lib.rs` (`run`): the activation commits after the listener is bound and before the service serves. A commit
   failure exits the process before serving.
-- `rust/src/govai_api.rs`: `build_app_state` no longer commits the anchor.
+- `rust/src/aigov_api.rs`: `build_app_state` no longer commits the anchor.
 - Container test default image is `aigov-core:test` (built from the repository). The previous default predated migration 0003.
 
 ## Protocol in one paragraph

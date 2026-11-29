@@ -1,6 +1,6 @@
 # Evidence quality scoring
 
-GovAI exposes **integer scores from 0 to 100** for provenance, lineage, and retention dimensions, plus a weighted **evidence_quality_score** and a categorical **risk_level** (`low`, `medium`, `high`). Scores are computed only from the JSON snapshot by `scripts/evidence_quality_score.py` without network access.
+AIGov exposes **integer scores from 0 to 100** for provenance, lineage, and retention dimensions, plus a weighted **evidence_quality_score** and a categorical **risk_level** (`low`, `medium`, `high`). Scores are computed only from the JSON snapshot by `scripts/evidence_quality_score.py` without network access.
 
 ## Principles
 

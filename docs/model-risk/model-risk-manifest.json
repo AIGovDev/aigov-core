@@ -4,7 +4,7 @@
     "data": "evaluation_snapshots_only_no_production_model_payloads",
     "enforcement": "no_runtime_enforcement_semantics_changes",
     "ledger": "no_ledger_writes_or_mutations",
-    "summary": "Phase 20 model risk tooling reads manifests and evaluation snapshots, emits deterministic scores and Markdown assurance reports, and does not change GovAI verdict semantics, billing, ledger storage, or database schemas."
+    "summary": "Phase 20 model risk tooling reads manifests and evaluation snapshots, emits deterministic scores and Markdown assurance reports, and does not change AIGov verdict semantics, billing, ledger storage, or database schemas."
   },
   "evaluation_snapshot_schema": {
     "required_collections": [
@@ -150,6 +150,6 @@
     "robustness": 25,
     "safety": 25
   },
-  "summary": "GovAI Phase 20 model risk manifest indexes evaluation snapshot schema, deterministic scoring weights, referenced operator documentation, and stdlib validation probes. It frames assurance as engineering evidence, not runtime enforcement.",
+  "summary": "AIGov Phase 20 model risk manifest indexes evaluation snapshot schema, deterministic scoring weights, referenced operator documentation, and stdlib validation probes. It frames assurance as engineering evidence, not runtime enforcement.",
   "version": 1
 }

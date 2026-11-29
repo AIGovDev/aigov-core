@@ -1,6 +1,6 @@
 # Model risk management
 
-Model risk management for GovAI deployments ties **offline evaluation evidence** to promotion decisions. Operators maintain manifests and periodic evaluation snapshots; deterministic scripts validate structure and emit scores for CI and human review.
+Model risk management for AIGov deployments ties **offline evaluation evidence** to promotion decisions. Operators maintain manifests and periodic evaluation snapshots; deterministic scripts validate structure and emit scores for CI and human review.
 
 ## Scope
 

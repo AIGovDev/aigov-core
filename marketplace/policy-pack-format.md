@@ -5,7 +5,7 @@ A **policy pack** is a directory under `examples/marketplace/<pack-id>/` contain
 ```
 examples/marketplace/<pack-id>/
 ├── README.md            # human-readable summary: audience, scope, what it does NOT claim
-└── policy-module.json   # a govai.standards.governance_policy_module.v1 document
+└── policy-module.json   # a aigov.standards.governance_policy_module.v1 document
 ```
 
 ## `policy-module.json`
@@ -14,7 +14,7 @@ Must validate against [`schemas/governance-policy-module.schema.json`](../schema
 
 ```json
 {
-  "schema_version": "govai.standards.governance_policy_module.v1",
+  "schema_version": "aigov.standards.governance_policy_module.v1",
   "policy": { "id": "pol.<pack-id>", "name": "Human-readable name", "version": "1.0.0" },
   "requirements": [
     { "code": "some_requirement_code", "required_evidence": ["evidence_id_a", "evidence_id_b"] }

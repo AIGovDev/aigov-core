@@ -1,14 +1,14 @@
 # Core production-readiness fixes audit
 
-**Date:** 2026-06-10  
-**Scope:** GovAI Core (`govai-core`) — highest-priority production-readiness fixes (single PR)  
-**Engine independence:** No imports, submodules, or runtime coupling to GovAI Engine / Platform. All changes are self-contained in Core.
+**Date:** 2026-06-10
+**Scope:** AIGov Core (`aigov-core`) — highest-priority production-readiness fixes (single PR)
+**Engine independence:** No imports, submodules, or runtime coupling to AIGov Engine / Platform. All changes are self-contained in Core.
 
 ## Issues addressed
 
 | ID | Finding | Resolution |
 |----|---------|------------|
-| PR-1 | `GET /ready` appended ready-probe events (mutating) | Read-only `ledger_tenant_readable` check; removed append probes from `govai_api.rs` and `runtime_diagnostics.rs` |
+| PR-1 | `GET /ready` appended ready-probe events (mutating) | Read-only `ledger_tenant_readable` check; removed append probes from `aigov_api.rs` and `runtime_diagnostics.rs` |
 | PR-2 | `GET /metrics` handler existed but was not mounted | Route added in `build_router`; observability contract updated |
 | PR-3 | Three Python standards validators implemented but unregistered | `delegation_graph`, `capability_policy`, `trace_verification_plan` added to registry + dispatch tests |
 | PR-4 | No supply-chain CI baseline | Dependabot (Cargo + pip) and `supply-chain-audit.yml` (`cargo audit`, `pip-audit`, strict) |
@@ -21,7 +21,7 @@
 |------|--------|
 | `rust/src/ledger_storage.rs` | Added `default_tenant_ledger_readable()` + unit tests |
 | `rust/src/runtime_diagnostics.rs` | Removed ledger append probe; emit `ledger_tenant_readable` |
-| `rust/src/govai_api.rs` | Non-mutating `get_ready`; mount `GET /metrics` |
+| `rust/src/aigov_api.rs` | Non-mutating `get_ready`; mount `GET /metrics` |
 | `rust/tests/runtime_core_integration.rs` | Integration checks: repeated `/ready` does not grow ledger; `/metrics` returns Prometheus text |
 | `python/aigov_py/standards/registry.py` | Register 3 additional artefact types + validator dispatch |
 | `python/tests/test_standards_registry_dispatch.py` | **Added** — registry dispatch tests |
@@ -29,7 +29,7 @@
 | `scripts/check_runtime_observability.py` | Require `/metrics` in router |
 | `.github/dependabot.yml` | **Added** — weekly Cargo + pip updates |
 | `.github/workflows/supply-chain-audit.yml` | **Added** — strict `cargo audit` and `pip-audit` jobs |
-| `api/govai-http-v1.openapi.yaml` | `ledger_tenant_readable` check; non-mutating `/ready` description |
+| `api/aigov-http-v1.openapi.yaml` | `ledger_tenant_readable` check; non-mutating `/ready` description |
 | `docs/runtime-observability.md` | Non-mutating `/ready`; `/metrics` already documented |
 | `docs/operator-diagnostics.md` | Removed append-probe guidance |
 | `docs/reports/runtime-observability-diagnostics.md` | Read-only `/ready` wording |

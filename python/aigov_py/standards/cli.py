@@ -181,8 +181,8 @@ def run_standards_command(cmd: str, path: str) -> int:
     return int(fn(path))
 
 
-def dispatch_govai_standards(args: Any) -> int:
-    """Entry from ``govai standards …`` after argparse."""
+def dispatch_aigov_standards(args: Any) -> int:
+    """Entry from ``aigov standards …`` after argparse."""
     cmd = getattr(args, "standards_cmd", None) or ""
     path = str(getattr(args, "standards_path", "") or "").strip()
     if not path:

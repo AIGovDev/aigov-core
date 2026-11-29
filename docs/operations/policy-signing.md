@@ -63,7 +63,7 @@ build does not enforce the corresponding control in a way a signature could vouc
 `AIGOV_POLICY_TRUST_ED25519_JSON` is the trust store, set in the service environment:
 
 ```json
-[{"issuer_id": "govai-policy-prod", "pubkeys_base64": ["<base64 32-byte public key>"]}]
+[{"issuer_id": "aigov-policy-prod", "pubkeys_base64": ["<base64 32-byte public key>"]}]
 ```
 
 - Each signature is checked only against keys listed for the `issuer_id` in the bundle's
@@ -80,11 +80,11 @@ Run offline, on a trusted machine. The private key stays in a file readable only
 aigov policy sign-bundle \
   --in policy.json \
   --out policy.bundle.prod.json \
-  --issuer-id govai-policy-prod \
+  --issuer-id aigov-policy-prod \
   --signer "<your name or CI identity>" \
   --created-at-utc "2026-11-23T00:00:00Z" \
   --expires-at-utc "2027-02-21T00:00:00Z" \
-  --private-key-file /secure/keys/govai-policy-prod.key
+  --private-key-file /secure/keys/aigov-policy-prod.key
 ```
 
 Then:
@@ -122,7 +122,7 @@ key and deploy. Removing the key rejects all bundles signed with it at the next 
 ## Anti-rollback
 
 In staging and production, each accepted bundle's version is recorded per `policy_id` in
-`<GOVAI_LEDGER_DIR>/policy_watermark.json`. The record is written only after a bundle passes signature
+`<AIGOV_LEDGER_DIR>/policy_watermark.json`. The record is written only after a bundle passes signature
 verification and the production contract.
 
 - A bundle with a **lower** version than the record is refused (`rollback refused`).

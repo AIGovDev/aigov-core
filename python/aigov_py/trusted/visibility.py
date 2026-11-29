@@ -106,7 +106,7 @@ def report(store: ExecutionStore) -> dict[str, Any]:
     chain_ok, chain_detail = store.verify_history()
     projection_ok, projection_detail = store.verify_projection()
     return {
-        "schema": "govai.executor_report.v1",
+        "schema": "aigov.executor_report.v1",
         "schema_version": 2,
         "executions": len(rows),
         "by_state": dict(sorted(by_state.items())),

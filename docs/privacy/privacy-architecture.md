@@ -1,6 +1,6 @@
 # Privacy architecture (deployment-oriented)
 
-GovAI’s privacy posture combines **technical controls** (tenant isolation, RBAC, optional encryption) with **policy-driven minimisation** of what enters the evidence ledger. Final compliance with GDPR, CCPA, or other regimes remains **organisational** and **deployment-specific**.
+AIGov’s privacy posture combines **technical controls** (tenant isolation, RBAC, optional encryption) with **policy-driven minimisation** of what enters the evidence ledger. Final compliance with GDPR, CCPA, or other regimes remains **organisational** and **deployment-specific**.
 
 ## Tenant isolation
 
