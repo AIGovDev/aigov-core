@@ -36,6 +36,16 @@ These results were produced on earlier CI revisions and must not be represented 
 
 These are single-run synthetic results, not production capacity or comparative claims. The HTTP benchmark used the filesystem ledger; it did not measure PostgreSQL-backed HTTP throughput or multi-host scaling.
 
+## Evaluation gate
+
+Local validation on the refreshed branch passed Rust `cargo test --locked --all-targets` (PostgreSQL-only tests remained ignored without a local service), the full Python suite (1,341 passed, 108 skipped), the crash-consistency gate (9 passed), the release fault-absence check, changed-file Rust formatting, focused Ruff checks, workflow YAML parsing, and `git diff --check`. PostgreSQL anchor and throughput integration tests are configured to run in the exact-head GitHub Actions workflow. No results from that workflow are claimed until it completes successfully.
+
+The broader production gates in this report remain open. Passing local tests does not make the PostgreSQL primitive production multi-host authorization, and earlier benchmark data is not evidence for this refreshed head.
+
+## Human approval gate
+
+Keep PR #537 in draft. Do not merge it or enable multiple replicas until maintainers review the exact-head CI results and the release gates above are closed or the scope is explicitly narrowed. No independent external security audit has been completed.
+
 ## Release gates
 
 1. Run exact-head CI, including all PostgreSQL tests and retained benchmark artifacts.
