@@ -301,3 +301,66 @@ def test_an_unknown_ledger_backend_refuses_to_start(tmp_path):
     proc = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, timeout=30)
     assert proc.returncode != 0
     assert "AIGOV_LEDGER_BACKEND" in (proc.stdout + proc.stderr)
+
+
+def _consumption_rows(db_url: str, approval: str) -> tuple[int, int]:
+    """(approval consumptions, issued authorizations) for one approval, read from the database."""
+    import psycopg
+
+    with psycopg.connect(db_url) as conn:
+        consumed = conn.execute(
+            "select count(*) from approval_consumptions where tenant_id = %s and approval_event_id = %s",
+            (TENANT, approval),
+        ).fetchone()[0]
+        issued = conn.execute(
+            "select count(*) from issued_authorizations i join ledger_events e "
+            "on e.tenant_id = i.tenant_id and e.event_id = i.event_id "
+            "where i.tenant_id = %s and e.event_json like %s",
+            (TENANT, f'%"approval_event_id":"{approval}"%'),
+        ).fetchone()[0]
+    return consumed, issued
+
+
+def test_a_host_killed_mid_consumption_cannot_leave_a_second_authorization(hosts, database):
+    """Kill one host with SIGKILL while calls are in flight across all three.
+
+    Whatever the killed host had not committed is rolled back by the database. Whatever it had committed stands, and no other
+    host may consume the approval again. The result is at most one authorization, and the database agrees with what the clients
+    were told.
+    """
+    a, b, c = hosts
+    approval = f"human_approved-{uuid.uuid4().hex}"
+    call = f"call-{uuid.uuid4().hex[:8]}"
+    _inject_approval(database, _approval(approval, call))
+
+    results: list[tuple[int, dict] | None] = []
+    lock = threading.Lock()
+    targets = [a, b, c]
+
+    def attempt(i: int) -> None:
+        host = targets[i % 3]
+        try:
+            out = host.post(_consequential(f"call-kill-{i}-{uuid.uuid4().hex}", call, approval))
+        except OSError:
+            out = None  # the connection to the killed host was reset; the outcome is unknown to the client
+        with lock:
+            results.append(out)
+
+    threads = [threading.Thread(target=attempt, args=(i,)) for i in range(18)]
+    for t in threads:
+        t.start()
+    time.sleep(0.05)
+    b.proc.kill()
+    for t in threads:
+        t.join()
+
+    told_authorized = [r for r in results if r and r[0] == 200 and r[1].get("execution_authorization")]
+    consumed, issued = _consumption_rows(database, approval)
+    assert len(told_authorized) <= 1, results
+    assert consumed <= 1, f"the approval was consumed {consumed} times"
+    assert issued <= 1, f"{issued} authorizations were issued"
+    # A client told "authorized" must find that authorization in the database; the database never holds one the client was not
+    # able to receive while the approval is consumed.
+    assert issued == consumed
+    assert len(told_authorized) <= issued
+    _chain_from_database(database, TENANT)
