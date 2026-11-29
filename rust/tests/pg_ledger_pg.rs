@@ -1,4 +1,555 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíóŞ·N‹Z–‹­¦ëeŠw¬Ô¼¼„…Ñ…‰…Í”µ…ÕÑ¡½É¥Ñ…Ñ¥Ù”±•‘•Èè½¹ÕÉÉ•¹ä°Í¥¹±”ÕÍ”°¥‘•µÁ½Ñ•¹ĞÉ•ÑÉä°…¹™…¥±ÕÉ”…ĞÑ¡”ÑÉ…¹Í…Ñ¥½¸‰½Õ¹‘…É¥•Ì¸(¼¼„… €‰¡½ÍĞˆ¥Ì„Í•Á…É…Ñ”½¹¹•Ñ¥½¸Á½½°Ñ¼½¹”‘…Ñ…‰…Í”°…Ì¥¹‘•Á•¹‘•¹Ğ½É”¥¹ÍÑ…¹•Ìİ½Õ±‰”¸(¼¼„I•ÅÕ¥É•Ì%=Y}QMQ}A}5%9}UI0€¡„‘¥ÍÁ½Í…‰±”‘…Ñ…‰…Í”¥ÌÉ•…Ñ•Á•ÈÑ•ÍĞ¤¸IÕ¸İ¥Ñ €´µ¥¹½É•¸()µ½½µµ½¸ì()ÕÍ”…¥½Ù}…Õ‘¥Ğèé‘ˆì)ÕÍ”…¥½Ù}…Õ‘¥ĞèéÁ}±•‘•Èèéì(€€€…ÁÁ•¹°…ÁÁ•¹‘}…¹¡½É•°Ù•É¥™å}¡…¥¸°¹¡½ÉÌ°ÁÁ•¹‘ÉÉ½È°I•ÅÕ•ÍĞ°)ôì)ÕÍ”¡É½¹¼èéí…Ñ•Q¥µ”°UÑôì)ÕÍ”ÍÅ±àèéÁ½ÍÑÉ•ÌèéAA½½±=ÁÑ¥½¹Ìì()ÑåÁ”9½M¥¸€ô™¸ ™ÍÑÈ°…Ñ•Q¥µ”ñUÑŒø¤€´øI•ÍÕ±ĞñMÑÉ¥¹œ°MÑÉ¥¹œøì)™¸¹½}Í¥¸ ¤€´ø=ÁÑ¥½¸ñ9½M¥¸øì(€€€9½¹”)ô()…Íå¹Œ™¸¡½ÍÑÌ¡ÕÉ°è€™ÍÑÈ°¸èÕÍ¥é”¤€´øY•ŒñÍÅ±àèéAA½½°øì(€€€±•ĞµÕĞ½ÕĞ€ôY•Œèé¹•Ü ¤ì(€€€™½È|¥¸€À¸¹¸ì(€€€€€€€½ÕĞ¹ÁÕÍ  (€€€€€€€€€€€AA½½±=ÁÑ¥½¹Ìèé¹•Ü ¤(€€€€€€€€€€€€€€€€¹µ…á}½¹¹•Ñ¥½¹Ì Ì¤(€€€€€€€€€€€€€€€€¹…ÅÕ¥É•}Ñ¥µ•½ÕĞ¡ÍÑèéÑ¥µ”èéÕÉ…Ñ¥½¸èé™É½µ}Í•Ì ÄÀ¤¤(€€€€€€€€€€€€€€€€¹½¹¹•Ğ¡ÕÉ°¤(€€€€€€€€€€€€€€€€¹…İ…¥Ğ(€€€€€€€€€€€€€€€€¹•áÁ•Ğ ‰½¹¹•Ğ¡½ÍĞˆ¤°(€€€€€€€€¤ì(€€€ô(€€€½ÕĞ)ô()…Íå¹Œ™¸™É•Í  ¤€´ø€¡MÑÉ¥¹œ°ÍÅ±àèéAA½½°¤ì(€€€±•ĞÕÉ°€ô½µµ½¸èé™É•Í¡}‘…Ñ…‰…Í•}ÕÉ° ¤(€€€€€€€€¹…İ…¥Ğ(€€€€€€€€¹•áÁ•Ğ ‰%=Y}QMQ}A}5%9}UI0ˆ¤ì(€€€±•ĞÁ½½°€ôAA½½±=ÁÑ¥½¹Ìèé¹•Ü ¤(€€€€€€€€¹µ…á}½¹¹•Ñ¥½¹Ì Ì¤(€€€€€€€€¹½¹¹•Ğ ™ÕÉ°¤(€€€€€€€€¹…İ…¥Ğ(€€€€€€€€¹•áÁ•Ğ ‰½¹¹•Ğˆ¤ì(€€€‘ˆèéÉÕ¹}ÍÅ±á}µ¥É…Ñ¥½¹Ì ™Á½½°¤¹…İ…¥Ğ¹•áÁ•Ğ ‰µ¥É…Ñ¥½¹Ìˆ¤ì(€€€€¡ÕÉ°°Á½½°¤)ô()™¸•Ù•¹Ñ}©Í½¸¡¥è€™ÍÑÈ¤€´øMÑÉ¥¹œì(€€€™½Éµ…Ğ„¡ÈŒ‰íì‰•Ù•¹Ñ}¥ˆè‰í¥‘ôˆ°‰•Ù•¹Ñ}ÑåÁ”ˆè‰…¥}‘¥Í½Ù•Éå}É•Á½ÉÑ•ˆ°‰ÉÕ¸ˆè‰È‰õôˆŒ¤)ô()…Íå¹Œ™¸¥¹Í•ÉÑ}…¹¡½ÉÌ (€€€Á½½°è€™ÍÅ±àèéAA½½°°(€€€Á½±¥å}É•Ù¥Í¥½¸è¤ØĞ°(€€€Á½±¥å}‘¥•ÍĞè€™ÍÑÈ°(€€€É•¥ÍÑÉå}Í•Äè¤ØĞ°(€€€É•¥ÍÑÉå}¡•…è€™ÍÑÈ°(¤ì(€€€ÍÅ±àèéÅÕ•Éä ‰%9MIP%9Q<Á½±¥å}É•Ù¥Í¥½¹}…¹¡½È€¡Á½±¥å}¥°É•Ù¥Í¥½¸°‘¥•ÍÑ}Í¡„ÈÔØ¤Y1UL€ Á½±¥ä´Äœ°€Ä°€È¤ˆ¤(€€€€€€€€¹‰¥¹¡Á½±¥å}É•Ù¥Í¥½¸¤(€€€€€€€€¹‰¥¹¡Á½±¥å}‘¥•ÍĞ¤(€€€€€€€€¹•á•ÕÑ”¡Á½½°¤(€€€€€€€€¹…İ…¥Ğ(€€€€€€€€¹Õ¹İÉ…À ¤ì(€€€ÍÅ±àèéÅÕ•Éä ‰%9MIP%9Q<­•å}É•¥ÍÑÉå}…¹¡½È€¡É•¥ÍÑÉå}¥°Í•Ä°¡•…‘}¡…Í ¤Y1UL€ É•¥ÍÑÉä´Äœ°€Ä°€È¤ˆ¤(€€€€€€€€¹‰¥¹¡É•¥ÍÑÉå}Í•Ä¤(€€€€€€€€¹‰¥¹¡É•¥ÍÑÉå}¡•…¤(€€€€€€€€¹•á•ÕÑ”¡Á½½°¤(€€€€€€€€¹…İ…¥Ğ(€€€€€€€€¹Õ¹İÉ…À ¤ì)ô()™¸…¹¡½ÉÌğ„ø (€€€Á½±¥å}É•Ù¥Í¥½¸è¤ØĞ°(€€€Á½±¥å}‘¥•ÍĞè€˜„ÍÑÈ°(€€€É•¥ÍÑÉå}Í•Äè¤ØĞ°(€€€É•¥ÍÑÉå}¡•…è€˜„ÍÑÈ°(¤€´ø¹¡½ÉÌğ„øì(€€€¹¡½ÉÌì(€€€€€€€Á½±¥å}¥è€‰Á½±¥ä´Äˆ°(€€€€€€€Á½±¥å}É•Ù¥Í¥½¸°(€€€€€€€Á½±¥å}‘¥•ÍĞ°(€€€€€€€É•¥ÍÑÉå}¥è€‰É•¥ÍÑÉä´Äˆ°(€€€€€€€É•¥ÍÑÉå}Í•Ä°(€€€€€€€É•¥ÍÑÉå}¡•…‘}¡…Í èÉ•¥ÍÑÉå}¡•…°(€€€ô)ô()…Íå¹Œ™¸…ÑÑ•µÁÑ}…¹¡½É• (€€€Á½½°è€™ÍÅ±àèéAA½½°°(€€€Í¹…ÁÍ¡½Ğè¹¡½ÉÌğ|ø°(¤€´øI•ÍÕ±Ğñ…¥½Ù}…Õ‘¥ĞèéÁ}±•‘•ÈèéÁÁ•¹‘•°ÁÁ•¹‘ÉÉ½Èøì(€€€±•Ğ©Í½¸€ô•Ù•¹Ñ}©Í½¸ ‰…¹¡½É•µ…±°ˆ¤ì(€€€…ÁÁ•¹‘}…¹¡½É• (€€€€€€€Á½½°°(€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€•Ù•¹Ñ}¥è€‰…¹¡½É•µ…±°ˆ°(€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰…¥}‘¥Í½Ù•Éå}É•Á½ÉÑ•ˆ°(€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™©Í½¸°(€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°è9½¹”°(€€€€€€€ô°(€€€€€€€Í¹…ÁÍ¡½Ğ°(€€€€€€€ñ}ğ=¬  ¤¤°(€€€€€€€¹½}Í¥¸ ¤°(€€€€¤(€€€€¹…İ…¥Ğ)ô((mÑ½­¥¼èéÑ•ÍÑt(m¥¹½É”€ô€‰¹••‘Ì%=Y}QMQ}A}5%9}UI0‰t)…Íå¹Œ™¸™½ÕÉ}¡½ÍÑÍ}…ÁÁ•¹‘}½¹•}¡…¥¹}İ¥Ñ¡½ÕÑ}±½ÍÌ ¤ì(€€€±•Ğ€¡ÕÉ°°|¤€ô™É•Í  ¤¹…İ…¥Ğì(€€€±•ĞÁ½½±Ì€ô¡½ÍÑÌ ™ÕÉ°°€Ğ¤¹…İ…¥Ğì(€€€±•ĞµÕĞÑ…Í­Ì€ôY•Œèé¹•Ü ¤ì(€€€™½È€¡ °Á½½°¤¥¸Á½½±Ì¹¥¹Ñ½}¥Ñ•È ¤¹•¹Õµ•É…Ñ” ¤ì(€€€€€€€Ñ…Í­Ì¹ÁÕÍ ¡Ñ½­¥¼èéÍÁ…İ¸¡…Íå¹Œµ½Ù”ì(€€€€€€€€€€€±•ĞµÕĞ½¬€ô€Àì(€€€€€€€€€€€™½È¤¥¸€À¸¸ÈÔì(€€€€€€€€€€€€€€€±•Ğ¥€ô™½Éµ…Ğ„ ‰¡í¡ôµ•í¥ôˆ¤ì(€€€€€€€€€€€€€€€±•Ğ©Í½¸€ô•Ù•¹Ñ}©Í½¸ ™¥¤ì(€€€€€€€€€€€€€€€±•ĞÈ€ô…ÁÁ•¹ (€€€€€€€€€€€€€€€€€€€€™Á½½°°(€€€€€€€€€€€€€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€€€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}¥è€™¥°(€€€€€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰…¥}‘¥Í½Ù•Éå}É•Á½ÉÑ•ˆ°(€€€€€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™©Í½¸°(€€€€€€€€€€€€€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°è9½¹”°(€€€€€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€€€€€€¹½}Í¥¸ ¤°(€€€€€€€€€€€€€€€€¤(€€€€€€€€€€€€€€€€¹…İ…¥Ğì(€€€€€€€€€€€€€€€…ÍÍ•ÉĞ„¡È¹¥Í}½¬ ¤°€‰…ÁÁ•¹í¥‘ô™…¥±•èíÈèıôˆ¤ì(€€€€€€€€€€€€€€€½¬€¬ô€Äì(€€€€€€€€€€€ô(€€€€€€€€€€€½¬(€€€€€€€ô¤¤ì(€€€ô(€€€±•ĞµÕĞÑ½Ñ…°€ô€Àì(€€€™½ÈĞ¥¸Ñ…Í­Ìì(€€€€€€€Ñ½Ñ…°€¬ôĞ¹…İ…¥Ğ¹Õ¹İÉ…À ¤ì(€€€ô(€€€…ÍÍ•ÉÑ}•Ä„¡Ñ½Ñ…°°€ÄÀÀ¤ì(€€€±•Ğ¡•¬€ô¡½ÍÑÌ ™ÕÉ°°€Ä¤¹…İ…¥Ğ¹Á½À ¤¹Õ¹İÉ…À ¤ì(€€€…ÍÍ•ÉÑ}•Ä„¡Ù•É¥™å}¡…¥¸ ™¡•¬°€‰ĞÄˆ¤¹…İ…¥Ğ¹Õ¹İÉ…À ¤°€ÄÀÀ¤ì)ô((mÑ½­¥¼èéÑ•ÍÑt(m¥¹½É”€ô€‰¹••‘Ì%=Y}QMQ}A}5%9}UI0‰t)…Íå¹Œ™¸‘ÕÁ±¥…Ñ•}•Ù•¹Ñ}¥‘}¥Í}É•½É‘•‘}½¹•}…É½ÍÍ}¡½ÍÑÌ ¤ì(€€€±•Ğ€¡ÕÉ°°|¤€ô™É•Í  ¤¹…İ…¥Ğì(€€€±•ĞÁ½½±Ì€ô¡½ÍÑÌ ™ÕÉ°°€Ğ¤¹…İ…¥Ğì(€€€±•ĞµÕĞÑ…Í­Ì€ôY•Œèé¹•Ü ¤ì(€€€™½ÈÁ½½°¥¸Á½½±Ì¹¥¹Ñ½}¥Ñ•È ¤¹å±” ¤¹Ñ…­” à¤ì(€€€€€€€Ñ…Í­Ì¹ÁÕÍ ¡Ñ½­¥¼èéÍÁ…İ¸¡…Íå¹Œµ½Ù”ì(€€€€€€€€€€€±•Ğ©Í½¸€ô•Ù•¹Ñ}©Í½¸ ‰Í…µ”µ¥ˆ¤ì(€€€€€€€€€€€…ÁÁ•¹ (€€€€€€€€€€€€€€€€™Á½½°°(€€€€€€€€€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}¥è€‰Í…µ”µ¥ˆ°(€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰…¥}‘¥Í½Ù•Éå}É•Á½ÉÑ•ˆ°(€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™©Í½¸°(€€€€€€€€€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°è9½¹”°(€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€€¹½}Í¥¸ ¤°(€€€€€€€€€€€€¤(€€€€€€€€€€€€¹…İ…¥Ğ(€€€€€€€ô¤¤ì(€€€ô(€€€±•ĞµÕĞ½¬€ô€Àì(€€€±•ĞµÕĞ‘ÕÀ€ô€Àì(€€€™½ÈĞ¥¸Ñ…Í­Ìì(€€€€€€€µ…Ñ Ğ¹…İ…¥Ğ¹Õ¹İÉ…À ¤ì(€€€€€€€€€€€=¬¡|¤€ôø½¬€¬ô€Ä°(€€€€€€€€€€€ÉÈ¡ÁÁ•¹‘ÉÉ½ÈèéÕÁ±¥…Ñ”ì€¸¸ô¤€ôø‘ÕÀ€¬ô€Ä°(€€€€€€€€€€€½Ñ¡•È€ôøÁ…¹¥Œ„ ‰Õ¹•áÁ•Ñ•í½Ñ¡•Èèıôˆ¤°(€€€€€€€ô(€€€ô(€€€…ÍÍ•ÉÑ}•Ä„ ¡½¬°‘ÕÀ¤°€ Ä°€Ü¤¤ì(€€€±•Ğ¡•¬€ô¡½ÍÑÌ ™ÕÉ°°€Ä¤¹…İ…¥Ğ¹Á½À ¤¹Õ¹İÉ…À ¤ì(€€€…ÍÍ•ÉÑ}•Ä„¡Ù•É¥™å}¡…¥¸ ™¡•¬°€‰ĞÄˆ¤¹…İ…¥Ğ¹Õ¹İÉ…À ¤°€Ä¤ì)ô((mÑ½­¥¼èéÑ•ÍÑt(m¥¹½É”€ô€‰¹••‘Ì%=Y}QMQ}A}5%9}UI0‰t)…Íå¹Œ™¸½¹•}…ÁÁÉ½Ù…±}…ÕÑ¡½É¥é•Í}½¹•}…É½ÍÍ}™½ÕÉ}¡½ÍÑÌ ¤ì(€€€±•Ğ€¡ÕÉ°°|¤€ô™É•Í  ¤¹…İ…¥Ğì(€€€±•ĞÁ½½±Ì€ô¡½ÍÑÌ ™ÕÉ°°€Ğ¤¹…İ…¥Ğì(€€€±•Ğ…ÁÁÈ€ô•Ù•¹Ñ}©Í½¸ ‰…ÁÁÈ´Äˆ¤ì(€€€±•Ğ…ÁÁÉ½Ù…°€ô…ÁÁ•¹ (€€€€€€€€™Á½½±ÍlÁt°(€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€•Ù•¹Ñ}¥è€‰…ÁÁÈ´Äˆ°(€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰¡Õµ…¹}…ÁÁÉ½Ù•ˆ°(€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™…ÁÁÈ°(€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°è9½¹”°(€€€€€€€ô°(€€€€€€€¹½}Í¥¸ ¤°(€€€€¤(€€€€¹…İ…¥Ğì(€€€…ÍÍ•ÉĞ„¡…ÁÁÉ½Ù…°¹¥Í}½¬ ¤¤ì((€€€±•ĞµÕĞÑ…Í­Ì€ôY•Œèé¹•Ü ¤ì(€€€™½È€¡ °Á½½°¤¥¸Á½½±Ì¹¥¹Ñ½}¥Ñ•È ¤¹•¹Õµ•É…Ñ” ¤ì(€€€€€€€™½È¤¥¸€À¸¸Ğì(€€€€€€€€€€€±•ĞÁ½½°€ôÁ½½°¹±½¹” ¤ì(€€€€€€€€€€€Ñ…Í­Ì¹ÁÕÍ ¡Ñ½­¥¼èéÍÁ…İ¸¡…Íå¹Œµ½Ù”ì(€€€€€€€€€€€€€€€±•Ğ¥€ô™½Éµ…Ğ„ ‰…±°µí¡ôµí¥ôˆ¤ì(€€€€€€€€€€€€€€€±•Ğ©Í½¸€ô•Ù•¹Ñ}©Í½¸ ™¥¤ì(€€€€€€€€€€€€€€€±•ĞÍ¥¸€ôM½µ”¡ñ¡…Í è€™ÍÑÈ°}Ğè…Ñ•Q¥µ”ñUÑŒùğì(€€€€€€€€€€€€€€€€€€€=¬èèñMÑÉ¥¹œ°MÑÉ¥¹œø¡™½Éµ…Ğ„ ‰…ÕÑ µíôˆ°€™¡…Í¡l¸¸át¤¤(€€€€€€€€€€€€€€€ô¤ì(€€€€€€€€€€€€€€€…ÁÁ•¹ (€€€€€€€€€€€€€€€€€€€€™Á½½°°(€€€€€€€€€€€€€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€€€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}¥è€™¥°(€€€€€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰½¹Í•ÅÕ•¹Ñ¥…±}Ñ½½±}…±°ˆ°(€€€€€€€€€€€€€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™©Í½¸°(€€€€€€€€€€€€€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°èM½µ” ‰…ÁÁÈ´Äˆ¤°(€€€€€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€€€€€€Í¥¸°(€€€€€€€€€€€€€€€€¤(€€€€€€€€€€€€€€€€¹…İ…¥Ğ(€€€€€€€€€€€ô¤¤ì(€€€€€€€ô(€€€ô(€€€±•ĞµÕĞ…ÕÑ¡½É¥é•€ô€Àì(€€€±•ĞµÕĞ½¹ÍÕµ•€ô€Àì(€€€™½ÈĞ¥¸Ñ…Í­Ìì(€€€€€€€µ…Ñ Ğ¹…İ…¥Ğ¹Õ¹İÉ…À ¤ì(€€€€€€€€€€€=¬¡„¤€ôøì(€€€€€€€€€€€€€€€…ÍÍ•ÉĞ„¡„¹…ÕÑ¡½É¥é…Ñ¥½¹}©Í½¸¹¥Í}Í½µ” ¤¤ì(€€€€€€€€€€€€€€€…ÕÑ¡½É¥é•€¬ô€Ä(€€€€€€€€€€€ô(€€€€€€€€€€€ÉÈ¡ÁÁ•¹‘ÉÉ½ÈèéÁÁÉ½Ù…±½¹ÍÕµ•¤€ôø½¹ÍÕµ•€¬ô€Ä°(€€€€€€€€€€€½Ñ¡•È€ôøÁ…¹¥Œ„ ‰Õ¹•áÁ•Ñ•í½Ñ¡•Èèıôˆ¤°(€€€€€€€ô(€€€ô(€€€…ÍÍ•ÉÑ}•Ä„ (€€€€€€€€¡…ÕÑ¡½É¥é•°½¹ÍÕµ•¤°(€€€€€€€€ Ä°€ÄÔ¤°(€€€€€€€€‰½¹”…ÕÑ¡½É¥é…Ñ¥½¸°™¥™Ñ••¸É•™ÕÍ•ˆ(€€€€¤ì(€€€±•Ğ¡•¬€ô¡½ÍÑÌ ™ÕÉ°°€Ä¤¹…İ…¥Ğ¹Á½À ¤¹Õ¹İÉ…À ¤ì(€€€±•Ğ€¡¸°¤è€¡¤ØĞ°¤€ôÍÅ±àèéÅÕ•Éå}…Ì ‰M1P½Õ¹Ğ ¨¤I=4…ÁÁÉ½Ù…±}½¹ÍÕµÁÑ¥½¹Ì]!IÑ•¹…¹Ñ}¥ôĞÄœ9…ÁÁÉ½Ù…±}•Ù•¹Ñ}¥ô…ÁÁÈ´Äœˆ¤(€€€€€€€€¹™•Ñ¡}½¹” ™¡•¬¤¹…İ…¥Ğ¹Õ¹İÉ…À ¤ì(€€€…ÍÍ•ÉÑ}•Ä„¡¸°€Ä¤ì(€€€…ÍÍ•ÉÑ}•Ä„¡Ù•É¥™å}¡…¥¸ ™¡•¬°€‰ĞÄˆ¤¹…İ…¥Ğ¹Õ¹İÉ…À ¤°€È¤ì)ô((mÑ½­¥¼èéÑ•ÍÑt(m¥¹½É”€ô€‰¹••‘Ì%=Y}QMQ}A}5%9}UI0‰t)…Íå¹Œ™¸…}É•ÑÉå}…™Ñ•É}…}±½ÍÑ}É•ÍÁ½¹Í•}É•ÑÕÉ¹Í}Ñ¡•}ÍÑ½É•‘}…ÕÑ¡½É¥é…Ñ¥½¸ ¤ì(€€€±•Ğ€¡ÕÉ°°Á½½°¤€ô™É•Í  ¤¹…İ…¥Ğì(€€€±•Ğ…ÁÁÈ€ô•Ù•¹Ñ}©Í½¸ ‰…ÁÁÈ´Èˆ¤ì(€€€…ÁÁ•¹ (€€€€€€€€™Á½½°°(€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€•Ù•¹Ñ}¥è€‰…ÁÁÈ´Èˆ°(€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰¡Õµ…¹}…ÁÁÉ½Ù•ˆ°(€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™…ÁÁÈ°(€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°è9½¹”°(€€€€€€€ô°(€€€€€€€¹½}Í¥¸ ¤°(€€€€¤(€€€€¹…İ…¥Ğ(€€€€¹Õ¹İÉ…À ¤ì(€€€±•Ğ©Í½¸€ô•Ù•¹Ñ}©Í½¸ ‰…±°µàˆ¤ì(€€€±•Ğ™¥ÉÍĞ€ô…ÁÁ•¹ (€€€€€€€€™Á½½°°(€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€•Ù•¹Ñ}¥è€‰…±°µàˆ°(€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰½¹Í•ÅÕ•¹Ñ¥…±}Ñ½½±}…±°ˆ°(€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™©Í½¸°(€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°èM½µ” ‰…ÁÁÈ´Èˆ¤°(€€€€€€€ô°(€€€€€€€M½µ”¡ñ è€™ÍÑÈ°}Ğè…Ñ•Q¥µ”ñUÑŒùğ=¬èèñMÑÉ¥¹œ°MÑÉ¥¹œø¡™½Éµ…Ğ„ ‰…ÕÑ µíôˆ°€™¡l¸¸át¤¤¤°(€€€€¤(€€€€¹…İ…¥Ğ(€€€€¹Õ¹İÉ…À ¤ì(€€€€¼¼Q¡”É•ÍÁ½¹Í”İ…Ì±½ÍĞìÑ¡”±¥•¹ĞÉ•ÑÉ¥•Ìİ¥Ñ Ñ¡”Í…µ”•Ù•¹Ğ¥…¹„‘¥™™•É•¹ĞÍ¥¹•È¸Q¡”ÍÑ½É•…¹Íİ•È¥ÌÉ•ÑÕÉ¹•¸(€€€±•ĞÉ•ÑÉä€ô…ÁÁ•¹ (€€€€€€€€™Á½½°°(€€€€€€€I•ÅÕ•ÍĞì(€€€€€€€€€€€Ñ•¹…¹Ğè€‰ĞÄˆ°(€€€€€€€€€€€•Ù•¹Ñ}¥è€‰…±°µàˆ°(€€€€€€€€€€€•Ù•¹Ñ}ÑåÁ”è€‰½¹Í•ÅÕ•¹Ñ¥…±}Ñ½½±}…±°ˆ°(€€€€€€€€€€€•Ù•¹Ñ}©Í½¸è€™©Í½¸°(€€€€€€€€€€€½¹ÍÕµ•Í}…ÁÁÉ½Ù…°èM½µ” ‰…ÁÁÈ´Èˆ¤°(€€€€€€€ô°(€€€€€€€M½µ”¡ñ} è€™ÍÑÈ°}Ğè…Ñ•Q¥µ”ñUÑŒùğ=¬èèñMÑÉ¥¹œ°MÑÉ¥¹œø ‰%I9Pˆ¹Ñ½}ÍÑÉ¥¹œ ¤¤¤³ozŞÚ$z{-®éÜj×nsert_anchors(&pool, 8, &"a".repeat(64), 9, "registry-head-9").await;
+//! Database-authoritative ledger: concurrency, single use, idempotent retry, and failure at the transaction boundaries.
+//! Each "host" is a separate connection pool to one database, as independent Core instances would be.
+//! Requires AIGOV_TEST_PG_ADMIN_URL (a disposable database is created per test). Run with --ignored.
+
+mod common;
+
+use aigov_audit::db;
+use aigov_audit::pg_ledger::{
+    append, append_anchored, verify_chain, Anchors, AppendError, Request,
+};
+use chrono::{DateTime, Utc};
+use sqlx::postgres::PgPoolOptions;
+
+type NoSign = fn(&str, DateTime<Utc>) -> Result<String, String>;
+fn no_sign() -> Option<NoSign> {
+    None
+}
+
+async fn hosts(url: &str, n: usize) -> Vec<sqlx::PgPool> {
+    let mut out = Vec::new();
+    for _ in 0..n {
+        out.push(
+            PgPoolOptions::new()
+                .max_connections(3)
+                .acquire_timeout(std::time::Duration::from_secs(10))
+                .connect(url)
+                .await
+                .expect("connect host"),
+        );
+    }
+    out
+}
+
+async fn fresh() -> (String, sqlx::PgPool) {
+    let url = common::fresh_database_url()
+        .await
+        .expect("AIGOV_TEST_PG_ADMIN_URL");
+    let pool = PgPoolOptions::new()
+        .max_connections(3)
+        .connect(&url)
+        .await
+        .expect("connect");
+    db::run_sqlx_migrations(&pool).await.expect("migrations");
+    (url, pool)
+}
+
+fn event_json(id: &str) -> String {
+    format!(r#"{{"event_id":"{id}","event_type":"ai_discovery_reported","run":"r"}}"#)
+}
+
+async fn insert_anchors(
+    pool: &sqlx::PgPool,
+    policy_revision: i64,
+    policy_digest: &str,
+    registry_seq: i64,
+    registry_head: &str,
+) {
+    sqlx::query("INSERT INTO policy_revision_anchor (policy_id, revision, digest_sha256) VALUES ('policy-1', $1, $2)")
+        .bind(policy_revision)
+        .bind(policy_digest)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO key_registry_anchor (registry_id, seq, head_hash) VALUES ('registry-1', $1, $2)")
+        .bind(registry_seq)
+        .bind(registry_head)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+fn anchors<'a>(
+    policy_revision: i64,
+    policy_digest: &'a str,
+    registry_seq: i64,
+    registry_head: &'a str,
+) -> Anchors<'a> {
+    Anchors {
+        policy_id: "policy-1",
+        policy_revision,
+        policy_digest,
+        registry_id: "registry-1",
+        registry_seq,
+        registry_head_hash: registry_head,
+    }
+}
+
+async fn attempt_anchored(
+    pool: &sqlx::PgPool,
+    snapshot: Anchors<'_>,
+) -> Result<aigov_audit::pg_ledger::Appended, AppendError> {
+    let json = event_json("anchored-call");
+    append_anchored(
+        pool,
+        Request {
+            tenant: "t1",
+            event_id: "anchored-call",
+            event_type: "ai_discovery_reported",
+            event_json: &json,
+            consumes_approval: None,
+        },
+        snapshot,
+        |_| Ok(()),
+        no_sign(),
+    )
+    .await
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn four_hosts_append_one_chain_without_loss() {
+    let (url, _) = fresh().await;
+    let pools = hosts(&url, 4).await;
+    let mut tasks = Vec::new();
+    for (h, pool) in pools.into_iter().enumerate() {
+        tasks.push(tokio::spawn(async move {
+            let mut ok = 0;
+            for i in 0..25 {
+                let id = format!("h{h}-e{i}");
+                let json = event_json(&id);
+                let r = append(
+                    &pool,
+                    Request {
+                        tenant: "t1",
+                        event_id: &id,
+                        event_type: "ai_discovery_reported",
+                        event_json: &json,
+                        consumes_approval: None,
+                    },
+                    no_sign(),
+                )
+                .await;
+                assert!(r.is_ok(), "append {id} failed: {r:?}");
+                ok += 1;
+            }
+            ok
+        }));
+    }
+    let mut total = 0;
+    for t in tasks {
+        total += t.await.unwrap();
+    }
+    assert_eq!(total, 100);
+    let check = hosts(&url, 1).await.pop().unwrap();
+    assert_eq!(verify_chain(&check, "t1").await.unwrap(), 100);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn duplicate_event_id_is_recorded_once_across_hosts() {
+    let (url, _) = fresh().await;
+    let pools = hosts(&url, 4).await;
+    let mut tasks = Vec::new();
+    for pool in pools.into_iter().cycle().take(8) {
+        tasks.push(tokio::spawn(async move {
+            let json = event_json("same-id");
+            append(
+                &pool,
+                Request {
+                    tenant: "t1",
+                    event_id: "same-id",
+                    event_type: "ai_discovery_reported",
+                    event_json: &json,
+                    consumes_approval: None,
+                },
+                no_sign(),
+            )
+            .await
+        }));
+    }
+    let mut ok = 0;
+    let mut dup = 0;
+    for t in tasks {
+        match t.await.unwrap() {
+            Ok(_) => ok += 1,
+            Err(AppendError::Duplicate { .. }) => dup += 1,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert_eq!((ok, dup), (1, 7));
+    let check = hosts(&url, 1).await.pop().unwrap();
+    assert_eq!(verify_chain(&check, "t1").await.unwrap(), 1);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn one_approval_authorizes_once_across_four_hosts() {
+    let (url, _) = fresh().await;
+    let pools = hosts(&url, 4).await;
+    let appr = event_json("appr-1");
+    let approval = append(
+        &pools[0],
+        Request {
+            tenant: "t1",
+            event_id: "appr-1",
+            event_type: "human_approved",
+            event_json: &appr,
+            consumes_approval: None,
+        },
+        no_sign(),
+    )
+    .await;
+    assert!(approval.is_ok());
+
+    let mut tasks = Vec::new();
+    for (h, pool) in pools.into_iter().enumerate() {
+        for i in 0..4 {
+            let pool = pool.clone();
+            tasks.push(tokio::spawn(async move {
+                let id = format!("call-{h}-{i}");
+                let json = event_json(&id);
+                let sign = Some(|hash: &str, _t: DateTime<Utc>| {
+                    Ok::<String, String>(format!("auth-{}", &hash[..8]))
+                });
+                append(
+                    &pool,
+                    Request {
+                        tenant: "t1",
+                        event_id: &id,
+                        event_type: "consequential_tool_call",
+                        event_json: &json,
+                        consumes_approval: Some("appr-1"),
+                    },
+                    sign,
+                )
+                .await
+            }));
+        }
+    }
+    let mut authorized = 0;
+    let mut consumed = 0;
+    for t in tasks {
+        match t.await.unwrap() {
+            Ok(a) => {
+                assert!(a.authorization_json.is_some());
+                authorized += 1
+            }
+            Err(AppendError::ApprovalConsumed) => consumed += 1,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert_eq!(
+        (authorized, consumed),
+        (1, 15),
+        "one authorization, fifteen refused"
+    );
+    let check = hosts(&url, 1).await.pop().unwrap();
+    let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM approval_consumptions WHERE tenant_id='t1' AND approval_event_id='appr-1'")
+        .fetch_one(&check).await.unwrap();
+    assert_eq!(n, 1);
+    assert_eq!(verify_chain(&check, "t1").await.unwrap(), 2);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {
+    let (url, pool) = fresh().await;
+    let appr = event_json("appr-2");
+    append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "appr-2",
+            event_type: "human_approved",
+            event_json: &appr,
+            consumes_approval: None,
+        },
+        no_sign(),
+    )
+    .await
+    .unwrap();
+    let json = event_json("call-x");
+    let first = append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "call-x",
+            event_type: "consequential_tool_call",
+            event_json: &json,
+            consumes_approval: Some("appr-2"),
+        },
+        Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8]))),
+    )
+    .await
+    .unwrap();
+    // The response was lost; the client retries with the same event id and a different signer. The stored answer is returned.
+    let retry = append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "call-x",
+            event_type: "consequential_tool_call",
+            event_json: &json,
+            consumes_approval: Some("appr-2"),
+        },
+        Some(|_h: &str, _t: DateTime<Utc>| Ok::<String, String>("DIFFERENT".to_string())),
+    )
+    .await;
+    assert_eq!(
+        retry,
+        Err(AppendError::Duplicate {
+            authorization_json: first.authorization_json.clone()
+        })
+    );
+    let (n,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM approval_consumptions WHERE approval_event_id='appr-2'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 1);
+    drop(url);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_signing_refusal_records_nothing_and_consumes_nothing() {
+    let (_url, pool) = fresh().await;
+    let appr = event_json("appr-3");
+    append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "appr-3",
+            event_type: "human_approved",
+            event_json: &appr,
+            consumes_approval: None,
+        },
+        no_sign(),
+    )
+    .await
+    .unwrap();
+    let json = event_json("call-refused");
+    let refused = append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "call-refused",
+            event_type: "consequential_tool_call",
+            event_json: &json,
+            consumes_approval: Some("appr-3"),
+        },
+        Some(|_h: &str, _t: DateTime<Utc>| Err::<String, String>("key retired".to_string())),
+    )
+    .await;
+    assert!(
+        matches!(refused, Err(AppendError::Store(ref m)) if m.contains("signing refused")),
+        "{refused:?}"
+    );
+    assert_eq!(
+        verify_chain(&pool, "t1").await.unwrap(),
+        1,
+        "the refused event is not in the chain"
+    );
+    let (n,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM approval_consumptions WHERE approval_event_id='appr-3'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0, "the approval is not consumed by a refused call");
+    // The approval remains usable.
+    let ok = append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "call-later",
+            event_type: "consequential_tool_call",
+            event_json: &event_json("call-later"),
+            consumes_approval: Some("appr-3"),
+        },
+        Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8]))),
+    )
+    .await;
+    assert!(ok.is_ok(), "{ok:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn an_uncommitted_transaction_leaves_nothing_behind() {
+    let (_url, pool) = fresh().await;
+    {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ('t9', 0, 'GENESIS')",
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type) VALUES ('t9', 1, 'lost', 'GENESIS', repeat('a', 64), '{}', 'x')")
+            .execute(&mut *tx).await.unwrap();
+        // The process ends here, before commit. Dropping the transaction rolls it back.
+    }
+    let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM ledger_events WHERE tenant_id='t9'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let (h,): (i64,) = sqlx::query_as("SELECT count(*) FROM ledger_heads WHERE tenant_id='t9'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!((n, h), (0, 0));
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn an_approval_that_is_not_recorded_is_refused() {
+    let (_url, pool) = fresh().await;
+    let json = event_json("call-noappr");
+    let r = append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "call-noappr",
+            event_type: "consequential_tool_call",
+            event_json: &json,
+            consumes_approval: Some("never-recorded"),
+        },
+        Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8]))),
+    )
+    .await;
+    assert_eq!(r, Err(AppendError::ApprovalNotFound));
+    assert_eq!(verify_chain(&pool, "t1").await.unwrap_or(0), 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn an_unreachable_database_refuses_without_partial_state() {
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_lazy("postgresql://nobody:nothing@127.0.0.1:1/none")
+        .unwrap();
+    let json = event_json("unreachable");
+    let r = append(
+        &pool,
+        Request {
+            tenant: "t1",
+            event_id: "unreachable",
+            event_type: "ai_discovery_reported",
+            event_json: &json,
+            consumes_approval: None,
+        },
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::Store(_))), "{r:?}");
+}
+
+/// Negative control: the check-then-act pattern that the design rules out. The check and the write are separate statements, and
+/// the table has no unique key. Concurrent hosts can all pass the check before any of them writes.
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn negative_control_check_then_act_consumes_an_approval_more_than_once() {
+    let url = common::fresh_database_url()
+        .await
+        .expect("AIGOV_TEST_PG_ADMIN_URL");
+    let pools = hosts(&url, 8).await;
+    sqlx::query("CREATE TABLE naive_consumptions (approval text NOT NULL, call_id text NOT NULL)")
+        .execute(&pools[0])
+        .await
+        .unwrap();
+    let mut tasks = Vec::new();
+    for (i, pool) in pools.into_iter().enumerate() {
+        tasks.push(tokio::spawn(async move {
+            // Every host checks first, then writes. The check and the write are not one atomic step.
+            let (seen,): (i64,) =
+                sqlx::query_as("SELECT count(*) FROM naive_consumptions WHERE approval = 'appr'")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            if seen == 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                sqlx::query(
+                    "INSERT INTO naive_consumptions (approval, call_id) VALUES ('appr', $1)",
+                )
+                .bind(format!("call-{i}"))
+                .execute(&pool)
+                .await
+                .unwrap();
+                return true;
+            }
+            false
+        }));
+    }
+    let mut authorized = 0;
+    for t in tasks {
+        if t.await.unwrap() {
+            authorized += 1;
+        }
+    }
+    // The control shows the race: more than one host authorizes the same approval. This is why the design uses a unique key
+    // written in the same transaction as the check (see `append`), and never a check followed by a write.
+    assert!(
+        authorized > 1,
+        "the naive pattern did not race in this run ({authorized}); the control is inconclusive"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn superseded_policy_revision_refuses_without_writes() {
+    let (_url, pool) = fresh().await;
+    insert_anchors(&pool, 8, &"a".repeat(64), 3, "registry-head-3").await;
+    assert_eq!(
+        attempt_anchored(&pool, anchors(7, &"b".repeat(64), 3, "registry-head-3")).await,
+        Err(AppendError::PolicySuperseded)
+    );
+    assert_eq!(verify_chain(&pool, "t1").await.unwrap(), 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn policy_digest_mismatch_at_same_revision_refuses_without_writes() {
+    let (_url, pool) = fresh().await;
+    insert_anchors(&pool, 8, &"a".repeat(64), 3, "registry-head-3").await;
+    assert_eq!(
+        attempt_anchored(&pool, anchors(8, &"b".repeat(64), 3, "registry-head-3")).await,
+        Err(AppendError::PolicyDigestMismatch)
+    );
+    assert_eq!(verify_chain(&pool, "t1").await.unwrap(), 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn database_policy_anchor_behind_caller_snapshot_refuses_without_writes() {
+    let (_url, pool) = fresh().await;
+    insert_anchors(&pool, 7, &"a".repeat(64), 3, "registry-head-3").await;
+    assert_eq!(
+        attempt_anchored(&pool, anchors(8, &"a".repeat(64), 3, "registry-head-3")).await,
+        Err(AppendError::PolicyAnchorBehind)
+    );
+    assert_eq!(verify_chain(&pool, "t1").await.unwrap(), 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn host_behind_registry_anchor_refuses_without_writes() {
+    let (_url, pool) = fresh().await;
+    insert_anchors(&pool, 8, &"a".repeat(64), 9, "registry-head-9").await;
+    assert_eq!(
+        attempt_anchored(&pool, anchors(8, &"a".repeat(64), 8, "registry-head-8")).await,
+        Err(AppendError::RegistryStale)
+    );
+    assert_eq!(verify_chain(&pool, "t1").await.unwrap(), 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn substituted_registry_head_at_same_sequence_refuses_without_writes() {
+    let (_url, pool) = fresh().await;
+    insert_anchors(&pool, 8, &"a".repeat(64), 9, "registry-head-9").await;
     assert_eq!(
         attempt_anchored(&pool, anchors(8, &"a".repeat(64), 9, "substituted-head")).await,
         Err(AppendError::RegistryHeadMismatch)
