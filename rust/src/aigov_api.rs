@@ -1283,6 +1283,14 @@ async fn append_postgres(
             None,
         )
         .into_response(),
+        Err(AppendError::DurabilityNotConfirmed(m)) => api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "DURABILITY_NOT_CONFIRMED",
+            &m,
+            "No authorization was disclosed. Retry the same request: the retry is idempotent and returns the stored result once a synchronous standby confirms it.",
+            None,
+        )
+        .into_response(),
         Err(AppendError::RegistryStale(m)) => api_error(
             StatusCode::SERVICE_UNAVAILABLE,
             "REGISTRY_STALE",

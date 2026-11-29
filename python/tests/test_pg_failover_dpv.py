@@ -464,8 +464,9 @@ def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_pa
     )
 
 
-@pytest.mark.xfail(strict=True, reason="OPEN, CRITICAL: no fencing. A stale primary whose synchronous requirement is removed by an "
-                   "operator authorizes an approval already authorized on the new primary. Fencing architecture not yet implemented.")
+@pytest.mark.xfail(strict=True, reason="OPEN, CRITICAL: the etcd fencing authority exists and is tested (test_fencing_etcd_dpv.py), but "
+                   "the Core does not check it before issuing, and the authorization does not yet carry its epoch. A stale primary "
+                   "whose synchronous requirement is removed can still authorize an approval already authorized on the new primary.")
 def test_stale_primary_must_not_authorize_after_promotion(tmp_path, cluster):
     db = cluster.create_db("split")
     old_url = cluster.url(cluster.p_port, db)

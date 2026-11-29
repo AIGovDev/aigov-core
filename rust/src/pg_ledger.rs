@@ -121,6 +121,48 @@ pub enum AppendError {
     TenantRetired,
     /// The durability configuration could not be verified on the primary, so the write is refused. Nothing was recorded.
     DurabilityUnverified(String),
+    /// The write may be recorded, but no synchronous standby confirmed its WAL position in time. No authorization is disclosed. The
+    /// caller's retry of the same request is idempotent and returns the stored result once the barrier holds.
+    DurabilityNotConfirmed(String),
+}
+
+/// How long the acknowledgement barrier waits for a synchronous standby to flush the commit. `AIGOV_DB_CONFIRM_TIMEOUT_MS`, default 5000.
+fn confirm_timeout() -> std::time::Duration {
+    let ms = std::env::var("AIGOV_DB_CONFIRM_TIMEOUT_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(5000);
+    std::time::Duration::from_millis(ms)
+}
+
+/// The acknowledgement barrier. A response that discloses an authorization may be sent only after a synchronous standby has flushed
+/// the WAL position that was current at this point, which is at or after the commit. In single_node mode there is no standby, so
+/// there is nothing to wait for. The check runs on every disclosing path, including the duplicate path, so a retry cannot disclose
+/// an authorization the standby does not hold. A standby that disconnects, or a configuration change that removes the synchronous
+/// requirement, leaves the barrier unmet and the response is refused.
+async fn confirm_standby_flush(pool: &DbPool, mode: DurabilityMode) -> Result<(), AppendError> {
+    if mode == DurabilityMode::SingleNode {
+        return Ok(());
+    }
+    let timeout = confirm_timeout();
+    let started = std::time::Instant::now();
+    let (lsn,): (String,) = sqlx::query_as("SELECT pg_current_wal_flush_lsn()::text").fetch_one(pool).await.map_err(store)?;
+    loop {
+        let (confirmed,): (i64,) = sqlx::query_as(
+            "SELECT count(*)::bigint FROM pg_stat_replication WHERE sync_state IN ('sync', 'quorum') AND flush_lsn >= $1::pg_lsn",
+        )
+        .bind(&lsn)
+        .fetch_one(pool)
+        .await
+        .map_err(store)?;
+        if confirmed >= 1 {
+            return Ok(());
+        }
+        if started.elapsed() >= timeout {
+            return Err(AppendError::DurabilityNotConfirmed(format!(
+                "no synchronous standby confirmed WAL position {lsn} within {} ms; nothing is disclosed, retry the same request",
+                timeout.as_millis()
+            )));
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
 }
 
 /// How the database ledger is made durable.
@@ -360,7 +402,7 @@ where
                 .fetch_optional(&mut *tx)
                 .await
                 .map_err(store)?;
-        return Err(AppendError::Duplicate(Box::new(Stored {
+        let stored = Stored {
             tenant,
             seq,
             record_hash,
@@ -369,7 +411,13 @@ where
             authorization_json: auth.as_ref().map(|a| a.0.clone()),
             expires_at: auth.and_then(|a| a.1),
             approval_event_id: approval.map(|a| a.0),
-        })));
+        };
+        if stored.authorization_json.is_some() {
+            // Disclosing a stored authorization requires the same barrier as a fresh one. Release the head lock first.
+            drop(tx);
+            confirm_standby_flush(pool, mode).await?;
+        }
+        return Err(AppendError::Duplicate(Box::new(stored)));
     }
 
     // The run's events, read under the lock, and the caller's policy check against them.
@@ -472,6 +520,8 @@ where
     // 7. Commit last. Until this returns, nothing is visible to any host.
     tx.commit().await.map_err(store)?;
     crash_point("pg_after_commit");
+    // The record is committed. Before its authorization is disclosed, a synchronous standby must hold it.
+    confirm_standby_flush(pool, mode).await?;
     Ok(Appended {
         seq: next_seq,
         record_hash: hash,
