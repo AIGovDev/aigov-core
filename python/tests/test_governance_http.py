@@ -218,14 +218,14 @@ def test_key_rotation_during_issuance_is_linearized_across_independent_hosts(tmp
         g.registry.world.new_key("exe-2")
         hosts = [g.host(n, kids=["exe-1", "exe-2"]) for n in ("a", "b", "c")]
         calls = []
-        for i in range(60):
+        for i in range(120):
             approval = f"human_approved-{uuid.uuid4().hex}"
             call = f"call-{i}-{uuid.uuid4().hex[:6]}"
             _approve(hosts[0], approval, call)
             calls.append((call, approval))
 
         def rotate_and_republish():
-            _wait_for_issuance(database, 5)
+            _wait_for_issuance(database, 30)
             before = _db_now(database)
             g.registry.rotate("exe-1", "exe-2")
             acknowledged = _db_now(database)
@@ -287,14 +287,14 @@ def test_key_revocation_during_issuance_stops_issuance_and_invalidates_earlier_a
     try:
         hosts = [g.host(n, kids=["exe-1"]) for n in ("a", "b", "c")]
         calls = []
-        for i in range(45):
+        for i in range(120):
             approval = f"human_approved-{uuid.uuid4().hex}"
             call = f"call-{i}-{uuid.uuid4().hex[:6]}"
             _approve(hosts[0], approval, call)
             calls.append((call, approval))
 
         def revoke_and_republish():
-            _wait_for_issuance(database, 5)
+            _wait_for_issuance(database, 30)
             g.registry.revoke("exe-1")
             acknowledged = _db_now(database)
             for name in ("a", "b"):

@@ -156,7 +156,7 @@ What the numbers show, and what they do not:
 The check failed on a clean export of `origin/staging` with three matches. Each was checked on its own:
 
 - `docs/architecture/multi-host-core.md` named a table with the retired token. The service's table is `aigov_issued_api_keys` (the migration's own name). Corrected.
-- `research/lesswrong-control/README.md` and `control_benchmark.py` used `GOVAI_*` for environment variable names. The product (Rust, Python, scripts, docs) reads only `AIGOV_*`, so the setup instructions named variables the server never reads. Renamed to `AIGOV_*` in those two files only. No result, statement, citation, or protocol text changed. The file compiles.
+- `research/lesswrong-control/README.md` and `control_benchmark.py` used the retired product prefix (`<retired>_*`) for environment variable names. The product (Rust, Python, scripts, docs) reads only `AIGOV_*`, so the setup instructions named variables the server never reads. Renamed to `AIGOV_*` in those two files only. No result, statement, citation, or protocol text changed. The file compiles.
 - Build directories (`target*`) were scanned as if they were source. The scan now skips them, as it already skipped `target`.
 
 The check passes on the branch and still fails on staging (for the first and third items above, and for the two research files). Nothing was disabled or weakened.

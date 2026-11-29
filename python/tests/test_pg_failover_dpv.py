@@ -423,17 +423,41 @@ def test_asynchronous_failover_must_not_authorize_an_acknowledged_approval_twice
 @pytest.mark.xfail(strict=True, reason="a promoted standby inherits synchronous_standby_names and blocks every commit until an "
                    "operator clears it; no automatic hand-over exists")
 def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_path, cluster):
+    """statement_timeout does not bound the synchronous commit wait, so the write runs in a thread and is observed from outside."""
+    import psycopg
+
     db = cluster.create_db("handover")
     url = cluster.url(cluster.p_port, db)
     Core(tmp_path, "handover-schema", db_url=url, migrate=True).close()
     cluster.wait_caught_up()
     cluster.kill_primary()
     cluster.promote()
-    import psycopg
+    promoted = cluster.url(cluster.s_port, db)
 
-    with psycopg.connect(cluster.url(cluster.s_port, db), autocommit=True) as c:
-        c.execute("set statement_timeout = '3s'")
-        c.execute("insert into ledger_heads (tenant_id, seq, head_hash) values ('hand', 0, 'GENESIS')")
+    done = threading.Event()
+    errors: list[str] = []
+
+    def write() -> None:
+        try:
+            with psycopg.connect(promoted, autocommit=True) as c:
+                c.execute("insert into ledger_heads (tenant_id, seq, head_hash) values ('hand', 0, 'GENESIS')")
+        except Exception as e:  # pragma: no cover - reported below
+            errors.append(repr(e))
+        finally:
+            done.set()
+
+    t = threading.Thread(target=write, daemon=True)
+    t.start()
+    completed = done.wait(timeout=5)
+    if not completed:
+        # Unblock the waiting backend so the cluster can be torn down.
+        with psycopg.connect(cluster.admin_url(), autocommit=True) as admin:
+            admin.execute("select pg_terminate_backend(pid) from pg_stat_activity where datname = %s", (db,))
+        done.wait(timeout=10)
+    assert completed and not errors, (
+        "the promoted standby's first write did not complete within 5 s: it still requires the synchronous standby "
+        f"it was promoted from (completed={completed}, errors={errors})"
+    )
 
 
 @pytest.mark.xfail(strict=True, reason="Core has no application-level fencing: a stale primary that accepts writes again can issue "
