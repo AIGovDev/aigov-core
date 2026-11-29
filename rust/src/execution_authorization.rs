@@ -1055,6 +1055,8 @@ mod approval_tests {
 /// head this plan was built from, so the key is still the active one when the authorization is signed (see `pg_ledger::append`).
 pub struct IssuancePlan {
     pub prepared: Prepared,
+    /// The validity period, in seconds, applied to the database issue time.
+    pub ttl_seconds: i64,
     pub audience: String,
     pub signer: PlannedSigner,
     /// Registry mode: the registry the key was verified against. `None` in environment-seed mode.
@@ -1077,6 +1079,7 @@ pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<
     match mode() {
         None => Ok(None),
         Some(Mode::EnvKey(cfg)) => Ok(Some(IssuancePlan {
+            ttl_seconds: cfg.ttl_seconds,
             prepared: Prepared {
                 authorization_id: format!("auth_{}", uuid::Uuid::new_v4().simple()),
                 issued_at: now,
@@ -1094,6 +1097,7 @@ pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<
                 .ok_or_else(|| "no active execution authorization key in the trusted key registry".to_string())?;
             let key = signing_key_for(r, &active.kid).await?;
             Ok(Some(IssuancePlan {
+                ttl_seconds: r.ttl_seconds,
                 prepared: Prepared {
                     authorization_id: format!("auth_{}", uuid::Uuid::new_v4().simple()),
                     issued_at: now,
@@ -1112,9 +1116,14 @@ pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<
     }
 }
 
-/// Sign a planned authorization for a call the transaction has recorded. Synchronous: the key and the registry were read before the
-/// transaction, and the transaction checked the registry head.
-pub fn sign_planned(plan: &IssuancePlan, call: &CallBinding<'_>) -> SignedAuthorization {
+/// Sign a planned authorization for a call the transaction has recorded, with the database issue time. The validity period is
+/// applied to that time, so a host clock cannot move the issue time or the expiry. Returns the authorization and its expiry.
+pub fn sign_planned_at(
+    plan: &IssuancePlan,
+    call: &CallBinding<'_>,
+    issued_at: chrono::DateTime<chrono::Utc>,
+) -> (SignedAuthorization, chrono::DateTime<chrono::Utc>) {
+    let expires_at = issued_at + chrono::Duration::seconds(plan.ttl_seconds);
     let (key, key_id) = match &plan.signer {
         PlannedSigner::Env { key, key_id } => (key, key_id.clone()),
         PlannedSigner::Registry { kid, key } => (key, Some(kid.clone())),
@@ -1129,9 +1138,9 @@ pub fn sign_planned(plan: &IssuancePlan, call: &CallBinding<'_>) -> SignedAuthor
         executor_audience: plan.audience.clone(),
         approval_event_id: call.approval_event_id.to_string(),
         consequential_record_hash: call.consequential_record_hash.to_string(),
-        issued_at_utc: plan.prepared.issued_at.to_rfc3339(),
-        expires_at_utc: plan.prepared.expires_at.to_rfc3339(),
+        issued_at_utc: issued_at.to_rfc3339(),
+        expires_at_utc: expires_at.to_rfc3339(),
         signing_key_id: key_id,
     };
-    sign(key, payload)
+    (sign(key, payload), expires_at)
 }

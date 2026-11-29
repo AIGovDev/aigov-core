@@ -1,21 +1,18 @@
-//! Database-authoritative ledger: the consequential transaction, the single-use approval gate, and the pins to the policy and the key
-//! registry, all decided inside one PostgreSQL transaction (docs/architecture/multi-host-core.md).
-//!
-//! Every guarantee here comes from the database, not from a lock on this host, so any number of Core instances can call `append`
-//! against one database and no filesystem is shared between them.
+//! Database-authoritative ledger: the consequential transaction, the single-use approval gate, the pins to the policy and the key
+//! registry, and the database clock. Every guarantee here comes from the database, so any number of Core instances can call `append`
+//! against one database and no filesystem is shared between them (docs/architecture/multi-host-core.md).
 //!
 //! Order of work inside one transaction (fixed, so transactions cannot deadlock against each other):
-//!   1. the tenant's head row (`ledger_heads`, `FOR UPDATE`): one writer per tenant at a time, and the chain tail;
-//!   2. the policy revision anchor rows and the registry head anchor row (`FOR SHARE`): a concurrent activation, rotation, or
-//!      revocation that commits first is seen; one that waits cannot commit until this transaction ends;
-//!   3. the duplicate-event check; then the run's events are read, and the caller's policy check runs against them, under the lock;
-//!   4. the approval consumption row (unique key): the single-use gate, for a consequential event;
-//!   5. the event row and the head update (chain);
-//!   6. the signed authorization, signed before commit with a key the caller verified against the registry head pinned in step 2;
-//!   7. commit last. A failure at any step rolls the whole transaction back: nothing is recorded, nothing is consumed.
-//!
-//! Not yet covered: the revocation of an approval inside the transaction (the caller's policy check covers the existing revocation
-//! rule for the events it reads), and the import of an existing filesystem ledger (`scripts/` and the migration tool).
+//!   1. the tenant's head row (`ledger_heads`, `FOR UPDATE`). This is the linearization point. The database clock is read here
+//!      (`clock_timestamp()`), so an authorization's issue time is the time its transaction took its place in the tenant's order.
+//!   2. the policy revision anchor rows and the registry head anchor row (`FOR SHARE`).
+//!   3. the duplicate check, global across tenants (an event id identifies one record). A duplicate returns what was stored; the
+//!      caller decides what to disclose.
+//!   4. the run's events are read, and the caller's policy check runs against them, under the lock.
+//!   5. the approval consumption row (unique key): the single-use gate, for a consequential event.
+//!   6. the event row and the head update (chain).
+//!   7. the signed authorization, signed before commit, with the issue time and expiry from step 1.
+//!   8. commit last. A failure at any step rolls the whole transaction back: nothing is recorded, nothing is consumed.
 
 use crate::db::DbPool;
 use crate::schema::EvidenceEvent;
@@ -23,7 +20,6 @@ use chrono::{DateTime, Utc};
 
 pub const GENESIS: &str = "GENESIS";
 
-/// A policy revision the caller serves. The transaction requires the anchor to name the same revision and digest.
 #[derive(Debug, Clone, Copy)]
 pub struct PolicyPin<'a> {
     pub policy_id: &'a str,
@@ -31,7 +27,6 @@ pub struct PolicyPin<'a> {
     pub digest_sha256: &'a str,
 }
 
-/// The key registry head the caller verified. The transaction requires the anchor to name the same sequence and head hash.
 #[derive(Debug, Clone, Copy)]
 pub struct RegistryPin<'a> {
     pub registry_id: &'a str,
@@ -52,10 +47,14 @@ pub struct Request<'a> {
     pub run_id: &'a str,
     pub event_id: &'a str,
     pub event_type: &'a str,
-    /// The canonical event JSON, exactly as hashed into the chain (`serde_json::to_string` of the event).
+    /// The canonical event JSON, exactly as hashed into the chain.
     pub event_json: &'a str,
     /// For a consequential event: the human approval it consumes.
     pub consumes_approval: Option<&'a str>,
+    /// sha256 of the request as the caller submitted it (before Core stamps fields).
+    pub request_digest: &'a str,
+    /// The authenticated principal, or empty when the deployment has none.
+    pub principal_id: &'a str,
 }
 
 /// A recorded event.
@@ -63,31 +62,54 @@ pub struct Request<'a> {
 pub struct Appended {
     pub seq: i64,
     pub record_hash: String,
-    /// The number of events in the run before this one (for metering, as the filesystem path reports it).
+    /// The number of events in the run before this one.
     pub run_events_before: usize,
     /// The signed authorization, for a consequential event that was authorized.
     pub authorization_json: Option<String>,
+    /// The database-clock issue time and expiry of that authorization.
+    pub issued_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<DateTime<Utc>>,
+}
+
+/// The stored record that a duplicate event id refers to. Nothing here reaches a client unless the caller is checked against it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stored {
+    pub tenant: String,
+    pub seq: i64,
+    pub record_hash: String,
+    pub request_digest: String,
+    pub principal_id: String,
+    pub authorization_json: Option<String>,
+    pub expires_at: Option<DateTime<Utc>>,
+    /// The approval this record consumed, if any.
+    pub approval_event_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppendError {
-    /// The event id was already recorded. For a consequential event that was authorized, the stored authorization is returned, so a
-    /// retry after a lost response gets the same answer without a second consumption.
-    Duplicate { authorization_json: Option<String> },
+    /// The event id is already recorded (in any tenant). Nothing was written.
+    Duplicate(Box<Stored>),
     /// The approval was already consumed for this tenant.
     ApprovalConsumed,
     /// The approval is not recorded for this tenant.
     ApprovalNotFound,
     /// The caller's policy check refused the event, against the events of the run read under the lock.
     PolicyRejected(String),
-    /// The anchor names a newer revision, or another digest at the same revision, than the caller serves. Refused; nothing is written.
+    /// The anchor names a newer revision, or another digest at the same revision, than the caller serves.
     AnchorSuperseded(String),
-    /// The anchor cannot confirm the revision or the registry head (missing row, or behind). Refused; nothing is written.
+    /// The anchor cannot confirm the revision (missing row, or behind this host).
     AnchorUnavailable(String),
-    /// The registry copy this host verified is not the registry head the anchor names. The host must reload before retrying.
+    /// The registry copy this host verified is not the registry head the anchor names. Reload, then retry.
     RegistryStale(String),
-    /// The database did not confirm the write, or signing refused. Nothing was recorded. A retry with the same event id is safe.
+    /// The database did not confirm the write, a unique key raced, or signing refused. Nothing was recorded.
     Store(String),
+}
+
+/// The result of signing an authorization inside the transaction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signed {
+    pub authorization_json: String,
+    pub expires_at: DateTime<Utc>,
 }
 
 fn store<E: std::fmt::Display>(e: E) -> AppendError {
@@ -105,32 +127,32 @@ pub fn record_hash(prev_hash: &str, event_json: &str) -> String {
 
 /// The events of one run, in sequence order, from the database.
 pub async fn events_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Result<Vec<EvidenceEvent>, String> {
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
-    )
-    .bind(tenant)
-    .bind(run_id)
-    .fetch_all(pool)
-    .await
-    .map_err(|e| format!("ledger read failed: {e}"))?;
+    let rows: Vec<(String,)> = sqlx::query_as("SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq")
+        .bind(tenant)
+        .bind(run_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| format!("ledger read failed: {e}"))?;
     rows.into_iter()
         .map(|(json,)| serde_json::from_str::<EvidenceEvent>(&json).map_err(|e| format!("ledger record is not an event: {e}")))
         .collect()
 }
 
-/// Append one event for one tenant under the pins. `check` runs under the lock against the run's events (the policy gate and the
-/// approval rule). `sign` runs only for a consequential event, after the record is chained, with the record hash and the database's
-/// transaction time; a signing refusal rolls the transaction back.
-pub async fn append<C, F>(
-    pool: &DbPool,
-    req: Request<'_>,
-    pins: Pins<'_>,
-    check: C,
-    sign: Option<F>,
-) -> Result<Appended, AppendError>
+/// The database clock, read outside any transaction.
+pub async fn database_now(pool: &DbPool) -> Result<DateTime<Utc>, String> {
+    let (now,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()")
+        .fetch_one(pool)
+        .await
+        .map_err(|e| format!("database clock unavailable: {e}"))?;
+    Ok(now)
+}
+
+/// Append one event for one tenant under the pins. `check` runs under the lock against the run's events. `sign` runs only for a
+/// consequential event that consumes an approval, after the record is chained, with the record hash and the database issue time.
+pub async fn append<C, F>(pool: &DbPool, req: Request<'_>, pins: Pins<'_>, check: C, sign: Option<F>) -> Result<Appended, AppendError>
 where
     C: FnOnce(&[EvidenceEvent]) -> Result<(), String>,
-    F: FnOnce(&str, DateTime<Utc>) -> Result<String, String>,
+    F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
 {
     let mut tx = pool.begin().await.map_err(store)?;
 
@@ -140,24 +162,21 @@ where
         .execute(&mut *tx)
         .await
         .map_err(store)?;
-    // 1. The tenant's tail. Concurrent writers for this tenant queue here.
-    let (head_seq, head_hash): (i64, String) =
-        sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
-            .bind(req.tenant)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(store)?;
-
-    // 2. The pins. Shared locks: a commit that moves an anchor waits for this transaction, and this transaction sees every commit
-    //    that finished before it took the lock.
-    for pin in pins.policies {
-        let row: Option<(i64, String)> = sqlx::query_as(
-            "SELECT revision, digest_sha256 FROM policy_revision_anchor WHERE policy_id = $1 FOR SHARE",
-        )
-        .bind(pin.policy_id)
-        .fetch_optional(&mut *tx)
+    // 1. The tenant's tail, and the linearization point. The clock is read after the lock is held.
+    let (head_seq, head_hash): (i64, String) = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+        .bind(req.tenant)
+        .fetch_one(&mut *tx)
         .await
-        .map_err(|e| AppendError::AnchorUnavailable(format!("policy anchor read failed: {e}")))?;
+        .map_err(store)?;
+    let (now,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()").fetch_one(&mut *tx).await.map_err(store)?;
+
+    // 2. The pins. Shared locks: a commit that moves an anchor waits for this transaction.
+    for pin in pins.policies {
+        let row: Option<(i64, String)> = sqlx::query_as("SELECT revision, digest_sha256 FROM policy_revision_anchor WHERE policy_id = $1 FOR SHARE")
+            .bind(pin.policy_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| AppendError::AnchorUnavailable(format!("policy anchor read failed: {e}")))?;
         let Some((anchored, digest)) = row else {
             return Err(AppendError::AnchorUnavailable(format!("no policy revision anchor row for {}", pin.policy_id)));
         };
@@ -183,12 +202,11 @@ where
         }
     }
     if let Some(reg) = pins.registry {
-        let row: Option<(i64, String)> =
-            sqlx::query_as("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE")
-                .bind(reg.registry_id)
-                .fetch_optional(&mut *tx)
-                .await
-                .map_err(|e| AppendError::AnchorUnavailable(format!("registry anchor read failed: {e}")))?;
+        let row: Option<(i64, String)> = sqlx::query_as("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE")
+            .bind(reg.registry_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| AppendError::AnchorUnavailable(format!("registry anchor read failed: {e}")))?;
         let Some((seq, anchored_head)) = row else {
             return Err(AppendError::AnchorUnavailable("no key registry anchor row".to_string()));
         };
@@ -200,35 +218,48 @@ where
         }
     }
 
-    // 3. Duplicate event ids are refused. A consequential event that was authorized returns its stored authorization.
-    let existing: Option<(String,)> =
-        sqlx::query_as("SELECT record_hash FROM ledger_events WHERE tenant_id = $1 AND event_id = $2")
-            .bind(req.tenant)
-            .bind(req.event_id)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(store)?;
-    if existing.is_some() {
-        let stored: Option<(String,)> = sqlx::query_as(
-            "SELECT authorization_json FROM issued_authorizations WHERE tenant_id = $1 AND event_id = $2",
-        )
-        .bind(req.tenant)
-        .bind(req.event_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(store)?;
-        return Err(AppendError::Duplicate { authorization_json: stored.map(|s| s.0) });
+    // 3. Duplicate event ids, in any tenant. The stored record is returned for the caller to check.
+    let existing: Option<(String, i64, String, String, String)> = sqlx::query_as(
+        "SELECT tenant_id, seq, record_hash, request_digest, principal_id FROM ledger_events WHERE event_id = $1",
+    )
+    .bind(req.event_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(store)?;
+    if let Some((tenant, seq, record_hash, request_digest, principal_id)) = existing {
+        let auth: Option<(String, Option<DateTime<Utc>>)> =
+            sqlx::query_as("SELECT authorization_json, expires_at FROM issued_authorizations WHERE tenant_id = $1 AND event_id = $2")
+                .bind(&tenant)
+                .bind(req.event_id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(store)?;
+        let approval: Option<(String,)> =
+            sqlx::query_as("SELECT approval_event_id FROM approval_consumptions WHERE tenant_id = $1 AND consumed_by_seq = $2")
+                .bind(&tenant)
+                .bind(seq)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(store)?;
+        return Err(AppendError::Duplicate(Box::new(Stored {
+            tenant,
+            seq,
+            record_hash,
+            request_digest,
+            principal_id,
+            authorization_json: auth.as_ref().map(|a| a.0.clone()),
+            expires_at: auth.and_then(|a| a.1),
+            approval_event_id: approval.map(|a| a.0),
+        })));
     }
 
     // The run's events, read under the lock, and the caller's policy check against them.
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
-    )
-    .bind(req.tenant)
-    .bind(req.run_id)
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(store)?;
+    let rows: Vec<(String,)> = sqlx::query_as("SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq")
+        .bind(req.tenant)
+        .bind(req.run_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(store)?;
     let run_events: Vec<EvidenceEvent> = rows
         .iter()
         .map(|(json,)| serde_json::from_str::<EvidenceEvent>(json).map_err(|e| AppendError::Store(format!("ledger record is not an event: {e}"))))
@@ -237,27 +268,24 @@ where
     check(&run_events).map_err(AppendError::PolicyRejected)?;
 
     let next_seq = head_seq + 1;
-    // 4. The single-use gate. The approval must be recorded for this tenant, and it can be consumed once.
+    // 4. The single-use gate.
     if let Some(approval) = req.consumes_approval {
-        let found: Option<(String,)> = sqlx::query_as(
-            "SELECT event_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'",
-        )
-        .bind(req.tenant)
-        .bind(approval)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(store)?;
+        let found: Option<(String,)> =
+            sqlx::query_as("SELECT event_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'")
+                .bind(req.tenant)
+                .bind(approval)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(store)?;
         if found.is_none() {
             return Err(AppendError::ApprovalNotFound);
         }
-        let consumed = sqlx::query(
-            "INSERT INTO approval_consumptions (tenant_id, approval_event_id, consumed_by_seq) VALUES ($1, $2, $3)",
-        )
-        .bind(req.tenant)
-        .bind(approval)
-        .bind(next_seq)
-        .execute(&mut *tx)
-        .await;
+        let consumed = sqlx::query("INSERT INTO approval_consumptions (tenant_id, approval_event_id, consumed_by_seq) VALUES ($1, $2, $3)")
+            .bind(req.tenant)
+            .bind(approval)
+            .bind(next_seq)
+            .execute(&mut *tx)
+            .await;
         match consumed {
             Ok(_) => {}
             Err(e) if is_unique_violation(&e) => return Err(AppendError::ApprovalConsumed),
@@ -265,11 +293,11 @@ where
         }
     }
 
-    // 5. The chain: the new record hashes the previous head.
+    // 5. The chain.
     let hash = record_hash(&head_hash, req.event_json);
-    sqlx::query(
-        "INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type, run_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+    let inserted = sqlx::query(
+        "INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type, run_id, request_digest, principal_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
     .bind(req.tenant)
     .bind(next_seq)
@@ -279,9 +307,16 @@ where
     .bind(req.event_json)
     .bind(req.event_type)
     .bind(req.run_id)
+    .bind(req.request_digest)
+    .bind(req.principal_id)
     .execute(&mut *tx)
-    .await
-    .map_err(store)?;
+    .await;
+    match inserted {
+        Ok(_) => {}
+        // Another tenant recorded this event id after our check. Nothing is written; a retry is then answered as a duplicate.
+        Err(e) if is_unique_violation(&e) => return Err(AppendError::Store("event id recorded concurrently; retry".to_string())),
+        Err(e) => return Err(store(e)),
+    }
     sqlx::query("UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1")
         .bind(req.tenant)
         .bind(next_seq)
@@ -290,41 +325,47 @@ where
         .await
         .map_err(store)?;
 
-    // 6. The authorization, signed before commit, so it can never exist without the record it names.
+    // 6. The authorization, signed before commit, with the database issue time.
     let mut authorization_json = None;
+    let mut expires_at = None;
     if let (Some(sign), true) = (sign, req.consumes_approval.is_some()) {
-        let (issued_at,): (DateTime<Utc>,) = sqlx::query_as("SELECT transaction_timestamp()")
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(store)?;
-        let auth = sign(&hash, issued_at).map_err(|e| AppendError::Store(format!("signing refused: {e}")))?;
+        let signed = sign(&hash, now).map_err(|e| AppendError::Store(format!("signing refused: {e}")))?;
         sqlx::query(
-            "INSERT INTO issued_authorizations (tenant_id, event_id, authorization_json, issued_at) VALUES ($1, $2, $3, $4)",
+            "INSERT INTO issued_authorizations (tenant_id, event_id, authorization_json, issued_at, expires_at, principal_id) \
+             VALUES ($1, $2, $3, $4, $5, $6)",
         )
         .bind(req.tenant)
         .bind(req.event_id)
-        .bind(&auth)
-        .bind(issued_at)
+        .bind(&signed.authorization_json)
+        .bind(now)
+        .bind(signed.expires_at)
+        .bind(req.principal_id)
         .execute(&mut *tx)
         .await
         .map_err(store)?;
-        authorization_json = Some(auth);
+        authorization_json = Some(signed.authorization_json);
+        expires_at = Some(signed.expires_at);
     }
 
     // 7. Commit last. Until this returns, nothing is visible to any host.
     tx.commit().await.map_err(store)?;
-    Ok(Appended { seq: next_seq, record_hash: hash, run_events_before, authorization_json })
+    Ok(Appended {
+        seq: next_seq,
+        record_hash: hash,
+        run_events_before,
+        issued_at: expires_at.map(|_| now),
+        authorization_json,
+        expires_at,
+    })
 }
 
 /// Verify one tenant's chain from the database, in sequence order. Returns the record count.
 pub async fn verify_chain(pool: &DbPool, tenant: &str) -> Result<i64, String> {
-    let rows: Vec<(i64, String, String, String)> = sqlx::query_as(
-        "SELECT seq, prev_hash, record_hash, event_json FROM ledger_events WHERE tenant_id = $1 ORDER BY seq",
-    )
-    .bind(tenant)
-    .fetch_all(pool)
-    .await
-    .map_err(|e| e.to_string())?;
+    let rows: Vec<(i64, String, String, String)> = sqlx::query_as("SELECT seq, prev_hash, record_hash, event_json FROM ledger_events WHERE tenant_id = $1 ORDER BY seq")
+        .bind(tenant)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
     let mut prev = GENESIS.to_string();
     for (i, (seq, prev_hash, hash, json)) in rows.iter().enumerate() {
         if *seq != i as i64 + 1 {

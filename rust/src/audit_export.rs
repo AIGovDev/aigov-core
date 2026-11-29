@@ -24,9 +24,23 @@ pub fn build_audit_export_v1(
     policy_cfg: &PolicyConfig,
 ) -> Result<Value, String> {
     let events = collect_events_for_run(log_path, run_id)?;
+    build_audit_export_v1_from_events(run_id, ledger_tenant_id, log_path, policy_version, deployment_env, policy_cfg, &events)
+}
+
+/// The export of one run from events that were already read (any backend). `label` is the ledger identity the bundle records.
+pub fn build_audit_export_v1_from_events(
+    run_id: &str,
+    ledger_tenant_id: &str,
+    label: &str,
+    policy_version: &str,
+    deployment_env: AIGovEnvironment,
+    policy_cfg: &PolicyConfig,
+    events: &[crate::schema::EvidenceEvent],
+) -> Result<Value, String> {
     if events.is_empty() {
         return Err("run_not_found".to_string());
     }
+    let log_path = label;
 
     let artifact = find_model_artifact_path(&events);
     let bundle_sha = bundle_sha256(

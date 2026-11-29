@@ -6,7 +6,7 @@ use crate::audit_api_key::{
     gate_audit_routes_with_state, validate_api_key_allowlist_consistency, AuditApiKeyConfig,
     AuditKeyGateState, ResolvedLedgerTenant,
 };
-use crate::audit_export::build_audit_export_v1;
+use crate::audit_export::build_audit_export_v1_from_events;
 use crate::audit_store::verify_chain;
 use crate::bundle::{
     bundle_document_value, bundle_sha256, collect_events_for_run, find_model_artifact_path,
@@ -457,9 +457,6 @@ async fn get_execution_authorization_status(
     extensions: axum::http::Extensions,
     Path((run_id, authorization_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
-    if let Some(r) = postgres_unsupported(&st, "execution authorization status") {
-        return r;
-    }
     let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
@@ -488,7 +485,7 @@ async fn get_execution_authorization_status(
         .into_response();
     }
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let events = match collect_events_for_run(&log_path, &run_id) {
+    let events = match read_run_events(&st, &tenant_id, &log_path, &run_id).await {
         Ok(e) => e,
         Err(e) => {
             return api_error(
@@ -526,7 +523,51 @@ async fn get_execution_authorization_status(
             .to_string()
     };
     let approval_event_id = field("approval_event_id");
-    let expires_at = field("execution_authorization_expires_at_utc");
+    // File mode: the expiry stamped on the event, judged by this host's clock (as before). Database mode: the expiry the
+    // transaction stored from the database clock, judged by the database clock.
+    let (expires_at, now, expired) = match st.ledger_backend {
+        LedgerBackend::Filesystem => {
+            let expires_at = field("execution_authorization_expires_at_utc");
+            let now = crate::clock::host_now();
+            let expired = chrono::DateTime::parse_from_rfc3339(&expires_at)
+                .map(|t| now > t.with_timezone(&chrono::Utc))
+                .unwrap_or(true);
+            (expires_at, now, expired)
+        }
+        LedgerBackend::Postgres => {
+            let now = match crate::pg_ledger::database_now(&st.pool).await {
+                Ok(n) => n,
+                Err(e) => {
+                    return api_error(StatusCode::SERVICE_UNAVAILABLE, "LEDGER_UNAVAILABLE", &e, "Retry when the database is reachable.", None)
+                        .into_response();
+                }
+            };
+            let stored: Option<Option<chrono::DateTime<chrono::Utc>>> = match sqlx::query_scalar(
+                "SELECT expires_at FROM issued_authorizations WHERE tenant_id = $1 AND event_id = $2",
+            )
+            .bind(&tenant_id)
+            .bind(&issued.event_id)
+            .fetch_optional(&st.pool)
+            .await
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    return api_error(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "LEDGER_UNAVAILABLE",
+                        &format!("authorization read failed: {e}"),
+                        "Retry when the database is reachable.",
+                        None,
+                    )
+                    .into_response();
+                }
+            };
+            let expires = stored.flatten();
+            let expired = expires.is_none_or(|e| now >= e);
+            let expires_at = expires.map(|e| e.to_rfc3339()).unwrap_or_default();
+            (expires_at, now, expired)
+        }
+    };
     let revoked = !approval_event_id.is_empty()
         && events.iter().any(|e| {
             e.event_type == "human_approval_revoked"
@@ -540,10 +581,6 @@ async fn get_execution_authorization_status(
                 .and_then(|v| v.as_str())
                 == Some(authorization_id.as_str())
     });
-    let now = chrono::Utc::now();
-    let expired = chrono::DateTime::parse_from_rfc3339(&expires_at)
-        .map(|t| now > t.with_timezone(&chrono::Utc))
-        .unwrap_or(true);
     let state = if receipted {
         "receipt_recorded"
     } else if revoked {
@@ -621,6 +658,8 @@ async fn post_evidence(
     extensions: axum::http::Extensions,
     Json(mut event): Json<EvidenceEvent>,
 ) -> impl IntoResponse {
+    // The digest of the request as submitted, before any stamping. A retry is the same request only if this matches.
+    let request_digest = crate::canonical_json::sha256_hex_bytes(&crate::canonical_json::canonical_json_bytes(&event));
     let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
@@ -720,6 +759,7 @@ async fn post_evidence(
         }
     }
     // The authorization id and its times are fixed before the append, so the accepted record carries them.
+    let principal_id = principal.as_ref().map(|p| p.principal_id.clone()).unwrap_or_default();
     let issuance_eligible = principal.is_some()
         && (event.event_type == "consequential_tool_call" || event.event_type == "tool_call");
     // Database mode reads the key and the registry head here, and the transaction pins the head before it signs. The file mode
@@ -727,7 +767,7 @@ async fn post_evidence(
     let (prepared, plan) = if !issuance_eligible {
         (None, None)
     } else if st.ledger_backend == LedgerBackend::Postgres {
-        match crate::execution_authorization::plan_issuance(chrono::Utc::now()).await {
+        match crate::execution_authorization::plan_issuance(crate::clock::host_now()).await {
             Ok(Some(plan)) => (Some(plan.prepared.clone()), Some(plan)),
             Ok(None) => (None, None),
             Err(e) => {
@@ -742,7 +782,7 @@ async fn post_evidence(
             }
         }
     } else {
-        match crate::execution_authorization::prepare(chrono::Utc::now()).await {
+        match crate::execution_authorization::prepare(crate::clock::host_now()).await {
             Ok(p) => (p, None),
             // Refused before the append: no record is written for a call that cannot be authorized.
             Err(e) => {
@@ -762,10 +802,14 @@ async fn post_evidence(
             "execution_authorization_id".into(),
             json!(prep.authorization_id),
         );
-        payload.insert(
-            "execution_authorization_expires_at_utc".into(),
-            json!(prep.expires_at.to_rfc3339()),
-        );
+        // File mode keeps its payload field. Database mode does not: the authoritative expiry is the database-clock value in
+        // issued_authorizations, which is not known until the transaction runs.
+        if st.ledger_backend == LedgerBackend::Filesystem {
+            payload.insert(
+                "execution_authorization_expires_at_utc".into(),
+                json!(prep.expires_at.to_rfc3339()),
+            );
+        }
     }
 
     let existing = match read_run_events(&st, &tenant_id, &log_path, &event.run_id).await {
@@ -844,7 +888,7 @@ async fn post_evidence(
             .policy_store
             .event_type_requires_unconsumed_approval(&tenant_id, &event.event_type);
     if st.ledger_backend == LedgerBackend::Postgres {
-        return append_postgres(&st, &tenant_id, &policy_version, event, plan, needs_locked_check).await;
+        return append_postgres(&st, &tenant_id, &policy_version, event, plan, needs_locked_check, &request_digest, &principal_id).await;
     }
     crash_point("before_append");
     // The append waits on the ledger lock and on disk. It runs on the blocking pool, so a request waiting for it does not hold
@@ -985,22 +1029,13 @@ async fn read_run_events(
     }
 }
 
-/// Refusal for an endpoint that still reads the file ledger, when the service runs on the database ledger. Explicit, so an
-/// operator never gets a view of the wrong store.
-fn postgres_unsupported(st: &AppState, endpoint: &str) -> Option<axum::response::Response> {
-    if st.ledger_backend != LedgerBackend::Postgres {
-        return None;
+/// The ledger identity a bundle or export records. In file mode this is the ledger path, as before. In database mode the path is
+/// a host detail that differs between instances, so the identity is the tenant's ledger in the database.
+fn ledger_label(st: &AppState, tenant_id: &str, log_path: &str) -> String {
+    match st.ledger_backend {
+        LedgerBackend::Filesystem => log_path.to_string(),
+        LedgerBackend::Postgres => format!("postgres://ledger_events/tenant/{tenant_id}"),
     }
-    Some(
-        api_error(
-            StatusCode::NOT_IMPLEMENTED,
-            "LEDGER_BACKEND_UNSUPPORTED",
-            &format!("{endpoint} is not yet served from the database ledger (AIGOV_LEDGER_BACKEND=postgres)"),
-            "Use the filesystem backend for this endpoint, or wait for the database-backed implementation.",
-            None,
-        )
-        .into_response(),
-    )
 }
 
 /// The consequential ingest on the database ledger. One transaction: the pins, the policy check against the run's events, the
@@ -1012,8 +1047,10 @@ async fn append_postgres(
     event: crate::schema::EvidenceEvent,
     plan: Option<crate::execution_authorization::IssuancePlan>,
     needs_locked_check: bool,
+    request_digest: &str,
+    principal_id: &str,
 ) -> axum::response::Response {
-    use crate::pg_ledger::{AppendError, Pins, PolicyPin, RegistryPin, Request};
+    use crate::pg_ledger::{AppendError, Pins, PolicyPin, RegistryPin, Request, Signed};
 
     let payload_str = |k: &str| event.payload.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let tool_name = payload_str("tool_name");
@@ -1021,7 +1058,6 @@ async fn append_postgres(
     let approval = payload_str("approval_event_id");
     let consumes = (event.event_type == "consequential_tool_call" && !approval.is_empty()).then(|| approval.clone());
 
-    // Policy pins from the in-force revisions this process serves. A revision that is not a number cannot be compared: refused.
     let policy_raw: Result<Vec<(String, u64, String)>, String> = st
         .policy_store
         .in_force_revisions()
@@ -1050,13 +1086,8 @@ async fn append_postgres(
         .iter()
         .map(|(id, rev, digest)| PolicyPin { policy_id: id, revision: *rev, digest_sha256: digest })
         .collect();
-    let registry_raw = plan
-        .as_ref()
-        .and_then(|p| p.registry.as_ref())
-        .map(|r| (r.registry_id.clone(), r.version, r.head_hash.clone()));
-    let registry_pin = registry_raw
-        .as_ref()
-        .map(|(id, version, head)| RegistryPin { registry_id: id, version: *version, head_hash: head });
+    let registry_raw = plan.as_ref().and_then(|p| p.registry.as_ref()).map(|r| (r.registry_id.clone(), r.version, r.head_hash.clone()));
+    let registry_pin = registry_raw.as_ref().map(|(id, version, head)| RegistryPin { registry_id: id, version: *version, head_hash: head });
     let pins = Pins { policies: &policy_pins, registry: registry_pin };
 
     let event_json = match serde_json::to_string(&event) {
@@ -1082,9 +1113,7 @@ async fn append_postgres(
             return Ok(());
         }
         let view = SnapshotLedgerView::from_run_events(&check_event.run_id, run_events.to_vec());
-        check_store
-            .enforce_ingest_for_request(&check_tenant, &check_event, &view)
-            .map_err(|v| v.to_string())?;
+        check_store.enforce_ingest_for_request(&check_tenant, &check_event, &view).map_err(|v| v.to_string())?;
         if has_plan && check_event.event_type == "consequential_tool_call" {
             if let Some(reason) = crate::execution_authorization::approval_refusal(run_events, &check_event) {
                 return Err(format!("policy_violation: a human approval is required reason={reason}"));
@@ -1096,7 +1125,7 @@ async fn append_postgres(
     let rev = policy_version.to_string();
     let run_id = event.run_id.clone();
     let sign = plan.as_ref().map(|p| {
-        move |record_hash: &str, _issued_at: chrono::DateTime<chrono::Utc>| -> Result<String, String> {
+        move |record_hash: &str, issued_at: chrono::DateTime<chrono::Utc>| -> Result<Signed, String> {
             let call = crate::execution_authorization::CallBinding {
                 run_id: &run_id,
                 tool_name: &tool_name,
@@ -1105,8 +1134,9 @@ async fn append_postgres(
                 approval_event_id: &approval,
                 consequential_record_hash: record_hash,
             };
-            let signed = crate::execution_authorization::sign_planned(p, &call);
-            serde_json::to_string(&signed).map_err(|e| e.to_string())
+            let (signed, expires_at) = crate::execution_authorization::sign_planned_at(p, &call, issued_at);
+            let authorization_json = serde_json::to_string(&signed).map_err(|e| e.to_string())?;
+            Ok(Signed { authorization_json, expires_at })
         }
     });
 
@@ -1119,6 +1149,8 @@ async fn append_postgres(
             event_type: &event.event_type,
             event_json: &event_json,
             consumes_approval: consumes.as_deref(),
+            request_digest,
+            principal_id,
         },
         pins,
         check,
@@ -1152,9 +1184,7 @@ async fn append_postgres(
                 }
             }
             if metering::metering_enabled() {
-                if let Some(extra) =
-                    metering::ingest_success_extras(tenant_id, &event.run_id, appended.run_events_before as u64).as_object()
-                {
+                if let Some(extra) = metering::ingest_success_extras(tenant_id, &event.run_id, appended.run_events_before as u64).as_object() {
                     for (k, v) in extra {
                         body[k] = v.clone();
                     }
@@ -1162,31 +1192,9 @@ async fn append_postgres(
             }
             (StatusCode::OK, Json(body)).into_response()
         }
-        // A retry of an event that was recorded (for example after a lost response) gets the stored authorization, with no second
-        // consumption.
-        Err(AppendError::Duplicate { authorization_json }) => match authorization_json {
-            Some(auth) => {
-                let mut body = json!({ "ok": true, "duplicate": true, "policy_version": policy_version });
-                if let Ok(v) = serde_json::from_str::<Value>(&auth) {
-                    body["execution_authorization"] = v;
-                }
-                (StatusCode::OK, Json(body)).into_response()
-            }
-            None => api_error(
-                StatusCode::CONFLICT,
-                "DUPLICATE_EVENT_ID",
-                "an event with this event_id is already recorded",
-                "Use a new event_id or treat this ingest as idempotent no-op on the client.",
-                Some(json!({ "policy_version": policy_version })),
-            )
-            .into_response(),
-        },
-        Err(AppendError::ApprovalConsumed) => {
-            policy_violation_response(policy_version, "policy_violation: approval_already_consumed")
-        }
-        Err(AppendError::ApprovalNotFound) => {
-            policy_violation_response(policy_version, "policy_violation: approval_not_found")
-        }
+        Err(AppendError::Duplicate(stored)) => duplicate_response(st, tenant_id, &stored, request_digest, principal_id, policy_version).await,
+        Err(AppendError::ApprovalConsumed) => policy_violation_response(policy_version, "policy_violation: approval_already_consumed"),
+        Err(AppendError::ApprovalNotFound) => policy_violation_response(policy_version, "policy_violation: approval_not_found"),
         Err(AppendError::PolicyRejected(msg)) => policy_violation_response(policy_version, &msg),
         Err(AppendError::AnchorSuperseded(m)) => api_error(
             StatusCode::CONFLICT,
@@ -1213,7 +1221,6 @@ async fn append_postgres(
         )
         .into_response(),
         Err(AppendError::Store(m)) => {
-            // Nothing was recorded in either case. A retry with the same event_id is safe.
             let code = if m.starts_with("signing refused") { "AUTHORIZATION_SIGNING_REFUSED" } else { "LEDGER_UNAVAILABLE" };
             api_error(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -1225,6 +1232,111 @@ async fn append_postgres(
             .into_response()
         }
     }
+}
+
+/// A duplicate event id. The event id identifies one record, so a caller receives the stored authorization only when the retry is the
+/// same request (tenant, request digest, principal), and only while that authorization is unexpired and its approval is not revoked.
+/// Every other case discloses nothing about the stored record.
+async fn duplicate_response(
+    st: &AppState,
+    tenant_id: &str,
+    stored: &crate::pg_ledger::Stored,
+    request_digest: &str,
+    principal_id: &str,
+    policy_version: &str,
+) -> axum::response::Response {
+    if stored.tenant != tenant_id || stored.request_digest != request_digest || stored.principal_id != principal_id {
+        return api_error(
+            StatusCode::CONFLICT,
+            "DUPLICATE_EVENT_ID",
+            "this event_id is already recorded with a different request",
+            "Use a new event_id. A retry must repeat the original request exactly, with the same principal.",
+            Some(json!({ "policy_version": policy_version })),
+        )
+        .into_response();
+    }
+    let Some(auth_json) = &stored.authorization_json else {
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "ok": true,
+                "duplicate": true,
+                "record_hash": stored.record_hash,
+                "policy_version": policy_version,
+                "environment": st.deployment_env.as_str(),
+            })),
+        )
+            .into_response();
+    };
+    let now = match crate::pg_ledger::database_now(&st.pool).await {
+        Ok(n) => n,
+        Err(e) => {
+            return api_error(StatusCode::SERVICE_UNAVAILABLE, "LEDGER_UNAVAILABLE", &e, "Retry when the database is reachable.", None)
+                .into_response();
+        }
+    };
+    if stored.expires_at.is_none_or(|exp| now >= exp) {
+        return api_error(
+            StatusCode::CONFLICT,
+            "AUTHORIZATION_EXPIRED",
+            "the authorization for this event has expired",
+            "Obtain a new approval and send the call with a new event_id.",
+            None,
+        )
+        .into_response();
+    }
+    if let Some(approval) = &stored.approval_event_id {
+        match approval_revoked(&st.pool, tenant_id, approval).await {
+            Ok(false) => {}
+            Ok(true) => {
+                return api_error(
+                    StatusCode::CONFLICT,
+                    "APPROVAL_REVOKED",
+                    "the approval for this authorization was revoked",
+                    "Do not execute this call. Obtain a new approval for a new call.",
+                    None,
+                )
+                .into_response();
+            }
+            Err(e) => {
+                return api_error(StatusCode::SERVICE_UNAVAILABLE, "LEDGER_UNAVAILABLE", &e, "Retry when the database is reachable.", None)
+                    .into_response();
+            }
+        }
+    }
+    let auth: Value = match serde_json::from_str(auth_json) {
+        Ok(v) => v,
+        Err(e) => {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "LEDGER_APPEND_ERROR", &format!("stored authorization is not valid JSON: {e}"), "Contact the operator.", None)
+                .into_response();
+        }
+    };
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "duplicate": true,
+            "record_hash": stored.record_hash,
+            "policy_version": policy_version,
+            "environment": st.deployment_env.as_str(),
+            "execution_authorization": auth,
+        })),
+    )
+        .into_response()
+}
+
+/// Whether the approval has a revocation record for this tenant.
+async fn approval_revoked(pool: &DbPool, tenant_id: &str, approval: &str) -> Result<bool, String> {
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ledger_events WHERE tenant_id = $1 AND event_type = 'human_approval_revoked' \
+         AND (event_json::jsonb)->'payload'->>'approval_event_id' = $2",
+    )
+    .bind(tenant_id)
+    .bind(approval)
+    .fetch_one(pool)
+    .await
+    .map_err(|e| format!("revocation read failed: {e}"))?;
+    Ok(n > 0)
 }
 
 fn policy_violation_response(policy_version: &str, message: &str) -> axum::response::Response {
@@ -1276,17 +1388,15 @@ async fn bundle_for_run(
     extensions: &axum::http::Extensions,
     run_id: &str,
 ) -> axum::response::Response {
-    if let Some(r) = postgres_unsupported(st, "the run bundle") {
-        return r;
-    }
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
+    let label = ledger_label(st, &tenant_id, &log_path);
     let policy_version = active_policy_version(st, &tenant_id);
 
-    let events = match collect_events_for_run(&log_path, run_id) {
+    let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
         Err(e) => {
             return Json(json!({
@@ -1314,7 +1424,7 @@ async fn bundle_for_run(
             .into_response();
     }
 
-    let doc = bundle_document_value(run_id, &policy_version, &log_path, &events);
+    let doc = bundle_document_value(run_id, &policy_version, &label, &events);
     Json(doc).into_response()
 }
 
@@ -1342,17 +1452,15 @@ async fn bundle_hash_for_run(
     extensions: &axum::http::Extensions,
     run_id: &str,
 ) -> axum::response::Response {
-    if let Some(r) = postgres_unsupported(st, "the run bundle hash") {
-        return r;
-    }
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
+    let label = ledger_label(st, &tenant_id, &log_path);
     let policy_version = active_policy_version(st, &tenant_id);
 
-    let events = match collect_events_for_run(&log_path, run_id) {
+    let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
         Err(e) => {
             return (
@@ -1385,7 +1493,7 @@ async fn bundle_hash_for_run(
     let bundle_sha = bundle_sha256(
         run_id,
         &policy_version,
-        &log_path,
+        &label,
         artifact.as_deref(),
         &events,
     );
@@ -1428,17 +1536,15 @@ async fn compliance_summary_for_run(
     extensions: &axum::http::Extensions,
     run_id: &str,
 ) -> axum::response::Response {
-    if let Some(r) = postgres_unsupported(st, "the compliance summary") {
-        return r;
-    }
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
+    let label = ledger_label(st, &tenant_id, &log_path);
     let policy_version = active_policy_version(st, &tenant_id);
 
-    let events = match collect_events_for_run(&log_path, run_id) {
+    let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
         Err(e) => {
             return Json(compliance_summary_error_json(
@@ -1470,7 +1576,7 @@ async fn compliance_summary_for_run(
     let bundle_hash = bundle_sha256(
         run_id,
         &policy_version,
-        &log_path,
+        &label,
         artifact.as_deref(),
         &events,
     );
@@ -1500,23 +1606,32 @@ async fn get_api_export(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    if let Some(r) = postgres_unsupported(&st, "the evidence export") {
-        return r;
-    }
     let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
+    let label = ledger_label(&st, &tenant_id, &log_path);
     let policy_version = active_policy_version(&st, &tenant_id);
 
-    match build_audit_export_v1(
+    let events = match read_run_events(&st, &tenant_id, &log_path, &run_id).await {
+        Ok(e) => e,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "ok": false, "error": "export_failed", "message": e, "run_id": run_id })),
+            )
+                .into_response();
+        }
+    };
+    match build_audit_export_v1_from_events(
         &run_id,
         &tenant_id,
-        &log_path,
+        &label,
         &policy_version,
         st.deployment_env,
         &st.legacy_policy,
+        &events,
     ) {
         Ok(doc) => (StatusCode::OK, Json(doc)).into_response(),
         Err(e) if e == "run_not_found" => (
@@ -1565,19 +1680,34 @@ async fn verify_ledger(
     extensions: axum::http::Extensions,
     run_id_filter: Option<&str>,
 ) -> impl IntoResponse {
-    if let Some(r) = postgres_unsupported(&st, "ledger verification") {
-        return r;
-    }
     let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
 
-    match verify_chain(&log_path) {
+    // The chain is verified over the authoritative store of this mode: the file, or the tenant's rows in the database.
+    let chain = match st.ledger_backend {
+        LedgerBackend::Filesystem => verify_chain(&log_path),
+        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id).await.map(|_| ()),
+    };
+    match chain {
         Ok(()) => {
             if let Some(rid) = run_id_filter {
-                let events = collect_events_for_run(&log_path, rid).unwrap_or_default();
+                // A read error is an error, not an empty run: "not found" would hide an unreadable history.
+                let events = match read_run_events(&st, &tenant_id, &log_path, rid).await {
+                    Ok(e) => e,
+                    Err(e) => {
+                        return api_error(
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "LEDGER_READ_ERROR",
+                            &e,
+                            "Retry later or contact the operator.",
+                            None,
+                        )
+                        .into_response();
+                    }
+                };
                 if events.is_empty() {
                     return (
                         StatusCode::NOT_FOUND,
@@ -1601,3 +1731,4 @@ async fn verify_ledger(
         .into_response(),
     }
 }
+
