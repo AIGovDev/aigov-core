@@ -8,6 +8,7 @@ on:
       - 'rust/tests/**'
       - 'rust/migrations/**'
       - 'python/tests/test_pg_*.py'
+      - 'python/tests/test_policy_activation_crash_dpv.py'
       - 'python/tests/test_governance_http.py'
       - 'python/tests/test_governance_activation_kill_dpv.py'
       - 'python/tests/test_event_id_cross_tenant_dpv.py'
@@ -75,6 +76,7 @@ jobs:
           python -m pytest -q -ra --timeout=180 --tb=short \
             tests/test_pg_multihost_http.py \
             tests/test_pg_failover_dpv.py \
+            tests/test_pg_durability_dpv.py \
             tests/test_pg_failure_matrix.py \
             tests/test_pg_restore.py \
             tests/test_pg_rollback.py \
@@ -83,4 +85,5 @@ jobs:
             tests/test_pg_guard.py \
             tests/test_governance_http.py \
             tests/test_governance_activation_kill_dpv.py \
+            tests/test_policy_activation_crash_dpv.py \
             tests/test_event_id_cross_tenant_dpv.py
