@@ -37,7 +37,7 @@ def verify_attestation(statement, signature_hex, trust, *, expected_issuer, expe
 def verify_attested_ledger(stream, statement, signature_hex, trust, *, expected_issuer, expected_tenant, previous_count=0, previous_head="GENESIS"):
     """Verify signature, full chain and continuity with an external prior anchor."""
     import hashlib
-    from verify_offline_checkpoint import verify
+    from verify_offline_checkpoint import DEFAULT_MAX_LINE_BYTES, verify
     if not verify_attestation(statement, signature_hex, trust,
                               expected_issuer=expected_issuer,
                               expected_tenant=expected_tenant,
@@ -47,7 +47,12 @@ def verify_attested_ledger(stream, statement, signature_hex, trust, *, expected_
         raise ValueError("invalid prior anchor")
     def checked_lines():
         head = "GENESIS"
-        for index, line in enumerate(stream, 1):
+        index = 0
+        while True:
+            line = stream.readline(DEFAULT_MAX_LINE_BYTES + 1)
+            if not line:
+                break
+            index += 1
             event = json.loads(line)["event_json"]
             head = hashlib.sha256((head + "\n" + event).encode("utf-8")).hexdigest()
             if index == previous_count and head != previous_head:

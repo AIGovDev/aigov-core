@@ -182,6 +182,11 @@ async fn transactional_postgres_throughput() {
     let pool = PgPoolOptions::new().max_connections(8).connect(&url).await.unwrap();
     db::run_sqlx_migrations(&pool).await.unwrap();
     let tenant = Uuid::new_v4().to_string();
+    let postgres_version: String =
+        sqlx::query_scalar("SELECT version()")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     let start = Instant::now();
     let mut tasks = tokio::task::JoinSet::new();
     for worker in 0..4 {
@@ -221,7 +226,11 @@ async fn transactional_postgres_throughput() {
         "events_per_second": 1000.0 / elapsed,
         "p50_ms": (latencies[499]+latencies[500])/2.0,
         "p95_ms": latencies[949], "p99_ms": latencies[989],
-        "checkpoint_verified": true
+        "checkpoint_verified": true,
+        "platform": { "os": std::env::consts::OS, "arch": std::env::consts::ARCH },
+        "available_parallelism": std::thread::available_parallelism().map(|n| n.get()).ok(),
+        "rustc": std::env::var("AIGOV_RUSTC_VERSION").unwrap_or_else(|_| "unknown".into()),
+        "postgres_version": postgres_version
     }));
 }
 

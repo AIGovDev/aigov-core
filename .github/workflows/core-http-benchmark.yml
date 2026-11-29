@@ -49,7 +49,10 @@ jobs:
       - name: Test transactional ledger against PostgreSQL
         env:
           GOVAI_DATABASE_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/govai
-        run: cargo test --manifest-path rust/Cargo.toml --release --locked --test transactional_ledger -- --ignored --nocapture
+        run: |
+          set -euo pipefail
+          export AIGOV_RUSTC_VERSION="$(rustc --version)"
+          cargo test --manifest-path rust/Cargo.toml --release --locked --test transactional_ledger -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/postgres-ledger-tests.log"
       - name: Benchmark disposable release Core
         env:
           AIGOV_ENVIRONMENT: dev
@@ -81,7 +84,11 @@ jobs:
           wait "$pid" || true
           python scripts/verify_benchmark_ledger.py --ledger "$GOVAI_LEDGER_DIR/audit_log__tenant-a.jsonl" --result "$RUNNER_TEMP/http-benchmark.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
-          name: core-http-benchmark-${{ github.sha }}
-          path: ${{ runner.temp }}/http-benchmark.json
+          name: core-http-postgres-benchmark-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/http-benchmark.json
+            ${{ runner.temp }}/postgres-ledger-tests.log
+            ${{ runner.temp }}/core.log
           if-no-files-found: error
