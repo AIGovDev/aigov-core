@@ -9,7 +9,8 @@ use std::sync::{Arc, Barrier};
 use aigov_audit::audit_store::{
     append_record_atomic_with_run_count, append_record_checked, CheckedAppendError,
 };
-use aigov_audit::ledger_view::FileLedgerView;
+use aigov_audit::bundle::collect_events_for_run;
+use aigov_audit::ledger_view::SnapshotLedgerView;
 use aigov_audit::policy_engine::{
     enforce_ingest_at, EventTypeRule, FieldType, Gate, LedgerView, PayloadSchema,
     PrincipalRelation, RuntimePolicy, UnknownEventTypeBehavior,
@@ -291,7 +292,9 @@ fn concurrent_calls_cannot_both_consume_one_approval() {
                 let policy = policy();
                 let for_check = event.clone();
                 let check = |p: &str| {
-                    let view = FileLedgerView::new(p);
+                    // The history is read first; a read error refuses, it does not look like an empty history.
+                    let events = collect_events_for_run(p, &for_check.run_id)?;
+                    let view = SnapshotLedgerView::from_run_events(&for_check.run_id, events);
                     enforce_ingest_at(&policy, &for_check, &view, Utc::now()).map_err(|v| v.message)
                 };
                 barrier.wait();
