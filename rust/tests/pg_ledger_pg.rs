@@ -327,7 +327,10 @@ async fn shared_model_scenario_matches_postgres_approval_retry_contract() {
             authorization_json: first.authorization_json.clone()
         })
     );
-    assert_eq!(scenario["expected"]["retry"], "duplicate_same_authorization");
+    assert_eq!(
+        scenario["expected"]["retry"],
+        "duplicate_same_authorization"
+    );
 
     let second_json = event_json_for(second_call_id, "consequential_tool_call");
     let second = append(
