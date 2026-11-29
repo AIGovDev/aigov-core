@@ -215,9 +215,13 @@ def test_a_network_interruption_refuses_and_reconnection_recovers(tmp_path, data
         status, body = core.post(_consequential(f"call-during-{uuid.uuid4().hex}", call, approval))
         assert 500 <= status < 600 and not _authorization(body), (status, body)
         assert _consumption_rows(database, approval) == (0, 0), "a refused call consumes nothing"
+        ready_status, ready = core.request("GET", "/ready")
+        assert ready_status == 503, ready  # not ready while the database is unreachable
 
-        # Reconnection: the same call succeeds once the path is back.
+        # Reconnection: the same call succeeds once the path is back, and the host reports ready again.
         cut.restore()
+        ready_status, ready = core.request("GET", "/ready")
+        assert ready_status == 200, ready
         status, body = core.post(_consequential(f"call-after-{uuid.uuid4().hex}", call, approval))
         assert status == 200 and _authorization(body), (status, body)
         assert _consumption_rows(database, approval) == (1, 1)

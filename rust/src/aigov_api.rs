@@ -408,14 +408,21 @@ async fn get_ready(State(st): State<AppState>) -> impl IntoResponse {
         .get("migrations_complete")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    let ledger_writable = components
-        .get("ledger_writable")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-    let ledger_tenant_readable = components
-        .get("ledger_tenant_readable")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
+    // In database mode the ledger is the database: its writability and readability are the database's, not a directory's.
+    let (ledger_writable, ledger_tenant_readable) = match st.ledger_backend {
+        LedgerBackend::Filesystem => (
+            components.get("ledger_writable").and_then(|v| v.as_bool()).unwrap_or(false),
+            components.get("ledger_tenant_readable").and_then(|v| v.as_bool()).unwrap_or(false),
+        ),
+        LedgerBackend::Postgres => {
+            let readable = database_ping
+                && sqlx::query_scalar::<_, i64>("SELECT count(*) FROM ledger_heads")
+                    .fetch_one(&st.pool)
+                    .await
+                    .is_ok();
+            (database_ping && migrations_complete, readable)
+        }
+    };
 
     let checks = json!({
         "database_ping": database_ping,
