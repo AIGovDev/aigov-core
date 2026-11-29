@@ -96,7 +96,9 @@ jobs:
           } > "$RUNNER_TEMP/benchmark-environment.txt"
           kill "$pid"
           wait "$pid" || true
-          python scripts/verify_benchmark_ledger.py --ledger "$AIGOV_LEDGER_DIR/audit_log__tenant-a.jsonl" --result "$RUNNER_TEMP/http-benchmark.json"
+          for repetition in 1 2 3; do
+            python scripts/verify_benchmark_ledger.py --ledger "$AIGOV_LEDGER_DIR/audit_log__tenant-a.jsonl" --result "$RUNNER_TEMP/http-benchmark-${repetition}.json"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
