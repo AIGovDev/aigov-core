@@ -34,6 +34,9 @@ jobs:
       AIGOV_TEST_MIGRATE_FAULT_BIN: ${{ github.workspace }}/target-fault/release/migrate_ledger_to_postgres
       AIGOV_TEST_CORE_IMAGE: aigov-core:multi-host-ci
       DPV_PG_BIN: /usr/lib/postgresql/16/bin
+      ETCD_BIN: /usr/bin/etcd
+      ETCDCTL_BIN: /usr/bin/etcdctl
+      FENCING_DIR: ${{ runner.temp }}/fencing
 
     steps:
       - name: Checkout
@@ -55,6 +58,14 @@ jobs:
           sudo systemctl start postgresql
           sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'aigov_ci_test_only'"
           pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres
+
+      - name: Install etcd for the fencing authority (three local members)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y etcd-server etcd-client
+          etcd --version
+          etcdctl version
+          mkdir -p "$FENCING_DIR"
 
       - name: Build production and fault-injection test binaries
         run: |
@@ -88,4 +99,9 @@ jobs:
             tests/test_governance_http.py \
             tests/test_governance_activation_kill_dpv.py \
             tests/test_policy_activation_crash_dpv.py \
-            tests/test_event_id_cross_tenant_dpv.py
+            tests/test_event_id_cross_tenant_dpv.py \
+            tests/test_fencing_etcd_dpv.py \
+            tests/test_fencing_core_dpv.py \
+            tests/test_failover_procedure_dpv.py \
+            tests/test_test_owner_isolation.py \
+            tests/test_release_rejects_test_switches.py

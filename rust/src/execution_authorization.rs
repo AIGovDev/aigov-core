@@ -42,6 +42,11 @@ pub struct AuthorizationPayload {
     /// existed, which keeps their signed bytes unchanged. Executors use it to find the key in their trusted registry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signing_key_id: Option<String>,
+    /// The fencing epoch the signing node held when it issued this authorization (see `fencing.rs`). Absent when fencing is not
+    /// configured, and on authorizations issued before fencing existed, which keeps their signed bytes unchanged. An executor accepts
+    /// the authorization only while this epoch is the current authority epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fencing_epoch: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -416,6 +421,8 @@ async fn sign_prepared_with(
     prepared: &Prepared,
     call: &CallBinding<'_>,
 ) -> Result<Option<SignedAuthorization>, String> {
+    // Fail closed: when fencing is configured, no authorization is signed unless this node still holds the authority.
+    let fencing_epoch = crate::fencing::epoch_for_issuance().await?;
     let build = |audience: &str, key_id: Option<String>| AuthorizationPayload {
         schema: SCHEMA.to_string(),
         authorization_id: prepared.authorization_id.clone(),
@@ -429,6 +436,7 @@ async fn sign_prepared_with(
         issued_at_utc: prepared.issued_at.to_rfc3339(),
         expires_at_utc: prepared.expires_at.to_rfc3339(),
         signing_key_id: key_id,
+        fencing_epoch,
     };
     match mode {
         None => Ok(None),
@@ -469,6 +477,7 @@ mod tests {
             issued_at_utc: "2026-11-25T10:00:00+00:00".into(),
             expires_at_utc: "2026-11-25T10:01:00+00:00".into(),
             signing_key_id: None,
+            fencing_epoch: None,
         }
     }
 
@@ -1122,6 +1131,7 @@ pub fn sign_planned_at(
     plan: &IssuancePlan,
     call: &CallBinding<'_>,
     issued_at: chrono::DateTime<chrono::Utc>,
+    fencing_epoch: Option<u64>,
 ) -> (SignedAuthorization, chrono::DateTime<chrono::Utc>) {
     let expires_at = issued_at + chrono::Duration::seconds(plan.ttl_seconds);
     let (key, key_id) = match &plan.signer {
@@ -1141,6 +1151,7 @@ pub fn sign_planned_at(
         issued_at_utc: issued_at.to_rfc3339(),
         expires_at_utc: expires_at.to_rfc3339(),
         signing_key_id: key_id,
+        fencing_epoch,
     };
     (sign(key, payload), expires_at)
 }

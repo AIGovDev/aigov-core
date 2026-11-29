@@ -1172,6 +1172,25 @@ async fn append_postgres(
 
     let rev = policy_version.to_string();
     let run_id = event.run_id.clone();
+    // Fencing: for a consequential call, the Core reads the authority before anything is recorded. If the authority cannot be
+    // confirmed, nothing is appended and no authorization is issued (fail closed). The epoch is then bound into the signed payload.
+    let fencing_epoch: Option<u64> = if plan.is_some() {
+        match crate::fencing::epoch_for_issuance().await {
+            Ok(e) => e,
+            Err(m) => {
+                return api_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "AUTHORIZATION_SIGNING_REFUSED",
+                    &m,
+                    "No record was written and no authorization was issued. Restore the fencing authority, then resubmit under a new event id.",
+                    None,
+                )
+                .into_response();
+            }
+        }
+    } else {
+        None
+    };
     let sign = plan.as_ref().map(|p| {
         move |record_hash: &str, issued_at: chrono::DateTime<chrono::Utc>| -> Result<Signed, String> {
             let call = crate::execution_authorization::CallBinding {
@@ -1182,7 +1201,7 @@ async fn append_postgres(
                 approval_event_id: &approval,
                 consequential_record_hash: record_hash,
             };
-            let (signed, expires_at) = crate::execution_authorization::sign_planned_at(p, &call, issued_at);
+            let (signed, expires_at) = crate::execution_authorization::sign_planned_at(p, &call, issued_at, fencing_epoch);
             let authorization_json = serde_json::to_string(&signed).map_err(|e| e.to_string())?;
             Ok(Signed { authorization_json, expires_at })
         }
@@ -1371,6 +1390,30 @@ async fn duplicate_response(
             None,
         )
         .into_response();
+    }
+    // A stored authorization is disclosed again only while its fencing epoch is still the authority. A retry must not hand out a
+    // credential that the trusted executor will refuse, and it must not disclose one when the authority cannot be confirmed.
+    let stored_epoch = serde_json::from_str::<Value>(auth_json)
+        .ok()
+        .and_then(|v| v.get("payload").and_then(|p| p.get("fencing_epoch")).and_then(|e| e.as_u64()));
+    if let Some(epoch) = stored_epoch {
+        match crate::fencing::epoch_is_current(epoch).await {
+            Ok(true) => {}
+            Ok(false) => {
+                return api_error(
+                    StatusCode::CONFLICT,
+                    "AUTHORIZATION_EPOCH_STALE",
+                    "the authority has moved on since this authorization was issued",
+                    "Do not execute this call. Obtain a new approval and send the call under a new event_id.",
+                    None,
+                )
+                .into_response();
+            }
+            Err(m) => {
+                return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORITY_UNCONFIRMED", &m, "Retry when the fencing quorum is reachable. Nothing was disclosed.", None)
+                    .into_response();
+            }
+        }
     }
     if let Some(approval) = &stored.approval_event_id {
         match approval_revoked(&st.pool, tenant_id, approval).await {

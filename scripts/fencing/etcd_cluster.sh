@@ -6,7 +6,7 @@ set -euo pipefail
 DIR="${FENCING_DIR:?set FENCING_DIR to a writable directory for this cluster}"
 ETCD="${ETCD_BIN:-/opt/homebrew/opt/etcd/bin/etcd}"
 ETCDCTL="${ETCDCTL_BIN:-/opt/homebrew/bin/etcdctl}"
-export ETCD_UNSUPPORTED_ARCH="${ETCD_UNSUPPORTED_ARCH:-arm64}"
+if [ "$(uname -s)" = "Darwin" ]; then export ETCD_UNSUPPORTED_ARCH="${ETCD_UNSUPPORTED_ARCH:-arm64}"; fi
 CLUSTER="m1=http://127.0.0.1:23801,m2=http://127.0.0.1:23802,m3=http://127.0.0.1:23803"
 client_port() { case "$1" in m1) echo 23791;; m2) echo 23792;; m3) echo 23793;; *) echo "unknown member $1" >&2; exit 2;; esac; }
 peer_port() { case "$1" in m1) echo 23801;; m2) echo 23802;; m3) echo 23803;; esac; }
@@ -24,6 +24,7 @@ start_member() {
     --listen-client-urls "http://127.0.0.1:$(client_port "$m")" \
     --advertise-client-urls "http://127.0.0.1:$(client_port "$m")" \
     --initial-cluster "$CLUSTER" --initial-cluster-state new --initial-cluster-token aigov-fencing \
+    --auto-compaction-mode=periodic --auto-compaction-retention=1m --quota-backend-bytes=536870912 \
     > "$DIR/$m/etcd.log" 2>&1 &
 }
 case "${1:-}" in

@@ -58,6 +58,7 @@ pub mod rbac;
 pub mod runtime_metrics;
 pub mod runtime_diagnostics;
 pub mod trace_context;
+pub mod fencing;
 
 pub mod api_usage;
 pub mod tenant_api_keys;
@@ -77,6 +78,8 @@ pub async fn run() -> Result<(), String> {
     // The activation commits only once the listener is bound. If the commit fails, the process exits before
     // serving, and the anchor is not advanced by the failed activation.
     policy_store.commit_revisions(&pool).await?;
+    // Fencing authority: acquired before serving. A node that cannot establish authority does not serve (see fencing.rs).
+    crate::fencing::init_from_env().await?;
     eprintln!("aigov listening on http://{bind}");
     axum::serve(listener, app)
         .await

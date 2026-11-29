@@ -30,6 +30,7 @@ import pytest
 
 import pg_guard
 from test_crash_consistency_core import free_port
+from test_fencing_core_dpv import quorum  # noqa: F401  (fixture: the etcd quorum)
 from test_pg_multihost_http import (
     AGENT_KEY,
     RUN,
@@ -424,10 +425,10 @@ def test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_cou
         new_host.close()
 
 
-@pytest.mark.xfail(strict=True, reason="OPEN, availability only: a raw database write on a promoted standby still waits for the stale "
-                   "synchronous setting. Core refuses fast with DURABILITY_UNVERIFIED (test_pg_durability_dpv.py).")
-def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_path, cluster):
-    """statement_timeout does not bound the synchronous commit wait, so the write runs in a thread and is observed from outside."""
+def test_promoted_standby_accepts_writes_once_the_promotion_procedure_clears_the_stale_setting(tmp_path, cluster):
+    """Promotion procedure: the promoted server has no standby, so the stale synchronous setting is cleared as an explicit step. Raw
+    writes then complete. The Core does not issue on that server in sync mode (test_pg_durability_dpv.py), so the write path is open for
+    maintenance and the issuance path stays guarded."""
     import psycopg
 
     db = cluster.create_db("handover")
@@ -437,6 +438,7 @@ def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_pa
     cluster.kill_primary()
     cluster.promote()
     promoted = cluster.url(cluster.s_port, db)
+    cluster.hand_over(promoted)  # promotion procedure: clear the setting that named the former standby
 
     done = threading.Event()
     errors: list[str] = []
@@ -464,42 +466,52 @@ def test_promoted_standby_accepts_writes_without_operator_reconfiguration(tmp_pa
     )
 
 
-@pytest.mark.xfail(strict=True, reason="OPEN, CRITICAL: the etcd fencing authority exists and is tested (test_fencing_etcd_dpv.py), but "
-                   "the Core does not check it before issuing, and the authorization does not yet carry its epoch. A stale primary "
-                   "whose synchronous requirement is removed can still authorize an approval already authorized on the new primary.")
-def test_stale_primary_must_not_authorize_after_promotion(tmp_path, cluster):
+@pytest.mark.skipif(not os.environ.get("FENCING_DIR"), reason="needs FENCING_DIR and etcd (the fencing authority)")
+def test_stale_primary_must_not_authorize_after_promotion(tmp_path, cluster, quorum):
+    """A stale primary, still running and with its synchronous requirement removed, cannot authorize an approval that the new primary has
+    authorized. The promotion procedure fences the old primary first (its etcd lease is revoked), and the new primary acquires the
+    authority at a new epoch. Issuance on the old primary is refused by the Core before any record is written."""
+    from test_fencing_core_dpv import _authority, _fencing_env, _revoke_leader
+    from test_fencing_etcd_dpv import _wait_quorum
+
+    _wait_quorum()
+    quorum_name = quorum
     db = cluster.create_db("split")
     old_url = cluster.url(cluster.p_port, db)
-    old_host = Core(tmp_path, "old-host", db_url=old_url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
+    old_host = Core(tmp_path, "old-host", db_url=old_url, migrate=True,
+                    extra_env={"AIGOV_DB_DURABILITY": "sync", **_fencing_env(quorum_name, "old")})
     approval, call = _new_approval(old_url)
     cluster.wait_caught_up()
-
-    # Failover while the old primary is still running and still believes its synchronous standby exists.
-    cluster.promote()
-    new_url = cluster.url(cluster.s_port, db)
-    cluster.hand_over(new_url)
-    new_host = Core(tmp_path, "new-host", db_url=new_url)
     try:
-        # Part A: the stale primary's commits wait for a synchronous standby that is no longer streaming from it.
-        timed_out = False
+        # Promotion procedure, step 1: fence the old primary. Its authority is revoked before the new primary can acquire it.
+        _revoke_leader(quorum_name)
+        cluster.promote()
+        new_url = cluster.url(cluster.s_port, db)
+        cluster.hand_over(new_url)
+        # Step 2: the new primary has no standby, so it runs as an explicit single_node server, and it acquires authority.
+        new_host = Core(tmp_path, "new-host", db_url=new_url,
+                        extra_env={"AIGOV_DB_DURABILITY": "single_node", **_fencing_env(quorum_name, "new")})
         try:
-            _post(old_host, _event(approval, call), timeout=5)
-        except (socket.timeout, urllib.error.URLError, TimeoutError):
-            timed_out = True
-        assert timed_out, "stale primary answered a commit without a synchronous standby"
+            # Part A: the old primary's synchronous requirement is still in force; its issuance is refused by fencing at once.
+            status, body = _post(old_host, _event(approval, call), timeout=30)
+            assert status == 503 and "execution_authorization" not in json.dumps(body), (status, body)
 
-        # The new primary authorizes the approval once.
-        status, body = _post(new_host, _event(approval, call), timeout=30)
-        assert status == 200 and _authorization(body), (status, body)
+            # The new primary authorizes the approval, at the current epoch.
+            status, body = _post(new_host, _event(approval, call), timeout=30)
+            assert status == 200 and body.get("execution_authorization"), (status, body)
+            epoch_now = _authority(quorum_name).current()[0]
+            assert body["execution_authorization"]["payload"]["fencing_epoch"] == epoch_now
 
-        # Part B: an operator removes the synchronous requirement on the stale primary. Its stalled commit completes, and the
-        # stale primary accepts new work. Count what each primary authorized for this approval.
-        cluster.hand_over(old_url)
-        time.sleep(3)
-        _post(old_host, _event(approval, call), timeout=30)
-        old_issued = _consumption_rows(old_url, approval)[1]
-        new_issued = _consumption_rows(new_url, approval)[1]
-        assert old_issued + new_issued <= 1, f"approval authorized on both primaries: old={old_issued} new={new_issued}"
+            # Part B: an operator removes the old primary's synchronous requirement. The Core is still fenced, so it still refuses.
+            cluster.hand_over(old_url)
+            time.sleep(2)
+            status, body = _post(old_host, _event(approval, call), timeout=30)
+            assert status == 503 and "execution_authorization" not in json.dumps(body), (status, body)
+
+            old_issued = _consumption_rows(old_url, approval)[1]
+            new_issued = _consumption_rows(new_url, approval)[1]
+            assert old_issued + new_issued == 1, f"approval authorized on both primaries: old={old_issued} new={new_issued}"
+        finally:
+            new_host.close()
     finally:
         old_host.close()
-        new_host.close()

@@ -139,3 +139,54 @@ def wait_for_expiry(authority: Authority, lease: Lease, timeout: float = 30.0) -
             return
         time.sleep(0.5)
     raise TimeoutError("lease did not expire")
+
+
+AUTHORIZATION_DOMAIN = b"aigov.execution_authorization.v1\x00"
+
+
+def authorization_accepted(authority: Authority, signed: dict, pinned_public_key_b64: str) -> bool:
+    """The trusted executor's acceptance rule for a signed execution authorization.
+
+    Accepted only if all of these hold:
+    1. The signature verifies with the executor's pinned public key over the Core's signed message (domain prefix plus canonical payload).
+       The message includes ``fencing_epoch`` when the payload carries it, so the epoch cannot be altered without breaking the signature.
+    2. The payload carries a ``fencing_epoch`` and it equals the current authority epoch, read from the quorum.
+    3. Any failure to read the quorum raises AuthorityUnavailable (not False, not True): the executor refuses rather than guesses.
+
+    Historical authorizations without an epoch are not accepted for new execution, but their signatures still verify (see
+    ``verify_signature_only``)."""
+    from aigov_py.canonical_json import canonical_bytes
+    from base64 import b64decode
+
+    from nacl.exceptions import BadSignatureError
+    from nacl.signing import VerifyKey
+
+    payload = signed["payload"]
+    try:
+        VerifyKey(b64decode(pinned_public_key_b64)).verify(
+            AUTHORIZATION_DOMAIN + canonical_bytes(payload), b64decode(signed["signature"])
+        )
+    except (BadSignatureError, ValueError):
+        return False
+    epoch = payload.get("fencing_epoch")
+    if not isinstance(epoch, int):
+        return False
+    current = authority.current()  # raises AuthorityUnavailable when the quorum cannot answer
+    return current is not None and current[0] == epoch
+
+
+def verify_signature_only(signed: dict, pinned_public_key_b64: str) -> bool:
+    """Historical signature check: confirms who signed the bytes, and does not decide whether the authorization may execute now."""
+    from base64 import b64decode
+
+    from aigov_py.canonical_json import canonical_bytes
+    from nacl.exceptions import BadSignatureError
+    from nacl.signing import VerifyKey
+
+    try:
+        VerifyKey(b64decode(pinned_public_key_b64)).verify(
+            AUTHORIZATION_DOMAIN + canonical_bytes(signed["payload"]), b64decode(signed["signature"])
+        )
+        return True
+    except (BadSignatureError, ValueError):
+        return False
