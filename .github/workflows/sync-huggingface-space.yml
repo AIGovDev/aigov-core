@@ -16,7 +16,7 @@ on:
       space_id:
         description: "Authorized Hugging Face owner/organization and Space name"
         required: true
-        default: "aigovdev/aigov-core-evidence-viewer"
+        default: "MonikaDvorackova/aigov-core-evidence-viewer"
         type: string
 
 permissions:
@@ -52,11 +52,11 @@ jobs:
 
       - name: Validate target and publish static files
         env:
-          HF_OIDC_RESOURCE: spaces/aigovdev/aigov-core-evidence-viewer
-          SPACE_ID: ${{ inputs.space_id || 'aigovdev/aigov-core-evidence-viewer' }}
+          HF_OIDC_RESOURCE: spaces/MonikaDvorackova/aigov-core-evidence-viewer
+          SPACE_ID: ${{ inputs.space_id || 'MonikaDvorackova/aigov-core-evidence-viewer' }}
         run: |
           set -euo pipefail
-          if [[ "${SPACE_ID}" != "aigovdev/aigov-core-evidence-viewer" ]]; then
+          if [[ "${SPACE_ID}" != "MonikaDvorackova/aigov-core-evidence-viewer" ]]; then
             echo "Unexpected Space ID. Review and update this workflow before targeting another owner."
             exit 1
           fi
