@@ -745,10 +745,114 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
     assert_eq!(verify_chain(&pool, "t1").await.unwrap(), 1);
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn backend_termination_after_reservation_rolls_back_record_and_approval() {
+    use sqlx::postgres::PgConnectOptions;
+    use std::str::FromStr;
+    use std::sync::Arc;
+    use tokio::sync::Notify;
+
+    let (url, admin) = fresh().await;
+    insert_anchors(&admin, 8, &"a".repeat(64), 3, "registry-head-3").await;
+    let approval_json = event_json("kill-approval");
+    append(
+        &admin,
+        Request {
+            tenant: "t1",
+            event_id: "kill-approval",
+            event_type: "human_approved",
+            event_json: &approval_json,
+            consumes_approval: None,
+        },
+        no_sign(),
+    )
+    .await
+    .unwrap();
+
+    let application_name = format!("aigov-pr537-kill-{}", uuid::Uuid::new_v4());
+    let options = PgConnectOptions::from_str(&url)
+        .unwrap()
+        .application_name(&application_name);
+    let writer = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await
+        .unwrap();
+    let signing_started = Arc::new(Notify::new());
+    let notify_signing = signing_started.clone();
+    let append_task = tokio::spawn(async move {
+        let event = event_json("kill-call");
+        append_anchored(
+            &writer,
+            Request {
+                tenant: "t1",
+                event_id: "kill-call",
+                event_type: "consequential_tool_call",
+                event_json: &event,
+                consumes_approval: Some("kill-approval"),
+            },
+            anchors(8, &"a".repeat(64), 3, "registry-head-3"),
+            |_| Ok(()),
+            Some(move |hash: &str, _now: DateTime<Utc>| {
+                notify_signing.notify_one();
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                Ok::<String, String>(format!("authorization-{hash}"))
+            }),
+        )
+        .await
+    });
+
+    signing_started.notified().await;
+    let (backend_pid,): (i32,) = sqlx::query_as(
+        "SELECT pid FROM pg_stat_activity WHERE application_name = $1 AND pid <> pg_backend_pid() LIMIT 1",
+    )
+    .bind(&application_name)
+    .fetch_one(&admin)
+    .await
+    .expect("find the writer's PostgreSQL session");
+    let (terminated,): (bool,) = sqlx::query_as("SELECT pg_terminate_backend($1)")
+        .bind(backend_pid)
+        .fetch_one(&admin)
+        .await
+        .unwrap();
+    assert!(terminated, "the isolated test backend should terminate");
+    assert!(matches!(append_task.await.unwrap(), Err(AppendError::Store(_))));
+
+    assert_eq!(verify_chain(&admin, "t1").await.unwrap(), 1);
+    let (consumed,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM approval_consumptions WHERE tenant_id = 't1' AND approval_event_id = 'kill-approval'",
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    assert_eq!(consumed, 0, "backend termination rolls the reservation back");
+
+    let retry_json = event_json("kill-call");
+    let retry = append_anchored(
+        &admin,
+        Request {
+            tenant: "t1",
+            event_id: "kill-call",
+            event_type: "consequential_tool_call",
+            event_json: &retry_json,
+            consumes_approval: Some("kill-approval"),
+        },
+        anchors(8, &"a".repeat(64), 3, "registry-head-3"),
+        |_| Ok(()),
+        Some(|hash: &str, _now: DateTime<Utc>| Ok::<String, String>(format!("authorization-{hash}"))),
+    )
+    .await
+    .unwrap();
+    assert!(retry.authorization_json.is_some());
+    assert_eq!(verify_chain(&admin, "t1").await.unwrap(), 2);
+}
+
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn transactional_postgres_throughput() {
     use serde_json::json;
+    use std::io::Write;
     use std::time::Instant;
 
     let (url, _) = fresh().await;
@@ -757,55 +861,65 @@ async fn transactional_postgres_throughput() {
         .fetch_one(&pools[0])
         .await
         .unwrap();
-    let start = Instant::now();
-    let mut tasks = Vec::new();
-    for (worker, pool) in pools.iter().cloned().enumerate() {
-        tasks.push(tokio::spawn(async move {
-            let mut samples = Vec::new();
-            for i in 0..250 {
-                let id = format!("bench-{worker}-{i}");
-                let event_json = json!({
-                    "event_id": id,
-                    "event_type": "ai_discovery_reported",
-                    "run": "benchmark"
-                })
-                .to_string();
-                let started = Instant::now();
-                let appended = append(
-                    &pool,
-                    Request {
-                        tenant: "benchmark-tenant",
-                        event_id: &id,
-                        event_type: "ai_discovery_reported",
-                        event_json: &event_json,
-                        consumes_approval: None,
-                    },
-                    no_sign(),
-                )
-                .await
-                .unwrap();
-                samples.push((started.elapsed().as_secs_f64() * 1000.0, appended));
-            }
-            samples
-        }));
-    }
+    let raw_path = std::env::var_os("AIGOV_PG_BENCHMARK_OUT");
+    let mut raw = raw_path.map(|path| {
+        std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(path)
+            .unwrap()
+    });
 
-    let mut latencies = Vec::with_capacity(1000);
-    for task in tasks {
-        for (latency, _) in task.await.unwrap() {
-            latencies.push(latency);
+    for repetition in 1_i64..=3 {
+        let start = Instant::now();
+        let mut tasks = Vec::new();
+        for (worker, pool) in pools.iter().cloned().enumerate() {
+            tasks.push(tokio::spawn(async move {
+                let mut samples = Vec::new();
+                for i in 0..250 {
+                    let id = format!("bench-r{repetition}-{worker}-{i}");
+                    let event_json = json!({
+                        "event_id": id,
+                        "event_type": "ai_discovery_reported",
+                        "run": "benchmark",
+                        "repetition": repetition
+                    })
+                    .to_string();
+                    let started = Instant::now();
+                    append(
+                        &pool,
+                        Request {
+                            tenant: "benchmark-tenant",
+                            event_id: &id,
+                            event_type: "ai_discovery_reported",
+                            event_json: &event_json,
+                            consumes_approval: None,
+                        },
+                        no_sign(),
+                    )
+                    .await
+                    .unwrap();
+                    samples.push(started.elapsed().as_secs_f64() * 1000.0);
+                }
+                samples
+            }));
         }
-    }
-    let elapsed = start.elapsed().as_secs_f64();
-    assert_eq!(latencies.len(), 1000);
-    assert_eq!(
-        verify_chain(&pools[0], "benchmark-tenant").await.unwrap(),
-        1000
-    );
-    latencies.sort_by(f64::total_cmp);
-    println!(
-        "POSTGRES_LEDGER_BENCHMARK {}",
-        json!({
+
+        let mut latencies = Vec::with_capacity(1000);
+        for task in tasks {
+            latencies.extend(task.await.unwrap());
+        }
+        let elapsed = start.elapsed().as_secs_f64();
+        assert_eq!(latencies.len(), 1000);
+        assert_eq!(
+            verify_chain(&pools[0], "benchmark-tenant").await.unwrap(),
+            repetition * 1000
+        );
+        latencies.sort_by(f64::total_cmp);
+        let result = json!({
+            "schema_version": 1,
+            "benchmark": "transactional-postgres-ledger",
+            "repetition": repetition,
             "events": latencies.len(),
             "workers": 4,
             "elapsed_seconds": elapsed,
@@ -813,11 +927,18 @@ async fn transactional_postgres_throughput() {
             "p50_ms": (latencies[499] + latencies[500]) / 2.0,
             "p95_ms": latencies[949],
             "p99_ms": latencies[989],
+            "latencies_ms": latencies,
             "checkpoint_verified": true,
             "platform": { "os": std::env::consts::OS, "arch": std::env::consts::ARCH },
             "available_parallelism": std::thread::available_parallelism().map(|n| n.get()).ok(),
             "rustc": std::env::var("AIGOV_RUSTC_VERSION").unwrap_or_else(|_| "unknown".into()),
-            "postgres_version": postgres_version.0
-        })
-    );
+            "postgres_version": postgres_version.0,
+            "limitations": ["CI-host synthetic workload; not production capacity", "one disposable PostgreSQL service; no network partition or failover measured"]
+        });
+        println!("POSTGRES_LEDGER_BENCHMARK {result}");
+        if let Some(file) = raw.as_mut() {
+            writeln!(file, "{result}").unwrap();
+            file.flush().unwrap();
+        }
+    }
 }

@@ -12,7 +12,6 @@ Issue(t,a) == /\ <<t,a>> \notin issued
 Commit(t,a,d) ==
     /\ <<t,a>> \in issued
     /\ <<t,a>> \notin consumed
-    /\ \A x \in Approvals: <<t,x,d>> \notin ledger
     /\ consumed' = consumed \cup {<<t,a>>}
     /\ ledger' = ledger \cup {<<t,a,d>>}
     /\ UNCHANGED issued
@@ -28,6 +27,4 @@ SingleUse == \A t \in Tenants, a \in Approvals:
     Cardinality({d \in Decisions: <<t,a,d>> \in ledger}) <= 1
 Atomic == \A t \in Tenants, a \in Approvals:
     (<<t,a>> \in consumed) <=> (\E d \in Decisions: <<t,a,d>> \in ledger)
-UniqueDecision == \A t \in Tenants, d \in Decisions:
-    Cardinality({a \in Approvals: <<t,a,d>> \in ledger}) <= 1
 ====

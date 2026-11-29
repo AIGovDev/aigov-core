@@ -1,6 +1,6 @@
 # Hugging Face Space OIDC publishing change
 
-Date: 2026-11-29\
+Date: 2026-11-29  
 Change: Replace the long-lived Hugging Face write-token secret in the evidence-viewer publishing workflow with a GitHub Actions OIDC publisher scoped to the target Space.
 
 ## Scope

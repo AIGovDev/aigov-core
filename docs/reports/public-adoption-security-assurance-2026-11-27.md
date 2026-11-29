@@ -1,6 +1,6 @@
 # Public adoption and viewer security changes
 
-**Target base:** `staging` at `be28b0dd231f980d105a93d76ee2db2f1f7cbd6a`\
+**Target base:** `staging` at `be28b0dd231f980d105a93d76ee2db2f1f7cbd6a`  
 **Scope:** adoption documentation, a static export viewer package, and publication/metrics workflows.
 
 ## Evaluation gate

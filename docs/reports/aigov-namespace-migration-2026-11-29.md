@@ -1,6 +1,6 @@
 # AIGov Core namespace migration report
 
-**Date:** 2026-11-29\
+**Date:** 2026-11-29  
 **Scope:** Repository-wide replacement of retired product, API, environment, schema, module, and file identifiers with canonical AIGov Core names.
 
 ## Change

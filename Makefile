@@ -104,6 +104,9 @@ reconstructible-demo-check:
 runtime-packaging-check:
 	@python3 scripts/check_runtime_packaging.py
 
+helm-chart-check:
+	@bash scripts/verify_helm_chart.sh
+
 runtime-observability-check:
 	@python3 scripts/check_runtime_observability.py
 

@@ -93,6 +93,17 @@ jobs:
           set -euo pipefail
           make runtime-packaging-check
 
+      - name: Set up Helm
+        uses: Azure/setup-helm@4339b0e9325c1887e60da0f289651b7c21e6e760
+        with:
+          version: 3.17.3
+          checksum-policy: required
+
+      - name: Render and validate Helm chart
+        run: |
+          set -euo pipefail
+          make helm-chart-check
+
       - name: Runtime observability contract
         run: |
           set -euo pipefail

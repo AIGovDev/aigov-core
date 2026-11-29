@@ -53,6 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           export AIGOV_RUSTC_VERSION="$(rustc --version)"
+          export AIGOV_PG_BENCHMARK_OUT="$RUNNER_TEMP/postgres-ledger-benchmark.jsonl"
           cargo test --manifest-path rust/Cargo.toml --release --locked --test pg_ledger_pg -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/postgres-ledger-tests.log"
       - name: Benchmark disposable release Core
         env:
@@ -80,7 +81,19 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:18089/health >/dev/null
-          python scripts/benchmark_core_http.py --url http://127.0.0.1:18089 --events 100 --workers 4 --disposable --out "$RUNNER_TEMP/http-benchmark.json"
+          for repetition in 1 2 3; do
+            python scripts/benchmark_core_http.py --url http://127.0.0.1:18089 --events 100 --workers 4 --disposable --out "$RUNNER_TEMP/http-benchmark-${repetition}.json"
+          done
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "runner_os=$(uname -srm)"
+            echo "rustc=$(rustc --version)"
+            echo "python=$(python --version 2>&1)"
+            echo "postgres_service_image=postgres:18-alpine"
+            echo "repetitions=3"
+            echo "events_per_repetition=100"
+            echo "workers=4"
+          } > "$RUNNER_TEMP/benchmark-environment.txt"
           kill "$pid"
           wait "$pid" || true
           python scripts/verify_benchmark_ledger.py --ledger "$AIGOV_LEDGER_DIR/audit_log__tenant-a.jsonl" --result "$RUNNER_TEMP/http-benchmark.json"
@@ -89,7 +102,10 @@ jobs:
         with:
           name: core-http-postgres-benchmark-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/http-benchmark.json
+            ${{ runner.temp }}/http-benchmark-*.json
+            ${{ runner.temp }}/benchmark-environment.txt
             ${{ runner.temp }}/postgres-ledger-tests.log
+            ${{ runner.temp }}/postgres-ledger-benchmark.jsonl
             ${{ runner.temp }}/core.log
           if-no-files-found: error
+          retention-days: 90
