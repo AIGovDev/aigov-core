@@ -133,9 +133,13 @@ pub async fn events_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Result
         .fetch_all(pool)
         .await
         .map_err(|e| format!("ledger read failed: {e}"))?;
-    rows.into_iter()
+    let mut events: Vec<EvidenceEvent> = rows
+        .into_iter()
         .map(|(json,)| serde_json::from_str::<EvidenceEvent>(&json).map_err(|e| format!("ledger record is not an event: {e}")))
-        .collect()
+        .collect::<Result<_, _>>()?;
+    // The same order as the file ledger's readers, so exports and verdicts agree across backends.
+    events.sort_by(crate::bundle::stable_event_order);
+    Ok(events)
 }
 
 /// The database clock, read outside any transaction.
@@ -147,11 +151,31 @@ pub async fn database_now(pool: &DbPool) -> Result<DateTime<Utc>, String> {
     Ok(now)
 }
 
-/// Append one event for one tenant under the pins. `check` runs under the lock against the run's events. `sign` runs only for a
-/// consequential event that consumes an approval, after the record is chained, with the record hash and the database issue time.
+/// Append one event with a fixed event JSON (`req.event_json`). See `append_stamped`.
 pub async fn append<C, F>(pool: &DbPool, req: Request<'_>, pins: Pins<'_>, check: C, sign: Option<F>) -> Result<Appended, AppendError>
 where
     C: FnOnce(&[EvidenceEvent]) -> Result<(), String>,
+    F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
+{
+    let fixed = req.event_json.to_string();
+    append_stamped(pool, req, pins, check, move |_| Ok(fixed), sign).await
+}
+
+/// Append one event for one tenant under the pins. `check` runs under the lock against the run's events. `stamp` produces the final
+/// event JSON from the database issue time at the linearization point, before the record is hashed (so a field that depends on the
+/// database clock is recorded with the same time as the authorization). `req.event_json` is ignored by this function. `sign` runs
+/// after the record is chained, with the record hash and the database issue time.
+pub async fn append_stamped<C, S, F>(
+    pool: &DbPool,
+    req: Request<'_>,
+    pins: Pins<'_>,
+    check: C,
+    stamp: S,
+    sign: Option<F>,
+) -> Result<Appended, AppendError>
+where
+    C: FnOnce(&[EvidenceEvent]) -> Result<(), String>,
+    S: FnOnce(DateTime<Utc>) -> Result<String, String>,
     F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
 {
     let mut tx = pool.begin().await.map_err(store)?;
@@ -260,14 +284,16 @@ where
         .fetch_all(&mut *tx)
         .await
         .map_err(store)?;
-    let run_events: Vec<EvidenceEvent> = rows
+    let mut run_events: Vec<EvidenceEvent> = rows
         .iter()
         .map(|(json,)| serde_json::from_str::<EvidenceEvent>(json).map_err(|e| AppendError::Store(format!("ledger record is not an event: {e}"))))
         .collect::<Result<_, _>>()?;
+    run_events.sort_by(crate::bundle::stable_event_order);
     let run_events_before = run_events.len();
     check(&run_events).map_err(AppendError::PolicyRejected)?;
 
     let next_seq = head_seq + 1;
+    let event_json = stamp(now).map_err(AppendError::Store)?;
     // 4. The single-use gate.
     if let Some(approval) = req.consumes_approval {
         let found: Option<(String,)> =
@@ -294,7 +320,7 @@ where
     }
 
     // 5. The chain.
-    let hash = record_hash(&head_hash, req.event_json);
+    let hash = record_hash(&head_hash, &event_json);
     let inserted = sqlx::query(
         "INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type, run_id, request_digest, principal_id) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
@@ -304,7 +330,7 @@ where
     .bind(req.event_id)
     .bind(&head_hash)
     .bind(&hash)
-    .bind(req.event_json)
+    .bind(&event_json)
     .bind(req.event_type)
     .bind(req.run_id)
     .bind(req.request_digest)
@@ -328,7 +354,7 @@ where
     // 6. The authorization, signed before commit, with the database issue time.
     let mut authorization_json = None;
     let mut expires_at = None;
-    if let (Some(sign), true) = (sign, req.consumes_approval.is_some()) {
+    if let Some(sign) = sign {
         let signed = sign(&hash, now).map_err(|e| AppendError::Store(format!("signing refused: {e}")))?;
         sqlx::query(
             "INSERT INTO issued_authorizations (tenant_id, event_id, authorization_json, issued_at, expires_at, principal_id) \
@@ -390,4 +416,20 @@ pub async fn verify_chain(pool: &DbPool, tenant: &str) -> Result<i64, String> {
         }
     }
     Ok(rows.len() as i64)
+}
+
+/// The chain positions of a run's records, from the database (the database counterpart of `audit_export::chain_refs_from_file`).
+pub async fn chain_refs_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Result<Vec<crate::audit_export::ChainRef>, String> {
+    let rows: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT event_id, prev_hash, record_hash FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
+    )
+    .bind(tenant)
+    .bind(run_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| format!("ledger read failed: {e}"))?;
+    Ok(rows
+        .into_iter()
+        .map(|(event_id, prev_hash, record_hash)| crate::audit_export::ChainRef { event_id, prev_hash, record_hash })
+        .collect())
 }

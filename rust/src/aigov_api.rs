@@ -1029,6 +1029,19 @@ async fn read_run_events(
     }
 }
 
+/// The chain positions of a run's records, from the configured backend.
+async fn read_chain_refs(
+    st: &AppState,
+    tenant_id: &str,
+    log_path: &str,
+    run_id: &str,
+) -> Result<Vec<crate::audit_export::ChainRef>, String> {
+    match st.ledger_backend {
+        LedgerBackend::Filesystem => crate::audit_export::chain_refs_from_file(log_path, run_id),
+        LedgerBackend::Postgres => crate::pg_ledger::chain_refs_for_run(&st.pool, tenant_id, run_id).await,
+    }
+}
+
 /// The ledger identity a bundle or export records. In file mode this is the ledger path, as before. In database mode the path is
 /// a host detail that differs between instances, so the identity is the tenant's ledger in the database.
 fn ledger_label(st: &AppState, tenant_id: &str, log_path: &str) -> String {
@@ -1090,20 +1103,6 @@ async fn append_postgres(
     let registry_pin = registry_raw.as_ref().map(|(id, version, head)| RegistryPin { registry_id: id, version: *version, head_hash: head });
     let pins = Pins { policies: &policy_pins, registry: registry_pin };
 
-    let event_json = match serde_json::to_string(&event) {
-        Ok(j) => j,
-        Err(e) => {
-            return api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "LEDGER_APPEND_ERROR",
-                &format!("the event could not be serialized: {e}"),
-                "Retry the request; if the failure persists, contact the operator.",
-                None,
-            )
-            .into_response();
-        }
-    };
-
     let has_plan = plan.is_some();
     let check_store = st.policy_store.clone();
     let check_event = event.clone();
@@ -1140,20 +1139,35 @@ async fn append_postgres(
         }
     });
 
-    let result = crate::pg_ledger::append(
+    // The event is stamped inside the transaction, with the database issue time, so the recorded expiry is the authorization's expiry.
+    let ttl_seconds = plan.as_ref().map(|p| p.ttl_seconds);
+    let stamp_event = event.clone();
+    let stamp = move |now: chrono::DateTime<chrono::Utc>| -> Result<String, String> {
+        let mut stamped = stamp_event;
+        if let (Some(ttl), Some(payload)) = (ttl_seconds, stamped.payload.as_object_mut()) {
+            payload.insert(
+                "execution_authorization_expires_at_utc".into(),
+                json!((now + chrono::Duration::seconds(ttl)).to_rfc3339()),
+            );
+        }
+        serde_json::to_string(&stamped).map_err(|e| e.to_string())
+    };
+
+    let result = crate::pg_ledger::append_stamped(
         &st.pool,
         Request {
             tenant: tenant_id,
             run_id: &event.run_id,
             event_id: &event.event_id,
             event_type: &event.event_type,
-            event_json: &event_json,
+            event_json: "",
             consumes_approval: consumes.as_deref(),
             request_digest,
             principal_id,
         },
         pins,
         check,
+        stamp,
         sign,
     )
     .await;
@@ -1624,6 +1638,16 @@ async fn get_api_export(
                 .into_response();
         }
     };
+    let chain_refs = match read_chain_refs(&st, &tenant_id, &log_path, &run_id).await {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "ok": false, "error": "export_failed", "message": e, "run_id": run_id })),
+            )
+                .into_response();
+        }
+    };
     match build_audit_export_v1_from_events(
         &run_id,
         &tenant_id,
@@ -1632,6 +1656,7 @@ async fn get_api_export(
         st.deployment_env,
         &st.legacy_policy,
         &events,
+        &chain_refs,
     ) {
         Ok(doc) => (StatusCode::OK, Json(doc)).into_response(),
         Err(e) if e == "run_not_found" => (

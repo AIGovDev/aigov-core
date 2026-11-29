@@ -24,7 +24,8 @@ pub fn build_audit_export_v1(
     policy_cfg: &PolicyConfig,
 ) -> Result<Value, String> {
     let events = collect_events_for_run(log_path, run_id)?;
-    build_audit_export_v1_from_events(run_id, ledger_tenant_id, log_path, policy_version, deployment_env, policy_cfg, &events)
+    let refs = chain_refs_from_file(log_path, run_id)?;
+    build_audit_export_v1_from_events(run_id, ledger_tenant_id, log_path, policy_version, deployment_env, policy_cfg, &events, &refs)
 }
 
 /// The export of one run from events that were already read (any backend). `label` is the ledger identity the bundle records.
@@ -36,6 +37,7 @@ pub fn build_audit_export_v1_from_events(
     deployment_env: AIGovEnvironment,
     policy_cfg: &PolicyConfig,
     events: &[crate::schema::EvidenceEvent],
+    chain_refs: &[ChainRef],
 ) -> Result<Value, String> {
     if events.is_empty() {
         return Err("run_not_found".to_string());
@@ -60,7 +62,7 @@ pub fn build_audit_export_v1_from_events(
     );
     let outcome = derive_verdict_from_state(&state, policy_cfg);
 
-    let log_chain = build_log_chain(log_path, run_id, &events)?;
+    let log_chain = build_log_chain(chain_refs, run_id, events)?;
     let chain_head = log_chain
         .last()
         .and_then(|e| e.get("record_hash"))
@@ -133,9 +135,31 @@ pub fn build_audit_export_v1_from_events(
     Ok(doc)
 }
 
+/// The chain position of one record of a run: the record's event id and its hashes in the ledger's chain (any backend).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChainRef {
+    pub event_id: String,
+    pub prev_hash: String,
+    pub record_hash: String,
+}
+
+/// The chain positions of a run's records in the file ledger.
+pub fn chain_refs_from_file(log_path: &str, run_id: &str) -> Result<Vec<ChainRef>, String> {
+    let (records, _) = crate::audit_store::scan_ledger_records(log_path)?;
+    let mut out = Vec::new();
+    for rec in records {
+        let ev: EvidenceEvent = serde_json::from_str(&rec.event_json).map_err(|e| e.to_string())?;
+        if ev.run_id != run_id {
+            continue;
+        }
+        out.push(ChainRef { event_id: ev.event_id, prev_hash: rec.prev_hash, record_hash: rec.record_hash });
+    }
+    Ok(out)
+}
+
 fn build_log_chain(
-    log_path: &str,
-    run_id: &str,
+    chain_refs: &[ChainRef],
+    _run_id: &str,
     events: &[EvidenceEvent],
 ) -> Result<Vec<Value>, String> {
     // `events` (from `collect_events_for_run`) is already in this export's
@@ -148,16 +172,10 @@ fn build_log_chain(
     // `event_order_mismatch_log_chain`. Building the chain by looking up
     // each already-ordered event's (prev_hash, record_hash) makes the two
     // orders the same order by construction, not by two sorts agreeing.
-    let (records, _) = crate::audit_store::scan_ledger_records(log_path)?;
     let mut by_event_id: std::collections::HashMap<String, (String, String)> =
         std::collections::HashMap::new();
-    for rec in records {
-        let ev: EvidenceEvent =
-            serde_json::from_str(&rec.event_json).map_err(|e| e.to_string())?;
-        if ev.run_id != run_id {
-            continue;
-        }
-        by_event_id.insert(ev.event_id, (rec.prev_hash, rec.record_hash));
+    for r in chain_refs {
+        by_event_id.insert(r.event_id.clone(), (r.prev_hash.clone(), r.record_hash.clone()));
     }
 
     let mut chain: Vec<Value> = Vec::with_capacity(events.len());
