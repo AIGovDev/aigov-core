@@ -438,7 +438,7 @@ jobs:
           if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ "${PR_BASE_REF:-}" = "main" ] && [ "${PR_HEAD_REF:-}" = "staging" ]; then
             is_release_promotion="true"
           fi
-          REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**' || true)"
+          REPORTS_CHANGED="$(python3 scripts/changed_compliance_reports.py --base "${BASE_SHA}" --head "${HEAD_SHA}")"
           SORTED_UNIQ="$(
             printf '%s\n' "${REPORTS_CHANGED}" |
               awk 'NF' |
