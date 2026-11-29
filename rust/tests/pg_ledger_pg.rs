@@ -5,7 +5,7 @@
 mod common;
 
 use aigov_audit::db;
-use aigov_audit::pg_ledger::{append, verify_chain, AppendError, Pins, Request};
+use aigov_audit::pg_ledger::{append, verify_chain, AppendError, Pins, PolicyPin, RegistryPin, Request};
 use aigov_audit::schema::EvidenceEvent;
 
 fn ok_check(_: &[EvidenceEvent]) -> Result<(), String> {
@@ -253,4 +253,211 @@ async fn negative_control_check_then_act_consumes_an_approval_more_than_once() {
     // The control shows the race: more than one host authorizes the same approval. This is why the design uses a unique key
     // written in the same transaction as the check (see `append`), and never a check followed by a write.
     assert!(authorized > 1, "the naive pattern did not race in this run ({authorized}); the control is inconclusive");
+}
+
+// ---- Pins to the policy revision and the registry head: refused in the same transaction, nothing recorded ----
+
+const D1: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+const D2: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+
+async fn tenant_event_count(pool: &sqlx::PgPool, tenant: &str) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ledger_events WHERE tenant_id = $1")
+        .bind(tenant)
+        .fetch_one(pool)
+        .await
+        .expect("count")
+}
+
+async fn set_policy_anchor(pool: &sqlx::PgPool, policy: &str, revision: i64, digest: &str) {
+    sqlx::query(
+        "INSERT INTO policy_revision_anchor (policy_id, revision, digest_sha256) VALUES ($1, $2, $3) \
+         ON CONFLICT (policy_id) DO UPDATE SET revision = EXCLUDED.revision, digest_sha256 = EXCLUDED.digest_sha256",
+    )
+    .bind(policy)
+    .bind(revision)
+    .bind(digest)
+    .execute(pool)
+    .await
+    .expect("anchor");
+}
+
+async fn set_registry_anchor(pool: &sqlx::PgPool, registry: &str, seq: i64, head: &str) {
+    sqlx::query(
+        "INSERT INTO key_registry_anchor (registry_id, seq, head_hash) VALUES ($1, $2, $3) \
+         ON CONFLICT (registry_id) DO UPDATE SET seq = EXCLUDED.seq, head_hash = EXCLUDED.head_hash",
+    )
+    .bind(registry)
+    .bind(seq)
+    .bind(head)
+    .execute(pool)
+    .await
+    .expect("registry anchor");
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_superseded_policy_revision_is_refused_and_records_nothing() {
+    let (_url, pool) = fresh().await;
+    set_policy_anchor(&pool, "p1", 2, D2).await;
+    let pins = [PolicyPin { policy_id: "p1", revision: 1, digest_sha256: D1 }];
+    let ej = event_json("pin-old-rev");
+    let r = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "pin-old-rev", event_type: "ai_discovery_reported", event_json: &ej, consumes_approval: None },
+        Pins { policies: &pins, registry: None },
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::AnchorSuperseded(_))), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_policy_digest_that_differs_at_the_anchored_revision_is_refused() {
+    let (_url, pool) = fresh().await;
+    set_policy_anchor(&pool, "p2", 3, D2).await;
+    let pins = [PolicyPin { policy_id: "p2", revision: 3, digest_sha256: D1 }];
+    let ej = event_json("pin-digest");
+    let r = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "pin-digest", event_type: "ai_discovery_reported", event_json: &ej, consumes_approval: None },
+        Pins { policies: &pins, registry: None },
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::AnchorSuperseded(_))), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_host_that_serves_a_revision_ahead_of_the_anchor_is_unavailable_not_authorized() {
+    let (_url, pool) = fresh().await;
+    set_policy_anchor(&pool, "p3", 1, D1).await;
+    let pins = [PolicyPin { policy_id: "p3", revision: 2, digest_sha256: D2 }];
+    let ej = event_json("pin-ahead");
+    let r = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "pin-ahead", event_type: "ai_discovery_reported", event_json: &ej, consumes_approval: None },
+        Pins { policies: &pins, registry: None },
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::AnchorUnavailable(_))), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_policy_with_no_anchor_row_is_unavailable() {
+    let (_url, pool) = fresh().await;
+    let pins = [PolicyPin { policy_id: "never-anchored", revision: 1, digest_sha256: D1 }];
+    let ej = event_json("pin-missing");
+    let r = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "pin-missing", event_type: "ai_discovery_reported", event_json: &ej, consumes_approval: None },
+        Pins { policies: &pins, registry: None },
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::AnchorUnavailable(_))), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_stale_registry_copy_is_refused_and_the_current_one_is_accepted() {
+    let (_url, pool) = fresh().await;
+    set_registry_anchor(&pool, "reg", 5, D2).await;
+    // A host that verified an older registry head (sequence 4) is refused.
+    let stale = Pins { policies: &[], registry: Some(RegistryPin { registry_id: "reg", version: 4, head_hash: D1 }) };
+    let ej = event_json("reg-stale");
+    let r = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "reg-stale", event_type: "ai_discovery_reported", event_json: &ej, consumes_approval: None },
+        stale,
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::RegistryStale(_))), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 0);
+
+    // The registry head that the anchor names is accepted.
+    let current = Pins { policies: &[], registry: Some(RegistryPin { registry_id: "reg", version: 5, head_hash: D2 }) };
+    let ok = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "reg-current", event_type: "ai_discovery_reported", event_json: &event_json("reg-current"), consumes_approval: None },
+        current,
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(ok.is_ok(), "{ok:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 1);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_policy_rejection_under_the_lock_records_nothing() {
+    let (_url, pool) = fresh().await;
+    let ej = event_json("rejected");
+    let reject = |_: &[EvidenceEvent]| -> Result<(), String> { Err("policy_violation: refused by the run's history".to_string()) };
+    let r = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "rejected", event_type: "ai_discovery_reported", event_json: &ej, consumes_approval: None },
+        Pins::default(),
+        reject,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::PolicyRejected(_))), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t1").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_tenant_cannot_consume_another_tenants_approval() {
+    let (_url, pool) = fresh().await;
+    // An approval recorded for tenant t1.
+    let approval = "human_approved-t1";
+    let aj = event_json(approval).replace("ai_discovery_reported", "human_approved");
+    append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: approval, event_type: "human_approved", event_json: &aj, consumes_approval: None },
+        Pins::default(),
+        ok_check,
+        no_sign(),
+    )
+    .await
+    .expect("approval recorded for t1");
+
+    // Tenant t2 tries to consume it. Tenant scope is part of every key: the approval is not found for t2.
+    let cj = event_json("call-from-t2");
+    let r = append(
+        &pool,
+        Request { tenant: "t2", run_id: "r", event_id: "call-from-t2", event_type: "consequential_tool_call", event_json: &cj, consumes_approval: Some(approval) },
+        Pins::default(),
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(matches!(r, Err(AppendError::ApprovalNotFound)), "{r:?}");
+    assert_eq!(tenant_event_count(&pool, "t2").await, 0);
+    // t1's approval is still unconsumed: a consequential call from t1 can use it once.
+    let cj1 = event_json("call-from-t1");
+    let ok = append(
+        &pool,
+        Request { tenant: "t1", run_id: "r", event_id: "call-from-t1", event_type: "consequential_tool_call", event_json: &cj1, consumes_approval: Some(approval) },
+        Pins::default(),
+        ok_check,
+        no_sign(),
+    )
+    .await;
+    assert!(ok.is_ok(), "{ok:?}");
 }
