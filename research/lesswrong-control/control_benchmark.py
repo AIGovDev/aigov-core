@@ -119,14 +119,14 @@ def rates(rows, key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default=os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088"))
-    parser.add_argument("--api-key", default=os.environ.get("GOVAI_API_KEY"))
+    parser.add_argument("--url", default=os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088"))
+    parser.add_argument("--api-key", default=os.environ.get("AIGOV_API_KEY"))
     parser.add_argument("--trials-per-scenario", type=int, default=10)
     parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("benchmark-results.json"))
     parser.add_argument("--timeout", type=float, default=20)
     args = parser.parse_args()
     if not args.api_key:
-        parser.error("Set GOVAI_API_KEY or --api-key")
+        parser.error("Set AIGOV_API_KEY or --api-key")
     if args.trials_per_scenario < 1:
         parser.error("trials-per-scenario must be >= 1")
     client = Client(args.url, args.api_key, args.timeout)
