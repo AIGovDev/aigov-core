@@ -36,7 +36,6 @@ jobs:
       DPV_PG_BIN: /usr/lib/postgresql/16/bin
       ETCD_BIN: /usr/bin/etcd
       ETCDCTL_BIN: /usr/bin/etcdctl
-      FENCING_DIR: ${{ runner.temp }}/fencing
 
     steps:
       - name: Checkout
@@ -65,7 +64,8 @@ jobs:
           sudo apt-get install -y etcd-server etcd-client
           etcd --version
           etcdctl version
-          mkdir -p "$FENCING_DIR"
+          mkdir -p "$RUNNER_TEMP/fencing"
+          echo "FENCING_DIR=$RUNNER_TEMP/fencing" >> "$GITHUB_ENV"
 
       - name: Build production and fault-injection test binaries
         run: |
