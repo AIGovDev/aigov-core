@@ -694,6 +694,8 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
     insert_anchors(&pool, 8, &"a".repeat(64), 3, "registry-head-3").await;
     let in_policy_check = Arc::new(Notify::new());
     let signal = in_policy_check.clone();
+    let release_policy_check = Arc::new(std::sync::Barrier::new(2));
+    let release = release_policy_check.clone();
     let writer = pool.clone();
     let append_task = tokio::spawn(async move {
         let json = event_json("anchor-lock-call");
@@ -709,7 +711,7 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
             anchors(8, &"a".repeat(64), 3, "registry-head-3"),
             |_| {
                 signal.notify_one();
-                std::thread::sleep(std::time::Duration::from_millis(200));
+                release.wait();
                 Ok(())
             },
             no_sign(),
@@ -729,6 +731,7 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
     .bind("c".repeat(64))
     .execute(&mut *update)
     .await;
+    release_policy_check.wait();
     assert_eq!(
         result
             .unwrap_err()
