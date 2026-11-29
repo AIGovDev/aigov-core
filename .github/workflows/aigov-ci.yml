@@ -52,6 +52,11 @@ jobs:
           cargo build --locked --bin portable_evidence_digest_once
           cargo build --locked --bin verify_audit_export_bundle_once
 
+      - name: Clippy library checks
+        run: |
+          set -euo pipefail
+          cd rust && cargo clippy --locked --lib -- -D warnings
+
       - name: Rust unit and integration tests
         run: |
           set -euo pipefail
