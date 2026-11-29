@@ -213,7 +213,169 @@ No production deployment, live staging exercise, shared database cleanup, Docker
 
 # Distributed production verification (restored into this report, 2026-11-29)
 
-The separate verification report was consolidated away by a later commit, which removed its content. Its content is restored here unchanged, so that this report is the single report for PR #553.
+The separate verification report was removed by a consolidation commit. Its full content is restored here, followed by the
+remediation status. This report is the single report for PR #553.
+
+
+Branch `feat/multi-host-core-integration`. Scope: verification only. No architecture change. Issue #501 stays open. Nothing here is
+a production approval, a deployment, or a publication.
+
+Every result is one of **PASS**, **FAIL**, **BLOCKED** (cannot run here, with the reason), or **NOT TESTED** (not attempted).
+A FAIL that is recorded as an expected failure is marked **VIOLATION (recorded)**: the invariant is broken, reproduced, and the test
+keeps the reproduction as `xfail(strict=True)` so that a fix turns it into a failure to remove the marker.
+
+## 1. PostgreSQL replication, failover, fencing, partitions
+
+Environment: a session-owned PostgreSQL 16.14 primary and streaming standby on one macOS host, TCP on 127.0.0.1, built per test under
+pytest's temp directory and removed afterwards. Core: release build from this branch. Not a multi-machine setup.
+
+| Scenario | Result | Evidence |
+|---|---|---|
+| Synchronous standby, primary killed (`pg_ctl -m immediate`) while 40 requests are in flight; standby promoted | **PASS** | every acknowledged authorization is on the standby; each approval consumed at most once; retries of unknown outcomes resolve to one authorization; chain verifies. `test_synchronous_failover_under_load_keeps_every_acknowledged_authorization` |
+| Synchronous standby frozen (whole process tree stopped); commit not answered; standby resumed; retry | **PASS** | the commit is not answered during the partition; the retry yields exactly one consumption and one authorization. `test_standby_partition_blocks_commit_and_retry_is_exactly_once` |
+| Asynchronous standby cut off (WAL sender terminated) before a consumption; primary killed; standby promoted; same approval presented again | **VIOLATION (recorded)** | the promoted standby issues a second authorization (HTTP 200) for an approval whose first consumption was acknowledged. `test_asynchronous_failover_must_not_authorize_an_acknowledged_approval_twice` |
+| Promoted standby keeps `synchronous_standby_names` from the copied configuration | **VIOLATION (recorded)** | every commit on the promoted server blocks until an operator clears the setting; the statement timed out at 3 s. `test_promoted_standby_accepts_writes_without_operator_reconfiguration` |
+| Stale primary still running after promotion; operator removes its synchronous requirement | **VIOLATION (recorded)** | the same approval is authorized on both primaries (old=1, new=1). Core has no application-level fencing. `test_stale_primary_must_not_authorize_after_promotion` |
+| Stale primary with its synchronous requirement intact | **PASS** (part of the test above) | the stale primary's commit is not answered while the standby is gone |
+| Automatic failover tooling, rejoin of the former primary (`pg_rewind`), split-brain under a real network partition between hosts | **NOT TESTED** | the repository has no failover or rejoin tooling, and `docs/operations/multi-host-database-mode.md` lists PostgreSQL replicas and failover as not tested; the partitions here are process freezes on one host |
+
+What this means for production: with **asynchronous** replication, a crash can lose an acknowledged consumption and cause a double
+authorization. With **synchronous** replication, acknowledged writes survive failover, but the promoted server must be reconfigured by
+hand before it accepts writes, and a stale primary is safe only while the operator keeps its synchronous requirement. Nothing in Core
+prevents an operator from removing it. The fencing gap is an operations requirement until it is built.
+
+Reproduce: `DPV_PG_BIN=<postgresql@16/bin> python -m pytest python/tests/test_pg_failover_dpv.py -v` (about 5 minutes).
+
+## 2. Process termination during signed policy activation
+
+| Scenario | Result | Evidence |
+|---|---|---|
+| Revision-2 host started under load (anchor committed), SIGKILLed after activation was acknowledged; revision-1 hosts keep serving; fresh revision-2 host recovers | **PASS** | no revision-1 authorization after the acknowledgement; revision-1 hosts refuse with `POLICY_REVISION_SUPERSEDED`; revision-2 authorizes; approvals consumed once; every authorization verifies; chain verifies. Three consecutive runs. `test_governance_activation_kill_dpv.py` |
+| SIGKILL strictly before the anchor commit | **NOT TESTED** | `policy_anchor.rs` has no fault-injection point. Targeting that window needs a hook in product code, which this verification does not add. |
+
+## 3. Independent-host validation (separate kernels, filesystems, clocks, network identities)
+
+| Scenario | Result | Reason |
+|---|---|---|
+| Separate kernels and clocks, Core and PostgreSQL on different machines | **BLOCKED** | No second host or VM is available in this session. Colima is installed but not running, and no Linux instance exists. Starting one would download an image and change the Docker setup on this machine, which needs the owner's go-ahead. |
+
+## 4. Reproducible release build
+
+| Scenario | Result | Evidence |
+|---|---|---|
+| Two clean `docker build --no-cache` runs of the repository `Dockerfile` (base images pinned by digest, `cargo build --locked --release`); `aigov_audit` extracted from each image | **PASS, same host only** | both `sha256 5189b80a048c90babfd4880767a84f785403eeabd95bd4f07549f5b2d15e3d97`. No binary difference to resolve. |
+| Builds on independent machines compared | **NOT TESTED** | requires a second machine. |
+
+## 5. Read-only inspection of live staging; deployment verification for the new version
+
+| Scenario | Result | Reason |
+|---|---|---|
+| Live staging inspection | **BLOCKED** | `AIGOV_STAGING_BASE_URL` and `AIGOV_STAGING_API_KEY` are not set in this session, and no deployed staging URL was provided. |
+| Deployment verification procedure | **PREPARED (not run)** | see the procedure below. |
+
+Deployment verification procedure for the new version (to run once staging access is provided; read-only):
+
+1. Record the exact commit and image digest of the deployed Core, and the database `schema_migrations` version. Do not change anything.
+2. Confirm `GET /health` and readiness reflect the database (readiness is derived from it in database mode).
+3. Read the policy anchor row (`policy_revision_anchor`) and the key registry anchor; compare the digests with the signed bundle and the
+   signed registry that the deployment is supposed to use.
+4. Run `scripts/staging_policy_verify.py` in its live mode against the staging base URL. Its default mode is a local simulation that
+   writes only an evidence file. Its live mode refuses any host without a staging label, and records the live checks as blocked when
+   `AIGOV_STAGING_BASE_URL` and `AIGOV_STAGING_API_KEY` are absent. Read the script's live checks before running them against staging,
+   and record the output.
+5. Compare the ledger chain with `verify` for the tenant; expect the chain to verify.
+6. Stop here. Any write to production, any migration, and any change to the cutover log is a separate, approved step.
+
+## 6. Adversarial internal security review
+
+Scope read: the database append path (`rust/src/pg_ledger.rs`), the duplicate and retry handling (`rust/src/aigov_api.rs`), the
+tenant checks, and SQL construction in the database modules.
+
+| Check | Result | Evidence |
+|---|---|---|
+| SQL built from strings with request data | **PASS** | the only `format!` SQL-looking text is in `ledger_migration.rs` error messages; all queries use bound parameters |
+| Tenant filter on tenant-scoped statements in `pg_ledger.rs` | **PASS** with exceptions below | tenant-scoped reads and writes filter by `tenant_id`. The exceptions are the clock reads, the policy and key-registry anchors (global, keyed by policy or registry id by design), and the cross-tenant duplicate lookup. |
+| Duplicate-event lookup across tenants (`pg_ledger.rs`, "Duplicate event ids, in any tenant") | **PASS for disclosure; design decision for the owner** | the refusal to the second tenant is the generic `DUPLICATE_EVENT_ID`, and names nothing of the first tenant's record (`test_event_id_cross_tenant_dpv.py`). The availability consequence is real: one tenant can claim an event_id another tenant would use. The schema allows per-tenant reuse, so the global rule is a choice to confirm, not a defect asserted here. |
+| Retry idempotency and the disclosure it allows | **PASS** | a retry from another tenant or principal receives the generic refusal (`duplicate_response`) |
+| Recorded violations (sections 1 and 2) | **VIOLATION (recorded)** | see section 1 |
+
+Not reviewed in this pass: the policy and registry signing code, the Helm and container configuration, rate limiting, and the
+Python SDK. An external audit is needed for those and for the whole surface.
+
+## 7. Regression and CI
+
+Local regression, run for this report, on code head `bb66ed7`: see the table below. The commits added by this work change no Rust code.
+Required CI checks are read from GitHub Actions for the exact final head, not from earlier runs.
+
+Local results on code head `bb66ed7`:
+
+| Suite | Result |
+|---|---|
+| `cargo test --locked` | 516 passed, 0 failed |
+| `pytest tests` (python) | 1390 passed, 121 skipped, 3 expected failures (xfail, strict), 0 failed, 2 errors |
+
+The 2 errors are `test_pg_failure_matrix.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization` and
+`test_pg_restore.py::test_a_pg_dump_restores_the_same_chain_and_the_same_consumption_state`. Both start a PostgreSQL container with
+`docker run`, which fails here with a Docker Desktop I/O error on its content store (`input/output error`). They are **BLOCKED** by
+the local Docker environment, not failed by the code, and they have not been run. The 121 skips were not enumerated in this pass.
+
+Two existing tests were changed in this work, and that change is disclosed here:
+
+- `test_governance_http.py`, rotation and revocation: the floods were 60 and 45 calls, and the trigger fired after 5 authorizations.
+  On this local, faster database the flood finished before the trigger, so the new key was never used, and no call was refused after
+  the revocation. Both tests failed in suite-wide runs, and later also failed alone in five of five runs (they had passed alone earlier). The floods are now
+  120 calls and the trigger waits for 30 authorizations. The asserted invariants are unchanged. After the change: 10 of 10 alone on three
+  runs, 16 of 16 after the environment module on two runs.
+- `docs/reports/multi-host-core-integration-2026-11-29.md`, Branding: the section named the retired prefix, so
+  `test_branding_namespace.py` failed on this branch, contrary to the earlier statement that it passes. The prose now describes the prefix
+  without spelling it. No GitHub Actions workflow runs that test by name, which is why CI did not catch it.
+
+
+CI on the code head `bb66ed7` (GitHub Actions, read directly, all runs for that SHA completed):
+
+| Workflow | Conclusion |
+|---|---|
+| aigov-ci, python-aigov, compliance, agent-reference, container-runtime, staging-policy-verify, supply-chain-audit, security-scan, oss-developer-experience, PR branch policy, CLA v2 production, CLA v2 trusted shadow | success |
+| CLA Assistant | skipped (retired by design, `if: false`, PR #426) |
+
+Earlier head `4eb1d4a` also passed the same workflows, before the timing fix and the report correction.
+
+This report is committed after the code head. The later commit changes only this report, so CI on the final commit covers the code above.
+
+
+## Not done, and why
+
+- Independent hosts (section 3): BLOCKED, no second machine or VM.
+- Live staging (section 5): BLOCKED, no staging URL or key.
+- Kill before the anchor commit (section 2): NOT TESTED, no fault-injection hook.
+- Failover tooling and rejoin (section 1): NOT TESTED, not built.
+- Leader lease with fencing (architecture doc option C): not implemented; see owner decision 5.
+- Builds on independent machines (section 4): NOT TESTED.
+- External audit: not performed. This document is not an audit.
+
+## Auditor package (what to give an external reviewer)
+
+- This report and `docs/reports/multi-host-core-integration-2026-11-29.md`.
+- The failover tests `python/tests/test_pg_failover_dpv.py` (they reproduce each recorded violation on a local cluster).
+- The activation test `python/tests/test_governance_activation_kill_dpv.py` and the cross-tenant test
+  `python/tests/test_event_id_cross_tenant_dpv.py`.
+- The database schema `rust/migrations/0005_pg_ledger.sql` and `0003_policy_revision_anchor.sql`.
+- The duplicate and retry path: `rust/src/pg_ledger.rs` (append, duplicate lookup) and `rust/src/aigov_api.rs` (`duplicate_response`).
+- Reproducibility evidence: the two build hashes in section 4 and the `Dockerfile`.
+
+## Owner decisions needed
+
+1. Asynchronous replication must not be used for the database ledger in production, or Core must refuse a consumption that is not
+   yet on a synchronous standby.
+2. Fencing: decide whether Core must check that it is the current primary (for example through a lease in the database) or whether the
+   operational procedure is the control.
+3. Cross-tenant event_id: keep the global uniqueness (and accept that a tenant can claim another's id), or move to per-tenant
+   uniqueness as the schema already allows.
+4. Approval to create the independent-host environment and to run the staging inspection.
+5. Reconcile the architecture doc with the code. `docs/architecture/multi-host-core.md` names "failover by a PostgreSQL advisory lease with
+   fencing" as the accepted intermediate mode. The code has no such lease: the only advisory locks take policy-anchor writes
+   (`rust/src/policy_anchor.rs`). Either build the lease or change the document.
+
 
 ## Remediation pass (2026-11-29, second pass): status per item
 
@@ -242,4 +404,3 @@ the staging-start exception for the fault-injection build.
 Test-run note: two earlier runs shared one owner ID. Each run drops every database with its owner prefix when it ends, so a run could drop
 another run's live database. One full run failed for that reason. Rerunning alone with a unique owner passed. Regression runs must use a
 unique owner ID per run.
-
