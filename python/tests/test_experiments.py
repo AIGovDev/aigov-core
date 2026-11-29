@@ -102,42 +102,42 @@ def test_rwci_dataset_static_file() -> None:
 
 def test_rwci_runner_parse_verdict() -> None:
     assert rwci_runner_mod._parse_verdict_from_logs("step\nBLOCKED\n") == "BLOCKED"
-    st, _, src = rwci_runner_mod._resolve_govai_verdict("RWCI_GOVAI_EXIT_CODE=3\n")
+    st, _, src = rwci_runner_mod._resolve_aigov_verdict("RWCI_AIGOV_EXIT_CODE=3\n")
     assert st == "BLOCKED" and src == "exit_code_fallback"
-    st2, _, src2 = rwci_runner_mod._resolve_govai_verdict("step\nBLOCKED\n")
+    st2, _, src2 = rwci_runner_mod._resolve_aigov_verdict("step\nBLOCKED\n")
     assert st2 == "BLOCKED" and src2 == "stdout"
-    st3, _, src3 = rwci_runner_mod._resolve_govai_verdict("RWCI_GOVAI_VERDICT_LINE=INVALID\n")
+    st3, _, src3 = rwci_runner_mod._resolve_aigov_verdict("RWCI_AIGOV_VERDICT_LINE=INVALID\n")
     assert st3 == "INVALID" and src3 == "stdout"
 
 
-def test_rwci_runner_govai_workflow_pinned_and_has_check() -> None:
-    yml = rwci_runner_mod.govai_audit_workflow_yaml("missing_evidence")
+def test_rwci_runner_aigov_workflow_pinned_and_has_check() -> None:
+    yml = rwci_runner_mod.aigov_audit_workflow_yaml("missing_evidence")
     assert "AIGov Core Audit Injection" in yml
     assert "pip install aigov-py==0.2.1" in yml
-    assert "govai check" in yml
+    assert "aigov check" in yml
     assert "emit_scenario.py" in yml
     assert "pip install aigov-py\n" not in yml
 
 
 def test_rwci_runner_native_workflow_clean() -> None:
     yml = rwci_runner_mod.native_workflow_yaml("missing_evidence")
-    assert "govai check" not in yml.lower()
-    assert "GOVAI_API_KEY" not in yml
-    assert "GOVAI_AUDIT_BASE_URL" not in yml
+    assert "aigov check" not in yml.lower()
+    assert "AIGOV_API_KEY" not in yml
+    assert "AIGOV_AUDIT_BASE_URL" not in yml
     assert "/evidence" not in yml
 
 
 def test_rwci_pip_snippet_default_version(monkeypatch) -> None:
-    monkeypatch.delenv("RWCI_GOVAI_PIP_SPEC", raising=False)
+    monkeypatch.delenv("RWCI_AIGOV_PIP_SPEC", raising=False)
     monkeypatch.delenv("RWCI_AIGOV_GIT_COMMIT", raising=False)
-    s = rwci_runner_mod.govai_pip_install_snippet()
+    s = rwci_runner_mod.aigov_pip_install_snippet()
     assert "aigov-py==0.2.1" in s
 
 
 def test_rwci_pip_snippet_git_option(monkeypatch) -> None:
-    monkeypatch.delenv("RWCI_GOVAI_PIP_SPEC", raising=False)
+    monkeypatch.delenv("RWCI_AIGOV_PIP_SPEC", raising=False)
     monkeypatch.setenv("RWCI_AIGOV_GIT_COMMIT", "abcdef1234567890abcdef1234567890abcdef12")
-    s = rwci_runner_mod.govai_pip_install_snippet()
+    s = rwci_runner_mod.aigov_pip_install_snippet()
     assert "git+https://github.com/AIGovDev/aigov-core.git@" in s
     assert "#subdirectory=python" in s
 
@@ -149,12 +149,12 @@ def test_rwci_csv_fieldnames() -> None:
         "baseline_type",
         "baseline_method",
         "native_ci_status",
-        "govai_ci_status",
-        "govai_status",
+        "aigov_ci_status",
+        "aigov_status",
         "native_run_url",
-        "govai_run_url",
+        "aigov_run_url",
         "native_log_path",
-        "govai_log_path",
+        "aigov_log_path",
         "error",
     )
 
@@ -165,19 +165,19 @@ def test_rwci_summary_metrics_structure() -> None:
             "scenario": "missing_evidence",
             "baseline_type": "native_ci_detected",
             "native_ci_status": "success",
-            "govai_ci_status": "failure",
-            "govai_status": "BLOCKED",
+            "aigov_ci_status": "failure",
+            "aigov_status": "BLOCKED",
             "error": "",
-            "govai_verdict_source": "stdout",
+            "aigov_verdict_source": "stdout",
         },
         {
             "scenario": "missing_approval",
             "baseline_type": "fallback_minimal",
             "native_ci_status": "success",
-            "govai_ci_status": "failure",
-            "govai_status": "INVALID",
+            "aigov_ci_status": "failure",
+            "aigov_status": "INVALID",
             "error": "",
-            "govai_verdict_source": "stdout",
+            "aigov_verdict_source": "stdout",
         },
     ]
     s = rwci_runner_mod._summarize(rows)
@@ -185,16 +185,16 @@ def test_rwci_summary_metrics_structure() -> None:
     assert "native_false_acceptance_rate_all" in s
     assert "native_false_acceptance_rate_native_ci_only" in s
     assert "native_false_acceptance_rate_fallback_only" in s
-    assert "govai_detection_rate_all" in s
+    assert "aigov_detection_rate_all" in s
     assert "baseline_type_counts" in s and "scenario_counts" in s
     assert "metric_definitions" in s and "native_false_acceptance_rate" in s["metric_definitions"]
     assert s["verdict_source_counts"] == {"stdout": 2, "exit_code_fallback": 0}
 
 
 def test_rwci_paper_table_and_case_studies(tmp_path: Path) -> None:
-    art = tmp_path / "artifacts" / "govai"
+    art = tmp_path / "artifacts" / "aigov"
     art.mkdir(parents=True)
-    log_body = "preface\nBLOCKED\nRWCI_GOVAI_EXIT_CODE=3\n"
+    log_body = "preface\nBLOCKED\nRWCI_AIGOV_EXIT_CODE=3\n"
     (art / "r__missing_evidence.log.txt").write_text(log_body, encoding="utf-8")
     rows = [
         {
@@ -202,13 +202,13 @@ def test_rwci_paper_table_and_case_studies(tmp_path: Path) -> None:
             "scenario": "missing_evidence",
             "baseline_type": "native_ci_detected",
             "native_ci_status": "success",
-            "govai_ci_status": "failure",
-            "govai_status": "BLOCKED",
+            "aigov_ci_status": "failure",
+            "aigov_status": "BLOCKED",
             "native_run_url": "https://native",
-            "govai_run_url": "https://govai",
-            "govai_log_path": "artifacts/govai/r__missing_evidence.log.txt",
+            "aigov_run_url": "https://aigov",
+            "aigov_log_path": "artifacts/aigov/r__missing_evidence.log.txt",
             "error": "",
-            "govai_verdict_source": "stdout",
+            "aigov_verdict_source": "stdout",
         },
     ]
     cs = rwci_runner_mod._select_case_studies(rows, tmp_path)
@@ -227,10 +227,10 @@ def test_rwci_paper_json_summary_contract() -> None:
         "scenario": "missing_evidence",
         "baseline_type": "native_ci_detected",
         "native_ci_status": "success",
-        "govai_ci_status": "failure",
-        "govai_status": "BLOCKED",
+        "aigov_ci_status": "failure",
+        "aigov_status": "BLOCKED",
         "error": "",
-        "govai_verdict_source": "stdout",
+        "aigov_verdict_source": "stdout",
     }
     s = rwci_runner_mod._summarize([row])
     for k in (
@@ -244,7 +244,7 @@ def test_rwci_paper_json_summary_contract() -> None:
 
 
 def test_rwci_paper_consistency_smoke() -> None:
-    summary = {"govai_detection_rate_native_ci_only": 0.99}
+    summary = {"aigov_detection_rate_native_ci_only": 0.99}
     vc = {"stdout": 10, "exit_code_fallback": 0}
     native_ok = [{"scenario": "missing_evidence"}] * 10
     cs = [{"repo": "x"}]
@@ -255,7 +255,7 @@ def test_rwci_paper_consistency_smoke() -> None:
         verdict_counts=vc,
     ) == []
     bad = rwci_runner_mod._paper_consistency_errors(
-        summary={"govai_detection_rate_native_ci_only": 0.5},
+        summary={"aigov_detection_rate_native_ci_only": 0.5},
         case_studies=[],
         native_only_completed=native_ok[:3],
         verdict_counts={"stdout": 2, "exit_code_fallback": 8},
@@ -295,15 +295,15 @@ def _write_minimal_rwci_json(out: Path) -> None:
                 "baseline_type": "native_ci_detected",
                 "baseline_method": "pytest",
                 "native_ci_status": "success",
-                "govai_ci_status": "failure",
-                "govai_status": "BLOCKED",
+                "aigov_ci_status": "failure",
+                "aigov_status": "BLOCKED",
             }
         ],
         "summary": {
             "total_rows": 1,
             "completed_rows": 1,
             "native_false_acceptance_rate_all": 1.0,
-            "govai_detection_rate_all": 1.0,
+            "aigov_detection_rate_all": 1.0,
             "note": "fixture",
         },
     }

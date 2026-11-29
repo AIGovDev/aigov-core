@@ -1,10 +1,10 @@
 //! Core-issued execution authorization: a signed statement that one consequential tool call was accepted.
 //!
-//! Core signs with a dedicated Ed25519 key (`GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX`). The key is never
+//! Core signs with a dedicated Ed25519 key (`AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX`). The key is never
 //! given to the agent, and it is separate from the policy-bundle and audit-export keys. The signed message is
 //!
 //! ```text
-//! b"govai.execution_authorization.v1\0" || canonical_json(payload)
+//! b"aigov.execution_authorization.v1\0" || canonical_json(payload)
 //! ```
 //!
 //! The domain prefix stops a signature made for another purpose from being accepted here. The payload binds
@@ -22,8 +22,8 @@ use serde_json::Value;
 
 use crate::canonical_json::canonical_json_bytes;
 
-pub const SCHEMA: &str = "govai.execution_authorization.v1";
-pub const DOMAIN_PREFIX: &[u8] = b"govai.execution_authorization.v1\0";
+pub const SCHEMA: &str = "aigov.execution_authorization.v1";
+pub const DOMAIN_PREFIX: &[u8] = b"aigov.execution_authorization.v1\0";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AuthorizationPayload {
@@ -133,15 +133,15 @@ pub struct RegistryIssuer {
 
 static MODE: OnceCell<Option<Mode>> = OnceCell::new();
 
-fn env_value(primary: &str, alias: &str) -> String {
-    crate::aigov_env::required(primary, alias)
+fn env_value(key: &str) -> String {
+    crate::aigov_env::required(key)
         .unwrap_or_default()
         .trim()
         .to_string()
 }
 
 fn read_audience() -> String {
-    let audience = env_value("AIGOV_EXECUTOR_AUDIENCE", "GOVAI_EXECUTOR_AUDIENCE");
+    let audience = env_value("AIGOV_EXECUTOR_AUDIENCE");
     if audience.is_empty() {
         "executor".to_string()
     } else {
@@ -150,14 +150,14 @@ fn read_audience() -> String {
 }
 
 fn read_ttl() -> Result<i64, String> {
-    let ttl = env_value("AIGOV_EXECUTION_AUTH_TTL_SECONDS", "GOVAI_EXECUTION_AUTH_TTL_SECONDS");
+    let ttl = env_value("AIGOV_EXECUTION_AUTH_TTL_SECONDS");
     if ttl.is_empty() {
         return Ok(60);
     }
     ttl.parse::<i64>()
         .ok()
         .filter(|t| (1..=3600).contains(t))
-        .ok_or_else(|| "GOVAI_EXECUTION_AUTH_TTL_SECONDS must be an integer from 1 to 3600".to_string())
+        .ok_or_else(|| "AIGOV_EXECUTION_AUTH_TTL_SECONDS must be an integer from 1 to 3600".to_string())
 }
 
 /// Issuance settings as read from the environment, before they are checked.
@@ -175,19 +175,19 @@ pub struct IssuerSettings {
 
 impl IssuerSettings {
     fn from_env() -> Result<Self, String> {
-        let anchor_url = env_value("AIGOV_KEY_REGISTRY_ANCHOR_URL", "GOVAI_KEY_REGISTRY_ANCHOR_URL");
+        let anchor_url = env_value("AIGOV_KEY_REGISTRY_ANCHOR_URL");
         let anchor_url = if anchor_url.is_empty() {
             crate::aigov_env::database_url_optional().unwrap_or_default()
         } else {
             anchor_url
         };
         Ok(Self {
-            seed_hex: env_value("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX", "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX"),
-            key_id: env_value("AIGOV_EXECUTION_AUTH_KEY_ID", "GOVAI_EXECUTION_AUTH_KEY_ID"),
-            registry_path: env_value("AIGOV_KEY_REGISTRY_PATH", "GOVAI_KEY_REGISTRY_PATH"),
-            registry_trust_path: env_value("AIGOV_KEY_REGISTRY_TRUST_FILE", "GOVAI_KEY_REGISTRY_TRUST_FILE"),
+            seed_hex: env_value("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX"),
+            key_id: env_value("AIGOV_EXECUTION_AUTH_KEY_ID"),
+            registry_path: env_value("AIGOV_KEY_REGISTRY_PATH"),
+            registry_trust_path: env_value("AIGOV_KEY_REGISTRY_TRUST_FILE"),
             registry_anchor_url: anchor_url,
-            seeds_dir: env_value("AIGOV_EXECUTION_AUTH_SIGNING_SEEDS_DIR", "GOVAI_EXECUTION_AUTH_SIGNING_SEEDS_DIR"),
+            seeds_dir: env_value("AIGOV_EXECUTION_AUTH_SIGNING_SEEDS_DIR"),
             audience: read_audience(),
             ttl_seconds: read_ttl()?,
         })
@@ -210,7 +210,7 @@ fn mode_from_settings(s: &IssuerSettings) -> Result<Option<Mode>, String> {
                 id if valid_key_id(id) => Some(id.to_string()),
                 _ => {
                     return Err(
-                        "GOVAI_EXECUTION_AUTH_KEY_ID must be 1 to 64 characters from A-Z a-z 0-9 . _ -".to_string(),
+                        "AIGOV_EXECUTION_AUTH_KEY_ID must be 1 to 64 characters from A-Z a-z 0-9 . _ -".to_string(),
                     )
                 }
             };
@@ -522,7 +522,7 @@ mod tests {
     fn wrong_schema_is_refused() {
         let k = key();
         let mut p = payload();
-        p.schema = "govai.something_else.v1".into();
+        p.schema = "aigov.something_else.v1".into();
         let s = sign(&k, p);
         assert_eq!(
             verify_signature(&k.verifying_key(), &s).unwrap_err(),
@@ -928,7 +928,7 @@ mod registry_issuance_tests {
     fn a_trust_file_readable_by_others_is_refused_at_startup() {
         let dir = tempfile::tempdir().unwrap();
         let trust = dir.path().join("trust.json");
-        let doc = json!({"schema": "govai.key_registry_trust.v1", "registry_id": "r",
+        let doc = json!({"schema": "aigov.key_registry_trust.v1", "registry_id": "r",
             "roots": [{"kid": "root-a", "public_key_b64": pub_b64(&key(1)), "status": "current"}]});
         write_seed_text_path(&trust, &doc.to_string(), 0o644);
         let s = IssuerSettings {

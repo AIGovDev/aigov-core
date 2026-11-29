@@ -18,7 +18,7 @@ from aigov_py.audit_export_signing import (
 )
 from aigov_py.policy_bundle_signing import TrustEd25519
 
-ISSUER = "govai-export-signer"
+ISSUER = "aigov-export-signer"
 SEED = bytes([0x33] * 32)
 SEED_B64 = base64.b64encode(SEED).decode("ascii")
 
@@ -139,11 +139,11 @@ def test_v2_digest_matches_rust_vector():
     assert audit_export_signing_digest_v2(
         doc, issuer_id=ISSUER, signer="ci-signer", created_at_utc="2026-01-01T00:00:00Z",
         expires_at_utc="2999-01-01T00:00:00Z",
-    ) == "ca0228a1e586093c8e247659445625bcf56b82d09654ad5b19c29582378a47f1"
+    ) == "7b925ff35dd39aab0eaee283d1ecfdb3f64c5354fda7f7bbf1d3b00004ca1db4"
     assert audit_export_signing_digest_v2(
         doc, issuer_id=ISSUER, signer="ci-signer", created_at_utc="2026-01-01T00:00:00Z",
         expires_at_utc=None,
-    ) == "fd92abcaebb77df2ab4f3f2f724ff88fec346d10bfcb3d231be9212348021a24"
+    ) == "f7af73e12b33862e4c75ce97947a51fff36f00f175dcc8743e95e595f4298653"
 
 
 def test_tampering_unsigned_evidence_fields_invalidates(tmp_path):

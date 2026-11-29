@@ -1,9 +1,9 @@
 # -----------------------------------------------------------------------------
 # MANUAL OPERATOR SMOKE — NOT AIGov Core CI
 #
-# Requires repository Variable GOVAI_AUDIT_BASE_URL + Secret GOVAI_API_KEY pointing at
+# Requires repository Variable AIGOV_AUDIT_BASE_URL + Secret AIGOV_API_KEY pointing at
 # an **operator-run** audit HTTP endpoint (self-hosted aigov_audit or external operator environment).
-# GovAI Platform hosted SaaS is optional and not part of AIGov Core CI.
+# AIGov Platform hosted SaaS is optional and not part of AIGov Core CI.
 #
 # AIGov Core CI does NOT start localhost:8088, poll GET /ready, or run this workflow automatically.
 # Portable Core validation: `.github/workflows/aigov-ci.yml` and `compliance.yml` → `evidence_pack`.
@@ -11,35 +11,35 @@
 #
 # Required configuration (manual runs only — Settings → Secrets and variables → Actions):
 # - Variables:
-#   - GOVAI_AUDIT_BASE_URL — audit / ledger base URL
+#   - AIGOV_AUDIT_BASE_URL — audit / ledger base URL
 # - Secrets:
-#   - GOVAI_API_KEY — Bearer token for the audit API
+#   - AIGOV_API_KEY — Bearer token for the audit API
 #
 name: aigov-smoke
 
 on:
   workflow_dispatch:
     inputs:
-      govai_run_id:
-        description: "Optional GovAI evidence run UUID"
+      aigov_run_id:
+        description: "Optional AIGov evidence run UUID"
         required: false
         type: string
         default: ""
 
 concurrency:
-  group: govai-smoke-${{ github.ref }}
+  group: aigov-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  govai-synthetic-smoke:
+  aigov-synthetic-smoke:
     runs-on: ubuntu-latest
     env:
-      GOVAI_AUDIT_BASE_URL: ${{ vars.GOVAI_AUDIT_BASE_URL }}
-      GOVAI_API_KEY: ${{ secrets.GOVAI_API_KEY }}
-      GOVAI_PROJECT: github-actions
+      AIGOV_AUDIT_BASE_URL: ${{ vars.AIGOV_AUDIT_BASE_URL }}
+      AIGOV_API_KEY: ${{ secrets.AIGOV_API_KEY }}
+      AIGOV_PROJECT: github-actions
 
     steps:
       - name: Checkout
@@ -50,70 +50,70 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install GovAI CLI
+      - name: Install AIGov CLI
         shell: bash
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
           python -m pip install -e ./python
-          govai --help >/dev/null
+          aigov --help >/dev/null
 
-      - name: Resolve GOVAI_RUN_ID
+      - name: Resolve AIGOV_RUN_ID
         id: run
         env:
-          DISPATCH_GOVAI_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.govai_run_id || '' }}
-          VAR_GOVAI_RUN_ID: ""
+          DISPATCH_AIGOV_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.aigov_run_id || '' }}
+          VAR_AIGOV_RUN_ID: ""
         shell: bash
         run: |
           set -euo pipefail
 
-          UPSTREAM="${UPSTREAM_GOVAI_RUN_ID:-}"
+          UPSTREAM="${UPSTREAM_AIGOV_RUN_ID:-}"
           EFFECTIVE=""
 
           if [ -n "${UPSTREAM}" ]; then
             EFFECTIVE="${UPSTREAM}"
-          elif [ -n "${DISPATCH_GOVAI_RUN_ID}" ]; then
-            EFFECTIVE="${DISPATCH_GOVAI_RUN_ID}"
-          elif [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ -n "${VAR_GOVAI_RUN_ID}" ]; then
-            EFFECTIVE="${VAR_GOVAI_RUN_ID}"
+          elif [ -n "${DISPATCH_AIGOV_RUN_ID}" ]; then
+            EFFECTIVE="${DISPATCH_AIGOV_RUN_ID}"
+          elif [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ -n "${VAR_AIGOV_RUN_ID}" ]; then
+            EFFECTIVE="${VAR_AIGOV_RUN_ID}"
           else
             seed="${GITHUB_REPOSITORY:-}:${GITHUB_RUN_ID:-}:${GITHUB_RUN_ATTEMPT:-}:${GITHUB_SHA:-}"
             EFFECTIVE="$(printf '%s' "${seed}" | sha256sum | cut -d' ' -f1)"
           fi
 
-          echo "Effective GOVAI_RUN_ID=${EFFECTIVE}"
-          echo "Effective GOVAI_PROJECT=${GOVAI_PROJECT:-}"
+          echo "Effective AIGOV_RUN_ID=${EFFECTIVE}"
+          echo "Effective AIGOV_PROJECT=${AIGOV_PROJECT:-}"
 
           {
-            echo "effective<<__GOVAI_RUN_ID__"
+            echo "effective<<__AIGOV_RUN_ID__"
             printf '%s\n' "${EFFECTIVE}"
-            echo "__GOVAI_RUN_ID__"
+            echo "__AIGOV_RUN_ID__"
           } >> "${GITHUB_OUTPUT}"
 
       - name: Synthetic evidence replay (hosted smoke only — NOT production artefacts)
         env:
-          GOVAI_AUDIT_BASE_URL: ${{ vars.GOVAI_AUDIT_BASE_URL }}
-          GOVAI_API_KEY: ${{ secrets.GOVAI_API_KEY }}
-          GOVAI_RUN_ID: ${{ steps.run.outputs.effective }}
-          GOVAI_PROJECT: github-actions
+          AIGOV_AUDIT_BASE_URL: ${{ vars.AIGOV_AUDIT_BASE_URL }}
+          AIGOV_API_KEY: ${{ secrets.AIGOV_API_KEY }}
+          AIGOV_RUN_ID: ${{ steps.run.outputs.effective }}
+          AIGOV_PROJECT: github-actions
         shell: bash
         run: |
           set -euo pipefail
 
-          if [ -z "${GOVAI_AUDIT_BASE_URL:-}" ]; then
-            echo "::error::Missing required configuration: GOVAI_AUDIT_BASE_URL"
-            echo "::error::Fix: Set repository Variable GOVAI_AUDIT_BASE_URL."
+          if [ -z "${AIGOV_AUDIT_BASE_URL:-}" ]; then
+            echo "::error::Missing required configuration: AIGOV_AUDIT_BASE_URL"
+            echo "::error::Fix: Set repository Variable AIGOV_AUDIT_BASE_URL."
             exit 1
           fi
 
-          if [ -z "${GOVAI_API_KEY:-}" ]; then
-            echo "::error::Missing required configuration: GOVAI_API_KEY"
-            echo "::error::Fix: Set repository Secret GOVAI_API_KEY."
+          if [ -z "${AIGOV_API_KEY:-}" ]; then
+            echo "::error::Missing required configuration: AIGOV_API_KEY"
+            echo "::error::Fix: Set repository Secret AIGOV_API_KEY."
             exit 1
           fi
 
-          if [ -z "${GOVAI_RUN_ID:-}" ]; then
-            echo "::error::Missing GOVAI_RUN_ID"
+          if [ -z "${AIGOV_RUN_ID:-}" ]; then
+            echo "::error::Missing AIGOV_RUN_ID"
             exit 1
           fi
 
@@ -123,12 +123,12 @@ jobs:
           dataset_id="expense_dataset_v1"
           dataset_commitment="basic_compliance"
 
-          model_version_id="mv_${GOVAI_RUN_ID}"
-          assessment_id="asmt_${GOVAI_RUN_ID}"
-          risk_id="risk_${GOVAI_RUN_ID}"
-          artifact_path="artifacts/model_${GOVAI_RUN_ID}.joblib"
+          model_version_id="mv_${AIGOV_RUN_ID}"
+          assessment_id="asmt_${AIGOV_RUN_ID}"
+          risk_id="risk_${AIGOV_RUN_ID}"
+          artifact_path="artifacts/model_${AIGOV_RUN_ID}.joblib"
 
-          EVENT_SUFFIX="${GOVAI_RUN_ID}_${GITHUB_RUN_ID:-0}_${GITHUB_RUN_ATTEMPT:-0}"
+          EVENT_SUFFIX="${AIGOV_RUN_ID}_${GITHUB_RUN_ID:-0}_${GITHUB_RUN_ATTEMPT:-0}"
 
           human_event_id="evt_ci_human_approved_${EVENT_SUFFIX}"
 
@@ -146,8 +146,8 @@ jobs:
             echo ""
             echo "============================================================"
             echo "Posting evidence: ${name}"
-            echo "run_id=${GOVAI_RUN_ID}"
-            echo "X-GovAI-Project=${GOVAI_PROJECT}"
+            echo "run_id=${AIGOV_RUN_ID}"
+            echo "X-AIGov-Project=${AIGOV_PROJECT}"
             echo "ts_utc=${ts}"
             echo "Body:"
             printf '%s\n' "${body}"
@@ -155,9 +155,9 @@ jobs:
 
             status="$(
               curl -sS -o "${response}" -w "%{http_code}" \
-                -X POST "${GOVAI_AUDIT_BASE_URL%/}/evidence" \
-                -H "Authorization: Bearer ${GOVAI_API_KEY}" \
-                -H "X-GovAI-Project: ${GOVAI_PROJECT}" \
+                -X POST "${AIGOV_AUDIT_BASE_URL%/}/evidence" \
+                -H "Authorization: Bearer ${AIGOV_API_KEY}" \
+                -H "X-AIGov-Project: ${AIGOV_PROJECT}" \
                 -H "Content-Type: application/json" \
                 --data "${body}"
             )"
@@ -213,7 +213,7 @@ jobs:
             "ts_utc": "${ts}",
             "actor": "ci",
             "system": "github_actions",
-            "run_id": "${GOVAI_RUN_ID}",
+            "run_id": "${AIGOV_RUN_ID}",
             "payload": {
               "openai": false,
               "transformers": false,
@@ -230,7 +230,7 @@ jobs:
             "ts_utc": "${ts}",
             "actor": "ci",
             "system": "github_actions",
-            "run_id": "${GOVAI_RUN_ID}",
+            "run_id": "${AIGOV_RUN_ID}",
             "payload": {
               "ai_system_id": "${ai_system_id}",
               "dataset_id": "${dataset_id}",
@@ -251,7 +251,7 @@ jobs:
             "ts_utc": "${ts}",
             "actor": "ci",
             "system": "github_actions",
-            "run_id": "${GOVAI_RUN_ID}",
+            "run_id": "${AIGOV_RUN_ID}",
             "payload": {
               "ai_system_id": "${ai_system_id}",
               "dataset_id": "${dataset_id}",
@@ -274,7 +274,7 @@ jobs:
             "ts_utc": "${ts}",
             "actor": "ci",
             "system": "github_actions",
-            "run_id": "${GOVAI_RUN_ID}",
+            "run_id": "${AIGOV_RUN_ID}",
             "payload": {
               "scope": "model_promoted",
               "decision": "approve",
@@ -298,7 +298,7 @@ jobs:
             "ts_utc": "${ts}",
             "actor": "ci",
             "system": "github_actions",
-            "run_id": "${GOVAI_RUN_ID}",
+            "run_id": "${AIGOV_RUN_ID}",
             "payload": {
               "artifact_path": "${artifact_path}",
               "promotion_reason": "ci_demo",
@@ -314,36 +314,36 @@ jobs:
           EOF
           )"
 
-      - name: Synthetic smoke govai check (VALID expected — NOT production gate)
+      - name: Synthetic smoke aigov check (VALID expected — NOT production gate)
         env:
-          GOVAI_AUDIT_BASE_URL: ${{ vars.GOVAI_AUDIT_BASE_URL }}
-          GOVAI_API_KEY: ${{ secrets.GOVAI_API_KEY }}
-          GOVAI_RUN_ID: ${{ steps.run.outputs.effective }}
-          GOVAI_PROJECT: github-actions
+          AIGOV_AUDIT_BASE_URL: ${{ vars.AIGOV_AUDIT_BASE_URL }}
+          AIGOV_API_KEY: ${{ secrets.AIGOV_API_KEY }}
+          AIGOV_RUN_ID: ${{ steps.run.outputs.effective }}
+          AIGOV_PROJECT: github-actions
         shell: bash
         run: |
           set -euo pipefail
 
-          if [ -z "${GOVAI_AUDIT_BASE_URL:-}" ]; then
-            echo "::error::Missing required configuration: GOVAI_AUDIT_BASE_URL"
+          if [ -z "${AIGOV_AUDIT_BASE_URL:-}" ]; then
+            echo "::error::Missing required configuration: AIGOV_AUDIT_BASE_URL"
             exit 1
           fi
 
-          if [ -z "${GOVAI_API_KEY:-}" ]; then
-            echo "::error::Missing required configuration: GOVAI_API_KEY"
+          if [ -z "${AIGOV_API_KEY:-}" ]; then
+            echo "::error::Missing required configuration: AIGOV_API_KEY"
             exit 1
           fi
 
-          if [ -z "${GOVAI_RUN_ID:-}" ]; then
-            echo "::error::Missing required configuration: GOVAI_RUN_ID"
+          if [ -z "${AIGOV_RUN_ID:-}" ]; then
+            echo "::error::Missing required configuration: AIGOV_RUN_ID"
             exit 1
           fi
 
-          echo "Synthetic smoke only — not artefact-bound. Effective GOVAI_RUN_ID=${GOVAI_RUN_ID}"
-          echo "Effective GOVAI_PROJECT=${GOVAI_PROJECT:-}"
+          echo "Synthetic smoke only — not artefact-bound. Effective AIGOV_RUN_ID=${AIGOV_RUN_ID}"
+          echo "Effective AIGOV_PROJECT=${AIGOV_PROJECT:-}"
 
           set +e
-          out="$(govai --project "${GOVAI_PROJECT}" check --run-id "${GOVAI_RUN_ID}" 2>&1)"
+          out="$(aigov --project "${AIGOV_PROJECT}" check --run-id "${AIGOV_RUN_ID}" 2>&1)"
           code="$?"
           set -e
 
@@ -355,14 +355,14 @@ jobs:
             exit 0
           fi
 
-          echo "GovAI explain:"
-          govai --project "${GOVAI_PROJECT}" explain --run-id "${GOVAI_RUN_ID}" || true
+          echo "AIGov explain:"
+          aigov --project "${AIGOV_PROJECT}" explain --run-id "${AIGOV_RUN_ID}" || true
 
-          echo "GovAI compliance summary:"
+          echo "AIGov compliance summary:"
           curl -sS \
-            -H "Authorization: Bearer ${GOVAI_API_KEY}" \
-            -H "X-GovAI-Project: ${GOVAI_PROJECT}" \
-            "${GOVAI_AUDIT_BASE_URL%/}/compliance-summary?run_id=${GOVAI_RUN_ID}" || true
+            -H "Authorization: Bearer ${AIGOV_API_KEY}" \
+            -H "X-AIGov-Project: ${AIGOV_PROJECT}" \
+            "${AIGOV_AUDIT_BASE_URL%/}/compliance-summary?run_id=${AIGOV_RUN_ID}" || true
 
-          echo "::error::Synthetic smoke govai check failed (verdict=${first:-unknown}); this workflow is not the production artefact gate."
+          echo "::error::Synthetic smoke aigov check failed (verdict=${first:-unknown}); this workflow is not the production artefact gate."
           exit 1

@@ -1,6 +1,6 @@
 """Deterministic domain models for runtime evidence and compliance summary reads.
 
-Wire shapes follow ``api/govai-http-v1.openapi.yaml`` (``EvidenceEvent``,
+Wire shapes follow ``api/aigov-http-v1.openapi.yaml`` (``EvidenceEvent``,
 ``EvidenceIngestSuccess`` / ``EvidenceIngestError``, ``ComplianceSummary*``).
 The SDK does **not** reinterpret hosted verdict semantics; it parses and surfaces
 the server payload.

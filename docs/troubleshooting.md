@@ -7,11 +7,11 @@ Goal: quickly diagnose a failing run and apply the smallest fix.
 Always start by obtaining the current verdict for the run:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="https://api.example.com"
-export GOVAI_API_KEY="YOUR_API_KEY"
-export GOVAI_RUN_ID="YOUR_RUN_ID"
+export AIGOV_AUDIT_BASE_URL="https://api.example.com"
+export AIGOV_API_KEY="YOUR_API_KEY"
+export AIGOV_RUN_ID="YOUR_RUN_ID"
 
-govai check --run-id "$GOVAI_RUN_ID"
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 Interpretation:
@@ -43,28 +43,28 @@ Symptoms:
 Verify:
 
 ```bash
-echo "${GOVAI_AUDIT_BASE_URL:-<unset>}"
+echo "${AIGOV_AUDIT_BASE_URL:-<unset>}"
 python3 - <<'PY'
 import os
-print("GOVAI_API_KEY set:", bool(os.getenv("GOVAI_API_KEY")))
+print("AIGOV_API_KEY set:", bool(os.getenv("AIGOV_API_KEY")))
 PY
 
 # quick auth probe
-govai health
+aigov health
 ```
 
 Fix:
 
-- Ensure `GOVAI_API_KEY` is set and not empty.
+- Ensure `AIGOV_API_KEY` is set and not empty.
 - Ensure the token is the correct environment (prod vs preview vs dev).
 - If the token was rotated/revoked, obtain a fresh key and re-export it:
 
 ```bash
-export GOVAI_API_KEY="NEW_KEY"
-govai health
+export AIGOV_API_KEY="NEW_KEY"
+aigov health
 ```
 
-- If `govai health` still returns 401, confirm the base URL and that the API key matches that base URL’s tenant/project.
+- If `aigov health` still returns 401, confirm the base URL and that the API key matches that base URL’s tenant/project.
 
 ## RUN_NOT_FOUND
 
@@ -76,26 +76,26 @@ Symptoms:
 Verify:
 
 ```bash
-echo "$GOVAI_RUN_ID"
-govai check --run-id "$GOVAI_RUN_ID"
+echo "$AIGOV_RUN_ID"
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 Common causes:
 
-- Wrong `GOVAI_RUN_ID` (typo, different UUID, using CI run id instead of AIGov Core run id)
-- Wrong `GOVAI_AUDIT_BASE_URL` (pointing at another environment)
+- Wrong `AIGOV_RUN_ID` (typo, different UUID, using CI run id instead of AIGov Core run id)
+- Wrong `AIGOV_AUDIT_BASE_URL` (pointing at another environment)
 - Evidence was submitted under a different run id
 
 Fix:
 
-- Recompute or retrieve the intended `GOVAI_RUN_ID` used by the workflow that submitted evidence.
+- Recompute or retrieve the intended `AIGOV_RUN_ID` used by the workflow that submitted evidence.
 - Confirm you are pointing to the same environment that received evidence:
 
 ```bash
-echo "$GOVAI_AUDIT_BASE_URL"
+echo "$AIGOV_AUDIT_BASE_URL"
 ```
 
-- If the run truly does not exist, re-run the workflow that creates/submits evidence for that `GOVAI_RUN_ID`.
+- If the run truly does not exist, re-run the workflow that creates/submits evidence for that `AIGOV_RUN_ID`.
 
 ## ERROR (infra/digest/timeout)
 
@@ -107,9 +107,9 @@ Symptoms:
 Verify:
 
 ```bash
-govai health
-govai status
-govai check --run-id "$GOVAI_RUN_ID"
+aigov health
+aigov status
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 If `health` fails, this is not a run-specific issue.
@@ -120,7 +120,7 @@ Fix:
 - **Service unhealthy** (`health` fails): stop—this is an operator incident. Escalate with timestamp, base URL, and error output.
 - **Digest mismatch** (evidence payload integrity mismatch):
   - Ensure evidence submission code did not transform the payload after hashing (no JSON re-serialization differences, no whitespace/key-order changes if hashing raw text).
-  - Re-submit the evidence exactly as produced (same bytes) under the same `GOVAI_RUN_ID`.
+  - Re-submit the evidence exactly as produced (same bytes) under the same `AIGOV_RUN_ID`.
   - If evidence is generated from artifacts, ensure the artifact content is stable (pin dependencies, avoid non-deterministic build steps).
 
 ## BLOCKED (missing evidence)
@@ -133,15 +133,15 @@ Symptoms:
 Verify:
 
 ```bash
-govai check --run-id "$GOVAI_RUN_ID"
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 Fix:
 
-- Submit the missing evidence types for the same `GOVAI_RUN_ID`.
-- Re-run the evidence-producing job(s) ensuring they publish evidence events to the API tied to `GOVAI_AUDIT_BASE_URL`.
+- Submit the missing evidence types for the same `AIGOV_RUN_ID`.
+- Re-run the evidence-producing job(s) ensuring they publish evidence events to the API tied to `AIGOV_AUDIT_BASE_URL`.
 - Confirm the evidence was associated with the correct run id:
-  - The evidence submitter must use exactly the same `GOVAI_RUN_ID` used by the gate.
+  - The evidence submitter must use exactly the same `AIGOV_RUN_ID` used by the gate.
 
 Operational rule:
 
@@ -157,13 +157,13 @@ Symptoms:
 Verify:
 
 ```bash
-govai check --run-id "$GOVAI_RUN_ID"
-govai export-run --run-id "$GOVAI_RUN_ID" > "govai-export-${GOVAI_RUN_ID}.json"
+aigov check --run-id "$AIGOV_RUN_ID"
+aigov export-run --run-id "$AIGOV_RUN_ID" > "aigov-export-${AIGOV_RUN_ID}.json"
 python3 - <<'PY'
 import json,sys
 obj=json.load(open(sys.argv[1]))
 print("verdict:", obj.get("verdict"))
-PY "govai-export-${GOVAI_RUN_ID}.json"
+PY "aigov-export-${AIGOV_RUN_ID}.json"
 ```
 
 Fix:
@@ -175,11 +175,11 @@ Fix:
 
 Escalation checklist (include in ticket/slack message):
 
-- `GOVAI_AUDIT_BASE_URL`
-- `GOVAI_RUN_ID`
-- `govai health` output
-- `govai status` output
-- `govai check --run-id ...` output
+- `AIGOV_AUDIT_BASE_URL`
+- `AIGOV_RUN_ID`
+- `aigov health` output
+- `aigov status` output
+- `aigov check --run-id ...` output
 # AIGov Core troubleshooting
 
 ## Step 1: Identify failure type
@@ -187,4 +187,4 @@ Escalation checklist (include in ticket/slack message):
 Run:
 
 ```bash
-govai check --run-id "$GOVAI_RUN_ID"
+aigov check --run-id "$AIGOV_RUN_ID"

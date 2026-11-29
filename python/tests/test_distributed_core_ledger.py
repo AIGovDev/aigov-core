@@ -41,13 +41,13 @@ class Core:
     def __init__(self, ledger: Path, port: int) -> None:
         self.port = port
         self.url = f"http://127.0.0.1:{port}"
-        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "GOVAI_DATABASE_URL", "AIGOV_DATABASE_URL")}
+        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "AIGOV_DATABASE_URL")}
         env.update({
             "AIGOV_ENVIRONMENT": "dev",
-            "GOVAI_LEDGER_DIR": str(ledger),
-            "GOVAI_API_KEYS": KEY,
-            "GOVAI_API_KEYS_JSON": json.dumps({KEY: "t1"}),
-            "GOVAI_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:dist", "identity": "agent:dist",
+            "AIGOV_LEDGER_DIR": str(ledger),
+            "AIGOV_API_KEYS": KEY,
+            "AIGOV_API_KEYS_JSON": json.dumps({KEY: "t1"}),
+            "AIGOV_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:dist", "identity": "agent:dist",
                                                       "role": "agent", "tenant": "t1"}}),
             "AIGOV_BIND": f"127.0.0.1:{port}",
         })

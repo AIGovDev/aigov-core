@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SHIPPED_PACKAGES = [REPO / "python" / "govai", REPO / "python" / "aigov_py"]
+SHIPPED_PACKAGES = [REPO / "python" / "aigov", REPO / "python" / "aigov_py"]
 DDL = re.compile(r"\b(CREATE|ALTER|DROP)\s+(TABLE|INDEX)\b", re.IGNORECASE)
 SCHEMA_STORE_MODULES = {
     "nonce_store",

@@ -16,4 +16,4 @@ Operators should map `capability_class` values to concrete tool policies in thei
 - `human_approval_required_when` — stable taxonomy labels for high-risk classes.
 - `delegated_approval_allowed` — set to `false` in the reference bundle to require human or governance-officer approval for promotion-style decisions.
 
-These labels **do not** alter GovAI verdict strings; they guide human process design and offline checks.
+These labels **do not** alter AIGov verdict strings; they guide human process design and offline checks.

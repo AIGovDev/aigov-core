@@ -12,7 +12,7 @@ No external infrastructure was changed. No Railway resource, credential, or depl
 ## Revision model
 
 - A policy's revision is its `version`, a plain non-negative integer. Other forms are refused.
-- The accepted revision is recorded per `policy_id` in `<GOVAI_LEDGER_DIR>/policy_watermark.json`.
+- The accepted revision is recorded per `policy_id` in `<AIGOV_LEDGER_DIR>/policy_watermark.json`.
 - Identity of content is the document digest. The `signatures` array is excluded, so re-signing the same content, rotating
   the signing key, or changing the trust store leaves the digest unchanged.
 - Timestamps are not used for rollback decisions.

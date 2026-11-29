@@ -8,8 +8,8 @@ preset: roadmap-board
 
 ## Current production surface (shipped)
 
-- **Audit ledger HTTP API** — Evidence append (`POST /evidence`), bundle and bundle-hash reads, **`GET /compliance-summary`** verdict projection (`VALID` / `INVALID` / `BLOCKED`), stable **`GET /api/export/:run_id`**, usage metering hooks, operational `/health`, `/status`, `/ready`. See [`api/govai-http-v1.openapi.yaml`](../api/govai-http-v1.openapi.yaml).
-- **`govai` CLI** — Check, evidence-pack init/submit, verify-evidence-pack, export, report, preflight, and supporting tooling (`python/aigov_py/cli.py`).
+- **Audit ledger HTTP API** — Evidence append (`POST /evidence`), bundle and bundle-hash reads, **`GET /compliance-summary`** verdict projection (`VALID` / `INVALID` / `BLOCKED`), stable **`GET /api/export/:run_id`**, usage metering hooks, operational `/health`, `/status`, `/ready`. See [`api/aigov-http-v1.openapi.yaml`](../api/aigov-http-v1.openapi.yaml).
+- **`aigov` CLI** — Check, evidence-pack init/submit, verify-evidence-pack, export, report, preflight, and supporting tooling (`python/aigov_py/cli.py`).
 - **GitHub Actions composite gate** — Artefact-bound `submit-evidence-pack` + `verify-evidence-pack` with export cross-check default on ([`github-action.md`](github-action.md)).
 - **Stripe billing routes** — Checkout, status, portal, invoices, reconciliation, usage reporting (when operator enables Stripe). See [`billing.md`](billing.md).
 - **Reader documentation on govbase.dev** — Dashboard serves `/docs` and `/help` from canonical Markdown under `docs/` (no separate Mintlify production host in this path).

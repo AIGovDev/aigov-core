@@ -1,2 +1,2 @@
 [console_scripts]
-govai = aigov_py.cli:main
+aigov = aigov_py.cli:main

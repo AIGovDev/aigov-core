@@ -17,7 +17,7 @@ This note summarizes the **Phase 6 OSS developer experience** work on this branc
 - Root **`CODE_OF_CONDUCT.md`**.
 - **`.env.example`** with safe placeholders and comments (no secrets).
 - GitHub **issue templates** (`feature_request`, `question`) and **`config.yml`** security contact link.
-- **`examples/ci/govai-check.yml`** — downstream workflow example (not under `.github/workflows/` here).
+- **`examples/ci/aigov-check.yml`** — downstream workflow example (not under `.github/workflows/` here).
 - Earlier compliance report (archived narrative): **`docs/reports/repo-debt-audit-and-cleanup.md`** — superseded for OSS Phase 6 completion by **`docs/reports/repo-debt-audit-and-cleanup.md`**.
 
 ### Expanded Phase 6 (documentation only)
@@ -36,7 +36,7 @@ This note summarizes the **Phase 6 OSS developer experience** work on this branc
 
 ### Runnable local demo harness (read-only)
 
-- **`scripts/run_local_demo.py`** — stdlib-only **`GET /health`**, **`/ready`**, **`/status`** against **`GOVAI_AUDIT_BASE_URL`** (default **`http://127.0.0.1:8088`**), loopback-only; **no** API keys, **no** evidence POST, **no** ledger mutation.
+- **`scripts/run_local_demo.py`** — stdlib-only **`GET /health`**, **`/ready`**, **`/status`** against **`AIGOV_AUDIT_BASE_URL`** (default **`http://127.0.0.1:8088`**), loopback-only; **no** API keys, **no** evidence POST, **no** ledger mutation.
 - **`make local-demo`** / **`make local-demo-curl`** — Makefile wrappers; **`examples/local-demo/`** documents expected output and troubleshooting.
 
 ### Public docs (dashboard)

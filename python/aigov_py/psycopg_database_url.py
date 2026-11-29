@@ -50,11 +50,11 @@ def normalize_postgres_url_for_psycopg(url: str) -> str:
 
 def resolve_psycopg_database_url() -> str:
     """
-    Resolve ``GOVAI_DATABASE_URL`` if set, else ``DATABASE_URL``, then normalize for psycopg.
+    Resolve ``AIGOV_DATABASE_URL`` if set, else ``DATABASE_URL``, then normalize for psycopg.
 
     Raises ``RuntimeError`` if neither variable is set or the result is empty after strip.
     """
-    combined = (os.environ.get("GOVAI_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
+    combined = (os.environ.get("AIGOV_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
     if not combined:
-        raise RuntimeError("GOVAI_DATABASE_URL or DATABASE_URL is required for postgres access from Python")
+        raise RuntimeError("AIGOV_DATABASE_URL or DATABASE_URL is required for postgres access from Python")
     return normalize_postgres_url_for_psycopg(combined)

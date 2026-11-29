@@ -24,7 +24,7 @@ experiments/output
 docs/reports/*.pdf
 
 # Local operator data
-.govai-ledger
+.aigov-ledger
 *.env
 .env.*
 

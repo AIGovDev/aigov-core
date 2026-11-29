@@ -19,9 +19,9 @@ See [LICENSE](LICENSE) for terms governing this repository.
 | Compliance reads | `GET /compliance-summary`, `GET /api/export/{run_id}` |
 | Readiness | Non-mutating `GET /ready` (no ledger append probes) |
 | Python integrators | `python/aigov_py/` — CLI, runtime SDK, standards validators |
-| Contracts | `api/govai-http-v1.openapi.yaml` (core routes tagged `x-govai-runtime-mount: aigov_audit`) |
+| Contracts | `api/aigov-http-v1.openapi.yaml` (core routes tagged `x-aigov-runtime-mount: aigov_audit`) |
 | Examples | `examples/basic-runtime-client/`, `examples/python-runtime-client/` |
-| CI | `govai-ci.yml`, portable digest smoke, `make core-runtime-examples-check` |
+| CI | `aigov-ci.yml`, portable digest smoke, `make core-runtime-examples-check` |
 
 ## Excluded from AIGov Core (platform-only)
 
@@ -41,7 +41,7 @@ These may appear in documentation or directories for **reference** but are **not
 Contributors must preserve:
 
 - **Append-only** ledger semantics (no silent rewrite of committed evidence)
-- **Tenant isolation** via `GOVAI_API_KEYS` + `GOVAI_API_KEYS_JSON` (fail-closed when allowlist is set)
+- **Tenant isolation** via `AIGOV_API_KEYS` + `AIGOV_API_KEYS_JSON` (fail-closed when allowlist is set)
 - **Deterministic reconstruction** (bundle, export, digest stability)
 - **Non-mutating readiness** (`GET /ready` must not append evidence)
 - **Ledger-authoritative verdicts** on `GET /compliance-summary` (no trace/Postgres override)

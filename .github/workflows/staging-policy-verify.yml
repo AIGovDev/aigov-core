@@ -5,7 +5,7 @@ name: staging-policy-verify
 # Two jobs, reported separately:
 #   local-simulation: always runs. Disposable keys, synthetic policies, the release binary started
 #                     per scenario. Evidence is labelled scope=local_simulation.
-#   live-staging:     runs only when the repository variable GOVAI_STAGING_BASE_URL is set and the job
+#   live-staging:     runs only when the repository variable AIGOV_STAGING_BASE_URL is set and the job
 #                     is started manually (workflow_dispatch). It targets the `staging` environment and
 #                     checks only infrastructure behavior. Evidence is labelled scope=live_staging.
 #                     Without a configured staging service this job does not run, and nothing is
@@ -108,7 +108,7 @@ jobs:
 
   live-staging:
     name: live-staging
-    if: github.event_name == 'workflow_dispatch' && vars.GOVAI_STAGING_BASE_URL != ''
+    if: github.event_name == 'workflow_dispatch' && vars.AIGOV_STAGING_BASE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
@@ -122,8 +122,8 @@ jobs:
 
       - name: Live staging checks
         env:
-          GOVAI_STAGING_BASE_URL: ${{ vars.GOVAI_STAGING_BASE_URL }}
-          GOVAI_STAGING_API_KEY: ${{ secrets.GOVAI_STAGING_API_KEY }}
+          AIGOV_STAGING_BASE_URL: ${{ vars.AIGOV_STAGING_BASE_URL }}
+          AIGOV_STAGING_API_KEY: ${{ secrets.AIGOV_STAGING_API_KEY }}
         run: |
           set -euo pipefail
           python scripts/staging_policy_verify.py \

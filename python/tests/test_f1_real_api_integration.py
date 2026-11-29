@@ -78,9 +78,9 @@ def api_base() -> Generator[tuple[str, str], None, None]:
 
     env = os.environ.copy()
     env.update({
-        "GOVAI_LEDGER_DIR": ledger,
-        "GOVAI_API_KEYS_JSON": f'{{"{api_key}":"{TEST_TENANT}"}}',
-        "GOVAI_API_KEYS": api_key,
+        "AIGOV_LEDGER_DIR": ledger,
+        "AIGOV_API_KEYS_JSON": f'{{"{api_key}":"{TEST_TENANT}"}}',
+        "AIGOV_API_KEYS": api_key,
         "AIGOV_ENVIRONMENT": "dev",
         "AIGOV_BIND": bind,
         "AIGOV_POLICY_STRICT": "false",
@@ -113,9 +113,9 @@ def _post_evidence(base_url: str, api_key: str, run_id: str, event_type: str,
                    payload: dict[str, Any]) -> dict[str, Any]:
     import sys, urllib.request, json
     sys.path.insert(0, str(REPO_ROOT / "python"))
-    from govai.client import GovAIClient
-    from govai.evidence import submit_event
-    client = GovAIClient(base_url=base_url, api_key=api_key, default_project=TEST_TENANT)
+    from aigov.client import AIGovClient
+    from aigov.evidence import submit_event
+    client = AIGovClient(base_url=base_url, api_key=api_key, default_project=TEST_TENANT)
     ev = {
         "event_id": str(uuid.uuid4()),
         "run_id": run_id,
@@ -132,8 +132,8 @@ def _post_evidence(base_url: str, api_key: str, run_id: str, event_type: str,
 def _get_json(base_url: str, api_key: str, path: str) -> dict[str, Any]:
     import sys, urllib.request, json
     sys.path.insert(0, str(REPO_ROOT / "python"))
-    from govai.client import GovAIClient
-    client = GovAIClient(base_url=base_url, api_key=api_key, default_project=TEST_TENANT)
+    from aigov.client import AIGovClient
+    client = AIGovClient(base_url=base_url, api_key=api_key, default_project=TEST_TENANT)
     return client.request_json("GET", path)
 
 

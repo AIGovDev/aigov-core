@@ -10,7 +10,7 @@ Evaluation evidence remains **ledger-authoritative** (`evaluation_reported` and 
 
 ## Human approval gate
 
-Human approval evidence remains **ledger-authoritative** (`human_approved`, `risk_reviewed`, and related types). GitHub templates direct governance RFCs and security reports to preserve approval and promotion invariants. Discussion and issue flows must not treat `X-GovAI-Project` as a tenant security boundary.
+Human approval evidence remains **ledger-authoritative** (`human_approved`, `risk_reviewed`, and related types). GitHub templates direct governance RFCs and security reports to preserve approval and promotion invariants. Discussion and issue flows must not treat `X-AIGov-Project` as a tenant security boundary.
 
 ## Repository presentation
 
@@ -22,7 +22,7 @@ Human approval evidence remains **ledger-authoritative** (`human_approved`, `ris
 | `DISCUSSION_TEMPLATE/` | Missing | General, Integrations, Governance categories |
 | `SUPPORT.md` | Missing | Core support routing |
 | `CODEOWNERS` | “onboarding materials” | “reference integrations” + `api/` |
-| `govai-check` action | “hosted evaluation” wording | Ledger-authoritative compliance summary |
+| `aigov-check` action | “hosted evaluation” wording | Ledger-authoritative compliance summary |
 | `FUNDING.yml` | Missing | Manual follow-up (optional) |
 
 README, SECURITY, CONTRIBUTING, and GOVERNANCE were already aligned from prior OSS normalization; not duplicated in this PR.
@@ -36,12 +36,12 @@ README, SECURITY, CONTRIBUTING, and GOVERNANCE were already aligned from prior O
 - `.github/DISCUSSION_TEMPLATE/*` — new discussion forms
 - `.github/SUPPORT.md` — support matrix
 - `.github/CODEOWNERS` — comments and `api/` ownership
-- `.github/actions/govai-check/action.yml` — description wording
-- `.github/workflows/govai-smoke.yml` — clarify optional platform vs core CI
+- `.github/actions/aigov-check/action.yml` — description wording
+- `.github/workflows/aigov-smoke.yml` — clarify optional platform vs core CI
 
 ### Valid historical references (unchanged)
 
-- `govai-ci.yml` / `compliance.yml` comments that hosted SaaS belongs to AIGov Platform
+- `aigov-ci.yml` / `compliance.yml` comments that hosted SaaS belongs to AIGov Platform
 - Workflow `paths:` filters including `dashboard/**` (monorepo layout; does not mount dashboard on `aigov_audit`)
 - `docs/hosted/`, `docs/billing/` in README as **platform reference only**
 
@@ -70,7 +70,7 @@ No Rust or runtime code changes in this PR.
 ```bash
 gh repo edit AIGovDev/aigov-core \
   --description "Open-source ledger-authoritative AI governance audit runtime (aigov_audit): append-only evidence, deterministic compliance summary, audit export, verify." \
-  --add-topic govai \
+  --add-topic aigov \
   --add-topic ai-governance \
   --add-topic audit-runtime \
   --add-topic evidence-ledger \
@@ -120,7 +120,7 @@ gh api repos/AIGovDev/aigov-core/branches/main/protection
 
 Recommended policy (apply via Settings or `gh api` when ready):
 
-- **`staging`**: require PR, require `govai-ci` / `govai-core-portable` status, no force push
+- **`staging`**: require PR, require `aigov-ci` / `aigov-core-portable` status, no force push
 - **`main`**: require PR from `staging` only for maintainers, stricter checks + `release-validation` on promotion PRs
 
 Example (illustrative — IDs vary per repo):
@@ -129,7 +129,7 @@ Example (illustrative — IDs vary per repo):
 # Requires admin; customize contexts to match your required checks
 gh api repos/AIGovDev/aigov-core/branches/staging/protection \
   --method PUT \
-  -f required_status_checks='{"strict":true,"contexts":["govai-core-portable"]}' \
+  -f required_status_checks='{"strict":true,"contexts":["aigov-core-portable"]}' \
   -f enforce_admins=true \
   -f required_pull_request_reviews='{"required_approving_review_count":1}' \
   -f restrictions=null
@@ -141,7 +141,7 @@ gh api repos/AIGovDev/aigov-core/branches/staging/protection \
 |----------|----------|
 | **Git tags** | Semver `vMAJOR.MINOR.PATCH` on `main` after staging promotion; pre-releases `vX.Y.Z-rc.N` on `staging` optional |
 | **GitHub Releases** | Release notes from `CHANGELOG.md`; attach `aigov_audit` build instructions, not platform SaaS bundles |
-| **Composite Action** | Tag `v1` / `v1.x` on `govai-core` (not legacy `aigov-compliance-engine` name) |
+| **Composite Action** | Tag `v1` / `v1.x` on `aigov-core` (not legacy `aigov-compliance-engine` name) |
 | **PyPI** | Separate pipeline per `docs/releases/npm-typescript-publishing.md` / Python release docs |
 
 ```bash

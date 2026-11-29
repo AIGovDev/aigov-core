@@ -18,8 +18,8 @@ async fn signed_bundle_starts_in_staging_without_a_policy_file() {
     let Some(url) = common::fresh_database_url().await else {
         panic!("requires AIGOV_TEST_PG_ADMIN_URL (run with --ignored against a PostgreSQL server)");
     };
-    std::env::set_var("GOVAI_DATABASE_URL", url);
-    std::env::set_var("GOVAI_AUTO_MIGRATE", "true");
+    std::env::set_var("AIGOV_DATABASE_URL", url);
+    std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
 
     build_app_state()
         .await

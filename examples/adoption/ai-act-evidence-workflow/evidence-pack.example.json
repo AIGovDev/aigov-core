@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.governance_evidence_pack.v1",
+  "schema_version": "aigov.standards.governance_evidence_pack.v1",
   "pack_id": "pack.demo",
   "tenant_scope": "tenant.demo",
   "run_id": "00000000-0000-4000-8000-000000000001",

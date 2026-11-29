@@ -10,7 +10,7 @@
 //!
 //! # Fail-fast vs dev fallback
 //! - **`AIGOV_POLICY_STRICT=true`** (or `1` / `on` / `yes`): invalid or missing policy always aborts startup.
-//! - **`GovaiEnvironment::Dev`** without strict policy: missing / unreadable / invalid JSON can fall back to
+//! - **`AIGovEnvironment::Dev`** without strict policy: missing / unreadable / invalid JSON can fall back to
 //!   compiled defaults (**not** allowed in staging or production).
 //! Staging and production **always** require a resolvable valid policy file (env-specific file or `policy.json`
 //! unless `AIGOV_POLICY_FILE` overrides).
@@ -20,7 +20,7 @@ use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 
 pub const POLICY_REFUSE_MESSAGE: &str = "Invalid policy configuration: refusing to start";
 
@@ -36,8 +36,8 @@ fn policy_strict_from_env() -> bool {
         .unwrap_or(false)
 }
 
-fn allow_runtime_policy_fallback(deployment_env: GovaiEnvironment) -> bool {
-    matches!(deployment_env, GovaiEnvironment::Dev) && !policy_strict_from_env()
+fn allow_runtime_policy_fallback(deployment_env: AIGovEnvironment) -> bool {
+    matches!(deployment_env, AIGovEnvironment::Dev) && !policy_strict_from_env()
 }
 
 #[cfg(test)]
@@ -253,7 +253,7 @@ fn policy_err(detail: impl std::fmt::Display) -> String {
 
 /// Load policy for process startup. Fails closed when staging/prod (or **`AIGOV_POLICY_STRICT`**) forbids fallback.
 pub fn load_for_deployment(
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> Result<ResolvedPolicyConfig, String> {
     let allow_fallback = allow_runtime_policy_fallback(deployment_env);
     let override_path = std::env::var("AIGOV_POLICY_FILE")
@@ -642,7 +642,7 @@ mod tests {
             policies.path().to_string_lossy().as_ref(),
         );
         std::env::set_current_dir(empty_cwd.path()).unwrap();
-        let r = super::load_for_deployment(GovaiEnvironment::Staging).unwrap();
+        let r = super::load_for_deployment(AIGovEnvironment::Staging).unwrap();
         assert!(!r.config.enforce_approver_allowlist);
         assert_eq!(r.source.kind, PolicySourceKind::EnvFile);
         assert_eq!(r.source.path.as_deref(), Some("policy.staging.json"));
@@ -727,7 +727,7 @@ mod tests {
         std::env::remove_var("AIGOV_POLICY_FILE");
         std::env::set_var("AIGOV_POLICY_DIR", dir.path().to_string_lossy().as_ref());
         std::env::set_var("AIGOV_POLICY_STRICT", "true");
-        let e = super::load_for_deployment(GovaiEnvironment::Dev).unwrap_err();
+        let e = super::load_for_deployment(AIGovEnvironment::Dev).unwrap_err();
         assert!(e.contains(POLICY_REFUSE_MESSAGE));
     }
 }

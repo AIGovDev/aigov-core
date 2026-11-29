@@ -2,7 +2,7 @@
 
 ## Summary
 
-Adds minimal downstream consumers that install GovAI Core as an external dependency (Rust path crate + non-editable Python pip install) and run offline smoke checks in CI on pull requests. Closes #48 and #49.
+Adds minimal downstream consumers that install AIGov Core as an external dependency (Rust path crate + non-editable Python pip install) and run offline smoke checks in CI on pull requests. Closes #48 and #49.
 
 ## Files changed
 
@@ -14,13 +14,13 @@ Adds minimal downstream consumers that install GovAI Core as an external depende
 | `scripts/downstream_python_consumption_smoke.py` | Fresh venv, `pip install ./python`, import + CLI smokes |
 | `tests/downstream-consumption/README.md` | What/why/how for contributors |
 | `Makefile` | `downstream-consumption-smoke` target |
-| `.github/workflows/govai-ci.yml` | Downstream Rust and Python steps on PRs |
+| `.github/workflows/aigov-ci.yml` | Downstream Rust and Python steps on PRs |
 | `docs/project/contributor_workflow.md` | Local validation command |
 
 ## Architecture
 
 ```
-govai-core/
+aigov-core/
   rust/                          # aigov_audit library (published surface)
   python/                        # aigov-py package
   tests/downstream-consumption/
@@ -28,7 +28,7 @@ govai-core/
   scripts/downstream_python_consumption_smoke.py
 ```
 
-The Rust consumer compiles outside `rust/` and imports `audit_export_verification`, `policy`, and `replay_validation`. The Python script creates a temporary venv, installs from `./python` without `-e`, imports `govai` and `aigov_py.standards.cli`, then runs `govai --help`, `govai standards validate-evidence-pack`, and `govai verify-evidence-pack --bundle` against committed demo fixtures.
+The Rust consumer compiles outside `rust/` and imports `audit_export_verification`, `policy`, and `replay_validation`. The Python script creates a temporary venv, installs from `./python` without `-e`, imports `aigov` and `aigov_py.standards.cli`, then runs `aigov --help`, `aigov standards validate-evidence-pack`, and `aigov verify-evidence-pack --bundle` against committed demo fixtures.
 
 ## Validation commands
 
@@ -54,7 +54,7 @@ make release-readiness-check
 
 ## CI integration
 
-Job `govai-core-portable` in `.github/workflows/govai-ci.yml` runs on pull requests to `main` and `staging`, after the main Rust test step:
+Job `aigov-core-portable` in `.github/workflows/aigov-ci.yml` runs on pull requests to `main` and `staging`, after the main Rust test step:
 
 1. `cd tests/downstream-consumption/rust-consumer && cargo test --locked`
 2. `python3 scripts/downstream_python_consumption_smoke.py`
@@ -70,7 +70,7 @@ No crates.io or PyPI publish steps are added.
 
 ## Core remains Engine-independent
 
-Consumers use only the `aigov_audit` Rust library and `aigov-py` Python package from this repository. No imports, paths, or CI steps reference GovAI Platform or `aigov-compliance-engine`.
+Consumers use only the `aigov_audit` Rust library and `aigov-py` Python package from this repository. No imports, paths, or CI steps reference AIGov Platform or `aigov-compliance-engine`.
 
 ## Evaluation gate
 
@@ -78,7 +78,7 @@ Consumers use only the `aigov_audit` Rust library and `aigov-py` Python package 
 - [x] Rust smoke imports and exercises public verifier, policy, and export APIs
 - [x] Python smoke installs from `./python` in a fresh venv (non-editable)
 - [x] Python imports and CLI commands succeed
-- [x] Signed demo bundle verifies via `govai verify-evidence-pack --bundle`
+- [x] Signed demo bundle verifies via `aigov verify-evidence-pack --bundle`
 - [x] `make downstream-consumption-smoke` runs both consumers
 - [x] CI runs downstream smokes on pull requests
 - [x] Core remains Engine-independent

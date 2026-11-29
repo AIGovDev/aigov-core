@@ -49,7 +49,7 @@ Operational readiness (Postgres + migrations + writable ledger expectations used
 curl -fsS http://127.0.0.1:8088/ready
 ```
 
-Root `docker-compose.yml` sets **`GOVAI_API_KEYS`** for the container (see file for the dev value). Use the same bearer token when calling authenticated routes from your shell.
+Root `docker-compose.yml` sets **`AIGOV_API_KEYS`** for the container (see file for the dev value). Use the same bearer token when calling authenticated routes from your shell.
 
 ## 4. Optional root `.env`
 
@@ -269,12 +269,12 @@ catalog: ci
 
 **Enterprise security review example (no audit service):** **`bash examples/security-review/run-security-review-check.sh`** (from repo root).
 
-**Fail-closed demo (requires running audit stack + `python/.venv` with `govai`):**
+**Fail-closed demo (requires running audit stack + `python/.venv` with `aigov`):**
 
 ```bash
-export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8088
-export GOVAI_API_KEY=test-key   # must match root docker-compose.yml
-bash examples/blocked_deployment.sh   # BLOCKED contract, asserts `govai check` exit code 3
+export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088
+export AIGOV_API_KEY=test-key   # must match root docker-compose.yml
+bash examples/blocked_deployment.sh   # BLOCKED contract, asserts `aigov check` exit code 3
 ```
 
 Read-only vs fail-closed semantics and exit codes: **`examples/local-demo/CONTRACT.md`**. There is no public docs/help dashboard preview in AIGov Core — `dashboard/` has no Next.js app committed in this repo (see [ARCHITECTURE.md](../../ARCHITECTURE.md#dashboard-dashboard)).
@@ -326,4 +326,4 @@ In a second terminal, confirm it's up with `curl -fsS http://127.0.0.1:8088/heal
 - Quickstart narrative: [quickstart-5min.md](../quickstart-5min.md)
 - Golden path / evidence pack: [golden-path.md](../golden-path.md), [evidence-pack.md](../evidence-pack.md)
 - GitHub Action (artefact-bound CI): [github-action.md](../github-action.md)
-- Runtime evaluate (semantics, **advisory vs enforcement**): [governance/runtime_integration.md](../governance/runtime_integration.md), OpenAPI [`api/govai-http-v1.openapi.yaml`](../../api/govai-http-v1.openapi.yaml)
+- Runtime evaluate (semantics, **advisory vs enforcement**): [governance/runtime_integration.md](../governance/runtime_integration.md), OpenAPI [`api/aigov-http-v1.openapi.yaml`](../../api/aigov-http-v1.openapi.yaml)

@@ -1,5 +1,5 @@
 {
-  "package": "govai-cursor-plugin",
+  "package": "aigov-cursor-plugin",
   "cursor_marketplace_submission_model": "full_repository_required_for_mcp",
   "not_live_disclaimer": "Describes installation behaviour only; does not imply a live Marketplace listing.",
   "scopes": {
@@ -9,13 +9,13 @@
       "delivers": ["rules", "skills", "listing_copy"],
       "mcp_tools_available": false,
       "marketplace_viable_alone": false,
-      "notes": "If Cursor installs only .cursor-plugin/ without the monorepo, govai-local MCP cannot resolve mcp/govai_mcp_server.py, python/, or scripts/."
+      "notes": "If Cursor installs only .cursor-plugin/ without the monorepo, aigov-local MCP cannot resolve mcp/aigov_mcp_server.py, python/, or scripts/."
     },
     "full_repository": {
       "label": "Full AIGov repository checkout",
       "workspace_root_contains": [
         ".cursor-plugin/plugin.json",
-        "mcp/govai_mcp_server.py",
+        "mcp/aigov_mcp_server.py",
         "python",
         "scripts/gate_reports.py",
         "examples/standards/governance_evidence_pack.valid.json"
@@ -29,8 +29,8 @@
   },
   "mcp_entrypoint": {
     "command": "python3",
-    "args": ["mcp/govai_mcp_server.py", "mcp-stdio"],
+    "args": ["mcp/aigov_mcp_server.py", "mcp-stdio"],
     "path_basis": "repository_root"
   },
-  "installation_check_cli": "python3 mcp/govai_mcp_server.py installation-check"
+  "installation_check_cli": "python3 mcp/aigov_mcp_server.py installation-check"
 }

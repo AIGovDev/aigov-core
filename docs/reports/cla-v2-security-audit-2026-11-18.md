@@ -39,10 +39,10 @@ All checks that ran on staging before the PR #428 merge:
 | CLA v2 production          | success    |
 | CLA Assistant              | skipped ✓  |
 | compliance                 | success    |
-| govai-ci                   | success    |
+| aigov-ci                   | success    |
 | release-validation         | success    |
 | supply-chain-audit         | success    |
-| python-govai               | success    |
+| python-aigov               | success    |
 | security-scan              | success    |
 | CLA workflow security guard| success    |
 | CLA v2 shadow tests        | success    |

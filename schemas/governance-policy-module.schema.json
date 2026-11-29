@@ -1,15 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://govai.dev/schemas/governance-policy-module.schema.json",
-  "title": "GovAI Governance Policy Module",
-  "description": "Structural schema for govai.standards.governance_policy_module.v1 documents. Mirrors python/aigov_py/standards/policy_module.py, the authoritative Python validator; that validator remains the source of truth in case of any discrepancy.",
+  "$id": "https://aigov.dev/schemas/governance-policy-module.schema.json",
+  "title": "AIGov Governance Policy Module",
+  "description": "Structural schema for aigov.standards.governance_policy_module.v1 documents. Mirrors python/aigov_py/standards/policy_module.py, the authoritative Python validator; that validator remains the source of truth in case of any discrepancy.",
   "type": "object",
   "required": ["schema_version", "policy", "requirements"],
   "additionalProperties": true,
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "govai.standards.governance_policy_module.v1"
+      "const": "aigov.standards.governance_policy_module.v1"
     },
     "policy": {
       "type": "object",

@@ -41,18 +41,18 @@ class Node:
     def __init__(self, ledger: Path, principals: bool) -> None:
         self.url = f"http://127.0.0.1:{free_port()}"
         port = self.url.rsplit(":", 1)[1]
-        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "GOVAI_DATABASE_URL", "AIGOV_DATABASE_URL")}
+        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "AIGOV_DATABASE_URL")}
         env.update({
-            "AIGOV_ENVIRONMENT": "dev", "GOVAI_LEDGER_DIR": str(ledger), "AIGOV_BIND": f"127.0.0.1:{port}",
-            "GOVAI_API_KEYS": f"{AGENT},{EXEC}", "GOVAI_API_KEYS_JSON": json.dumps({AGENT: TENANT, EXEC: TENANT}),
+            "AIGOV_ENVIRONMENT": "dev", "AIGOV_LEDGER_DIR": str(ledger), "AIGOV_BIND": f"127.0.0.1:{port}",
+            "AIGOV_API_KEYS": f"{AGENT},{EXEC}", "AIGOV_API_KEYS_JSON": json.dumps({AGENT: TENANT, EXEC: TENANT}),
         })
         if principals:
             # Execution authorization requires principals, so only the principal-configured node issues authorizations.
-            env.update({"GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX, "GOVAI_EXECUTION_AUTH_KEY_ID": KEY_ID})
+            env.update({"AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX, "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID})
         env.pop("AIGOV_TEST_FAULT_INJECTION", None)
         env.pop("AIGOV_TEST_CRASH_AT", None)
         if principals:
-            env["GOVAI_PRINCIPALS_JSON"] = json.dumps({
+            env["AIGOV_PRINCIPALS_JSON"] = json.dumps({
                 AGENT: {"principal": "agent:rp", "identity": "agent:rp", "role": "agent", "tenant": TENANT},
                 EXEC: {"principal": "executor:rp", "identity": "executor:rp", "role": "executor", "tenant": TENANT},
             })

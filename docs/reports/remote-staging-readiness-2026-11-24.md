@@ -132,7 +132,7 @@ I have not performed any of the following. Each needs your explicit approval, wi
 1. **Reuse or replace the `audit` service in `aigov-staging`.** Reuse: change its image to the hardened, digest-pinned
    build and review its billing and identity variables. Replace: create a new service in `aigov-staging`. Cost: the
    Railway plan and usage for the service; the plan is not visible from the CLI, so please confirm it.
-2. **Staging credentials.** Create `GOVAI_API_KEYS` and `GOVAI_API_KEYS_JSON` values for staging only, and a
+2. **Staging credentials.** Create `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` values for staging only, and a
    staging-only trust store (public keys) and signed bundle. These are credential changes.
 3. **GitHub `staging` environment.** Create it with required reviewers, the secret `RAILWAY_STAGING_TOKEN` scoped
    to `aigov-staging`, and the variables listed in the runbook. This is an external account change.

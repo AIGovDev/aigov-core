@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Explain how the Model Context Protocol (MCP) bridges local agents to GovAI documentation and validation scripts, aligned with the checked-in Cursor plugin pack and **no** silent changes to hosted enforcement.
+Explain how the Model Context Protocol (MCP) bridges local agents to AIGov documentation and validation scripts, aligned with the checked-in Cursor plugin pack and **no** silent changes to hosted enforcement.
 
 ## Integration overview
 
@@ -13,7 +13,7 @@ The repository ships MCP configuration examples under `.cursor-plugin/` and `mcp
 1. Read `.cursor-plugin/quickstart.md` for installation and security boundaries.
 2. Merge `mcp.json` examples without committing secrets or absolute user paths.
 3. Configure separate agent and executor keys, a pinned Core authorization public key, executor audience, and pre-migrated store through environment injection. Never put credentials in checked-in MCP JSON.
-4. Use `govai_request_audit_template_approval`, obtain a distinct human approval, then call the report-template writer with the returned run/call IDs and approval event ID. Preview with `dry_run=true` without contacting Core.
+4. Use `aigov_request_audit_template_approval`, obtain a distinct human approval, then call the report-template writer with the returned run/call IDs and approval event ID. Preview with `dry_run=true` without contacting Core.
 5. Point agents at `make developer-integrations-platform-check` or individual Python validators for deterministic JSON.
 
 ## Validation

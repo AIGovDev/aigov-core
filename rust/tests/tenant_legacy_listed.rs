@@ -10,14 +10,14 @@ use tower::ServiceExt;
 async fn listed_legacy_tenant_uses_its_existing_ledger_file() {
     let dir = tempfile::tempdir().expect("tempdir");
     std::fs::write(dir.path().join("audit_log__team_a.jsonl"), "").unwrap();
-    std::env::set_var("GOVAI_LEDGER_DIR", dir.path());
-    std::env::set_var("GOVAI_API_KEYS", "legacy-key-two");
-    std::env::set_var("GOVAI_API_KEYS_JSON", r#"{"legacy-key-two":"team.a"}"#);
+    std::env::set_var("AIGOV_LEDGER_DIR", dir.path());
+    std::env::set_var("AIGOV_API_KEYS", "legacy-key-two");
+    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"legacy-key-two":"team.a"}"#);
     std::env::set_var("AIGOV_LEDGER_LEGACY_TENANTS", "team.a");
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
-    std::env::remove_var("GOVAI_DATABASE_URL");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
+    std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
     let app = build_router(build_app_state().await.expect("listed legacy tenant starts"));
     let ev = json!({"event_id": "legacy-ev-1", "event_type": "ai_discovery_reported",

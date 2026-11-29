@@ -1,6 +1,6 @@
 # Two Core processes on one ledger: negative control and fix
 
-Procedure: start two `aigov_audit` processes on the same `GOVAI_LEDGER_DIR` (ports 18101, 18102, dev mode, an agent principal),
+Procedure: start two `aigov_audit` processes on the same `AIGOV_LEDGER_DIR` (ports 18101, 18102, dev mode, an agent principal),
 send 200 concurrent `POST /evidence` requests alternating between the two ports (`load.py`), then verify the chain on disk
 (`verify_chain.py <ledger file>`).
 

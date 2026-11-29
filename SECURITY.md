@@ -25,7 +25,7 @@ Security relevant areas include:
 
 AIGov Core tenant isolation is derived from server-side API key mapping.
 
-Headers such as X-GovAI-Project are metadata only and must not be treated as security boundaries.
+Headers such as X-AIGov-Project are metadata only and must not be treated as security boundaries.
 
 ## Evidence integrity
 

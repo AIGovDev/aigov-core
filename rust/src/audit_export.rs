@@ -4,7 +4,7 @@ use crate::bundle::{
     bundle_sha256, collect_events_for_run, find_model_artifact_path, portable_evidence_digest_v1,
 };
 use crate::compliance_summary::derive_verdict_from_state;
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 use crate::policy_config::PolicyConfig;
 use crate::epistemic_readiness::{
     epistemic_readiness_to_json, evaluate_epistemic_readiness_from_export,
@@ -20,7 +20,7 @@ pub fn build_audit_export_v1(
     ledger_tenant_id: &str,
     log_path: &str,
     policy_version: &str,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
     policy_cfg: &PolicyConfig,
 ) -> Result<Value, String> {
     let events = collect_events_for_run(log_path, run_id)?;
@@ -307,7 +307,7 @@ mod tests {
         append_record_atomic_with_run_count(log_path, event).expect("append");
     }
 
-    /// Tenant-scoped ledger file under an isolated temp directory (no `GOVAI_LEDGER_DIR`).
+    /// Tenant-scoped ledger file under an isolated temp directory (no `AIGOV_LEDGER_DIR`).
     fn isolated_ledger_path(tmp: &std::path::Path, tenant: &str) -> std::path::PathBuf {
         tmp.join(format!("audit_log__{tenant}.jsonl"))
     }
@@ -500,7 +500,7 @@ mod tests {
             tenant,
             log_path,
             "test-policy",
-            GovaiEnvironment::Dev,
+            AIGovEnvironment::Dev,
             &PolicyConfig::default(),
         )
         .expect("export")

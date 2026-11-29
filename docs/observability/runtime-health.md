@@ -8,7 +8,7 @@ Runtime health describes how the **audit service** and surrounding operator-cont
 |--------|------|-------|
 | `audit_service_uptime_minutes` | non-negative integer | Observed continuous uptime for the snapshot window. Values below 60 minutes drive a higher operational risk weighting. |
 | `error_rate_percent` | integer in `[0, 100]` | Operator-visible error rate across audit endpoints (`/evidence`, `/compliance-summary`, `/api/export`, `/verify`). |
-| `open_incidents_count` | non-negative integer | Currently open operational incidents tracked outside GovAI. Each open incident reduces the runtime health score. |
+| `open_incidents_count` | non-negative integer | Currently open operational incidents tracked outside AIGov. Each open incident reduces the runtime health score. |
 
 ## Scoring contribution
 

@@ -15,8 +15,8 @@ from nacl.signing import VerifyKey
 from aigov_py.canonical_json import canonical_bytes
 from aigov_py.trusted.keys import KeyRegistryError
 
-AUTH_SCHEMA = "govai.execution_authorization.v1"
-AUTH_DOMAIN = b"govai.execution_authorization.v1\x00"
+AUTH_SCHEMA = "aigov.execution_authorization.v1"
+AUTH_DOMAIN = b"aigov.execution_authorization.v1\x00"
 CLOCK_SKEW_SECONDS = 5
 
 

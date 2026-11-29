@@ -2,18 +2,18 @@
 
 use crate::api_usage;
 use crate::audit_api_key;
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 use axum::http::HeaderMap;
 
-const HDR: &str = "x-govai-project";
+const HDR: &str = "x-aigov-project";
 
-/// Reads `X-GovAI-Project`; empty or missing → `"default"`.
+/// Reads `X-AIGov-Project`; empty or missing → `"default"`.
 /// Single entry for billing / `GET /usage` tenant scope: header + bearer (see [`tenant_id_for_usage`]).
 pub fn usage_tenant_id(headers: &HeaderMap) -> String {
     tenant_id_for_usage(headers, audit_api_key::raw_bearer_token(headers))
 }
 
-/// Stable *project label* for usage / quotas: `X-GovAI-Project` (if set), else API key fingerprint, else `default`.
+/// Stable *project label* for usage / quotas: `X-AIGov-Project` (if set), else API key fingerprint, else `default`.
 pub fn tenant_id_for_usage(headers: &HeaderMap, bearer_token: Option<&str>) -> String {
     let raw = headers
         .get(HDR)
@@ -35,7 +35,7 @@ pub fn tenant_id_for_usage(headers: &HeaderMap, bearer_token: Option<&str>) -> S
 /// Canonical tenant id for tenant-isolated ledger access (env map only; prefer [`require_tenant_id_for_ledger_async`]).
 pub fn require_tenant_id_for_ledger(
     headers: &HeaderMap,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> Result<String, String> {
     audit_api_key::require_tenant_id_from_api_key_for_ledger(headers, deployment_env)
 }
@@ -44,7 +44,7 @@ pub fn require_tenant_id_for_ledger(
 pub async fn require_tenant_id_for_ledger_async(
     pool: &crate::db::DbPool,
     headers: &HeaderMap,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> Result<String, String> {
     crate::tenant_api_keys::resolve_ledger_tenant_for_bearer(pool, headers, deployment_env).await
 }
@@ -145,7 +145,7 @@ pub fn ledger_file_for_segment(ledger_base: &str, segment: &str) -> String {
         .parent()
         .is_some_and(|p| !p.as_os_str().is_empty() && p != std::path::Path::new("."));
     if !has_parent_dir {
-        if let Ok(dir) = std::env::var("GOVAI_LEDGER_DIR") {
+        if let Ok(dir) = std::env::var("AIGOV_LEDGER_DIR") {
             let dir = dir.trim();
             if !dir.is_empty() {
                 return std::path::Path::new(dir).join(filename).to_string_lossy().to_string();
@@ -178,14 +178,14 @@ mod tests {
             return;
         }
         std::env::set_var(
-            "GOVAI_API_KEYS_JSON",
+            "AIGOV_API_KEYS_JSON",
             r#"{ "mysecret": "team_1", "othersecret": "team_2" }"#,
         );
         // Ignore errors if another test raced to init first.
-        let _ = crate::audit_api_key::init_api_key_tenant_map(GovaiEnvironment::Prod);
+        let _ = crate::audit_api_key::init_api_key_tenant_map(AIGovEnvironment::Prod);
     }
 
-    /// Bearer token + ledger tenant expected in `GOVAI_API_KEYS_JSON` (works when another test module initialized the map first).
+    /// Bearer token + ledger tenant expected in `AIGOV_API_KEYS_JSON` (works when another test module initialized the map first).
     fn test_api_key_and_ledger_tenant() -> (&'static str, &'static str) {
         if crate::audit_api_key::env_tenant_map_contains_token("mysecret") {
             return ("mysecret", "team_1");
@@ -198,9 +198,9 @@ mod tests {
     }
 
     #[test]
-    fn usage_tenant_prefers_x_govai_project() {
+    fn usage_tenant_prefers_x_aigov_project() {
         let mut h = HeaderMap::new();
-        h.insert("x-govai-project", HeaderValue::from_static("team-alpha"));
+        h.insert("x-aigov-project", HeaderValue::from_static("team-alpha"));
         assert_eq!(usage_tenant_id(&h), "team-alpha");
     }
 
@@ -220,12 +220,12 @@ mod tests {
     }
 
     #[test]
-    fn require_tenant_id_for_ledger_does_not_trust_x_govai_project_header() {
+    fn require_tenant_id_for_ledger_does_not_trust_x_aigov_project_header() {
         let _g = env_lock().lock().unwrap();
         let mut h = HeaderMap::new();
-        h.insert("x-govai-project", HeaderValue::from_static("team-alpha"));
+        h.insert("x-aigov-project", HeaderValue::from_static("team-alpha"));
         ensure_test_key_map();
-        let err = require_tenant_id_for_ledger(&h, GovaiEnvironment::Prod).unwrap_err();
+        let err = require_tenant_id_for_ledger(&h, AIGovEnvironment::Prod).unwrap_err();
         assert_eq!(err, "missing_api_key");
     }
 
@@ -236,7 +236,7 @@ mod tests {
         let mut h = HeaderMap::new();
         let auth = format!("Bearer {token}");
         h.insert("Authorization", HeaderValue::from_str(&auth).unwrap());
-        let tid = require_tenant_id_for_ledger(&h, GovaiEnvironment::Prod).unwrap();
+        let tid = require_tenant_id_for_ledger(&h, AIGovEnvironment::Prod).unwrap();
         assert_eq!(tid, expected_tenant);
     }
 
@@ -245,7 +245,7 @@ mod tests {
         let _g = env_lock().lock().unwrap();
         ensure_test_key_map();
         let h = HeaderMap::new();
-        let err = require_tenant_id_for_ledger(&h, GovaiEnvironment::Prod).unwrap_err();
+        let err = require_tenant_id_for_ledger(&h, AIGovEnvironment::Prod).unwrap_err();
         assert_eq!(err, "missing_api_key");
     }
 

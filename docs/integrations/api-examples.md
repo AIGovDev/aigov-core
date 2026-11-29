@@ -2,16 +2,16 @@
 
 ## Purpose
 
-Provide HTTP-oriented examples complementary to `api/govai-http-v1.openapi.yaml`, focusing on evidence posting, compliance summary reads, and health checks—without duplicating OpenAPI field-by-field.
+Provide HTTP-oriented examples complementary to `api/aigov-http-v1.openapi.yaml`, focusing on evidence posting, compliance summary reads, and health checks—without duplicating OpenAPI field-by-field.
 
 ## Integration overview
 
-GovAI v1 centres on `POST /evidence` and `GET /compliance-summary`. Language SDKs wrap these; raw `curl` examples live in customer quickstarts. Developer-integrations manifests reference this page as the bridge between REST semantics and automation argv patterns.
+AIGov v1 centres on `POST /evidence` and `GET /compliance-summary`. Language SDKs wrap these; raw `curl` examples live in customer quickstarts. Developer-integrations manifests reference this page as the bridge between REST semantics and automation argv patterns.
 
 ## Implementation steps
 
 1. Read `docs/customer-quickstart.md` and OpenAPI for canonical request shapes.
-2. Set bearer `Authorization` and optional `X-GovAI-Project` per operator policy.
+2. Set bearer `Authorization` and optional `X-AIGov-Project` per operator policy.
 3. Map HTTP failures to retry policy (idempotent GETs only).
 4. Record `run_id` from responses for later export and audit correlation.
 

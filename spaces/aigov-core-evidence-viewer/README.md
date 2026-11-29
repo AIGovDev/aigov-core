@@ -14,6 +14,10 @@ tags:
 
 A static, browser-only viewer for AIGov Core audit-export JSON. The packaged `index.html` is generated from the canonical viewer at `examples/reconstructible-agent-demo/viewer/index.html` in the AIGov Core repository.
 
+## Public Space and demo status
+
+The public Static Space is [huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer). It currently serves Hugging Face's default placeholder until the repository's OIDC sync workflow is merged and succeeds. After synchronization, load `sample-evidence-export.json` with the file picker. The deterministic synthetic record should verify; editing the event without recomputing its chain should fail. You can also load the bundled sample using the same-origin path field.
+
 ## Prepare or check the package
 
 From the root of the AIGov Core checkout:
@@ -24,7 +28,35 @@ python3 scripts/prepare_hf_space.py --check
 node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
 ```
 
-To publish this Space, create a separate Hugging Face Space using the **Static** SDK and copy the files in this directory to the Space repository root. This repository change only prepares the files; it does not create, configure, or publish a Space.
+Generate the sample and synchronize the viewer before publishing:
+
+```bash
+python3 scripts/generate_hf_space_sample.py
+python3 scripts/prepare_hf_space.py
+python3 scripts/prepare_hf_space.py --check
+node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
+```
+
+## One-time publishing setup
+
+1. The public Static Space is owned by the Hugging Face account
+   `MonikaDvorackova` and is named `aigov-core-evidence-viewer`. It must exist
+   before its repository-scoped trusted publisher can be configured.
+2. In that Space's **Settings → Trusted Publishers**, add a GitHub Actions
+   publisher with these exact claims:
+   - Repository: `AIGovDev/aigov-core`
+   - Branch: `staging`
+   - Workflow: `.github/workflows/sync-huggingface-space.yml`
+3. Merge the publishing workflow to `staging`. Subsequent changes to the
+   canonical viewer or packaged Space on `staging` trigger a sync. It can also
+   be manually dispatched where GitHub exposes the workflow.
+
+The workflow uses Hugging Face's GitHub Actions OIDC exchange. It does not use
+or require an `HF_TOKEN` repository secret. The exchanged credential is
+short-lived and scoped to the Space. Do not broaden the publisher claims.
+
+Until a successful workflow run and a public Space page have both been verified,
+no public demo URL is claimed.
 
 ## Privacy and verification scope
 

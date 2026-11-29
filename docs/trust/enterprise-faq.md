@@ -20,7 +20,7 @@ By default, **only what you configure** to call external services (for example a
 
 ## How do we integrate with CI?
 
-Use the composite GitHub Action and `govai` CLI patterns documented in [../../docs/github-action.md](../../docs/github-action.md). CI should fail closed when verdicts or digests do not match policy.
+Use the composite GitHub Action and `aigov` CLI patterns documented in [../../docs/github-action.md](../../docs/github-action.md). CI should fail closed when verdicts or digests do not match policy.
 
 ## Where is the SBOM?
 

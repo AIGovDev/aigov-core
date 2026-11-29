@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 const ISSUER_PATH: &str = "/realm";
-const AUDIENCE: &str = "govai-audit";
+const AUDIENCE: &str = "aigov-audit";
 
 /// A throwaway RSA key pair, generated at test time in a temporary directory. Nothing is committed to the repository.
 fn generated_key() -> &'static (String, String, String) {
@@ -124,13 +124,13 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
     tokio::spawn(async move { axum::serve(listener, jwks_app).await.unwrap(); });
 
     let ledger = tempfile::Builder::new().prefix("oidc-http-ledger-").tempdir().unwrap();
-    std::env::set_var("GOVAI_LEDGER_DIR", ledger.path());
-    std::env::set_var("GOVAI_OIDC_ISSUER", &idp);
-    std::env::set_var("GOVAI_OIDC_AUDIENCE", AUDIENCE);
-    std::env::set_var("GOVAI_OIDC_JWKS_URL", format!("http://127.0.0.1:{port}/jwks"));
-    std::env::set_var("GOVAI_OIDC_ALLOW_LOOPBACK_JWKS", "1");
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger.path());
+    std::env::set_var("AIGOV_OIDC_ISSUER", &idp);
+    std::env::set_var("AIGOV_OIDC_AUDIENCE", AUDIENCE);
+    std::env::set_var("AIGOV_OIDC_JWKS_URL", format!("http://127.0.0.1:{port}/jwks"));
+    std::env::set_var("AIGOV_OIDC_ALLOW_LOOPBACK_JWKS", "1");
     std::env::set_var(
-        "GOVAI_OIDC_RULES_JSON",
+        "AIGOV_OIDC_RULES_JSON",
         json!([
             {"issuer": idp, "kind": "human", "match": "alice", "principal": "alice-approver",
               "identity": "alice@example.test", "role": "approver", "tenant": "tenant-a"},
@@ -141,7 +141,7 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         ])
         .to_string(),
     );
-    std::env::remove_var("GOVAI_API_KEYS");
+    std::env::remove_var("AIGOV_API_KEYS");
 
     let state = build_app_state().await.expect("core state with OIDC configured");
     let app = build_router(state);

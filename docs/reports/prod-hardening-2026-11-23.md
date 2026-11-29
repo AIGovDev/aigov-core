@@ -9,7 +9,7 @@ Branch `fix/prod-hardening-pg-guards`, PR to `staging`. Covers destructive Postg
 1. Destructive Postgres tests fail closed. `DROP TABLE` runs only with `AIGOV_PG_TEST_DESTRUCTIVE=1`, a local host, and a dedicated test database (`aigov_integration` or a name containing `test`). Nightly, release, and Postgres workflows use an ephemeral `aigov_integration` database.
 2. `run_not_found` keeps the server's HTTP 404. The Python client preserves its pre-404 contract for that body. The OpenAPI `GET /bundle` spec documents the 404.
 3. jsonwebtoken 12 enables the `aws_lc_rs` crypto provider. Version 12 has no default provider, so every JWT verification panicked before this change. The RS256 policy is extracted into `rs256_validation()`, with tests rejecting HS256, expired tokens, and wrong issuers.
-4. Runtime DDL audit. The schema-creating stores are benchmark code and are not shipped. A boundary test blocks DDL and imports in `python/govai` and `python/aigov_py`. See `docs/operations/runtime-schema-ownership.md`.
+4. Runtime DDL audit. The schema-creating stores are benchmark code and are not shipped. A boundary test blocks DDL and imports in `python/aigov` and `python/aigov_py`. See `docs/operations/runtime-schema-ownership.md`.
 
 ## Evidence
 
@@ -41,4 +41,4 @@ Not approved for merge or deployment by this report.
   - live identity-provider and tenant-provisioning E2E have been run in a staging environment;
   - Sigstore verification has been run with a real bundle;
   - a backup and restore of the production database has been rehearsed;
-  - the deployment configuration has been checked: the image run logged that `GOVAI_API_KEYS_JSON` contains a key not present in `GOVAI_API_KEYS`.
+  - the deployment configuration has been checked: the image run logged that `AIGOV_API_KEYS_JSON` contains a key not present in `AIGOV_API_KEYS`.

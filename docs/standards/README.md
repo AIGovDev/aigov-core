@@ -28,7 +28,7 @@ Validators: `make iso-42001-readiness-check` (not certification or legal complia
 | Registry table | [registry.md](registry.md) | — |
 | Conformance CLI / JSON output | [conformance.md](conformance.md) | `scripts/validate_standard_conformance.py` |
 
-## CLI (standalone and `govai`)
+## CLI (standalone and `aigov`)
 
 From the `python/` directory (editable install or `PYTHONPATH=.`):
 
@@ -40,10 +40,10 @@ python -m aigov_py.standards.cli validate-evidence-pack ../examples/standards/go
 python -m aigov_py.standards.cli digest capability-policy ../examples/standards/capability_policy.valid.json
 ```
 
-Top-level **`govai`** (same commands, same deterministic JSON on stdout):
+Top-level **`aigov`** (same commands, same deterministic JSON on stdout):
 
 ```bash
-govai standards validate-capability-policy ../examples/standards/capability_policy.valid.json
+aigov standards validate-capability-policy ../examples/standards/capability_policy.valid.json
 ```
 
 JSON is the canonical on-disk format; YAML is accepted when PyYAML is installed.

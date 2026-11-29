@@ -4,9 +4,9 @@ This registry lists **versioned interchange artefacts** supported by AIGov Coreâ
 
 | `artifact_type` | `schema_version` | JSON Schema (repo path) | Python validator |
 | --- | --- | --- | --- |
-| `governance_evidence_pack` | `govai.standards.governance_evidence_pack.v1` | `schemas/governance-evidence-pack.schema.json` | `aigov_py.standards.evidence_pack.validate_governance_evidence_pack_document` |
-| `governance_policy_module` | `govai.standards.governance_policy_module.v1` | `schemas/governance-policy-module.schema.json` | `aigov_py.standards.policy_module.validate_governance_policy_module_document` |
-| `governance_decision_trace` | `govai.standards.governance_decision_trace.v1` | `schemas/governance-decision-trace.schema.json` | `aigov_py.standards.decision_trace.validate_governance_decision_trace_document` |
+| `governance_evidence_pack` | `aigov.standards.governance_evidence_pack.v1` | `schemas/governance-evidence-pack.schema.json` | `aigov_py.standards.evidence_pack.validate_governance_evidence_pack_document` |
+| `governance_policy_module` | `aigov.standards.governance_policy_module.v1` | `schemas/governance-policy-module.schema.json` | `aigov_py.standards.policy_module.validate_governance_policy_module_document` |
+| `governance_decision_trace` | `aigov.standards.governance_decision_trace.v1` | `schemas/governance-decision-trace.schema.json` | `aigov_py.standards.decision_trace.validate_governance_decision_trace_document` |
 
 ## Machine-readable source of truth
 
@@ -14,4 +14,4 @@ The canonical registry table is duplicated in code as `GOVERNANCE_STANDARDS_REGI
 
 ## Related artefacts (Phase 5 family)
 
-Capability policies, delegation graphs, and trace verification plans remain first-class standards documents with their own `schema_version` prefixes (`govai.standards.capability_policy.v1`, and so on). They are documented under `docs/standards/README.md` and validated by the existing `python -m aigov_py.standards.cli` commands. This Phase 9 registry focuses on **governance pack / policy / decision trace** interchange for external implementers who need a compact, explicit surface.
+Capability policies, delegation graphs, and trace verification plans remain first-class standards documents with their own `schema_version` prefixes (`aigov.standards.capability_policy.v1`, and so on). They are documented under `docs/standards/README.md` and validated by the existing `python -m aigov_py.standards.cli` commands. This Phase 9 registry focuses on **governance pack / policy / decision trace** interchange for external implementers who need a compact, explicit surface.

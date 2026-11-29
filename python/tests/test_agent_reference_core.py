@@ -1,6 +1,6 @@
 """Trusted-execution regression tests for the agent reference.
 
-Service-backed tests need ``GOVAI_TRUST_STATE`` to point at the state file written by a Core started with the
+Service-backed tests need ``AIGOV_TRUST_STATE`` to point at the state file written by a Core started with the
 trusted-execution configuration (``examples/agent-reference/service/start_local_core.py`` or ``start_core_binary.py``).
 Without it they skip, unless ``AIGOV_REF_REQUIRE_CORE=1`` is set. CI sets that flag, so a missing Core fails the run
 rather than skipping it.
@@ -47,18 +47,18 @@ from aigov_agent_reference.trusted_benchmark import run_trusted_benchmark
 from aigov_agent_reference.trusted_scenarios import SCENARIOS, make_trust
 
 COMMITTED_POLICY = REF_DIR / "policies" / "core_policy.unsigned.json"
-AUTH_DOMAIN = b"govai.execution_authorization.v1\x00"
+AUTH_DOMAIN = b"aigov.execution_authorization.v1\x00"
 
 
 def _state() -> dict:
-    path = os.environ.get("GOVAI_TRUST_STATE")
+    path = os.environ.get("AIGOV_TRUST_STATE")
     if not path or not Path(path).exists():
         if os.environ.get("AIGOV_REF_REQUIRE_CORE") == "1":
             pytest.fail(
-                "AIGOV_REF_REQUIRE_CORE=1 but GOVAI_TRUST_STATE does not point at a state file"
+                "AIGOV_REF_REQUIRE_CORE=1 but AIGOV_TRUST_STATE does not point at a state file"
             )
         pytest.skip(
-            "GOVAI_TRUST_STATE not set; start a local trusted Core to run these tests"
+            "AIGOV_TRUST_STATE not set; start a local trusted Core to run these tests"
         )
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -98,7 +98,7 @@ def _signed(payload: dict, key: SigningKey) -> dict:
 
 def _payload() -> dict:
     return {
-        "schema": "govai.execution_authorization.v1",
+        "schema": "aigov.execution_authorization.v1",
         "authorization_id": "auth_test",
         "run_id": "run-1",
         "tool_name": "create_file",

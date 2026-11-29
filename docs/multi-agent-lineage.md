@@ -51,16 +51,16 @@ Export includes a backward-compatible `lineage` block (extra field; schema_versi
 
 ## Replay and lineage validation
 
-`govai replay-audit-export` continues to validate schema v1, hash chain, and verdict projection. When lineage is present, replay also reports lineage validation issues (cycles, orphans, missing parent runs in export scope).
+`aigov replay-audit-export` continues to validate schema v1, hash chain, and verdict projection. When lineage is present, replay also reports lineage validation issues (cycles, orphans, missing parent runs in export scope).
 
 Lineage validation **warnings** for `parent_run_id` not present in the same export are expected for multi-export reconstructions.
 
 ## CLI
 
 ```bash
-govai lineage-graph --path export.json
-govai lineage-graph --path export.json --json
-govai lineage-graph --path export.json --mermaid > graph.mmd
+aigov lineage-graph --path export.json
+aigov lineage-graph --path export.json --json
+aigov lineage-graph --path export.json --mermaid > graph.mmd
 ```
 
 Offline binary: `lineage_graph_once` (same logic as CLI).

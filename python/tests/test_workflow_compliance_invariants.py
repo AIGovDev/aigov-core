@@ -7,7 +7,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_govai_ci_is_portable_without_localhost_audit_orchestration() -> None:
+def test_aigov_ci_is_portable_without_localhost_audit_orchestration() -> None:
     p = REPO_ROOT / ".github/workflows/aigov-ci.yml"
     t = p.read_text(encoding="utf-8")
     assert "aigov-core-portable" in t
@@ -23,10 +23,10 @@ def test_compliance_workflow_does_not_poll_ready_or_start_local_audit() -> None:
     t = p.read_text(encoding="utf-8")
     assert "expected HTTP 200 from GET /ready" not in t
     assert "8088/ready" not in t
-    assert "  govai-compliance-gate:" not in t
+    assert "  aigov-compliance-gate:" not in t
 
 
-def test_govai_smoke_remains_manual_operator_workflow() -> None:
+def test_aigov_smoke_remains_manual_operator_workflow() -> None:
     p = REPO_ROOT / ".github/workflows/aigov-smoke.yml"
     t = p.read_text(encoding="utf-8")
     assert "workflow_dispatch" in t

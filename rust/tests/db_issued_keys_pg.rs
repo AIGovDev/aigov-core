@@ -16,12 +16,12 @@ fn explicitly_enabled() -> bool {
 }
 
 fn require_safe_test_database() -> String {
-    let url = std::env::var("GOVAI_DATABASE_URL")
+    let url = std::env::var("AIGOV_DATABASE_URL")
         .or_else(|_| std::env::var("DATABASE_URL"))
         .unwrap_or_default();
     assert!(
         !url.trim().is_empty(),
-        "AIGOV_TEST_PG_AUTH=1 but no GOVAI_DATABASE_URL/DATABASE_URL is set (fail closed)"
+        "AIGOV_TEST_PG_AUTH=1 but no AIGOV_DATABASE_URL/DATABASE_URL is set (fail closed)"
     );
     let no_query = url.split('?').next().unwrap_or_default();
     let db_name = no_query.rsplit('/').next().unwrap_or_default();
@@ -74,15 +74,15 @@ async fn issued_key_auth_revocation_and_team_scope() {
     }
     let url = require_safe_test_database();
 
-    std::env::set_var("GOVAI_DATABASE_URL", &url);
-    std::env::set_var("GOVAI_AUTO_MIGRATE", "true");
+    std::env::set_var("AIGOV_DATABASE_URL", &url);
+    std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
-    std::env::remove_var("GOVAI_API_KEYS");
-    std::env::remove_var("GOVAI_API_KEYS_JSON");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
+    std::env::remove_var("AIGOV_API_KEYS");
+    std::env::remove_var("AIGOV_API_KEYS_JSON");
     let ledger = tempfile::tempdir().expect("tempdir");
-    std::env::set_var("GOVAI_LEDGER_DIR", ledger.path());
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger.path());
 
     let pool = db::init_pool_from_env().await.expect("pool");
     let app = build_router(build_app_state().await.expect("app state"));

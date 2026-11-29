@@ -1,4 +1,4 @@
-"""The Core policy for trusted execution: a signed ``govai.policy.v1`` bundle built from the tools and approvers.
+"""The Core policy for trusted execution: a signed ``aigov.policy.v1`` bundle built from the tools and approvers.
 
 Event types, and the role that may post each one (Core enforces this, see ``rust/src/principals.rs``):
 
@@ -60,7 +60,7 @@ def build_policy_document(
     approver_list = list(approvers)
     linkage = list(approval_linkage)
     return {
-        "schema": "govai.policy.v1",
+        "schema": "aigov.policy.v1",
         "policy_id": policy_id,
         "version": "1",
         "created_at_utc": created_at_utc,

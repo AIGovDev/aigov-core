@@ -49,10 +49,10 @@ FORCE:
 
 # Optional operator-provided audit HTTP base URL (AIGov Platform or customer self-host).
 # AIGov Core does not start, background-manage, or readiness-poll a hosted audit server.
-AUDIT_URL ?= $(GOVAI_AUDIT_BASE_URL)
+AUDIT_URL ?= $(AIGOV_AUDIT_BASE_URL)
 
-# Legacy: GOVAI_AUTO_MIGRATE applied only when using an external Platform-operated runtime.
-GOVAI_AUTO_MIGRATE ?= true
+# Legacy: AIGOV_AUTO_MIGRATE applied only when using an external Platform-operated runtime.
+AIGOV_AUTO_MIGRATE ?= true
 
 # Explicit binary: this crate ships multiple `[[bin]]` targets; `cargo run` without `--bin` fails.
 AIGOV_AUDIT_BIN ?= portable_evidence_digest_once
@@ -91,7 +91,7 @@ two-volume-rollback:
 gate:
 	@python3 scripts/gate_reports.py
 
-# Adoption examples must not call platform-only HTTP routes (drift vs govai_api.rs).
+# Adoption examples must not call platform-only HTTP routes (drift vs aigov_api.rs).
 core-runtime-examples-check:
 	@python3 scripts/check_core_runtime_example_routes.py
 
@@ -360,7 +360,7 @@ release-readiness-check:
 	@cd rust && cargo metadata --format-version=1 --locked >/dev/null
 	@echo "release-readiness-check: OK"
 
-# Optional: read-only probe against operator-configured GOVAI_AUDIT_BASE_URL (Platform/self-host). Core does not start a server.
+# Optional: read-only probe against operator-configured AIGOV_AUDIT_BASE_URL (Platform/self-host). Core does not start a server.
 local-demo:
 	@echo "local-demo: requires AIGov Platform scripts/run_local_demo.py (not shipped in AIGov Core)."
 	@exit 2
@@ -384,20 +384,20 @@ run-audit: build-audit
 
 audit_bg audit_stop audit_restart audit_logs:
 	@echo "$@: AIGov Core does not manage a hosted audit HTTP service lifecycle."
-	@echo "Run the AIGov Platform repository for SaaS runtime orchestration, or configure GOVAI_AUDIT_BASE_URL to your operator runtime."
+	@echo "Run the AIGov Platform repository for SaaS runtime orchestration, or configure AIGOV_AUDIT_BASE_URL to your operator runtime."
 	@exit 2
 require_audit_url:
-	@if [ -z "$${GOVAI_AUDIT_BASE_URL:-}" ]; then \
-		echo "GOVAI_AUDIT_BASE_URL is required (AIGov Core does not start a local audit server)."; \
+	@if [ -z "$${AIGOV_AUDIT_BASE_URL:-}" ]; then \
+		echo "AIGOV_AUDIT_BASE_URL is required (AIGov Core does not start a local audit server)."; \
 		echo "Point it at AIGov Platform or your self-host runtime, or use offline targets: governance-standards-check, scripts/ci_portable_artifact_bundle.py"; \
 		exit 2; \
 	fi
 
 status: require_audit_url
-	curl -sS "$(GOVAI_AUDIT_BASE_URL)/status" ; echo
+	curl -sS "$(AIGOV_AUDIT_BASE_URL)/status" ; echo
 
 verify: require_audit_url
-	curl -sS "$(GOVAI_AUDIT_BASE_URL)/verify" -H "Authorization: Bearer $${GOVAI_API_KEY:-ci-test-api-key}" ; echo
+	curl -sS "$(AIGOV_AUDIT_BASE_URL)/verify" -H "Authorization: Bearer $${AIGOV_API_KEY:-ci-test-api-key}" ; echo
 
 # Legacy alias: `/verify-log` was retired in favor of `/verify`; kept as a name-compatible entrypoint.
 verify_log: verify
@@ -408,7 +408,7 @@ verify_log: verify
 
 run: require_audit_url
 	cd python && . .venv/bin/activate && \
-	GOVAI_AUDIT_BASE_URL=$${GOVAI_AUDIT_BASE_URL} GOVAI_API_KEY=$${GOVAI_API_KEY:-ci-test-api-key} GOVAI_PROJECT=$${GOVAI_PROJECT:-github-actions} RUN_ID=$(RUN_ID) python -m aigov_py.pipeline_train
+	AIGOV_AUDIT_BASE_URL=$${AIGOV_AUDIT_BASE_URL} AIGOV_API_KEY=$${AIGOV_API_KEY:-ci-test-api-key} AIGOV_PROJECT=$${AIGOV_PROJECT:-github-actions} RUN_ID=$(RUN_ID) python -m aigov_py.pipeline_train
 
 require_run:
 	@if [ -z "$(RUN_ID)" ]; then \
@@ -446,9 +446,9 @@ ensure_evidence: require_run ensure_dirs
 	cd python && . .venv/bin/activate && \
 	if [ "$${AIGOV_COMPLIANCE_FETCH_STRICT:-}" = "1" ]; then \
 		echo "ensure_evidence: strict fetch (no ci_fallback) RUN_ID=$(RUN_ID)"; \
-		AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.fetch_bundle_from_govai $(RUN_ID); \
+		AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.fetch_bundle_from_aigov $(RUN_ID); \
 	else \
-		AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.fetch_bundle_from_govai $(RUN_ID) || \
+		AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.fetch_bundle_from_aigov $(RUN_ID) || \
 		AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.ci_fallback $(RUN_ID); \
 	fi
 
@@ -550,21 +550,21 @@ flow_full: require_run require_audit_url
 	$(MAKE) promote RUN_ID="$(RUN_ID)"; \
 	$(MAKE) report_prepare RUN_ID="$(RUN_ID)"; \
 	cd python && . .venv/bin/activate && \
-		GOVAI_AUDIT_BASE_URL=$${GOVAI_AUDIT_BASE_URL} GOVAI_API_KEY=$${GOVAI_API_KEY:-ci-test-api-key} GOVAI_PROJECT=$${GOVAI_PROJECT:-github-actions} RUN_ID="$(RUN_ID)" AIGOV_MODE="$(AIGOV_MODE)" python -m aigov_py.ai_discovery_completed; \
-	echo "GET $(GOVAI_AUDIT_BASE_URL)/compliance-summary?run_id=$(RUN_ID)"; \
-	curl -fsS "$(GOVAI_AUDIT_BASE_URL)/compliance-summary?run_id=$(RUN_ID)" \
-		-H "Authorization: Bearer $${GOVAI_API_KEY:-ci-test-api-key}"; echo
+		AIGOV_AUDIT_BASE_URL=$${AIGOV_AUDIT_BASE_URL} AIGOV_API_KEY=$${AIGOV_API_KEY:-ci-test-api-key} AIGOV_PROJECT=$${AIGOV_PROJECT:-github-actions} RUN_ID="$(RUN_ID)" AIGOV_MODE="$(AIGOV_MODE)" python -m aigov_py.ai_discovery_completed; \
+	echo "GET $(AIGOV_AUDIT_BASE_URL)/compliance-summary?run_id=$(RUN_ID)"; \
+	curl -fsS "$(AIGOV_AUDIT_BASE_URL)/compliance-summary?run_id=$(RUN_ID)" \
+		-H "Authorization: Bearer $${AIGOV_API_KEY:-ci-test-api-key}"; echo
 
 flow: flow_full
 
 # Thin wrappers around Python scripts (core flow glue)
 approve: require_run require_audit_url
 	cd python && . .venv/bin/activate && \
-		GOVAI_AUDIT_BASE_URL=$${GOVAI_AUDIT_BASE_URL} GOVAI_API_KEY=$${GOVAI_API_KEY:-ci-test-api-key} GOVAI_PROJECT=$${GOVAI_PROJECT:-github-actions} RUN_ID=$(RUN_ID) AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.approve
+		AIGOV_AUDIT_BASE_URL=$${AIGOV_AUDIT_BASE_URL} AIGOV_API_KEY=$${AIGOV_API_KEY:-ci-test-api-key} AIGOV_PROJECT=$${AIGOV_PROJECT:-github-actions} RUN_ID=$(RUN_ID) AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.approve
 
 promote: require_run require_audit_url
 	cd python && . .venv/bin/activate && \
-		GOVAI_AUDIT_BASE_URL=$${GOVAI_AUDIT_BASE_URL} GOVAI_API_KEY=$${GOVAI_API_KEY:-ci-test-api-key} GOVAI_PROJECT=$${GOVAI_PROJECT:-github-actions} RUN_ID=$(RUN_ID) AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.promote
+		AIGOV_AUDIT_BASE_URL=$${AIGOV_AUDIT_BASE_URL} AIGOV_API_KEY=$${AIGOV_API_KEY:-ci-test-api-key} AIGOV_PROJECT=$${AIGOV_PROJECT:-github-actions} RUN_ID=$(RUN_ID) AIGOV_MODE=$(AIGOV_MODE) python -m aigov_py.promote
 
 export_bundle: require_run ensure_dirs
 	cd python && . .venv/bin/activate && \

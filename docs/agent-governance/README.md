@@ -1,6 +1,6 @@
 # Agent governance, delegation, and multi-agent control
 
-Phase 22 adds **offline governance tooling** for autonomous and multi-agent systems: a machine-readable **manifest**, a **delegation snapshot** format, **validators**, deterministic **scoring**, aggregated **diagnostics**, and a **Markdown report generator**. The tooling is stdlib-only, does not call hosted GovAI APIs, and does not change billing, ledger semantics, database schemas, or runtime enforcement.
+Phase 22 adds **offline governance tooling** for autonomous and multi-agent systems: a machine-readable **manifest**, a **delegation snapshot** format, **validators**, deterministic **scoring**, aggregated **diagnostics**, and a **Markdown report generator**. The tooling is stdlib-only, does not call hosted AIGov APIs, and does not change billing, ledger semantics, database schemas, or runtime enforcement.
 
 ## Canonical artefacts
 

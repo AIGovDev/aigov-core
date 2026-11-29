@@ -36,7 +36,7 @@ Core detects hash chain breaks via `/verify` and export integrity checks; it doe
 
 Attackers may present forged **export JSON** without a matching ledger.
 
-- Use `govai verify-audit-export` when signatures are enabled.
+- Use `aigov verify-audit-export` when signatures are enabled.
 - Compare live `GET /api/export` to archived copies after restore.
 - Deterministic replay validates internal consistency; it does not prove ingest authenticity without ledger + API auth logs.
 
@@ -51,7 +51,7 @@ Agents can omit steps (e.g. skip `human_approved`) while still returning plausib
 
 Submitting `human_approved` via API without organizational process is possible if API keys leak.
 
-- Protect `GOVAI_API_KEYS` / JSON map in secrets managers.
+- Protect `AIGOV_API_KEYS` / JSON map in secrets managers.
 - Rotate keys on departure; scope keys per tenant.
 - Correlate approvals with external ticketing (operator process, not Core-enforced yet).
 
@@ -85,7 +85,7 @@ Operators are expected to:
 | Forged delegation | False narrative of who delegated to whom | Signed exports; `agent_delegated` with `agent_id`; graph validation on replay |
 | Orphaned lineage | Child run without parent evidence | `lineage-graph` orphan detection; warnings on export |
 | Hidden sub-agents | Undisclosed workers bypassing approval | Require `parent_run_id` / `root_run_id`; cross-run export review |
-| Replay desynchronization | Export verdict differs from replayed projection | `govai replay-audit-export`; hash chain verify |
+| Replay desynchronization | Export verdict differs from replayed projection | `aigov replay-audit-export`; hash chain verify |
 | Lineage tampering | Edited `parent_run_id` without ledger change | Append-only ledger; chain integrity; signed export digests |
 | Cyclic governance flows | Circular delegation obscures accountability | `lineage_validation` cycle detection; invalid graph status |
 

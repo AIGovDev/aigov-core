@@ -18,7 +18,7 @@ hardware the benchmark ran on, which was shared with unrelated load. Exactly-onc
 
 ## Audit: what was checked, and what was found
 
-Checked: the executor (`executor.py`, `store.py`, `lifecycle.py`, `receipts.py`), the authorization issuance path (`execution_authorization.rs`, `govai_api.rs`),
+Checked: the executor (`executor.py`, `store.py`, `lifecycle.py`, `receipts.py`), the authorization issuance path (`execution_authorization.rs`, `aigov_api.rs`),
 the policy anchor (`policy_anchor.rs`, `policy_watermark.rs`), the key registry anchor (`key_registry.rs`, `keys.py`), the ledger
 (`audit_store.rs`), and issue #501.
 

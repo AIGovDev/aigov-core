@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-PR #493 applies Rust formatting only to `rust/src/govai_api.rs`, `rust/src/policy_signing.rs`, and `rust/src/policy_store.rs`, following the signed policy trust-boundary implementation in PR #492. The reviewed patch changes whitespace, line wrapping, indentation, and equivalent block layout; it does not intentionally change execution paths, API contracts, cryptographic verification, or production configuration behavior. This report documents the core-code change for the compliance gate.
+PR #493 applies Rust formatting only to `rust/src/aigov_api.rs`, `rust/src/policy_signing.rs`, and `rust/src/policy_store.rs`, following the signed policy trust-boundary implementation in PR #492. The reviewed patch changes whitespace, line wrapping, indentation, and equivalent block layout; it does not intentionally change execution paths, API contracts, cryptographic verification, or production configuration behavior. This report documents the core-code change for the compliance gate.
 
 ## Trust boundary
 

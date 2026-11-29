@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "model_id": "govai.enterprise.separation_of_duties.v1",
+  "model_id": "aigov.enterprise.separation_of_duties.v1",
   "summary": "Mutually exclusive role sets, dual control for sensitive actions, and minimum reviewer pools.",
   "mutually_exclusive_roles": [
     {

@@ -37,7 +37,7 @@ pub async fn trace_has_started_event(
     let n: i64 = sqlx::query_scalar(
         r#"
         select count(*)::bigint
-        from public.govai_ai_decision_trace_events
+        from public.aigov_ai_decision_trace_events
         where ledger_tenant_id = $1 and run_id = $2 and event_type = 'trace_started'
         "#,
     )
@@ -61,7 +61,7 @@ pub async fn insert_trace_event(
     let last = sqlx::query(
         r#"
         select event_seq, event_hash
-        from public.govai_ai_decision_trace_events
+        from public.aigov_ai_decision_trace_events
         where ledger_tenant_id = $1 and run_id = $2
         order by event_seq desc
         limit 1
@@ -100,7 +100,7 @@ pub async fn insert_trace_event(
     let id = Uuid::new_v4();
     sqlx::query(
         r#"
-        insert into public.govai_ai_decision_trace_events
+        insert into public.aigov_ai_decision_trace_events
           (id, ledger_tenant_id, team_id, run_id, correlation_id, event_type, payload,
            created_at, event_seq, canonical_payload_digest, previous_event_hash, event_hash,
            payload_digest_algorithm)
@@ -136,7 +136,7 @@ pub async fn list_events_for_run_ordered(
         select id, event_type, payload, correlation_id, created_at,
                event_seq, canonical_payload_digest, previous_event_hash, event_hash,
                payload_digest_algorithm
-        from public.govai_ai_decision_trace_events
+        from public.aigov_ai_decision_trace_events
         where ledger_tenant_id = $1 and run_id = $2
         order by event_seq asc, id asc
         "#,
@@ -184,26 +184,26 @@ pub async fn list_recent_run_summaries(
           e.run_id,
           max(e.created_at) as last_at,
           (
-            select correlation_id from public.govai_ai_decision_trace_events e2
+            select correlation_id from public.aigov_ai_decision_trace_events e2
             where e2.ledger_tenant_id = $1 and e2.run_id = e.run_id and e2.event_type = 'trace_started'
             order by e2.event_seq asc limit 1
           ) as correlation_id,
           (
-            select payload from public.govai_ai_decision_trace_events e2
+            select payload from public.aigov_ai_decision_trace_events e2
             where e2.ledger_tenant_id = $1 and e2.run_id = e.run_id and e2.event_type = 'trace_started'
             order by e2.event_seq asc limit 1
           ) as started_payload,
           (
-            select payload from public.govai_ai_decision_trace_events e3
+            select payload from public.aigov_ai_decision_trace_events e3
             where e3.ledger_tenant_id = $1 and e3.run_id = e.run_id and e3.event_type = 'completed'
             order by e3.event_seq desc limit 1
           ) as completed_payload,
           (
-            select payload from public.govai_ai_decision_trace_events e5
+            select payload from public.aigov_ai_decision_trace_events e5
             where e5.ledger_tenant_id = $1 and e5.run_id = e.run_id and e5.event_type = 'human_gate'
             order by e5.event_seq desc limit 1
           ) as human_payload
-        from public.govai_ai_decision_trace_events e
+        from public.aigov_ai_decision_trace_events e
         where e.ledger_tenant_id = $1
         group by e.run_id
         order by max(e.created_at) desc
@@ -326,7 +326,7 @@ fn last_human_payload(events: &[Value]) -> Value {
 }
 
 /// Stable export document (`trace_version` 2): integrity, verdict derivation, delegation DAG,
-/// explainability, and `govai_functions_v2` extensions (appeals, incidents, seals, certification marks, and related governance telemetry).
+/// explainability, and `aigov_functions_v2` extensions (appeals, incidents, seals, certification marks, and related governance telemetry).
 pub fn aggregate_trace_export(ledger_tenant_id: &str, run_id: &str, events: &[Value]) -> Value {
     let mut model = json!({"provider": Value::Null, "name": Value::Null, "version": Value::Null});
     let mut hashes = json!({"prompt": Value::Null, "input": Value::Null, "output": Value::Null});
@@ -526,7 +526,7 @@ pub fn aggregate_trace_export(ledger_tenant_id: &str, run_id: &str, events: &[Va
         },
         "explainability": explain,
         "risk_indicators": risk,
-        "govai_functions_v2": {
+        "aigov_functions_v2": {
             "schema_version": "aigov.functions_v2.extensions.v1",
             "approval_steps": v2_approval_steps,
             "appeals": v2_appeals,
@@ -1019,7 +1019,7 @@ mod tests {
         assert_eq!(doc["final_audit_verdict"], json!("BLOCKED"));
         assert_eq!(doc["policies_evaluated"][0]["outcome"], json!("block"));
         assert_eq!(doc["compliance_summary_run_id"], json!("run-ledger-1"));
-        let v2 = doc.get("govai_functions_v2").expect("v2 block");
+        let v2 = doc.get("aigov_functions_v2").expect("v2 block");
         assert_eq!(
             v2.get("schema_version").and_then(|x| x.as_str()),
             Some("aigov.functions_v2.extensions.v1")

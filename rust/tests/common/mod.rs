@@ -11,7 +11,7 @@
 #![allow(dead_code)]
 
 use aigov_audit::canonical_json::{canonical_json_bytes, sha256_hex_bytes};
-use aigov_audit::contracts::GovaiPolicyV1;
+use aigov_audit::contracts::AIGovPolicyV1;
 use aigov_audit::policy_signing::policy_payload_digest_sha256;
 use base64::Engine;
 use ed25519_dalek::{Signer, SigningKey};
@@ -34,10 +34,10 @@ pub fn trust_env_json() -> String {
     .to_string()
 }
 
-/// A valid, unsigned `govai.policy.v1` document with one human-approval gate and one ingest rule.
+/// A valid, unsigned `aigov.policy.v1` document with one human-approval gate and one ingest rule.
 pub fn base_policy() -> Value {
     json!({
-        "schema": "govai.policy.v1",
+        "schema": "aigov.policy.v1",
         "policy_id": "tb-policy",
         "version": "1",
         "created_at_utc": "2026-01-01T00:00:00Z",
@@ -70,7 +70,7 @@ pub fn base_policy() -> Value {
 
 /// Document digest (document minus `signatures`), using the production canonicalization.
 pub fn document_digest(doc: &Value) -> String {
-    let typed: GovaiPolicyV1 = serde_json::from_value(doc.clone()).expect("policy document shape");
+    let typed: AIGovPolicyV1 = serde_json::from_value(doc.clone()).expect("policy document shape");
     policy_payload_digest_sha256(&typed)
 }
 
@@ -143,21 +143,21 @@ pub fn prod_env(ledger: &Path, bundle: Option<&Path>) {
 
 /// Process environment for a start in `environment` ("staging" or "prod").
 pub fn environment_env(ledger: &Path, bundle: Option<&Path>, environment: &str) {
-    std::env::set_var("GOVAI_LEDGER_DIR", ledger);
-    std::env::set_var("GOVAI_API_KEYS", "tb-key-admin,tb-key-approver");
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger);
+    std::env::set_var("AIGOV_API_KEYS", "tb-key-admin,tb-key-approver");
     std::env::set_var(
-        "GOVAI_API_KEYS_JSON",
+        "AIGOV_API_KEYS_JSON",
         r#"{"tb-key-admin":"tenant-tb","tb-key-approver":"tenant-tb"}"#,
     );
     std::env::set_var("AIGOV_ENVIRONMENT", environment);
     if environment == "prod" || environment == "staging" {
         // Staging and production refuse to start without authenticated principals, so the test keys are configured as them.
         std::env::set_var(
-            "GOVAI_PRINCIPALS_JSON",
+            "AIGOV_PRINCIPALS_JSON",
             r#"{"tb-key-admin":{"principal":"agent:tb","identity":"agent:tb","role":"agent","tenant":"tenant-tb"},"tb-key-approver":{"principal":"approver:tb","identity":"approver:tb","role":"approver","tenant":"tenant-tb"}}"#,
         );
     }
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
     std::env::set_var("AIGOV_POLICY_TRUST_ED25519_JSON", trust_env_json());
     std::env::remove_var("AIGOV_POLICY_FILE");
     // An empty policy directory keeps the default search from picking up repository policy files.
@@ -166,7 +166,7 @@ pub fn environment_env(ledger: &Path, bundle: Option<&Path>, environment: &str) 
     std::env::set_var("AIGOV_POLICY_DIR", &empty);
     std::env::remove_var("AIGOV_ALLOW_UNSIGNED_POLICY_FILE");
     std::env::remove_var("AIGOV_APPROVER_ALLOWLIST");
-    std::env::remove_var("GOVAI_DATABASE_URL");
+    std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
     match bundle {
         Some(p) => std::env::set_var("AIGOV_POLICY_BUNDLE_FILE", p),

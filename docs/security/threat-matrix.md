@@ -1,6 +1,6 @@
 # Threat matrix (governance and auditability)
 
-This matrix aligns adversary capabilities with GovAI-style **technical mitigations** and explicit **residual risks**. It supports security narratives for research and enterprise due diligence. It is **not** a formal penetration-test report.
+This matrix aligns adversary capabilities with AIGov-style **technical mitigations** and explicit **residual risks**. It supports security narratives for research and enterprise due diligence. It is **not** a formal penetration-test report.
 
 ## Machine-readable sample
 
@@ -8,7 +8,7 @@ Canonical structured rows: `examples/security/sample-threat-matrix.json` (valida
 
 ## Categories (summary)
 
-| Threat | GovAI-relevant mitigation (high level) |
+| Threat | AIGov-relevant mitigation (high level) |
 |--------|----------------------------------------|
 | Insider tampering | Append-only chain, RBAC, integrity verification |
 | Evidence deletion | Replication, WORM/immutable tiers, exports |

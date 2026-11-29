@@ -1,6 +1,6 @@
 {
   "artifact_version": "1",
-  "bundle_id": "govai-autonomous-governance",
+  "bundle_id": "aigov-autonomous-governance",
   "description": "Machine-readable index for autonomous and multi-agent governance artefacts (advisory; no runtime enforcement).",
   "artefacts": {
     "approval_boundaries": "autonomous/approval-boundaries.json",

@@ -40,8 +40,8 @@
       "id": "validate_self_pack"
     }
   ],
-  "name": "Sample GovAI automation pack",
-  "pack_id": "govai_sample_automation_pack",
+  "name": "Sample AIGov automation pack",
+  "pack_id": "aigov_sample_automation_pack",
   "schema_version": "1",
   "summary": "Executable-oriented metadata for CI and local automation. Validators check argv shape and that declared artifact paths exist; they do not run commands."
 }

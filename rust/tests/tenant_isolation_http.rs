@@ -56,17 +56,17 @@ fn discovery_event(run_id: &str, id: &str) -> Value {
 }
 
 fn configure_env(ledger_dir: &std::path::Path) {
-    std::env::set_var("GOVAI_LEDGER_DIR", ledger_dir);
-    std::env::set_var("GOVAI_API_KEYS", format!("{KEY_A},{KEY_B}"));
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger_dir);
+    std::env::set_var("AIGOV_API_KEYS", format!("{KEY_A},{KEY_B}"));
     std::env::set_var(
-        "GOVAI_API_KEYS_JSON",
+        "AIGOV_API_KEYS_JSON",
         format!(r#"{{"{KEY_A}":"tenant-a","{KEY_B}":"tenant-b"}}"#),
     );
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
     std::env::set_var("AIGOV_POLICY_FILE", concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"));
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
-    std::env::remove_var("GOVAI_DATABASE_URL");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
+    std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
     std::env::remove_var("AIGOV_DATABASE_URL");
 }
@@ -122,7 +122,7 @@ async fn tenant_isolation_and_auth_suite() {
         .method("GET")
         .uri(format!("/bundle?run_id={RUN_A}"))
         .header("Authorization", format!("Bearer {KEY_B}"))
-        .header("x-govai-project", "tenant-a")
+        .header("x-aigov-project", "tenant-a")
         .body(Body::empty())
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
@@ -130,7 +130,7 @@ async fn tenant_isolation_and_auth_suite() {
     let spoofed = body_json(resp).await;
     assert_eq!(s, StatusCode::OK);
     let log_path = spoofed.get("log_path").and_then(Value::as_str).unwrap_or_default();
-    assert!(log_path.ends_with("audit_log__tenant-b.jsonl"), "x-govai-project must not select tenant: {log_path}");
+    assert!(log_path.ends_with("audit_log__tenant-b.jsonl"), "x-aigov-project must not select tenant: {log_path}");
     assert!(!spoofed.to_string().contains("ev-a"), "spoofed header must not expose tenant A events");
 
     // Unauthenticated status must not expose absolute server paths.

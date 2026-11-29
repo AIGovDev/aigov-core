@@ -8,7 +8,7 @@ Security reviewers and platform engineers validating **governance evidence packs
 
 1. Read the canonical shapes under **`docs/evidence-pack.md`** (repository root **`docs/`** tree).
 2. Open the sample valid pack [`../../examples/standards/governance_evidence_pack.valid.json`](../../examples/standards/governance_evidence_pack.valid.json), or generate a minimal pack per **`docs/evidence-pack.md`**.
-3. Run offline validators packaged with GovAI standards tooling (see **`README.md`** standards section).
+3. Run offline validators packaged with AIGov standards tooling (see **`README.md`** standards section).
 
 ```bash
 cd python && source .venv/bin/activate

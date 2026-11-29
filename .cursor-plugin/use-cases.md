@@ -9,7 +9,7 @@ How different roles use the AIGov Cursor plugin together with the open source en
 **Plugin usage:**
 
 - Enforce **branch policy** and **audit-report** expectations via rules so agents do not claim “merge ready” without gates.
-- Use **`govai-check`** and **`govai-gate-reports`** from MCP in daily development.
+- Use **`aigov-check`** and **`aigov-gate-reports`** from MCP in daily development.
 - Standardise **`docs/reports/*.md`** for security reviews and customer questionnaires using the audit-report skill.
 
 **Outcomes:** Repeatable local checks, fewer last-minute documentation scrambles, clearer separation between OSS local workflow and future hosted audit.
@@ -21,7 +21,7 @@ How different roles use the AIGov Cursor plugin together with the open source en
 **Plugin usage:**
 
 - Skills for **evidence-pack** validation and **compliance gate** triage when CI fails.
-- MCP **`govai-verify-evidence-pack`** integrated into pre-commit or local smoke scripts (read-only).
+- MCP **`aigov-verify-evidence-pack`** integrated into pre-commit or local smoke scripts (read-only).
 - Rules to keep **evaluation** and **human approval** language consistent with hosted run semantics (documentation alignment; not a substitute for service configuration).
 
 **Outcomes:** Faster root-cause on gate failures, consistent artefact shapes between local validation and hosted submissions.

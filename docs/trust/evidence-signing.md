@@ -1,6 +1,6 @@
 # Evidence signing
 
-Evidence packs aggregate governance artefacts for auditors and downstream systems. **Signing** binds a canonical digest of that pack to one or more keys without altering GovAI’s internal verdict computation.
+Evidence packs aggregate governance artefacts for auditors and downstream systems. **Signing** binds a canonical digest of that pack to one or more keys without altering AIGov’s internal verdict computation.
 
 ## Canonical payload
 

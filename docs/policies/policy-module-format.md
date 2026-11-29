@@ -1,6 +1,6 @@
 ## Policy module format (customer-replaceable)
 
-GovAI is **policy-agnostic** at the product layer: a “policy module” is a **static mapping** from a named policy (for example EU AI Act, internal policy, sector policy) to the **flat `required_evidence` set** that the existing GovAI engine already understands.
+AIGov is **policy-agnostic** at the product layer: a “policy module” is a **static mapping** from a named policy (for example EU AI Act, internal policy, sector policy) to the **flat `required_evidence` set** that the existing AIGov engine already understands.
 
 This module format is intentionally narrow:
 
@@ -30,7 +30,7 @@ Each entry in `requirements` MUST include:
 
 - `code` (string): stable identifier for the requirement in this module (for human traceability)
 - `description` (string): human-readable intent
-- `required_evidence` (list of strings): **GovAI evidence/requirement codes** already compatible with the engine
+- `required_evidence` (list of strings): **AIGov evidence/requirement codes** already compatible with the engine
 
 ### Example skeleton
 
@@ -65,7 +65,7 @@ Not allowed:
 - reading environment variables
 - fetching remote content
 
-If you need conditional behavior, it belongs in **your CI / change-management process**, not inside GovAI’s policy module layer.
+If you need conditional behavior, it belongs in **your CI / change-management process**, not inside AIGov’s policy module layer.
 
 ---
 
@@ -77,7 +77,7 @@ The only intended output of a policy module is a **flat set**:
 - Deduplicated
 - No ordering requirements (ordering is a presentation concern)
 
-The GovAI engine continues to:
+The AIGov engine continues to:
 
 - compute `missing_evidence` as “required minus provided”
 - keep `VALID` / `BLOCKED` / `INVALID` semantics unchanged

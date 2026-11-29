@@ -13,7 +13,7 @@
       "type": "boolean"
     }
   ],
-  "plan_id": "sample-govai-experimental-plan",
+  "plan_id": "sample-aigov-experimental-plan",
   "protocol_version": "0.1.0",
   "references": {
     "experimental_design_doc": "docs/research/experimental-design.md",

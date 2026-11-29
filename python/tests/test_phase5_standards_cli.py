@@ -10,9 +10,9 @@ import pytest
 from aigov_py.standards.cli import run_standards_command
 
 
-def _govai_cli_available() -> bool:
+def _aigov_cli_available() -> bool:
     try:
-        import nacl  # noqa: F401 — govai main CLI imports signing at module load time
+        import nacl  # noqa: F401 — aigov main CLI imports signing at module load time
 
         return True
     except ImportError:
@@ -143,8 +143,8 @@ def test_run_standards_command_wrong_standard_kind(capsys: pytest.CaptureFixture
     assert out["expected_kind"] == "capability-policy"
 
 
-@pytest.mark.skipif(not _govai_cli_available(), reason="govai CLI requires PyNaCl at import time")
-def test_govai_standards_validate_capability_policy_ok() -> None:
+@pytest.mark.skipif(not _aigov_cli_available(), reason="aigov CLI requires PyNaCl at import time")
+def test_aigov_standards_validate_capability_policy_ok() -> None:
     p = _repo_root() / "examples" / "standards" / "capability_policy.valid.json"
     cp = subprocess.run(
         [sys.executable, "-m", "aigov_py.cli", "standards", "validate-capability-policy", str(p)],
@@ -158,8 +158,8 @@ def test_govai_standards_validate_capability_policy_ok() -> None:
     assert out["ok"] is True
 
 
-@pytest.mark.skipif(not _govai_cli_available(), reason="govai CLI requires PyNaCl at import time")
-def test_govai_standards_wrong_standard_kind() -> None:
+@pytest.mark.skipif(not _aigov_cli_available(), reason="aigov CLI requires PyNaCl at import time")
+def test_aigov_standards_wrong_standard_kind() -> None:
     p = _repo_root() / "examples" / "standards" / "delegation_graph.valid.json"
     cp = subprocess.run(
         [sys.executable, "-m", "aigov_py.cli", "standards", "validate-capability-policy", str(p)],

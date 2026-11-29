@@ -4,8 +4,8 @@
 Needs a Core started with the trusted-execution configuration (``service/start_local_core.py start`` or
 ``service/start_core_binary.py``). The identities and keys are read from the state file that the launcher writes:
 
-    export GOVAI_CORE_URL=http://127.0.0.1:18088
-    export GOVAI_TRUST_STATE=~/.cache/aigov-agent-reference/state.json
+    export AIGOV_CORE_URL=http://127.0.0.1:18088
+    export AIGOV_TRUST_STATE=~/.cache/aigov-agent-reference/state.json
     python examples/agent-reference/run_core_demo.py [--cases 10]
 
 Runs the trusted scenarios (separate agent, approver, and executor identities; Core issues authorizations; the executor
@@ -49,7 +49,7 @@ def main() -> int:
     parser.add_argument(
         "--state",
         type=Path,
-        default=Path(os.environ.get("GOVAI_TRUST_STATE", DEFAULT_STATE)),
+        default=Path(os.environ.get("AIGOV_TRUST_STATE", DEFAULT_STATE)),
     )
     parser.add_argument(
         "--workdir", type=Path, default=None, help="where executor stores are kept"

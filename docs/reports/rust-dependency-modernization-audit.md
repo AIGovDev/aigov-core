@@ -12,7 +12,7 @@ The update includes dependency upgrades that were validated together because the
 |------|--------|
 | `rust/Cargo.toml` | Updates selected Rust dependency versions. |
 | `rust/Cargo.lock` | Refreshes resolved dependency graph. |
-| `rust/src/govai_api.rs` | Updates route capture syntax for Axum 0.8. |
+| `rust/src/aigov_api.rs` | Updates route capture syntax for Axum 0.8. |
 | `rust/src/http_observability.rs` | Aligns route normalization strings with Axum 0.8 capture syntax. |
 
 ## Dependency notes

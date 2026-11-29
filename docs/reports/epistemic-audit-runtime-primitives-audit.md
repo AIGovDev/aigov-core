@@ -2,7 +2,7 @@
 
 ## Summary
 
-Extends GovAI Core epistemic readiness from compliance-oriented replay checks toward **epistemic traceability**: explicit classification of what is known, evidenced, inferred, changed, and unverifiable for audit exports.
+Extends AIGov Core epistemic readiness from compliance-oriented replay checks toward **epistemic traceability**: explicit classification of what is known, evidenced, inferred, changed, and unverifiable for audit exports.
 
 ## Thesis alignment
 
@@ -23,7 +23,7 @@ Knowledge Preservation Architecture treats governance exports as Decision Knowle
 ## Preserved APIs
 
 - Ledger and `aigov.audit_export.v1` evidence remain authoritative
-- `govai epistemic-readiness` command unchanged (extended JSON fields)
+- `aigov epistemic-readiness` command unchanged (extended JSON fields)
 - Schema `aigov.epistemic_readiness.v1` retained with additive fields
 
 ## Validation
@@ -39,7 +39,7 @@ Focused:
 
 ```bash
 cd rust && cargo test --locked epistemic
-govai epistemic-readiness --export audit_export.json --json
+aigov epistemic-readiness --export audit_export.json --json
 ```
 
 ## Risk assessment

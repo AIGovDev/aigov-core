@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO_ROOT / "examples" / "agent-reference"))
 
 from trust_setup import build
 
-IMAGE = os.environ.get("GOVAI_REF_IMAGE", "aigov-core:agent-reference")
+IMAGE = os.environ.get("AIGOV_REF_IMAGE", "aigov-core:agent-reference")
 PG_IMAGE = "postgres:18-alpine"
 NETWORK = "aigov-agent-ref-net"
 PG_NAME = "aigov-agent-ref-pg"
@@ -41,8 +41,8 @@ CORE_NAME = "aigov-agent-ref-core"
 LEDGER_VOLUME = "aigov-agent-ref-ledger"
 HOST_PORT = 18088
 STATE_DIR = Path.home() / ".cache" / "aigov-agent-reference"
-DB_NAME = "govai"
-DB_USER = "govai"
+DB_NAME = "aigov"
+DB_USER = "aigov"
 CONTAINER_POLICY_DIR = "/app/policies"
 
 
@@ -132,7 +132,7 @@ def start() -> None:
         "-v",
         f"{bundle_dir}:{CONTAINER_POLICY_DIR}:ro",
         "-v",
-        f"{LEDGER_VOLUME}:/var/lib/govai/ledger",
+        f"{LEDGER_VOLUME}:/var/lib/aigov/ledger",
     ]
     for key, value in env.items():
         run_args += ["-e", f"{key}={value}"]

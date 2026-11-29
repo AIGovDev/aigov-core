@@ -870,13 +870,12 @@ class TestFinding5WallClockTimestamps:
         """
         import multiprocessing
 
-        shared_key = os.urandom(32)
-        result_queue = multiprocessing.Queue()
-
         # Use spawn so the child process starts fresh (no inherited state),
         # most closely simulating a separate worker node.
         # _cross_process_worker is defined at module level so spawn can pickle it.
         ctx = multiprocessing.get_context("spawn")
+        shared_key = os.urandom(32)
+        result_queue = ctx.Queue()
         proc = ctx.Process(target=_cross_process_worker, args=(shared_key, result_queue))
         proc.start()
         proc.join(timeout=30)

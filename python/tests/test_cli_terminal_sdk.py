@@ -35,7 +35,7 @@ def test_no_subcommand_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     code = main([])
     assert code == cli_exit.EX_OK
     out = capsys.readouterr().out
-    assert "govai" in out.lower()
+    assert "aigov" in out.lower()
 
 
 def test_subcommand_help() -> None:
@@ -74,7 +74,7 @@ def test_policy_compile_help() -> None:
 
 
 def test_submit_evidence_missing_run_id_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GOVAI_RUN_ID", raising=False)
+    monkeypatch.delenv("AIGOV_RUN_ID", raising=False)
     monkeypatch.delenv("RUN_ID", raising=False)
     code = main(
         [
@@ -123,7 +123,7 @@ def test_submit_evidence_invalid_json_payload_fails() -> None:
 
 
 def test_submit_evidence_success_sends_expected_event_and_api_key() -> None:
-    with patch("aigov_py.cli.GovAIClient") as client_cls:
+    with patch("aigov_py.cli.AIGovClient") as client_cls:
         inst = MagicMock()
         client_cls.return_value = inst
         with patch("aigov_py.cli.submit_event") as submit:
@@ -181,7 +181,7 @@ def test_submit_evidence_http_error_exits_nonzero() -> None:
 
 
 def test_init_writes_config(tmp_path: Path) -> None:
-    cfg_path = tmp_path / "govai-config.json"
+    cfg_path = tmp_path / "aigov-config.json"
     code = main(
         [
             "--config",
@@ -202,7 +202,7 @@ def test_init_writes_config(tmp_path: Path) -> None:
 def test_compliance_summary_main_mocked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     fake = {"ok": True, "run_id": "r1", "schema_version": "aigov.compliance_summary.v2"}
-    with patch("aigov_py.cli.GovAIClient") as client_cls:
+    with patch("aigov_py.cli.AIGovClient") as client_cls:
         inst = MagicMock()
         client_cls.return_value = inst
         inst.request_json.return_value = fake
@@ -257,7 +257,7 @@ def test_unknown_subcommand_exits_usage() -> None:
 
 
 def test_missing_run_id_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GOVAI_RUN_ID", raising=False)
+    monkeypatch.delenv("AIGOV_RUN_ID", raising=False)
     monkeypatch.delenv("RUN_ID", raising=False)
     code = main(["compliance-summary"])
     assert code == cli_exit.EX_USAGE
@@ -333,7 +333,7 @@ def test_missing_evidence_from_summary_union_api_fields() -> None:
 
 
 def test_check_exits_usage_no_run_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GOVAI_RUN_ID", raising=False)
+    monkeypatch.delenv("AIGOV_RUN_ID", raising=False)
     monkeypatch.delenv("RUN_ID", raising=False)
     code = main(["--audit-base-url", "http://audit.test", "check"])
     assert code == cli_exit.EX_USAGE
@@ -349,7 +349,7 @@ def test_check_run_id_flag_overrides_positional(capsys: pytest.CaptureFixture[st
 
 def test_check_blocked_through_client(capsys: pytest.CaptureFixture[str]) -> None:
     """Missing verdict must fail (EX_ERR)."""
-    with patch("aigov_py.cli.GovAIClient") as client_cls:
+    with patch("aigov_py.cli.AIGovClient") as client_cls:
         inst = MagicMock()
         client_cls.return_value = inst
         inst.request_json.return_value = {"ok": True}

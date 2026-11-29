@@ -222,7 +222,7 @@ impl RuntimePolicy {
         // Note: this is an internal digest (used for drift detection and exports). Signed-policy
         // payload digests will be defined in the signed policy module.
         let v = serde_json::json!({
-            "schema": "govai.runtime_policy_digest.v1",
+            "schema": "aigov.runtime_policy_digest.v1",
             "policy_id": self.policy_id,
             "version": self.version,
             "unknown_event_types": match self.unknown_event_types {

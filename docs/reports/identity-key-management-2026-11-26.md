@@ -12,7 +12,7 @@ Related documents: `docs/threat-model.md` (section "Identity and key management"
 ## Audit findings (before the change)
 
 - The Supabase JWT verifier (`rust/src/auth.rs`) was compiled but never called. The API-key gate rejects any JWT by design.
-- Principals were static API keys (`GOVAI_PRINCIPALS_JSON`). No identity-to-tenant mapping existed.
+- Principals were static API keys (`AIGOV_PRINCIPALS_JSON`). No identity-to-tenant mapping existed.
 - The JWKS cache had no fetch timeout, no refresh on unknown key id, and no JWK `alg`/`use` checks. The audience check was optional.
 - The execution-authorization key had no key id, and the executor pinned one public key. No rotation or revocation path existed.
 - The policy trust store had no key ids, statuses, or purposes. Reconciliation keys lived in JSON seed files.
@@ -23,10 +23,10 @@ Related documents: `docs/threat-model.md` (section "Identity and key management"
    `iss`, `aud`, `exp`, `sub`; `nbf` and `iat` checked. Exact issuer; audience must be in `aud`. Explicit JWKS URL, timeout, size
    cap, no redirects. Cache age and refresh interval are bounded. An unknown `kid` triggers at most one refresh per interval.
    Refresh failure fails closed (`JWKS_UNAVAILABLE`).
-2. **Identity mapping.** Explicit rules (`GOVAI_OIDC_RULES_JSON`). Human rules match `sub`; workload rules match a client
+2. **Identity mapping.** Explicit rules (`AIGOV_OIDC_RULES_JSON`). Human rules match `sub`; workload rules match a client
    identity that equals `sub`. A token issued to any configured workload client never matches a human rule, whether the client
    is in `client_id` or `azp`. Config refuses a workload rule with the approver role.
-3. **Gate wiring** (`rust/src/audit_api_key.rs`, `rust/src/principals.rs`, `rust/src/govai_api.rs`). A verified JWT sets the
+3. **Gate wiring** (`rust/src/audit_api_key.rs`, `rust/src/principals.rs`, `rust/src/aigov_api.rs`). A verified JWT sets the
    principal and tenant and skips the API-key checks. A JWT that fails verification returns 401 with no API-key fallback. Startup
    refuses a partial OIDC configuration, and refuses loopback JWKS in production.
 4. **Key identifiers** (`rust/src/execution_authorization.rs`). Optional `signing_key_id` in the signed payload, from
@@ -88,7 +88,7 @@ approver. Staging cannot verify an identity token and cannot separate a human fr
   are on the Core host. Compromise of that host exposes the active seed until its key is revoked.
 - Simultaneous compromise of PostgreSQL write access and the trust file is not detected by the registry (see the residual threat above).
 - No trusted timestamps. `issued_at_utc` and `signed_at_utc` are claims by the signer. Historical verdicts depend on them.
-- A known key stays usable from the cache until `GOVAI_OIDC_JWKS_MAX_AGE_SECONDS` expires, even if the IdP is down. The bound was
+- A known key stays usable from the cache until `AIGOV_OIDC_JWKS_MAX_AGE_SECONDS` expires, even if the IdP is down. The bound was
   not exercised live beyond the cache window.
 - The loopback test IdP stands in for a real provider. No claim is made about any hosted identity provider's claim conventions.
 - No compatibility with any external key-management service is claimed or tested.
@@ -186,8 +186,8 @@ The corrected design, in three parts:
 1. **Pinned roots.** The root operator public keys are in a trust file, owner-only, outside the registry directory. The registry cannot
    supply, add, or replace a root. Roots install and remove operators and import legacy history. A retired root signs only up to a stated
    sequence number. Core and the executor refuse a trust file that is readable by others.
-2. **Signed, versioned events.** Format `govai.key_event.v2`. Each event carries its signed request (`govai.key_op.v2`, domain
-   `govai.key_op.v2\0`), which holds the expected version and a nonce. Replay verifies every signature, the signer's authority, the
+2. **Signed, versioned events.** Format `aigov.key_event.v2`. Each event carries its signed request (`aigov.key_op.v2`, domain
+   `aigov.key_op.v2\0`), which holds the expected version and a nonce. Replay verifies every signature, the signer's authority, the
    sequence, the hash chain, and every transition, from genesis. State is derived from signed fields only. Python writes; Rust and
    Python both read. The fixture is `rust/tests/fixtures/key_registry_v2/`.
 3. **Independent anchor.** Table `key_registry_anchor` in PostgreSQL (migration `0004`), holding the sequence number and head hash of the
@@ -263,7 +263,7 @@ rewrite) were taken under different configurations and are not comparable with t
 ### Verification on this tree
 
 - Rust `cargo test --locked -- --include-ignored` with PostgreSQL (`AIGOV_TEST_PG_ADMIN_URL`, `AIGOV_TEST_PG_AUTH=1`,
-  `AIGOV_PG_TEST_DESTRUCTIVE=1`, `AIGOV_TEST_REGISTRY_PG_URL`, `GOVAI_DATABASE_URL`): 413 passed, 0 failed.
+  `AIGOV_PG_TEST_DESTRUCTIVE=1`, `AIGOV_TEST_REGISTRY_PG_URL`, `AIGOV_DATABASE_URL`): 413 passed, 0 failed.
 - Python: 1295 passed, 0 failed (above). Registry suites: attack matrix 22, key registry 25, operator CLI 9, authorization 9, rotation
   regressions 6, migration 8, fixture 3, PostgreSQL anchor 7.
 - Service-backed reference tests (27) against a release Core on PostgreSQL: all passed.

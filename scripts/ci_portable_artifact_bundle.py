@@ -6,7 +6,7 @@ AIGov Core does not start or poll a hosted audit runtime. This script writes
 ledger-shaped evidence bundles on disk, runs portable export/pack steps, and
 emits evidence_digest_manifest.json using portable_evidence_digest_v1.
 
-Hosted ledger submission and GET /ready polling belong to the GovAI Platform
+Hosted ledger submission and GET /ready polling belong to the AIGov Platform
 repository, not this Core CI path.
 """
 
@@ -63,7 +63,7 @@ def _ci_dataset_governance() -> dict[str, str]:
         "dataset_fingerprint": "ci_portable_static_iris_fingerprint_v1",
         "dataset_governance_id": "dataset_iris_v1",
         "dataset_governance_commitment": "ci_portable_static_iris_commitment_v1",
-        "source": "govai_core_ci_portable_bundle",
+        "source": "aigov_core_ci_portable_bundle",
         "intended_use": "Portable Core CI artefact-bound gate (offline).",
         "limitations": "Synthetic CI fixture; not a hosted ledger submission.",
         "quality_summary": "Offline bundle for digest and pack validation only.",

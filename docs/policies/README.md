@@ -39,13 +39,13 @@ AIGov Core remains policy-agnostic: it enforces **evidence completeness and dete
 Compile a policy module YAML into a flat `required_evidence` set:
 
 ```bash
-govai policy compile --path docs/policies/ai-act-high-risk.example.yaml
+aigov policy compile --path docs/policies/ai-act-high-risk.example.yaml
 ```
 
 Machine-readable JSON:
 
 ```bash
-govai policy compile --path docs/policies/ai-act-high-risk.example.yaml --json
+aigov policy compile --path docs/policies/ai-act-high-risk.example.yaml --json
 ```
 
 ---
@@ -70,14 +70,14 @@ govai policy compile --path docs/policies/ai-act-high-risk.example.yaml --json
 4) Compile and inspect the required evidence:
 
 ```bash
-govai policy compile --path /path/to/your-policy.yaml
+aigov policy compile --path /path/to/your-policy.yaml
 ```
 
 5) Compare versions by diffing compiled output:
 
 ```bash
-govai policy compile --path /path/to/policy-v1.yaml > /tmp/policy-v1.txt
-govai policy compile --path /path/to/policy-v2.yaml > /tmp/policy-v2.txt
+aigov policy compile --path /path/to/policy-v1.yaml > /tmp/policy-v1.txt
+aigov policy compile --path /path/to/policy-v2.yaml > /tmp/policy-v2.txt
 diff -u /tmp/policy-v1.txt /tmp/policy-v2.txt
 ```
 

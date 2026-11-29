@@ -207,7 +207,7 @@ fn sign_bin_with_seed_file_produces_signature_that_verifies() {
     let out = Command::new(sign_bin())
         .args([
             export_path.to_str().unwrap(),
-            "govai-export-signer",
+            "aigov-export-signer",
             "test",
             "--seed-file",
             seed_path.to_str().unwrap(),
@@ -221,9 +221,9 @@ fn sign_bin_with_seed_file_produces_signature_that_verifies() {
     let signed: Value = serde_json::from_str(&fs::read_to_string(&out_path).unwrap()).unwrap();
     let vk = verifying_key_from_seed(&[1u8; 32]);
     let mut map = BTreeMap::new();
-    map.insert("govai-export-signer".to_string(), vec![vk]);
+    map.insert("aigov-export-signer".to_string(), vec![vk]);
     let trust = PolicyTrustStore { ed25519_pubkeys: map };
     let issuer = verify_audit_export_ed25519_signature(&signed, &trust, None)
         .expect("signature must verify against the public key derived from the seed file");
-    assert_eq!(issuer, "govai-export-signer");
+    assert_eq!(issuer, "aigov-export-signer");
 }

@@ -71,14 +71,14 @@ cd rust && cargo build --bin replay_audit_export_once
 Run via AIGov Core CLI:
 
 ```bash
-govai replay-audit-export --path exports/run-123.json
-govai replay-audit-export --path exports/run-123.json --json
+aigov replay-audit-export --path exports/run-123.json
+aigov replay-audit-export --path exports/run-123.json --json
 ```
 
 Environment override:
 
 ```bash
-export GOVAI_REPLAY_AUDIT_EXPORT_BIN=/path/to/replay_audit_export_once
+export AIGOV_REPLAY_AUDIT_EXPORT_BIN=/path/to/replay_audit_export_once
 ```
 
 ## Output

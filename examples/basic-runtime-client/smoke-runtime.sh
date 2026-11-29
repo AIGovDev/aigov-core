@@ -3,14 +3,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BASE="${GOVAI_AUDIT_BASE_URL:-http://127.0.0.1:8088}"
+BASE="${AIGOV_AUDIT_BASE_URL:-http://127.0.0.1:8088}"
 BASE="${BASE%/}"
-API_KEY="${GOVAI_API_KEY:-}"
-RUN_ID="${GOVAI_RUN_ID:-smoke-$(date +%s)}"
-EVENT_ID="${GOVAI_EVENT_ID:-${RUN_ID}-discovery}"
+API_KEY="${AIGOV_API_KEY:-}"
+RUN_ID="${AIGOV_RUN_ID:-smoke-$(date +%s)}"
+EVENT_ID="${AIGOV_EVENT_ID:-${RUN_ID}-discovery}"
 
 if [[ -z "${API_KEY}" ]]; then
-  echo "GOVAI_API_KEY is required (must match a key in the server's GOVAI_API_KEYS / GOVAI_API_KEYS_JSON)." >&2
+  echo "AIGOV_API_KEY is required (must match a key in the server's AIGOV_API_KEYS / AIGOV_API_KEYS_JSON)." >&2
   exit 1
 fi
 

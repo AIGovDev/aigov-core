@@ -36,7 +36,7 @@ Deliverable: the final `compliance-summary` JSON (saved as a file) and a sentenc
 ### Task B — export a stable audit artifact
 
 1. Export the run using:
-   - `GET /api/export/<run_id>` (or `govai export-run`)
+   - `GET /api/export/<run_id>` (or `aigov export-run`)
 2. Identify:
    - the verdict
    - the policy metadata (`policy_version`, environment)

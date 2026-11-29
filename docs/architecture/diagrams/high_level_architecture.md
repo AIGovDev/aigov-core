@@ -1,10 +1,10 @@
-# GovAI High-Level Architecture
+# AIGov High-Level Architecture
 
 ```mermaid
 flowchart TD
 
     A[Developer / Runtime System]
-    B[GovAI Python SDK / CLI]
+    B[AIGov Python SDK / CLI]
     C[Evidence Collection]
     D[Policy Engine]
     E{Governance Verdict}

@@ -152,7 +152,7 @@ def _validate_manifest(data: dict[str, Any], errors: list[str]) -> None:
     elif not NAME_KEBAB_RE.match(name.strip()):
         errors.append(
             "plugin.json: name must be lowercase kebab-case "
-            "(^[a-z][a-z0-9]*(-[a-z0-9]+)*$), e.g. govai"
+            "(^[a-z][a-z0-9]*(-[a-z0-9]+)*$), e.g. aigov"
         )
 
     version = data.get("version")
@@ -279,8 +279,8 @@ def main() -> int:
     validate_publication_package(errors, require_listing_media=False)
 
     for rel in (
-        "dashboard/brand/govai-wordmark.png",
-        "dashboard/public/govai-wordmark.png",
+        "dashboard/brand/aigov-wordmark.png",
+        "dashboard/public/aigov-wordmark.png",
         "dashboard/scripts/copy-approved-wordmark.sh",
     ):
         path = REPO_ROOT / rel

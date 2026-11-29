@@ -1088,7 +1088,7 @@ def test_signed_escalation_is_recorded_and_changes_no_state():
 
 
 def test_the_reconciliation_domain_is_not_the_authorization_domain():
-    assert RECON_DOMAIN != b"govai.execution_authorization.v1\x00"
+    assert RECON_DOMAIN != b"aigov.execution_authorization.v1\x00"
 
 
 # --- visibility ----------------------------------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provide a **repeatable, auditable** sequence maintainers follow before tagging or promoting a GovAI release so governance gates, documentation, and operator communications stay aligned.
+Provide a **repeatable, auditable** sequence maintainers follow before tagging or promoting a AIGov release so governance gates, documentation, and operator communications stay aligned.
 
 ## Policy
 

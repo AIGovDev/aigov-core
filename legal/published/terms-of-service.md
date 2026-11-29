@@ -240,7 +240,7 @@ Annex 2: Data Processing Agreement (DPA)
 
 Annex 3: Service Level Agreement (SLA)
 
-GovAI
+AIGov
 
 SERVICE LEVEL AGREEMENT
 

@@ -1,6 +1,6 @@
-# Reference: Enterprise deployment (GovAI audit service)
+# Reference: Enterprise deployment (AIGov audit service)
 
-Use this README as a **navigation index** for security, operations, and compliance stakeholders who are evaluating or operating GovAI **inside** an enterprise boundary.
+Use this README as a **navigation index** for security, operations, and compliance stakeholders who are evaluating or operating AIGov **inside** an enterprise boundary.
 
 ## Primary documents
 
@@ -14,7 +14,7 @@ Use this README as a **navigation index** for security, operations, and complian
 
 ## Typical topology
 
-- **Postgres** (managed or self-hosted) + **GovAI audit API** behind corporate ingress.
+- **Postgres** (managed or self-hosted) + **AIGov audit API** behind corporate ingress.
 - **Per-environment** keys and databases; **no** key sharing across unrelated business units.
 - **CI** in GitHub Enterprise or other systems calling the same **`GET /compliance-summary`** contract.
 

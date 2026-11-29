@@ -1,6 +1,6 @@
 # Observability examples
 
-This folder demonstrates Phase 17 runtime observability and operational intelligence with local-only fixtures. The examples do not call external services and do not change GovAI verdict semantics.
+This folder demonstrates Phase 17 runtime observability and operational intelligence with local-only fixtures. The examples do not call external services and do not change AIGov verdict semantics.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ This folder demonstrates Phase 17 runtime observability and operational intellig
 
 ## Audit Trace Mapping
 
-Runtime events carry `run_id`, `tenant_id`, `policy_id`, and `audit_trace_id`. Operators use those fields to move from a dashboard alert to the corresponding GovAI audit export. The event stream intentionally omits prompts, completions, secrets, and raw customer payloads.
+Runtime events carry `run_id`, `tenant_id`, `policy_id`, and `audit_trace_id`. Operators use those fields to move from a dashboard alert to the corresponding AIGov audit export. The event stream intentionally omits prompts, completions, secrets, and raw customer payloads.
 
 ## Dashboard Consumption
 
@@ -35,7 +35,7 @@ Dashboards can aggregate `sample-runtime-events.jsonl` into the metric IDs in `s
 
 ## Incident Triage
 
-When an event has `event_name: govai.runtime.incident.detected`, classify it using [`../../observability/incident-taxonomy.json`](../../observability/incident-taxonomy.json), open the linked audit trace, and record operator action in the incident report.
+When an event has `event_name: aigov.runtime.incident.detected`, classify it using [`../../observability/incident-taxonomy.json`](../../observability/incident-taxonomy.json), open the linked audit trace, and record operator action in the incident report.
 
 ## Quickstart
 

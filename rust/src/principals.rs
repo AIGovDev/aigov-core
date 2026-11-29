@@ -1,6 +1,6 @@
 //! Authenticated principals with roles: agent, approver, and executor.
 //!
-//! `GOVAI_PRINCIPALS_JSON` maps each bearer API key to one principal:
+//! `AIGOV_PRINCIPALS_JSON` maps each bearer API key to one principal:
 //!
 //! ```json
 //! {"<key>": {"principal": "agent:release-bot", "identity": "agent:release-bot",
@@ -11,7 +11,7 @@
 //! authenticated `principal`, `identity`, and `role` into the event payload itself, overwriting anything the
 //! client sent. The role decides which event types the principal may post (see [`role_may_post`]).
 //!
-//! Validation at startup refuses: keys that are not also in `GOVAI_API_KEYS`, a principal id or key reused
+//! Validation at startup refuses: keys that are not also in `AIGOV_API_KEYS`, a principal id or key reused
 //! across principals, an approver identity that is also the agent's identity (self-approval by configuration),
 //! and unknown roles.
 
@@ -21,7 +21,7 @@ use std::sync::RwLock;
 use once_cell::sync::OnceCell;
 use serde::Deserialize;
 
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -80,31 +80,31 @@ pub fn role_may_post(role: Role, event_type: &str) -> bool {
     }
 }
 
-/// Parse and validate the principals document against the bearer allowlist (`GOVAI_API_KEYS`).
+/// Parse and validate the principals document against the bearer allowlist (`AIGOV_API_KEYS`).
 pub fn parse_principals(
     raw: &str,
     allowlist: &HashSet<String>,
 ) -> Result<HashMap<String, Principal>, String> {
     let doc: HashMap<String, RawPrincipal> = serde_json::from_str(raw)
-        .map_err(|e| format!("GOVAI_PRINCIPALS_JSON is not valid: {e}"))?;
+        .map_err(|e| format!("AIGOV_PRINCIPALS_JSON is not valid: {e}"))?;
     let mut out = HashMap::new();
     let mut principal_ids: BTreeSet<String> = BTreeSet::new();
     let mut approver_identities: BTreeSet<String> = BTreeSet::new();
     let mut agent_identities: BTreeSet<String> = BTreeSet::new();
     for (key, raw_p) in doc {
         if key.trim().is_empty() {
-            return Err("GOVAI_PRINCIPALS_JSON contains an empty key".to_string());
+            return Err("AIGOV_PRINCIPALS_JSON contains an empty key".to_string());
         }
         if !allowlist.contains(&key) {
             return Err(
-                "GOVAI_PRINCIPALS_JSON has a key that is not in GOVAI_API_KEYS".to_string(),
+                "AIGOV_PRINCIPALS_JSON has a key that is not in AIGOV_API_KEYS".to_string(),
             );
         }
         let role = match raw_p.role.trim() {
             "agent" => Role::Agent,
             "approver" => Role::Approver,
             "executor" => Role::Executor,
-            other => return Err(format!("unknown role {other:?} in GOVAI_PRINCIPALS_JSON")),
+            other => return Err(format!("unknown role {other:?} in AIGOV_PRINCIPALS_JSON")),
         };
         let p = raw_p.principal.trim().to_string();
         let identity = raw_p.identity.trim().to_string();
@@ -148,12 +148,12 @@ static PRINCIPALS: OnceCell<RwLock<HashMap<String, Principal>>> = OnceCell::new(
 
 /// Load principals from the environment at startup. In staging and production, a missing configuration
 /// is allowed only when the execution-authorization layer is also off (see `execution_authorization`).
-pub fn init_principals(_deployment_env: GovaiEnvironment) -> Result<(), String> {
-    let raw = crate::aigov_env::required("AIGOV_PRINCIPALS_JSON", "GOVAI_PRINCIPALS_JSON")
+pub fn init_principals(_deployment_env: AIGovEnvironment) -> Result<(), String> {
+    let raw = crate::aigov_env::required("AIGOV_PRINCIPALS_JSON")
         .unwrap_or_default();
     let raw = raw.trim();
     let allowlist = crate::audit_api_key::parse_api_keys_allowlist(
-        &crate::aigov_env::required("AIGOV_API_KEYS", "GOVAI_API_KEYS").unwrap_or_default(),
+        &crate::aigov_env::required("AIGOV_API_KEYS").unwrap_or_default(),
     );
     let map = if raw.is_empty() {
         HashMap::new()
@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn key_missing_from_the_bearer_allowlist_is_refused() {
         let err = parse_principals(VALID, &allow(&["k-agent", "k-approver"])).unwrap_err();
-        assert!(err.contains("not in GOVAI_API_KEYS"), "{err}");
+        assert!(err.contains("not in AIGOV_API_KEYS"), "{err}");
     }
 
     #[test]

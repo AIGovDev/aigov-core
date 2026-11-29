@@ -16,7 +16,7 @@ pub struct ImmutableS3ObjectLockAdapter {
 impl ImmutableS3ObjectLockAdapter {
     pub async fn new_from_env() -> Result<Self, String> {
         let reqwest_client = reqwest::Client::builder()
-            .user_agent("govai/aigov_immutable_s3")
+            .user_agent("aigov/aigov_immutable_s3")
             .build()
             .map_err(|e| format!("failed to build reqwest client: {e}"))?;
 
@@ -217,7 +217,7 @@ mod tests {
         ImmutableStoreConfig {
             kind: ImmutableBackendKind::AwsS3ObjectLock,
             s3_bucket: Some("bucket".to_string()),
-            s3_prefix: "govai/anchors".to_string(),
+            s3_prefix: "aigov/anchors".to_string(),
             s3_region: Some("us-east-1".to_string()),
             retention_days: 365,
             object_lock_mode: "COMPLIANCE".to_string(),
@@ -230,7 +230,7 @@ mod tests {
         let cfg = base_cfg();
         assert_eq!(
             ImmutableS3ObjectLockAdapter::key(&cfg, "t1", "a1"),
-            "govai/anchors/t1/a1.json"
+            "aigov/anchors/t1/a1.json"
         );
     }
 
@@ -239,7 +239,7 @@ mod tests {
         let mut cfg = base_cfg();
         cfg.object_lock_mode = "nope".to_string();
         let err = cfg.resolved_object_lock_mode().unwrap_err();
-        assert!(err.contains("GOVAI_S3_OBJECT_LOCK_MODE"), "{err}");
+        assert!(err.contains("AIGOV_S3_OBJECT_LOCK_MODE"), "{err}");
     }
 }
 

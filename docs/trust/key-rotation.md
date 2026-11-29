@@ -10,7 +10,7 @@ Long-lived signing keys increase blast radius if compromised. This document alig
 
 ## AIGov Core interaction
 
-Key rotation for **API keys** (`GOVAI_API_KEY`) is independent of artefact signing keys. Both should be tracked in your CMDB: one gates **ingest**, the other gates **offline integrity** of exports.
+Key rotation for **API keys** (`AIGOV_API_KEY`) is independent of artefact signing keys. Both should be tracked in your CMDB: one gates **ingest**, the other gates **offline integrity** of exports.
 
 ## Validation
 

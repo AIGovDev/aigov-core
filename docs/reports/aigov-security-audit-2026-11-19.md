@@ -93,11 +93,11 @@ The experiments module contains a `skip_events_digest` flag for ablation studies
 
 | Control | Status | Evidence |
 |---------|--------|---------|
-| Tenant isolation | PASS | `govai_api.rs:256` — per-API-key ledger isolation |
+| Tenant isolation | PASS | `aigov_api.rs:256` — per-API-key ledger isolation |
 | Duplicate event rejection | PASS | `audit_store.rs:551` + concurrent tests |
 | Rate limiting (staging/prod) | PASS | `rate_limit.rs:28` — enabled by default, keyed per tenant |
 | `AIGOV_POLICY_STRICT` in CI | PASS | `aigov-ci.yml`, nightly, compliance, release-validation workflows |
-| SQL injection prevention | PASS | Parameterized queries via psycopg only (`govai_postgres_runs.py`) |
+| SQL injection prevention | PASS | Parameterized queries via psycopg only (`aigov_postgres_runs.py`) |
 | Hardcoded credential scan | PASS | `secrets.token_urlsafe(24)` used for all test API keys since `5b0aabc` |
 | `cargo-audit` | PASS | 0 CVEs, 4 pre-allowlisted warnings |
 | Replay detection | PASS | `replay_validation.rs` + duplicate `event_id` enforcement |

@@ -6,10 +6,10 @@ This is the reference [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`DEMO_FLOW.md`](
 
 ## What it is
 
-`/api/me`, `/api/assessments`, and `/api/compliance-workflow*` are team-scoped console routes backed by Postgres (`rust/src/govai_api.rs`), gated by:
+`/api/me`, `/api/assessments`, and `/api/compliance-workflow*` are team-scoped console routes backed by Postgres (`rust/src/aigov_api.rs`), gated by:
 
 - **Authentication**: a Supabase-issued JWT, validated against JWKS (`rust/src/auth.rs::AuthConfig`). Requires `SUPABASE_URL` in the Rust process environment at minimum; `SUPABASE_JWT_AUD` optionally adds audience validation. Every `/api/*` request needs `Authorization: Bearer <JWT>`; without a valid issuer/JWKS config these routes return `401`/`500`.
-- **Team scope**: the optional `x-govai-team-id: <team-uuid>` header selects which team's rows a request operates against. If omitted, the server resolves (or bootstraps) a default team — fine for a single-user demo, non-deterministic across multiple seeded users, so pass it explicitly for reproducible testing (`GET /api/me` → `teams[].id`).
+- **Team scope**: the optional `x-aigov-team-id: <team-uuid>` header selects which team's rows a request operates against. If omitted, the server resolves (or bootstraps) a default team — fine for a single-user demo, non-deterministic across multiple seeded users, so pass it explicitly for reproducible testing (`GET /api/me` → `teams[].id`).
 - **Authorization**: product-layer RBAC (`rust/src/rbac.rs`), mapping a DB role string (`team_members.role`) to a fixed permission set. Unknown roles default to the most restrictive (`Viewer`).
 
 ## Roles and permissions (`rbac.rs`)
@@ -48,6 +48,6 @@ This is the one rule that matters for trusting the ledger regardless of what hap
 
 ## Running this locally — a real gap, not just missing docs
 
-`DEMO_FLOW.md`'s prerequisites historically pointed at `rust/migrations/0001_govai_core.sql`, `0002_add_compliance_context_fields.sql`, and `0003_compliance_workflow.sql` to create `teams`, `team_members`, and `compliance_workflow`. **Those files do not exist in this repository.** `rust/migrations/` currently only ships `0001_core_api_key_usage.sql` and `0002_core_issued_api_keys.sql` — API-key bookkeeping, not the enterprise-layer schema.
+`DEMO_FLOW.md`'s prerequisites historically pointed at `rust/migrations/0001_aigov_core.sql`, `0002_add_compliance_context_fields.sql`, and `0003_compliance_workflow.sql` to create `teams`, `team_members`, and `compliance_workflow`. **Those files do not exist in this repository.** `rust/migrations/` currently only ships `0001_core_api_key_usage.sql` and `0002_core_issued_api_keys.sql` — API-key bookkeeping, not the enterprise-layer schema.
 
-In practice this means the `teams`/`team_members`/`compliance_workflow` schema is provisioned by the hosted AIGov Platform, not by anything in AIGov Core's own migration set. If you need to exercise `/api/*` locally against Core alone, you currently have to hand-write that schema yourself (see the `CREATE TABLE`/RBAC shape implied by `rust/src/govai_api.rs` and `rust/src/rbac.rs`) or point at an operator-provisioned database that already has it. This is tracked as a real gap, not a documentation nicety — see the repo audit for 2026-09-30.
+In practice this means the `teams`/`team_members`/`compliance_workflow` schema is provisioned by the hosted AIGov Platform, not by anything in AIGov Core's own migration set. If you need to exercise `/api/*` locally against Core alone, you currently have to hand-write that schema yourself (see the `CREATE TABLE`/RBAC shape implied by `rust/src/aigov_api.rs` and `rust/src/rbac.rs`) or point at an operator-provisioned database that already has it. This is tracked as a real gap, not a documentation nicety — see the repo audit for 2026-09-30.

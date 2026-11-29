@@ -39,9 +39,9 @@ This report supersedes the previous single-credential reference for the trust-bo
 ### P0 — Core-issued execution authorization
 
 - **Issued after successful policy evaluation.** Core signs an authorization only for an accepted `tool_call` or
-  `consequential_tool_call` (`rust/src/govai_api.rs`, `rust/src/execution_authorization.rs`).
-- **Ed25519, domain-separated, dedicated key.** The signed message is `b"govai.execution_authorization.v1\0"` followed by
-  the canonical JSON of the payload. The key is `GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX`, held only by Core. A signature
+  `consequential_tool_call` (`rust/src/aigov_api.rs`, `rust/src/execution_authorization.rs`).
+- **Ed25519, domain-separated, dedicated key.** The signed message is `b"aigov.execution_authorization.v1\0"` followed by
+  the canonical JSON of the payload. The key is `AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX`, held only by Core. A signature
   over the bare payload, without the domain, does not verify (tested in Rust and in Python).
 - **Binds** the run, tool, argument digest, policy revision, approval, the ledger record hash of the accepted call, the
   executor audience, the expiry, and a unique authorization id (`auth_<uuid>`).

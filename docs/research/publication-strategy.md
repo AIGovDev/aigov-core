@@ -2,7 +2,7 @@
 
 ## Venues
 
-GovAI-related work may appear in:
+AIGov-related work may appear in:
 
 - **Systems and software engineering** venues emphasising reproducible tooling.
 - **Governance, risk, and compliance** tracks that accept artefact-backed case studies.

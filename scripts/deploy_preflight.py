@@ -17,14 +17,14 @@ from pathlib import Path
 
 COMMON_REQUIRED = {
     "AIGOV_ENVIRONMENT": "must equal the target environment",
-    "GOVAI_LEDGER_DIR": "the ledger directory on a local volume",
+    "AIGOV_LEDGER_DIR": "the ledger directory on a local volume",
     "AIGOV_BIND": "address the process listens on (inside a container, 0.0.0.0:8088)",
-    "GOVAI_API_KEYS": "comma-separated API keys; must match GOVAI_API_KEYS_JSON",
-    "GOVAI_API_KEYS_JSON": "JSON map of each key to its tenant",
-    "GOVAI_PRINCIPALS_JSON": "required in staging and production (agent, approver, executor keys; see docs/release/pilot-package.md)",
+    "AIGOV_API_KEYS": "comma-separated API keys; must match AIGOV_API_KEYS_JSON",
+    "AIGOV_API_KEYS_JSON": "JSON map of each key to its tenant",
+    "AIGOV_PRINCIPALS_JSON": "required in staging and production (agent, approver, executor keys; see docs/release/pilot-package.md)",
     "AIGOV_POLICY_BUNDLE_FILE": "signed policy bundle (staging and production)",
     "AIGOV_POLICY_TRUST_ED25519_JSON": "trusted policy signing keys (staging and production)",
-    "GOVAI_DATABASE_URL": "PostgreSQL URL for the policy anchor and the key registry (staging and production). DATABASE_URL is accepted too",
+    "AIGOV_DATABASE_URL": "PostgreSQL URL for the policy anchor and the key registry (staging and production). DATABASE_URL is accepted too",
 }
 OPTIONAL_TUNING = {
     "AIGOV_REQUEST_TIMEOUT_SECS": "default 30",
@@ -44,9 +44,9 @@ FORBIDDEN_IN_TARGET = {
     "AIGOV_APPROVER_ALLOWLIST": "env approver list: refused in staging and production",
     "AIGOV_TEST_FAULT_INJECTION": "fault injection is test-only; a release binary refuses to start with it set",
     "AIGOV_TEST_CRASH_AT": "fault injection is test-only; a release binary refuses to start with it set",
-    "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX": "environment seed: use the registry in staging and production",
+    "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": "environment seed: use the registry in staging and production",
 }
-ALIASES = {"GOVAI_DATABASE_URL": ("GOVAI_DATABASE_URL", "DATABASE_URL")}
+ALIASES = {"AIGOV_DATABASE_URL": ("AIGOV_DATABASE_URL", "DATABASE_URL")}
 
 
 def read_names(path: Path) -> dict[str, str]:
@@ -103,11 +103,11 @@ def main(argv: list[str]) -> int:
             print(f"  [absent] {name}")
 
     print("\nIncompatibilities with a configuration written before principals were required:")
-    principals = names.get("GOVAI_PRINCIPALS_JSON", "").strip()
+    principals = names.get("AIGOV_PRINCIPALS_JSON", "").strip()
     if not principals:
-        print("  [BLOCKING] no GOVAI_PRINCIPALS_JSON: staging and production refuse to start. Each agent, approver, and executor key needs its own entry.")
+        print("  [BLOCKING] no AIGOV_PRINCIPALS_JSON: staging and production refuse to start. Each agent, approver, and executor key needs its own entry.")
     else:
-        print("  [ok] GOVAI_PRINCIPALS_JSON is set. Check by hand that each key's role matches its use (agent posts pipeline evidence; approver posts approvals and risk reviews; executor posts receipts).")
+        print("  [ok] AIGOV_PRINCIPALS_JSON is set. Check by hand that each key's role matches its use (agent posts pipeline evidence; approver posts approvals and risk reviews; executor posts receipts).")
 
     print()
     if problems:

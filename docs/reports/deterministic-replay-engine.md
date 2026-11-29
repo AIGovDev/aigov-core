@@ -2,7 +2,7 @@
 
 ## Summary
 
-Adds a Rust deterministic replay engine (`replay_validation`, `replay_projection`, `replay_engine`) that reconstructs governance, evaluation, and approval state from `aigov.audit_export.v1`, recomputes ledger-authoritative verdicts, validates event ordering and hash-chain continuity, and exposes `govai replay-audit-export` via `replay_audit_export_once`. Includes unit tests for stable replay, reordering, missing approval, chain breaks, verdict mismatch, duplicates, and cross-run determinism. No ledger, SaaS, or platform route changes.
+Adds a Rust deterministic replay engine (`replay_validation`, `replay_projection`, `replay_engine`) that reconstructs governance, evaluation, and approval state from `aigov.audit_export.v1`, recomputes ledger-authoritative verdicts, validates event ordering and hash-chain continuity, and exposes `aigov replay-audit-export` via `replay_audit_export_once`. Includes unit tests for stable replay, reordering, missing approval, chain breaks, verdict mismatch, duplicates, and cross-run determinism. No ledger, SaaS, or platform route changes.
 
 ## Evaluation gate
 
@@ -30,7 +30,7 @@ cd ../python && python -m pytest tests/test_replay_audit_export_cli.py -q
 Operator replay:
 
 ```bash
-govai export-run --run-id "$GOVAI_RUN_ID" > export.json
-govai replay-audit-export --path export.json
-govai replay-audit-export --path export.json --json
+aigov export-run --run-id "$AIGOV_RUN_ID" > export.json
+aigov replay-audit-export --path export.json
+aigov replay-audit-export --path export.json --json
 ```

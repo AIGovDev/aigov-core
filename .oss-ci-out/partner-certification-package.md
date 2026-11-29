@@ -4,9 +4,9 @@ _Generated from `docs/partners/partner-ecosystem-manifest.json`._
 
 ## Partner program overview
 
-Structured enablement for consulting firms, system integrators, auditors, legal advisors, and resellers to deliver GovAI implementations with clear roles, commercial guardrails, and evidence-aligned delivery expectations.
+Structured enablement for consulting firms, system integrators, auditors, legal advisors, and resellers to deliver AIGov implementations with clear roles, commercial guardrails, and evidence-aligned delivery expectations.
 
-Accreditation tracks that tie partner delivery quality to documented training, audit obligations, and renewal cadence without replacing customer-specific legal certification or altering GovAI runtime enforcement semantics.
+Accreditation tracks that tie partner delivery quality to documented training, audit obligations, and renewal cadence without replacing customer-specific legal certification or altering AIGov runtime enforcement semantics.
 
 ## Certification levels
 
@@ -24,7 +24,7 @@ Accreditation tracks that tie partner delivery quality to documented training, a
 ## Training curriculum
 
 - **`commercial-gtm`** — Commercial and GTM: Co-selling motions, revenue sharing documentation discipline, and partner-led discovery without over-claiming legal or regulatory outcomes.
-- **`govai-fundamentals`** — GovAI fundamentals: Evidence model, verdict states, CI integration patterns, and customer-safe language for what GovAI does and does not certify.
+- **`aigov-fundamentals`** — AIGov fundamentals: Evidence model, verdict states, CI integration patterns, and customer-safe language for what AIGov does and does not certify.
 - **`implementation-engineering`** — Implementation engineering: Audit service topology, environment readiness, export and report flows, and handoff artefacts for customer operations teams.
 
 ## Co-selling model
@@ -37,7 +37,7 @@ Revenue sharing is documented at the relationship level in executed agreements; 
 
 ## Audit obligations
 
-- Do not represent GovAI outputs as standalone legal certification without customer counsel review.
+- Do not represent AIGov outputs as standalone legal certification without customer counsel review.
 - Follow audit-obligations.md for periodic attestations and incident disclosure boundaries.
 - Retain delivery artefacts sufficient to reconstruct evidence timelines for sample engagements.
 

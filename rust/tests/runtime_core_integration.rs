@@ -18,7 +18,7 @@ async fn body_json(response: axum::response::Response) -> Value {
 }
 
 fn postgres_url_configured() -> bool {
-    ["GOVAI_DATABASE_URL", "DATABASE_URL", "AIGOV_DATABASE_URL"]
+    ["AIGOV_DATABASE_URL", "DATABASE_URL", "AIGOV_DATABASE_URL"]
         .into_iter()
         .any(|key| {
             std::env::var(key)
@@ -32,11 +32,11 @@ fn postgres_url_configured() -> bool {
 fn configure_runtime_core_test_env(ledger_dir: &std::path::Path) {
     std::fs::create_dir_all(ledger_dir).expect("ledger parent directory");
     std::env::set_var(
-        "GOVAI_LEDGER_DIR",
+        "AIGOV_LEDGER_DIR",
         ledger_dir.to_string_lossy().to_string(),
     );
     if postgres_url_configured() {
-        std::env::set_var("GOVAI_AUTO_MIGRATE", "true");
+        std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
     }
 }
 
@@ -257,14 +257,14 @@ async fn ingest_all(app: &axum::Router, events: &[Value], api_key: &str) {
 async fn runtime_ingest_projection_verdict_export_suite() {
     let dir = tempfile::tempdir().expect("tempdir");
     configure_runtime_core_test_env(dir.path());
-    std::env::set_var("GOVAI_API_KEYS", "tenant-a-key,tenant-b-key");
+    std::env::set_var("AIGOV_API_KEYS", "tenant-a-key,tenant-b-key");
     std::env::set_var(
-        "GOVAI_API_KEYS_JSON",
+        "AIGOV_API_KEYS_JSON",
         r#"{"tenant-a-key":"tenant-a","tenant-b-key":"tenant-b"}"#,
     );
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", concat!(env!("CARGO_MANIFEST_DIR")));
-    std::env::set_var("GOVAI_API_USAGE_STORE", "memory");
+    std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
 
     let state = build_app_state().await.expect("app state");
     let app = build_router(state);
@@ -313,7 +313,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         .expect("body")
         .to_bytes();
     let text = String::from_utf8(bytes.to_vec()).expect("utf8 metrics");
-    assert!(text.contains("govai_http_requests_total"));
+    assert!(text.contains("aigov_http_requests_total"));
 
     // duplicate event rejection
     let run_id = "dup-run";

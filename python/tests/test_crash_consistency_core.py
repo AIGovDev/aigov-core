@@ -118,16 +118,16 @@ class Core:
     def __init__(self, ledger: Path, port: int, crash_at: str | None) -> None:
         self.port = port
         self.url = f"http://127.0.0.1:{port}"
-        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "GOVAI_DATABASE_URL", "AIGOV_DATABASE_URL")}
+        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "AIGOV_DATABASE_URL")}
         env.update({
             "AIGOV_ENVIRONMENT": "dev",
-            "GOVAI_LEDGER_DIR": str(ledger),
-            "GOVAI_API_KEYS": KEY,
-            "GOVAI_API_KEYS_JSON": json.dumps({KEY: TENANT}),
-            "GOVAI_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:crash", "identity": "agent:crash",
+            "AIGOV_LEDGER_DIR": str(ledger),
+            "AIGOV_API_KEYS": KEY,
+            "AIGOV_API_KEYS_JSON": json.dumps({KEY: TENANT}),
+            "AIGOV_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:crash", "identity": "agent:crash",
                                                       "role": "agent", "tenant": TENANT}}),
-            "GOVAI_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
-            "GOVAI_EXECUTION_AUTH_KEY_ID": KEY_ID,
+            "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
+            "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
             "AIGOV_BIND": f"127.0.0.1:{port}",
         })
         env.pop("AIGOV_TEST_CRASH_AT", None)
@@ -273,8 +273,8 @@ def test_a_normal_build_refuses_to_start_with_fault_injection_set(tmp_path):
         pytest.skip(f"plain Core binary not built: {PLAIN_BIN}")
     ledger = tmp_path / "ledger"
     ledger.mkdir()
-    env = {"PATH": os.environ.get("PATH", ""), "AIGOV_ENVIRONMENT": "dev", "GOVAI_LEDGER_DIR": str(ledger),
-           "GOVAI_API_KEYS": KEY, "GOVAI_API_KEYS_JSON": json.dumps({KEY: TENANT}),
+    env = {"PATH": os.environ.get("PATH", ""), "AIGOV_ENVIRONMENT": "dev", "AIGOV_LEDGER_DIR": str(ledger),
+           "AIGOV_API_KEYS": KEY, "AIGOV_API_KEYS_JSON": json.dumps({KEY: TENANT}),
            "AIGOV_BIND": f"127.0.0.1:{free_port()}", "AIGOV_TEST_FAULT_INJECTION": "1", "AIGOV_TEST_CRASH_AT": "before_append"}
     r = subprocess.run([str(PLAIN_BIN)], env=env, capture_output=True, timeout=30)
     assert r.returncode != 0, "a normal build started with fault-injection variables set"

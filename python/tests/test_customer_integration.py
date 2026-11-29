@@ -82,7 +82,7 @@ def test_generated_state_gives_every_principal_its_own_key_and_role():
     keys = built["state"]["keys"]
     assert len(set(keys.values())) == len(keys)
     roles = {}
-    for entry in json.loads(built["env"]["GOVAI_PRINCIPALS_JSON"]).values():
+    for entry in json.loads(built["env"]["AIGOV_PRINCIPALS_JSON"]).values():
         roles.setdefault(entry["role"], []).append(entry["principal"])
     assert roles["agent"] == ["agent:one"]
     assert roles["executor"] == ["executor:one"]

@@ -19,7 +19,7 @@ from aigov_py.experiments import real_world_ci_injection as rwci_data
 
 # Real execution only: no offline gate projection (see controlled_failure_injection package).
 SCENARIOS: tuple[str, ...] = ("missing_evidence", "missing_approval", "broken_traceability")
-EXPECTED_GOVAI_STATUS: dict[str, str] = {
+EXPECTED_AIGOV_STATUS: dict[str, str] = {
     "missing_evidence": "BLOCKED",
     "missing_approval": "BLOCKED",
     "broken_traceability": "BLOCKED_OR_INVALID",
@@ -31,17 +31,17 @@ RWCI_CSV_FIELDNAMES: tuple[str, ...] = (
     "baseline_type",
     "baseline_method",
     "native_ci_status",
-    "govai_ci_status",
-    "govai_status",
+    "aigov_ci_status",
+    "aigov_status",
     "native_run_url",
-    "govai_run_url",
+    "aigov_run_url",
     "native_log_path",
-    "govai_log_path",
+    "aigov_log_path",
     "error",
 )
 
 WORKFLOW_NATIVE = "AIGov Core Native Baseline"
-WORKFLOW_GOVAI = "AIGov Core Audit Injection"
+WORKFLOW_AIGOV = "AIGov Core Audit Injection"
 WORKFLOW_TIMEOUT_SEC = 600
 POLL_SEC = 15
 MAX_RETRIES = 3
@@ -67,8 +67,8 @@ def _map_conclusion(raw: str | None) -> str:
     return "error"
 
 
-def govai_pip_install_snippet() -> str:
-    override = (os.environ.get("RWCI_GOVAI_PIP_SPEC") or "").strip()
+def aigov_pip_install_snippet() -> str:
+    override = (os.environ.get("RWCI_AIGOV_PIP_SPEC") or "").strip()
     if override:
         return "python -m pip install --upgrade pip\npip install " + override
     git_sha = (os.environ.get("RWCI_AIGOV_GIT_COMMIT") or "").strip()
@@ -83,7 +83,7 @@ def govai_pip_install_snippet() -> str:
 
 def _require_env() -> None:
     missing: list[str] = []
-    for name in ("GITHUB_TOKEN", "GOVAI_AUDIT_BASE_URL", "GOVAI_API_KEY"):
+    for name in ("GITHUB_TOKEN", "AIGOV_AUDIT_BASE_URL", "AIGOV_API_KEY"):
         if not (os.environ.get(name) or "").strip():
             missing.append(name)
     if missing:
@@ -190,7 +190,7 @@ def native_workflow_yaml(scenario: str) -> str:
 on:
   push:
     branches:
-      - 'govai-ci-injection/**'
+      - 'aigov-ci-injection/**'
 
 jobs:
   native-baseline:
@@ -214,23 +214,23 @@ jobs:
 """
 
 
-def govai_audit_workflow_yaml(scenario: str) -> str:
+def aigov_audit_workflow_yaml(scenario: str) -> str:
     if scenario not in SCENARIOS:
         raise ValueError(scenario)
-    gh_secret_url = "${{{{ secrets.GOVAI_AUDIT_BASE_URL }}}}"
-    gh_secret_key = "${{{{ secrets.GOVAI_API_KEY }}}}"
-    gh_env_check = "${{{{ env.GOVAI_CHECK_RUN_ID }}}}"
-    gh_env_emit = "${{{{ env.GOVAI_EMIT_RUN_ID }}}}"
-    gh_env_run = "${{{{ env.GOVAI_CHECK_RUN_ID }}}}"
+    gh_secret_url = "${{{{ secrets.AIGOV_AUDIT_BASE_URL }}}}"
+    gh_secret_key = "${{{{ secrets.AIGOV_API_KEY }}}}"
+    gh_env_check = "${{{{ env.AIGOV_CHECK_RUN_ID }}}}"
+    gh_env_emit = "${{{{ env.AIGOV_EMIT_RUN_ID }}}}"
+    gh_env_run = "${{{{ env.AIGOV_CHECK_RUN_ID }}}}"
     bash_pipestatus = "${PIPESTATUS[0]}"
-    install_lines = ["set -euo pipefail", *govai_pip_install_snippet().splitlines()]
+    install_lines = ["set -euo pipefail", *aigov_pip_install_snippet().splitlines()]
     pip_block = "\n".join("          " + ln for ln in install_lines)
-    return f"""name: {WORKFLOW_GOVAI}
+    return f"""name: {WORKFLOW_AIGOV}
 
 on:
   push:
     branches:
-      - 'govai-ci-injection/**'
+      - 'aigov-ci-injection/**'
 
 jobs:
   audit-test:
@@ -238,9 +238,9 @@ jobs:
     timeout-minutes: 10
     env:
       SCENARIO: {scenario}
-      GOVAI_PROJECT: github-actions
-      GOVAI_AUDIT_BASE_URL: {gh_secret_url}
-      GOVAI_API_KEY: {gh_secret_key}
+      AIGOV_PROJECT: github-actions
+      AIGOV_AUDIT_BASE_URL: {gh_secret_url}
+      AIGOV_API_KEY: {gh_secret_key}
     steps:
       - uses: actions/checkout@v4
 
@@ -258,21 +258,21 @@ jobs:
         run: |
           set -euo pipefail
           R="rwci-$GITHUB_RUN_ID-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT-${{GITHUB_SHA:0:7}}"
-          echo "GOVAI_CHECK_RUN_ID=$R" >> "$GITHUB_ENV"
+          echo "AIGOV_CHECK_RUN_ID=$R" >> "$GITHUB_ENV"
           if [ "{scenario}" = "broken_traceability" ]; then
-            echo "GOVAI_EMIT_RUN_ID=$R-emit" >> "$GITHUB_ENV"
+            echo "AIGOV_EMIT_RUN_ID=$R-emit" >> "$GITHUB_ENV"
           else
-            echo "GOVAI_EMIT_RUN_ID=$R" >> "$GITHUB_ENV"
+            echo "AIGOV_EMIT_RUN_ID=$R" >> "$GITHUB_ENV"
           fi
 
       - name: Emit evidence (scenario dependent)
         shell: bash
         env:
-          GOVAI_AUDIT_BASE_URL: {gh_secret_url}
-          GOVAI_API_KEY: {gh_secret_key}
-          GOVAI_PROJECT: github-actions
-          GOVAI_CHECK_RUN_ID: {gh_env_check}
-          GOVAI_EMIT_RUN_ID: {gh_env_emit}
+          AIGOV_AUDIT_BASE_URL: {gh_secret_url}
+          AIGOV_API_KEY: {gh_secret_key}
+          AIGOV_PROJECT: github-actions
+          AIGOV_CHECK_RUN_ID: {gh_env_check}
+          AIGOV_EMIT_RUN_ID: {gh_env_emit}
           SCENARIO: {scenario}
         run: |
           set -euo pipefail
@@ -281,20 +281,20 @@ jobs:
       - name: Run AIGov Core check
         shell: bash
         env:
-          GOVAI_AUDIT_BASE_URL: {gh_secret_url}
-          GOVAI_API_KEY: {gh_secret_key}
-          GOVAI_PROJECT: github-actions
-          GOVAI_RUN_ID: {gh_env_run}
+          AIGOV_AUDIT_BASE_URL: {gh_secret_url}
+          AIGOV_API_KEY: {gh_secret_key}
+          AIGOV_PROJECT: github-actions
+          AIGOV_RUN_ID: {gh_env_run}
         run: |
           set +e
           set -o pipefail
           tmp="$(mktemp)"
-          govai check --run-id "$GOVAI_RUN_ID" 2>&1 | tee "$tmp"
+          aigov check --run-id "$AIGOV_RUN_ID" 2>&1 | tee "$tmp"
           ec={bash_pipestatus}
           set -e
-          echo "RWCI_GOVAI_EXIT_CODE=$ec"
+          echo "RWCI_AIGOV_EXIT_CODE=$ec"
           if [ -f "$tmp" ]; then
-            echo "RWCI_GOVAI_VERDICT_LINE=$(tail -n 1 "$tmp" | tr -d '\\r')"
+            echo "RWCI_AIGOV_VERDICT_LINE=$(tail -n 1 "$tmp" | tr -d '\\r')"
           fi
           exit "$ec"
 """
@@ -328,9 +328,9 @@ def _clone_push_injection(
 ) -> str:
     emit_body = _emit_script_source()
     native_body = _native_baseline_script_source()
-    audit_yml = govai_audit_workflow_yaml(scenario)
+    audit_yml = aigov_audit_workflow_yaml(scenario)
     native_yml = native_workflow_yaml(scenario)
-    branch = f"govai-ci-injection/{scenario}"
+    branch = f"aigov-ci-injection/{scenario}"
 
     url = f"https://x-access-token:{token}@github.com/{fork_full_name}.git"
 
@@ -342,8 +342,8 @@ def _clone_push_injection(
         wf_dir.mkdir(parents=True, exist_ok=True)
         script_dir = repo_dir / "scripts"
         script_dir.mkdir(parents=True, exist_ok=True)
-        (wf_dir / "govai-native-baseline.yml").write_text(native_yml, encoding="utf-8")
-        (wf_dir / "govai-audit.yml").write_text(audit_yml, encoding="utf-8")
+        (wf_dir / "aigov-native-baseline.yml").write_text(native_yml, encoding="utf-8")
+        (wf_dir / "aigov-audit.yml").write_text(audit_yml, encoding="utf-8")
         (script_dir / "emit_scenario.py").write_text(emit_body, encoding="utf-8")
         (script_dir / "native_baseline.py").write_text(native_body, encoding="utf-8")
 
@@ -354,8 +354,8 @@ def _clone_push_injection(
             repo_dir,
             [
                 "add",
-                ".github/workflows/govai-native-baseline.yml",
-                ".github/workflows/govai-audit.yml",
+                ".github/workflows/aigov-native-baseline.yml",
+                ".github/workflows/aigov-audit.yml",
                 "scripts/emit_scenario.py",
                 "scripts/native_baseline.py",
             ],
@@ -397,7 +397,7 @@ def _wait_both_runs_complete(
     head_sha: str,
     deadline: float,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    want = {WORKFLOW_NATIVE, WORKFLOW_GOVAI}
+    want = {WORKFLOW_NATIVE, WORKFLOW_AIGOV}
     done: dict[str, dict[str, Any]] = {}
     while time.time() < deadline:
         url = (
@@ -424,7 +424,7 @@ def _wait_both_runs_complete(
             done[name] = dict(run)
 
         if want <= done.keys():
-            return done[WORKFLOW_NATIVE], done[WORKFLOW_GOVAI]
+            return done[WORKFLOW_NATIVE], done[WORKFLOW_AIGOV]
 
         time.sleep(POLL_SEC)
 
@@ -434,7 +434,7 @@ def _wait_both_runs_complete(
 _VERDICT_LINE = re.compile(r"^(VALID|INVALID|BLOCKED)\s*$")
 _BASELINE_METHOD = re.compile(r"^RWCI_BASELINE_METHOD=(\S+)\s*$")
 _BASELINE_TYPE = re.compile(r"^RWCI_BASELINE_TYPE=(\S+)\s*$")
-_GOVAI_EXIT = re.compile(r"^RWCI_GOVAI_EXIT_CODE=(\d+)\s*$")
+_AIGOV_EXIT = re.compile(r"^RWCI_AIGOV_EXIT_CODE=(\d+)\s*$")
 
 
 def _parse_verdict_from_logs(log_text: str) -> str:
@@ -461,38 +461,38 @@ def _parse_baseline_type_from_logs(log_text: str) -> str:
     return ""
 
 
-_GOVAI_VERDICT_LINE_RE = re.compile(r"^RWCI_GOVAI_VERDICT_LINE=(.+)$", re.MULTILINE)
+_AIGOV_VERDICT_LINE_RE = re.compile(r"^RWCI_AIGOV_VERDICT_LINE=(.+)$", re.MULTILINE)
 
 
-def _resolve_govai_verdict(log_text: str) -> tuple[str, str, str]:
-    """Return (govai_status, parse_notes, govai_verdict_source).
+def _resolve_aigov_verdict(log_text: str) -> tuple[str, str, str]:
+    """Return (aigov_status, parse_notes, aigov_verdict_source).
 
     Verdict is parsed from captured CLI-related log text first (standalone verdict lines
-    and RWCI_GOVAI_VERDICT_LINE from tee). RWCI_GOVAI_EXIT_CODE is used only as fallback.
+    and RWCI_AIGOV_VERDICT_LINE from tee). RWCI_AIGOV_EXIT_CODE is used only as fallback.
     """
     v = _parse_verdict_from_logs(log_text)
     if v:
         return v, "", "stdout"
 
-    tl = _GOVAI_VERDICT_LINE_RE.search(log_text)
+    tl = _AIGOV_VERDICT_LINE_RE.search(log_text)
     if tl:
         tail = tl.group(1).strip()
         if tail in {"VALID", "INVALID", "BLOCKED"}:
-            return tail, "verdict_from_RWCI_GOVAI_VERDICT_LINE", "stdout"
+            return tail, "verdict_from_RWCI_AIGOV_VERDICT_LINE", "stdout"
 
     for line in log_text.splitlines():
-        m = _GOVAI_EXIT.match(line.strip())
+        m = _AIGOV_EXIT.match(line.strip())
         if m:
             ec = int(m.group(1))
             if ec == 0:
-                return "VALID", "verdict_inferred_from_RWCI_GOVAI_EXIT_CODE", "exit_code_fallback"
+                return "VALID", "verdict_inferred_from_RWCI_AIGOV_EXIT_CODE", "exit_code_fallback"
             if ec == 2:
-                return "INVALID", "verdict_inferred_from_RWCI_GOVAI_EXIT_CODE", "exit_code_fallback"
+                return "INVALID", "verdict_inferred_from_RWCI_AIGOV_EXIT_CODE", "exit_code_fallback"
             if ec == 3:
-                return "BLOCKED", "verdict_inferred_from_RWCI_GOVAI_EXIT_CODE", "exit_code_fallback"
+                return "BLOCKED", "verdict_inferred_from_RWCI_AIGOV_EXIT_CODE", "exit_code_fallback"
             return (
                 "UNKNOWN",
-                f"verdict_inferred_from_RWCI_GOVAI_EXIT_CODE_unmapped_ec={ec}",
+                f"verdict_inferred_from_RWCI_AIGOV_EXIT_CODE_unmapped_ec={ec}",
                 "exit_code_fallback",
             )
 
@@ -504,7 +504,7 @@ METRIC_DEFINITIONS: dict[str, str] = {
         "Successful CI completion under injected auditability-failure conditions. "
         "Does not imply CI is expected to detect such failures."
     ),
-    "govai_detection_rate": (
+    "aigov_detection_rate": (
         "Fraction of injected failure scenarios classified as BLOCKED or INVALID "
         "by decision-level enforcement."
     ),
@@ -517,7 +517,7 @@ METRIC_DEFINITIONS: dict[str, str] = {
 def _verdict_source_counts(completed: list[dict[str, Any]]) -> dict[str, int]:
     out = {"stdout": 0, "exit_code_fallback": 0}
     for r in completed:
-        src = str(r.get("govai_verdict_source") or "")
+        src = str(r.get("aigov_verdict_source") or "")
         if src in out:
             out[src] += 1
     return out
@@ -588,7 +588,7 @@ def _select_case_studies(
             continue
         if str(r.get("native_ci_status") or "") != "success":
             continue
-        g = str(r.get("govai_status") or "")
+        g = str(r.get("aigov_status") or "")
         if g not in {"BLOCKED", "INVALID"}:
             continue
         candidates.append(r)
@@ -598,7 +598,7 @@ def _select_case_studies(
     for r in candidates:
         if len(out) >= max_studies:
             break
-        rel = str(r.get("govai_log_path") or "")
+        rel = str(r.get("aigov_log_path") or "")
         log_path = out_base / rel if rel else None
         log_text = ""
         if log_path and log_path.is_file():
@@ -611,9 +611,9 @@ def _select_case_studies(
                 "repo": str(r.get("repo") or ""),
                 "scenario": str(r.get("scenario") or ""),
                 "native_ci_status": str(r.get("native_ci_status") or ""),
-                "govai_status": str(r.get("govai_status") or ""),
+                "aigov_status": str(r.get("aigov_status") or ""),
                 "log_excerpt": excerpt,
-                "govai_run_url": str(r.get("govai_run_url") or ""),
+                "aigov_run_url": str(r.get("aigov_run_url") or ""),
             }
         )
     return out
@@ -622,14 +622,14 @@ def _select_case_studies(
 def _write_paper_table_csv(out_base: Path, completed_native: list[dict[str, Any]]) -> Path:
     """Per-scenario rates on native_ci_detected completed rows only (two decimal places)."""
     path = out_base / "paper_table.csv"
-    lines_out = ["scenario,native_success_rate,govai_detection_rate"]
+    lines_out = ["scenario,native_success_rate,aigov_detection_rate"]
     for scenario in SCENARIOS:
         rs = [r for r in completed_native if str(r.get("scenario")) == scenario]
         if not rs:
             lines_out.append(f"{scenario},0.00,0.00")
             continue
         n_ok = sum(1 for x in rs if str(x.get("native_ci_status")) == "success")
-        g_det = sum(1 for x in rs if str(x.get("govai_status")) in {"BLOCKED", "INVALID"})
+        g_det = sum(1 for x in rs if str(x.get("aigov_status")) in {"BLOCKED", "INVALID"})
         nsr = round(n_ok / len(rs), 2)
         gdr = round(g_det / len(rs), 2)
         lines_out.append(f"{scenario},{nsr:.2f},{gdr:.2f}")
@@ -655,10 +655,10 @@ def _paper_consistency_errors(
             "RWCI paper check: no case_studies produced "
             "(need native success + AIGov Core BLOCKED/INVALID with readable AIGov Core logs)."
         )
-    det = float(summary.get("govai_detection_rate_native_ci_only") or 0.0)
+    det = float(summary.get("aigov_detection_rate_native_ci_only") or 0.0)
     if det < 0.95:
         errs.append(
-            f"RWCI paper check: govai_detection_rate_native_ci_only ({det:.4f}) must be >= 0.95."
+            f"RWCI paper check: aigov_detection_rate_native_ci_only ({det:.4f}) must be >= 0.95."
         )
     ratio = _verdict_stdout_ratio(verdict_counts)
     if ratio < 0.80:
@@ -814,9 +814,9 @@ def run_experiment(
     rows_out: list[dict[str, Any]] = []
     out_base = output_dir.expanduser().resolve()
     art_native = out_base / "artifacts" / "native"
-    art_govai = out_base / "artifacts" / "govai"
+    art_aigov = out_base / "artifacts" / "aigov"
     art_native.mkdir(parents=True, exist_ok=True)
-    art_govai.mkdir(parents=True, exist_ok=True)
+    art_aigov.mkdir(parents=True, exist_ok=True)
 
     for entry in repos:
         name = str(entry.get("name") or "unknown")
@@ -836,9 +836,9 @@ def run_experiment(
             continue
 
         for scenario in scenarios_iter:
-            branch = f"govai-ci-injection/{scenario}"
+            branch = f"aigov-ci-injection/{scenario}"
             row = _empty_row_dict(name, scenario)
-            row["expected_govai_status"] = EXPECTED_GOVAI_STATUS.get(scenario, "")
+            row["expected_aigov_status"] = EXPECTED_AIGOV_STATUS.get(scenario, "")
             row["parse_notes"] = ""
 
             try:
@@ -849,7 +849,7 @@ def run_experiment(
                     default_branch=default_branch,
                 )
                 deadline = time.time() + WORKFLOW_TIMEOUT_SEC
-                native_run, govai_run = _wait_both_runs_complete(
+                native_run, aigov_run = _wait_both_runs_complete(
                     session,
                     repo_full=fork_full,
                     head_sha=sha,
@@ -857,27 +857,27 @@ def run_experiment(
                 )
 
                 row["native_ci_status"] = _map_conclusion(native_run.get("conclusion"))
-                row["govai_ci_status"] = _map_conclusion(govai_run.get("conclusion"))
+                row["aigov_ci_status"] = _map_conclusion(aigov_run.get("conclusion"))
 
                 native_logs = _fetch_run_logs(session, repo_full=fork_full, run_obj=native_run)
-                govai_logs = _fetch_run_logs(session, repo_full=fork_full, run_obj=govai_run)
+                aigov_logs = _fetch_run_logs(session, repo_full=fork_full, run_obj=aigov_run)
 
                 bm = _parse_baseline_method_from_logs(native_logs)
                 bt = _parse_baseline_type_from_logs(native_logs)
                 row["baseline_method"] = bm or "unknown"
                 row["baseline_type"] = bt or "unknown"
 
-                gv, gnotes, gv_src = _resolve_govai_verdict(govai_logs)
-                row["govai_status"] = gv
-                row["govai_verdict_source"] = gv_src
+                gv, gnotes, gv_src = _resolve_aigov_verdict(aigov_logs)
+                row["aigov_status"] = gv
+                row["aigov_verdict_source"] = gv_src
                 if gnotes:
                     row["parse_notes"] = gnotes
 
                 slug = _safe_slug(name, scenario)
                 native_log_rel = f"artifacts/native/{slug}.log.txt"
-                govai_log_rel = f"artifacts/govai/{slug}.log.txt"
+                aigov_log_rel = f"artifacts/aigov/{slug}.log.txt"
                 row["native_log_path"] = native_log_rel
-                row["govai_log_path"] = govai_log_rel
+                row["aigov_log_path"] = aigov_log_rel
 
                 nat_meta = _run_record(
                     repo_name=name,
@@ -890,10 +890,10 @@ def run_experiment(
                 gov_meta = _run_record(
                     repo_name=name,
                     scenario=scenario,
-                    workflow_display_name=WORKFLOW_GOVAI,
+                    workflow_display_name=WORKFLOW_AIGOV,
                     head_sha=sha,
                     branch=branch,
-                    run_obj=govai_run,
+                    run_obj=aigov_run,
                 )
 
                 (art_native / f"{slug}.log.txt").write_text(native_logs[:500000], encoding="utf-8")
@@ -901,24 +901,24 @@ def run_experiment(
                     json.dumps(nat_meta, indent=2)[:200000],
                     encoding="utf-8",
                 )
-                (art_govai / f"{slug}.log.txt").write_text(govai_logs[:500000], encoding="utf-8")
-                (art_govai / f"{slug}.run.json").write_text(
+                (art_aigov / f"{slug}.log.txt").write_text(aigov_logs[:500000], encoding="utf-8")
+                (art_aigov / f"{slug}.run.json").write_text(
                     json.dumps(gov_meta, indent=2)[:200000],
                     encoding="utf-8",
                 )
 
                 nu = native_run.get("html_url")
-                gu = govai_run.get("html_url")
+                gu = aigov_run.get("html_url")
                 if isinstance(nu, str):
                     row["native_run_url"] = nu
                 if isinstance(gu, str):
-                    row["govai_run_url"] = gu
+                    row["aigov_run_url"] = gu
 
             except Exception as e:
                 row["native_ci_status"] = "error"
-                row["govai_ci_status"] = "error"
-                row["govai_status"] = "UNKNOWN"
-                row["govai_verdict_source"] = "unknown"
+                row["aigov_ci_status"] = "error"
+                row["aigov_status"] = "UNKNOWN"
+                row["aigov_verdict_source"] = "unknown"
                 row["error"] = str(e)
 
             rows_out.append(row)
@@ -942,7 +942,7 @@ def run_experiment(
         if not r.get("error")
         and str(r.get("scenario") or "") in SCENARIOS
         and (r.get("native_ci_status") or "")
-        and (r.get("govai_ci_status") or "")
+        and (r.get("aigov_ci_status") or "")
     ]
     native_only_completed = [
         r for r in completed_for_native if str(r.get("baseline_type") or "") == "native_ci_detected"
@@ -969,7 +969,7 @@ def run_experiment(
         "json": str(json_path),
         "paper_table": str(paper_path),
         "artifacts_native": str(art_native),
-        "artifacts_govai": str(art_govai),
+        "artifacts_aigov": str(art_aigov),
     }
 
 
@@ -984,16 +984,16 @@ def _empty_row_dict(repo: str, scenario: str, *, error: str = "") -> dict[str, A
         "baseline_type": "",
         "baseline_method": "",
         "native_ci_status": "",
-        "govai_ci_status": "",
-        "govai_status": "",
+        "aigov_ci_status": "",
+        "aigov_status": "",
         "native_run_url": "",
-        "govai_run_url": "",
+        "aigov_run_url": "",
         "native_log_path": "",
-        "govai_log_path": "",
+        "aigov_log_path": "",
         "error": error,
-        "expected_govai_status": EXPECTED_GOVAI_STATUS.get(scenario, ""),
+        "expected_aigov_status": EXPECTED_AIGOV_STATUS.get(scenario, ""),
         "parse_notes": "",
-        "govai_verdict_source": "",
+        "aigov_verdict_source": "",
     }
 
 
@@ -1010,7 +1010,7 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if str(r.get("scenario")) not in SCENARIOS:
             continue
         nc = r.get("native_ci_status") or ""
-        gc = r.get("govai_ci_status") or ""
+        gc = r.get("aigov_ci_status") or ""
         if nc and gc and nc != "" and gc != "":
             completed.append(r)
 
@@ -1019,18 +1019,18 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
             return 0.0
         return sum(1 for x in rs if x.get("native_ci_status") == "success") / len(rs)
 
-    def rate_govai_detect(rs: list[dict[str, Any]]) -> float:
+    def rate_aigov_detect(rs: list[dict[str, Any]]) -> float:
         if not rs:
             return 0.0
         return sum(
-            1 for x in rs if str(x.get("govai_status")) in {"BLOCKED", "INVALID"}
+            1 for x in rs if str(x.get("aigov_status")) in {"BLOCKED", "INVALID"}
         ) / len(rs)
 
     def count_native_ok(rs: list[dict[str, Any]]) -> int:
         return sum(1 for x in rs if x.get("native_ci_status") == "success")
 
-    def count_govai_bi(rs: list[dict[str, Any]]) -> int:
-        return sum(1 for x in rs if str(x.get("govai_status")) in {"BLOCKED", "INVALID"})
+    def count_aigov_bi(rs: list[dict[str, Any]]) -> int:
+        return sum(1 for x in rs if str(x.get("aigov_status")) in {"BLOCKED", "INVALID"})
 
     native_only = [r for r in completed if r.get("baseline_type") == "native_ci_detected"]
     fallback_only = [r for r in completed if r.get("baseline_type") == "fallback_minimal"]
@@ -1055,7 +1055,7 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     denom_vs = verdict_counts.get("stdout", 0) + verdict_counts.get("exit_code_fallback", 0)
     if denom_vs > 0 and ratio_vs <= 0.90:
         warnings.append(
-            "govai_verdict_source: stdout share "
+            "aigov_verdict_source: stdout share "
             f"{ratio_vs:.2%} is at or below the 90% recommended threshold "
             f"(counts={verdict_counts})."
         )
@@ -1066,15 +1066,15 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "native_false_acceptance_rate_all": rate_native_ok(completed),
         "native_false_acceptance_rate_native_ci_only": rate_native_ok(native_only),
         "native_false_acceptance_rate_fallback_only": rate_native_ok(fallback_only),
-        "govai_detection_rate_all": rate_govai_detect(completed),
-        "govai_detection_rate_native_ci_only": rate_govai_detect(native_only),
-        "govai_detection_rate_fallback_only": rate_govai_detect(fallback_only),
+        "aigov_detection_rate_all": rate_aigov_detect(completed),
+        "aigov_detection_rate_native_ci_only": rate_aigov_detect(native_only),
+        "aigov_detection_rate_fallback_only": rate_aigov_detect(fallback_only),
         "native_success_count_all": count_native_ok(completed),
         "native_success_count_native_ci_only": count_native_ok(native_only),
         "native_success_count_fallback_only": count_native_ok(fallback_only),
-        "govai_blocked_invalid_count_all": count_govai_bi(completed),
-        "govai_blocked_invalid_count_native_ci_only": count_govai_bi(native_only),
-        "govai_blocked_invalid_count_fallback_only": count_govai_bi(fallback_only),
+        "aigov_blocked_invalid_count_all": count_aigov_bi(completed),
+        "aigov_blocked_invalid_count_native_ci_only": count_aigov_bi(native_only),
+        "aigov_blocked_invalid_count_fallback_only": count_aigov_bi(fallback_only),
         "baseline_type_counts": bt_counts,
         "scenario_counts": scenario_counts,
         "metric_definitions": dict(METRIC_DEFINITIONS),
@@ -1103,4 +1103,4 @@ def main_cli(
     return 0
 
 
-_workflow_yaml = govai_audit_workflow_yaml
+_workflow_yaml = aigov_audit_workflow_yaml

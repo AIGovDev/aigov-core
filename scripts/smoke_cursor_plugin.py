@@ -82,7 +82,7 @@ def _smoke_mcp_stdio_handshake(py: str) -> tuple[bool, str]:
         )
         if "result" not in init:
             return False, f"initialize missing result keys={list(init.keys())}"
-        if init["result"].get("serverInfo", {}).get("name") != "govai-local":
+        if init["result"].get("serverInfo", {}).get("name") != "aigov-local":
             return False, f"unexpected serverInfo={init['result'].get('serverInfo')}"
 
         _mcp_request(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -100,10 +100,10 @@ def _smoke_mcp_stdio_handshake(py: str) -> tuple[bool, str]:
         names = {t.get("name") for t in tools if isinstance(t, dict)}
         expected = {
             "installation_check",
-            "govai_gate_reports",
-            "govai_verify_evidence_pack",
-            "govai_request_audit_template_approval",
-            "govai_generate_audit_report_template",
+            "aigov_gate_reports",
+            "aigov_verify_evidence_pack",
+            "aigov_request_audit_template_approval",
+            "aigov_generate_audit_report_template",
         }
         if names != expected:
             return False, f"tools/list names={sorted(names)}"
@@ -130,8 +130,8 @@ def main() -> int:
     ok_stdio, detail_stdio = _smoke_mcp_stdio_handshake(py)
     cases.append(_case("mcp-stdio handshake (initialize + tools/list)", ok_stdio, detail_stdio))
 
-    # 1) govai-gate-reports
-    argv_gr = [py, str(MCP_CLI), "govai-gate-reports"]
+    # 1) aigov-gate-reports
+    argv_gr = [py, str(MCP_CLI), "aigov-gate-reports"]
     code, out, _err = _run(argv_gr)
     try:
         body = _parse_json_stdout(out)
@@ -141,11 +141,11 @@ def main() -> int:
         body = {}
         ok_gr = False
         detail_gr = f"exit={code} parse_error={e!s}"
-    cases.append(_case("govai-gate-reports", ok_gr, detail_gr))
+    cases.append(_case("aigov-gate-reports", ok_gr, detail_gr))
 
-    # 2) govai-verify-evidence-pack
+    # 2) aigov-verify-evidence-pack
     rel = str(EVIDENCE_PACK.relative_to(REPO_ROOT))
-    argv_vep = [py, str(MCP_CLI), "govai-verify-evidence-pack", "--path", rel]
+    argv_vep = [py, str(MCP_CLI), "aigov-verify-evidence-pack", "--path", rel]
     code, out, _err = _run(argv_vep)
     try:
         body_vep = _parse_json_stdout(out)
@@ -154,13 +154,13 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError) as e:
         ok_vep = False
         detail_vep = f"exit={code} parse_error={e!s}"
-    cases.append(_case("govai-verify-evidence-pack", ok_vep, detail_vep))
+    cases.append(_case("aigov-verify-evidence-pack", ok_vep, detail_vep))
 
     # 3) audit template dry-run (no disk write)
     argv_dr = [
         py,
         str(MCP_CLI),
-        "govai-generate-audit-report-template",
+        "aigov-generate-audit-report-template",
         "--stem",
         "smoke-cursor-plugin-dry-run",
         "--dry-run",
@@ -178,7 +178,7 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError) as e:
         ok_dr = False
         detail_dr = f"exit={code} parse_error={e!s}"
-    cases.append(_case("govai-generate-audit-report-template (dry-run)", ok_dr, detail_dr))
+    cases.append(_case("aigov-generate-audit-report-template (dry-run)", ok_dr, detail_dr))
 
     overall = all(c["status"] == "pass" for c in cases)
     summary = {

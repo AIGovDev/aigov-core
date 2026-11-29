@@ -94,7 +94,7 @@ explicitly. The process-wide form is not part of the SDK.
 
 ## Policy
 
-`build_policy_document` produces a `govai.policy.v1` bundle with the same rules the reference uses:
+`build_policy_document` produces a `aigov.policy.v1` bundle with the same rules the reference uses:
 
 - `tool_call` (reads) is allowed only for tools in `read_tools`.
 - `consequential_tool_call` (writes) is allowed only for tools in `write_tools`, and needs a recorded, approved,

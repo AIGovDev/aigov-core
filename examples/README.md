@@ -4,13 +4,13 @@ This directory holds **illustrative** scripts, compose snippets, and sample payl
 
 - **Not production configs** — defaults are for local study only.
 - **No secrets** — do not copy API keys or tokens into these files; use your own dev credentials.
-- **Canonical docs** — behavior and contracts are defined in `docs/` and `api/govai-http-v1.openapi.yaml`, not duplicated here.
+- **Canonical docs** — behavior and contracts are defined in `docs/` and `api/aigov-http-v1.openapi.yaml`, not duplicated here.
 
 | Path | Purpose |
 |------|---------|
 | [reconstructible-agent-demo/](reconstructible-agent-demo/) | **Reconstructible agent** — full agent lifecycle demo, export replay viewer; see [docs/reconstructible-agent-demo.md](../docs/reconstructible-agent-demo.md). |
 | [basic-runtime-client/](basic-runtime-client/) | **Core runtime** — curl smoke (`POST /evidence`, summary, export, verify); see [docs/quickstart-runtime.md](../docs/quickstart-runtime.md). |
-| [signed-audit-export-bundle/](signed-audit-export-bundle/) | **Offline verifier demo** — signed zip fixture + trust keys for `govai verify-evidence-pack --bundle`; see [docs/signed-audit-export-verifier.md](../docs/signed-audit-export-verifier.md). |
+| [signed-audit-export-bundle/](signed-audit-export-bundle/) | **Offline verifier demo** — signed zip fixture + trust keys for `aigov verify-evidence-pack --bundle`; see [docs/signed-audit-export-verifier.md](../docs/signed-audit-export-verifier.md). |
 | [python-runtime-client/](python-runtime-client/) | **Core runtime** — stdlib Python smoke + optional LangChain hook adapter example. |
 | [runtime-governance/](runtime-governance/) | Stdlib Python runtime SDK, FastAPI/LangChain/gateway adapters, `make runtime-sdk-check`. |
 | [ci/](ci/) | Downstream GitHub Actions pattern for the artefact-bound composite action. |
@@ -28,7 +28,7 @@ This directory holds **illustrative** scripts, compose snippets, and sample payl
 | [conformity/](conformity/) | **AI Act conformity automation** — sample conformity assessment snapshot and aggregated `conformity_workflow_check.py` driver; `make conformity-workflow-check`, `make regulatory-workflow-check`. |
 | [research/](research/) | **Research and academic publication** — experimental plan sample, reproducibility drivers; `make research-package-check`, `make academic-publication-check`. |
 | [autonomous/](autonomous/) | **Autonomous and multi-agent governance** — role models, delegation and approval boundaries, autonomy limits, intervention points; validate with `python3 scripts/autonomous_governance_check.py`, `make autonomous-governance-check`, or `make multi-agent-governance-check` (see `docs/autonomous/`). |
-| [govai-functions-2/](govai-functions-2/) | **AIGov Core Functions 2.0** — flight-pack JSON fixture and validator wiring (`make functions-v2-check`); see `docs/govai-functions-2.md`. |
-| `demo_govai.py`, `blocked_deployment.sh` | Small scripted demos (review before running). |
+| [aigov-functions-2/](aigov-functions-2/) | **AIGov Core Functions 2.0** — flight-pack JSON fixture and validator wiring (`make functions-v2-check`); see `docs/aigov-functions-2.md`. |
+| `demo_aigov.py`, `blocked_deployment.sh` | Small scripted demos (review before running). |
 
 **Adoption feedback:** if you tried these examples in a pilot or internal integration, use **[`docs/community/adoption-feedback-intake.md`](../docs/community/adoption-feedback-intake.md)** so maintainers can track docs and ergonomics gaps.

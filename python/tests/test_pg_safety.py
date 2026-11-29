@@ -45,7 +45,7 @@ def test_refuses_shared_maintenance_databases(dsn):
 @pytest.mark.parametrize("dsn", [
     "postgresql://u:p@localhost:5432/aigov_prod",
     "postgresql://u:p@localhost:5432/customers",
-    "postgresql://u:p@localhost:5432/govai",
+    "postgresql://u:p@localhost:5432/aigov",
     "postgresql://u:p@localhost:5432/",
     "postgresql://u:p@localhost:5432",
 ])

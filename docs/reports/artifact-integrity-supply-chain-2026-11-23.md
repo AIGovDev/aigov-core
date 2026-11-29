@@ -23,7 +23,7 @@ Evidence and audit-export integrity, policy trust, Sigstore/DSSE verification, t
 | Artifact | Producer | Verifier | Trust root | Gap before this PR |
 |----------|----------|----------|------------|--------------------|
 | Audit export (`aigov.audit_export.v1`) | audit service / operator | `verify_audit_export_ed25519_signature` (Rust and Python) | `AIGOV_POLICY_TRUST_ED25519_JSON` (issuer → public key) | Signature did not cover signer, time, expiry, or unsigned fields. Expiry not enforced. |
-| Policy bundle (`govai.policy.v1`) | operator | `verify_policy_signatures` | same trust store | None in staging and production bundle paths. |
+| Policy bundle (`aigov.policy.v1`) | operator | `verify_policy_signatures` | same trust store | None in staging and production bundle paths. |
 | Policy file (verdict configuration) | operator | none | none | Unsigned, and it controls verdicts. |
 | Sigstore DSSE attestation | external producer (none in repo) | `verify_dsse_bundle` | Sigstore TUF root, identity and issuer | Not exercised by any workflow. |
 | Container image (`Dockerfile`) | CI build | none | none | Base images were mutable tags. |
@@ -67,7 +67,7 @@ Distinction used in tests:
 ## 5. Changes in this PR
 
 - **Export signatures v2** (`rust/src/audit_export_signing.rs`, `python/aigov_py/audit_export_signing.py`): the record binds issuer, signer, creation time, expiry, and the whole document (without the `signatures` array). Expiry is enforced. Legacy v1 records keep verifying, and cannot carry an expiry. Floating-point numbers are refused. Cross-language vectors are pinned in both test suites.
-- **Policy file gate** (`rust/src/govai_api.rs::enforce_policy_file_trust`): staging and production refuse an unsigned policy file that controls verdicts, unless `AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1` is set, which prints a warning.
+- **Policy file gate** (`rust/src/aigov_api.rs::enforce_policy_file_trust`): staging and production refuse an unsigned policy file that controls verdicts, unless `AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1` is set, which prints a warning.
 - **Staging test fixtures** that load the repository's policy file now set the opt-in explicitly, with a comment.
 - **Workflows** (non-CLA): top-level `permissions: contents: read` added to nine workflows that had none. Third-party actions pinned to commit SHAs with the tag as a comment (checkout, setup-python, upload-artifact, download-artifact, setup-node, rust-cache, rust-toolchain, trivy-action).
 - **Dockerfiles:** `rust:1-bookworm` and `debian:bookworm-slim` pinned by digest, in both `Dockerfile` and `rust/Dockerfile`.

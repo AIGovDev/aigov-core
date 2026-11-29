@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::collections::HashSet;
 
-/// Same ordering/de-duplication as historical `canonicalize_events` in `govai_api` /
+/// Same ordering/de-duplication as historical `canonicalize_events` in `aigov_api` /
 /// `/bundle-hash`, so digest and bundle hashing apply to identical event sequences.
 pub fn canonicalize_evidence_events(mut events: Vec<EvidenceEvent>) -> Vec<EvidenceEvent> {
     let mut seen: HashSet<String> = HashSet::new();

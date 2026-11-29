@@ -20,7 +20,7 @@
   ],
   "release_cadence": "docs/releases/release-cadence.md",
   "release_channels": ["Git annotated tags vX.Y.Z on promoted commits"],
-  "release_program": "GovAI OSS release engineering and version governance: machine-readable manifest, validators, deterministic release note generation, readiness reporting, Makefile gates, and CI JSON artefacts aligned with staging integration and promotion to main.",
+  "release_program": "AIGov OSS release engineering and version governance: machine-readable manifest, validators, deterministic release note generation, readiness reporting, Makefile gates, and CI JSON artefacts aligned with staging integration and promotion to main.",
   "required_artifacts": [
     {"path": "CHANGELOG.md", "role": "keep_a_changelog_root"}
   ],

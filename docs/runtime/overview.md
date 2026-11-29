@@ -21,4 +21,4 @@ See [`../../examples/runtime-governance/README.md`](../../examples/runtime-gover
 
 ## Canonical contract
 
-- [`../../api/govai-http-v1.openapi.yaml`](../../api/govai-http-v1.openapi.yaml)
+- [`../../api/aigov-http-v1.openapi.yaml`](../../api/aigov-http-v1.openapi.yaml)

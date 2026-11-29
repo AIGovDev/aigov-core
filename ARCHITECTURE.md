@@ -16,7 +16,7 @@ flowchart TB
     L --> R
   end
   subgraph ent [Enterprise layer — product APIs]
-    A["JWT + x-govai-team-id"]
+    A["JWT + x-aigov-team-id"]
     P["teams, team_members, assessments"]
     W["compliance_workflow"]
     A --> P
@@ -84,7 +84,7 @@ Not eligible for promotion (missing evidence and/or unmet approval/promotion pre
 **What belongs in which layer (quick check):**
 
 - **Core:** hash chain, `POST /evidence`, `policy.rs`, read-only bundle/verify/compliance-summary from the log. No JWT, no team rows, no workflow table.
-- **Enterprise:** JWT validation, `x-govai-team-id` resolution, role → permission checks, `compliance_workflow` state. Does **not** append to the ledger or replace `policy.rs`.
+- **Enterprise:** JWT validation, `x-aigov-team-id` resolution, role → permission checks, `compliance_workflow` state. Does **not** append to the ledger or replace `policy.rs`.
 
 **Rule of thumb:** anything that **writes** hash-chained evidence or enforces `policy.rs` is core. Anything that **scopes users to a team**, checks **JWT + DB role permissions**, or stores **workflow rows** is enterprise layer and does **not** replace or append to the immutable ledger.
 
@@ -122,10 +122,10 @@ flowchart LR
 - **Binary**: `cargo build --locked --bin aigov_audit` or `make build-audit`; run with `cargo run --bin aigov_audit --locked` from `rust/` or `make run-audit`. AIGov Core does **not** manage a background service lifecycle (`make audit_bg` exits with guidance).
 - **Default bind**: `127.0.0.1:8088` — override with `AIGOV_BIND`.
 - **Startup line**: includes `environment` and `policy_version` (`rust/src/lib.rs`).
-- **Policy version**: `v0.5_dev` / `v0.5_staging` / `v0.5_prod` from [`rust/src/govai_environment.rs`](rust/src/govai_environment.rs) (tier from `AIGOV_ENVIRONMENT` → `AIGOV_ENV` → `GOVAI_ENV`). Full rules: [docs/env-resolution.md](docs/env-resolution.md).
+- **Policy version**: `v0.5_dev` / `v0.5_staging` / `v0.5_prod` from [`rust/src/aigov_environment.rs`](rust/src/aigov_environment.rs) (tier from `AIGOV_ENVIRONMENT` → `AIGOV_ENV` → `AIGOV_ENV`). Full rules: [docs/env-resolution.md](docs/env-resolution.md).
 - **Audit log path** (relative to **process cwd**, typically `rust/`): `audit_log.jsonl` → from repo root: `rust/audit_log.jsonl`.
-- **Database**: optional for ledger-only operation. When `DATABASE_URL` / `GOVAI_DATABASE_URL` is set, the server uses Postgres for API-key usage counters and issued keys (`sqlx` migrations under `rust/migrations/`). **`GET /ready`** requires DB ping and migrations only when a database URL is configured.
-- **Ledger**: tenant-scoped append-only JSONL under `GOVAI_LEDGER_DIR` (see `rust/src/project.rs`).
+- **Database**: optional for ledger-only operation. When `DATABASE_URL` / `AIGOV_DATABASE_URL` is set, the server uses Postgres for API-key usage counters and issued keys (`sqlx` migrations under `rust/migrations/`). **`GET /ready`** requires DB ping and migrations only when a database URL is configured.
+- **Ledger**: tenant-scoped append-only JSONL under `AIGOV_LEDGER_DIR` (see `rust/src/project.rs`).
 
 ### HTTP routes (implemented in `aigov_audit`)
 
@@ -148,9 +148,9 @@ flowchart LR
 
 Enterprise console routes (`/api/me`, assessments, compliance-workflow, AI decision traces) are **not** mounted by the default Core binary; they belong to the hosted platform boundary (see [docs/architecture/platform-vs-core-boundary.md](docs/architecture/platform-vs-core-boundary.md)).
 
-**HTTP contract (OpenAPI):** [`api/govai-http-v1.openapi.yaml`](api/govai-http-v1.openapi.yaml) — source of truth for v1 request/response shapes and `x-govai-surface` (`stable` vs `internal`). `GET /` is **internal**; all other routes in that file are **stable** for v1.
+**HTTP contract (OpenAPI):** [`api/aigov-http-v1.openapi.yaml`](api/aigov-http-v1.openapi.yaml) — source of truth for v1 request/response shapes and `x-aigov-surface` (`stable` vs `internal`). `GET /` is **internal**; all other routes in that file are **stable** for v1.
 
-Auth for `/api/me`, `/api/assessments`, and `/api/compliance-workflow*` requires **`SUPABASE_URL`** at minimum (JWKS fetch); optional **`SUPABASE_JWT_AUD`** for audience checks — see `rust/src/auth.rs`. Team scope uses header **`x-govai-team-id`** when set (same as assessments). Without a valid `Authorization: Bearer` JWT, these routes return 401/403 as implemented.
+Auth for `/api/me`, `/api/assessments`, and `/api/compliance-workflow*` requires **`SUPABASE_URL`** at minimum (JWKS fetch); optional **`SUPABASE_JWT_AUD`** for audience checks — see `rust/src/auth.rs`. Team scope uses header **`x-aigov-team-id`** when set (same as assessments). Without a valid `Authorization: Bearer` JWT, these routes return 401/403 as implemented.
 
 **Compliance workflow (Postgres `compliance_workflow` table)** is **app-layer queue / override only** — not a second interpretation of compliance. Authoritative readiness remains **`GET /compliance-summary`**. Workflow does **not** append to `audit_log.jsonl` or change `policy.rs`. Evidence events (`human_approved`, `model_promoted`, …) remain separate: **manual** via Python/Makefile or any client calling `POST /evidence`. Permissions: list/get require **`review_queue_view`**; register + review require **`decision_submit`**; promotion requires **`promotion_action`** (see `rust/src/rbac.rs`).
 
@@ -168,7 +168,7 @@ Auth for `/api/me`, `/api/assessments`, and `/api/compliance-workflow*` requires
 | `pipeline_train` | Train iris baseline; emit events via `AIGOV_AUDIT_URL` (default `http://127.0.0.1:8088`); prints `done run_id=…` and approval hints |
 | `approve` | POST `human_approved` for `RUN_ID` |
 | `promote` | POST `model_promoted` (expects artifact on disk under `python/artifacts/`) |
-| `fetch_bundle_from_govai` | `GET /bundle` + `/bundle-hash` → `docs/evidence/<run_id>.json` |
+| `fetch_bundle_from_aigov` | `GET /bundle` + `/bundle-hash` → `docs/evidence/<run_id>.json` |
 | `report` | Renders `docs/reports/<run_id>.md` from bundle JSON |
 | `export_bundle` | Writes `docs/audit/<run_id>.json` and `docs/packs/<run_id>.zip` |
 | `verify` | CLI checks local `docs/audit`, `docs/evidence`, `docs/reports` + `GET /verify-log` |
@@ -186,7 +186,7 @@ Environment variables commonly used: `RUN_ID`, `AIGOV_AUDIT_URL` / `AIGOV_AUDIT_
 |------|---------|
 | `rust/audit_log.jsonl` | Append-only stored records (hash chain) |
 | `python/artifacts/model_<run_id>.joblib` | Trained model (promotion reads this path) |
-| `docs/evidence/<run_id>.json` | Bundle JSON (often from live service via `fetch_bundle_from_govai`) |
+| `docs/evidence/<run_id>.json` | Bundle JSON (often from live service via `fetch_bundle_from_aigov`) |
 | `docs/reports/<run_id>.md` | Human-readable audit report |
 | `docs/audit/<run_id>.json` | Audit manifest with hashes (from `export_bundle`) |
 | `docs/packs/<run_id>.zip` | Zip of evidence + report + audit JSON |

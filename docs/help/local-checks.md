@@ -6,21 +6,21 @@ Practical commands to validate an audit endpoint or the documentation/dashboard 
 
 ```try
 title: Audit HTTP liveness and readiness
-what: Point GOVAI_AUDIT_BASE_URL at Docker, KIND, or a hosted pilot. Keys optional for /health only.
+what: Point AIGOV_AUDIT_BASE_URL at Docker, KIND, or a hosted pilot. Keys optional for /health only.
 mode: api
-env: export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8080
+env: export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8080
 tabs:
   - label: health
     command: |
-      curl -fsS "$GOVAI_AUDIT_BASE_URL/health"
+      curl -fsS "$AIGOV_AUDIT_BASE_URL/health"
     expected: 200 — process started
   - label: ready
     command: |
-      curl -sS "$GOVAI_AUDIT_BASE_URL/ready"
+      curl -sS "$AIGOV_AUDIT_BASE_URL/ready"
     expected: 200 when dependencies OK; 503 when migrations/DB block traffic
   - label: status
     command: |
-      curl -fsS "$GOVAI_AUDIT_BASE_URL/status"
+      curl -fsS "$AIGOV_AUDIT_BASE_URL/status"
     expected: build/policy diagnostics JSON
 next_href: /docs/api-reference
 next_label: API reference
@@ -30,17 +30,17 @@ next_label: API reference
 
 ```try
 title: Authenticated compliance summary
-what: Confirms GOVAI_API_KEY is accepted before debugging BLOCKED/INVALID.
+what: Confirms AIGOV_API_KEY is accepted before debugging BLOCKED/INVALID.
 mode: api
 env: |
-  export GOVAI_AUDIT_BASE_URL=https://audit.example.com
-  export GOVAI_API_KEY=your_key
-  export GOVAI_RUN_ID=your_run_id
+  export AIGOV_AUDIT_BASE_URL=https://audit.example.com
+  export AIGOV_API_KEY=your_key
+  export AIGOV_RUN_ID=your_run_id
 tabs:
   - label: curl
     command: |
-      curl -fsS -H "Authorization: Bearer $GOVAI_API_KEY" \
-        "$GOVAI_AUDIT_BASE_URL/compliance-summary?run_id=$GOVAI_RUN_ID" | jq '{verdict}'
+      curl -fsS -H "Authorization: Bearer $AIGOV_API_KEY" \
+        "$AIGOV_AUDIT_BASE_URL/compliance-summary?run_id=$AIGOV_RUN_ID" | jq '{verdict}'
     expected: verdict key present (VALID, INVALID, or BLOCKED)
 next_href: /help/troubleshooting
 next_label: Troubleshooting

@@ -56,7 +56,7 @@ def main(argv: list[str]) -> int:
         artifacts[rel] = {"path": rel, "sha256": _sha256(REPO / rel)}
 
     record = {
-        "schema": "govai.release_provenance.v1",
+        "schema": "aigov.release_provenance.v1",
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": {
             "commit": _run("git", "rev-parse", "HEAD"),

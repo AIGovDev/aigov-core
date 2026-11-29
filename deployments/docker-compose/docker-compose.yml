@@ -12,13 +12,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: govai
-      POSTGRES_USER: govai
-      POSTGRES_PASSWORD: govai-change-me
+      POSTGRES_DB: aigov
+      POSTGRES_USER: aigov
+      POSTGRES_PASSWORD: aigov-change-me
     volumes:
-      - govai-postgres-data:/var/lib/postgresql/data
+      - aigov-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U govai -d govai"]
+      test: ["CMD-SHELL", "pg_isready -U aigov -d aigov"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -47,13 +47,13 @@ services:
       AIGOV_BIND: "0.0.0.0:8088"
       AIGOV_ENVIRONMENT: "staging"
       AIGOV_POLICY_DIR: "/app/policies"
-      GOVAI_LEDGER_DIR: "/var/lib/govai/ledger"
-      GOVAI_AUTO_MIGRATE: "true"
-      DATABASE_URL: "postgres://govai:govai-change-me@postgres:5432/govai"
-      GOVAI_API_KEYS: "operator-dev-key"
-      GOVAI_API_KEYS_JSON: '{"operator-dev-key":"operator-tenant-1"}'
+      AIGOV_LEDGER_DIR: "/var/lib/aigov/ledger"
+      AIGOV_AUTO_MIGRATE: "true"
+      DATABASE_URL: "postgres://aigov:aigov-change-me@postgres:5432/aigov"
+      AIGOV_API_KEYS: "operator-dev-key"
+      AIGOV_API_KEYS_JSON: '{"operator-dev-key":"operator-tenant-1"}'
     volumes:
-      - govai-ledger-data:/var/lib/govai/ledger
+      - aigov-ledger-data:/var/lib/aigov/ledger
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8088/health >/dev/null"]
       interval: 15s
@@ -62,5 +62,5 @@ services:
       start_period: 30s
 
 volumes:
-  govai-postgres-data:
-  govai-ledger-data:
+  aigov-postgres-data:
+  aigov-ledger-data:

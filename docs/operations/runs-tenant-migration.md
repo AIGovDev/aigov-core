@@ -1,6 +1,6 @@
 # Run manifest tenant ownership — migration and rollback
 
-Status: 2026-11-23. Scope: `console.runs` in GovAI Postgres, and Supabase `public.runs`.
+Status: 2026-11-23. Scope: `console.runs` in AIGov Postgres, and Supabase `public.runs`.
 
 ## Why
 
