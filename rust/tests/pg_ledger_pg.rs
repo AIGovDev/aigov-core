@@ -682,6 +682,7 @@ async fn cross_tenant_approval_is_not_consumed_or_authorized() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn policy_activation_waits_for_anchored_decision_to_commit() {
+    use std::sync::mpsc;
     use std::sync::Arc;
     use tokio::sync::Notify;
 
@@ -694,6 +695,7 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
     insert_anchors(&pool, 8, &"a".repeat(64), 3, "registry-head-3").await;
     let in_policy_check = Arc::new(Notify::new());
     let signal = in_policy_check.clone();
+    let (release_tx, release_rx) = mpsc::channel();
     let writer = pool.clone();
     let append_task = tokio::spawn(async move {
         let json = event_json("anchor-lock-call");
@@ -709,7 +711,9 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
             anchors(8, &"a".repeat(64), 3, "registry-head-3"),
             |_| {
                 signal.notify_one();
-                std::thread::sleep(std::time::Duration::from_secs(3));
+                release_rx
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .map_err(|error| error.to_string())?;
                 Ok(())
             },
             no_sign(),
@@ -717,32 +721,34 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
         .await
     });
 
-    in_policy_check.notified().await;
-    let mut update = second_host.begin().await.unwrap();
-    sqlx::query("SET LOCAL lock_timeout = '200ms'")
-        .execute(&mut *update)
-        .await
-        .unwrap();
-    let result = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        sqlx::query(
-            "UPDATE policy_revision_anchor SET revision = 9, digest_sha256 = $1 WHERE policy_id = 'policy-1'",
-        )
-        .bind("c".repeat(64))
-        .execute(&mut *update),
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        in_policy_check.notified(),
     )
     .await
-    .expect("the policy lock attempt must not hang");
-    assert_eq!(
-        result
-            .unwrap_err()
-            .as_database_error()
-            .and_then(|error| error.code())
-            .as_deref(),
-        Some("55P03"),
-        "policy activation must not overtake the in-flight anchored decision"
-    );
+    .expect("anchored append reached policy evaluation");
+
+    let mut update = second_host.begin().await.unwrap();
+    // PostgreSQL UPDATE of non-key columns takes FOR NO KEY UPDATE row locks.
+    let result = sqlx::query(
+        "SELECT policy_id FROM policy_revision_anchor WHERE policy_id = 'policy-1' FOR NO KEY UPDATE NOWAIT",
+    )
+    .fetch_one(&mut *update)
+    .await;
+    let is_lock_conflict = result
+        .as_ref()
+        .err()
+        .and_then(|error| error.as_database_error())
+        .and_then(|error| error.code())
+        .as_deref()
+        == Some("55P03");
+
+    release_tx.send(()).expect("release the append transaction");
     update.rollback().await.unwrap();
+    assert!(
+        is_lock_conflict,
+        "policy activation must be blocked while an anchored decision holds its snapshot"
+    );
     assert!(append_task.await.unwrap().is_ok());
     let (revision,): (i64,) =
         sqlx::query_as("SELECT revision FROM policy_revision_anchor WHERE policy_id = 'policy-1'")

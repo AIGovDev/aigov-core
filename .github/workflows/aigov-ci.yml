@@ -99,10 +99,18 @@ jobs:
           make runtime-packaging-check
 
       - name: Set up Helm
-        uses: Azure/setup-helm@4339b0e9325c1887e60da0f289651b7c21e6e760
-        with:
-          version: 3.17.3
-          checksum-policy: required
+        run: |
+          set -euo pipefail
+          version="3.17.3"
+          archive="${RUNNER_TEMP}/helm-${version}-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://get.helm.sh/helm-v${version}-linux-amd64.tar.gz" \
+            --output "${archive}"
+          echo "ee88b3c851ae6466a3de507f7be73fe94d54cbf2987cbaa3d1a3832ea331f2cd  ${archive}" | sha256sum --check --status
+          mkdir -p "${RUNNER_TEMP}/helm"
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}/helm"
+          echo "${RUNNER_TEMP}/helm/linux-amd64" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/helm/linux-amd64/helm" version --short
 
       - name: Render and validate Helm chart
         run: |
