@@ -2,12 +2,14 @@
 //!
 //! Usage:
 //!   AIGOV_DATABASE_URL=... migrate_ledger_to_postgres --tenant <id> --source <audit_log__id.jsonl> --manifest <path> [--dry-run]
+//!   AIGOV_DATABASE_URL=... migrate_ledger_to_postgres --tenant <id> --source <audit_log__id.jsonl> --manifest <path> --retire
+//!     (rollback before database-mode writes: retires the tenant from the database when the database equals the source exactly)
 //!
 //! Exit codes: 0 = verified (dry run), imported, or already imported; 2 = refused (the source did not verify, or the database holds
 //! a different ledger for the tenant), nothing was written; 1 = configuration or infrastructure error, nothing was committed.
 
 use aigov_audit::db;
-use aigov_audit::ledger_migration::{import, read_source, ImportOutcome};
+use aigov_audit::ledger_migration::{import, read_source, retire, ImportOutcome, RetireOutcome};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -27,6 +29,7 @@ async fn main() {
     let source = PathBuf::from(arg(&args, "--source").unwrap_or_else(|| fail(1, "--source is required")));
     let manifest = PathBuf::from(arg(&args, "--manifest").unwrap_or_else(|| fail(1, "--manifest is required")));
     let dry_run = args.iter().any(|a| a == "--dry-run");
+    let retiring = args.iter().any(|a| a == "--retire");
 
     if std::fs::canonicalize(&manifest).ok() == std::fs::canonicalize(&source).ok() && manifest.exists() {
         fail(1, "the manifest path must not be the source ledger");
@@ -39,7 +42,17 @@ async fn main() {
 
     let outcome_name;
     let (count, head) = (src.records.len(), src.head_hash.clone());
-    if dry_run {
+    if retiring {
+        let pool = match db::init_pool_from_env().await {
+            Ok(p) => p,
+            Err(e) => fail(1, &format!("database not configured: {e}")),
+        };
+        match retire(&pool, &src).await {
+            Ok(RetireOutcome::Retired { .. }) => outcome_name = "retired".to_string(),
+            Ok(RetireOutcome::AlreadyRetired) => outcome_name = "already_retired".to_string(),
+            Err(e) => fail(2, &format!("retirement refused: {e}. Nothing was changed.")),
+        }
+    } else if dry_run {
         outcome_name = "dry_run_verified".to_string();
     } else {
         let pool = match db::init_pool_from_env().await {

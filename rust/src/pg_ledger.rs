@@ -117,6 +117,8 @@ pub enum AppendError {
     RegistryStale(String),
     /// The database did not confirm the write, a unique key raced, or signing refused. Nothing was recorded.
     Store(String),
+    /// The tenant was retired back to the filesystem. This database no longer serves it. Nothing was recorded.
+    TenantRetired,
 }
 
 /// The result of signing an authorization inside the transaction.
@@ -208,6 +210,18 @@ where
         .map_err(store)?;
     let (now,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()").fetch_one(&mut *tx).await.map_err(store)?;
     crash_point("pg_after_lock");
+    // The tenant's cutover state, read under the head lock: a retirement (which takes the same lock) is either already visible here,
+    // or waits for this transaction.
+    let retired: Option<(String,)> = sqlx::query_as(
+        "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(req.tenant)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(store)?;
+    if matches!(retired, Some((ref s,)) if s == "retired") {
+        return Err(AppendError::TenantRetired);
+    }
 
     // 2. The pins. Shared locks: a commit that moves an anchor waits for this transaction.
     for pin in pins.policies {
@@ -449,4 +463,15 @@ pub async fn chain_refs_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Re
         .into_iter()
         .map(|(event_id, prev_hash, record_hash)| crate::audit_export::ChainRef { event_id, prev_hash, record_hash })
         .collect())
+}
+
+/// The latest cutover state of a tenant in this database: `Some("database")`, `Some("retired")`, or `None` when the tenant was never
+/// migrated (a database-native tenant).
+pub async fn cutover_state(pool: &DbPool, tenant: &str) -> Result<Option<String>, String> {
+    let row: Option<(String,)> = sqlx::query_as("SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1")
+        .bind(tenant)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| format!("cutover state read failed: {e}"))?;
+    Ok(row.map(|r| r.0))
 }

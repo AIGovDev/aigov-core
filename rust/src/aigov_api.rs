@@ -1279,6 +1279,14 @@ async fn append_postgres(
             None,
         )
         .into_response(),
+        Err(AppendError::TenantRetired) => api_error(
+            StatusCode::LOCKED,
+            "LEDGER_TENANT_RETIRED",
+            "this tenant was retired from the database ledger; the filesystem ledger is authoritative for it",
+            "Send the call to the filesystem host that serves this tenant. Nothing was recorded here.",
+            None,
+        )
+        .into_response(),
         Err(AppendError::Store(m)) => {
             let code = if m.starts_with("signing refused") { "AUTHORIZATION_SIGNING_REFUSED" } else { "LEDGER_UNAVAILABLE" };
             api_error(

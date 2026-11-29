@@ -122,6 +122,12 @@ fn fail_after() -> Option<usize> {
 /// Import one verified source into the database. One transaction for the tenant.
 pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, String> {
     crate::db::verify_sqlx_migrations_complete(pool).await?;
+    if crate::pg_ledger::cutover_state(pool, &src.tenant).await?.as_deref() == Some("retired") {
+        return Err(format!(
+            "tenant {} was retired from the database ledger; re-migrating it is refused. Use a new tenant id, or restore a backup.",
+            src.tenant
+        ));
+    }
     let mut tx = pool.begin().await.map_err(|e| format!("database unavailable: {e}"))?;
 
     sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
@@ -213,6 +219,86 @@ pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, 
     if !matches {
         return Err("the imported rows do not match the source; nothing was committed".to_string());
     }
+    sqlx::query(
+        "INSERT INTO tenant_cutover_log (tenant_id, seq, state, reason) \
+         VALUES ($1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tenant_cutover_log WHERE tenant_id = $1), 'database', 'migrated from the filesystem ledger')",
+    )
+    .bind(&src.tenant)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?;
     tx.commit().await.map_err(|e| format!("commit failed; nothing was imported: {e}"))?;
     Ok(ImportOutcome::Imported { count: src.records.len(), head_hash: src.head_hash.clone() })
+}
+
+/// What retiring a tenant from the database did, or would do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RetireOutcome {
+    /// The tenant is now retired: the database copy equals the source, and the fence is recorded.
+    Retired { count: usize, head_hash: String },
+    /// Already retired. Nothing was written.
+    AlreadyRetired,
+}
+
+/// Retire a tenant from the database back to the filesystem. Allowed only when the database holds exactly the source ledger: no
+/// database-mode write has happened since the import (a write would be evidence that the filesystem does not have, so the reverse
+/// migration is refused and the recovery is the backup). The check and the fence are one transaction under the tenant's head lock,
+/// so a write that is in flight either lands first (and the retirement refuses) or waits (and is refused by the fence).
+pub async fn retire(pool: &DbPool, src: &SourceLedger) -> Result<RetireOutcome, String> {
+    crate::db::verify_sqlx_migrations_complete(pool).await?;
+    let mut tx = pool.begin().await.map_err(|e| format!("database unavailable: {e}"))?;
+    sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
+        .bind(&src.tenant)
+        .bind(GENESIS)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (head_seq, head_hash): (i64, String) = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+        .bind(&src.tenant)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let latest: Option<(String,)> = sqlx::query_as(
+        "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(&src.tenant)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?;
+    if latest.as_ref().map(|r| r.0.as_str()) == Some("retired") {
+        return Ok(RetireOutcome::AlreadyRetired);
+    }
+    if head_seq != src.records.len() as i64 {
+        return Err(format!(
+            "the database holds {head_seq} records for tenant {} and the source has {}: database-mode writes exist, so the reverse migration is refused. Recover from a backup taken before the migration.",
+            src.tenant,
+            src.records.len()
+        ));
+    }
+    if head_hash != src.head_hash {
+        return Err("the database head does not match the source head; refusing to retire".to_string());
+    }
+    let rows: Vec<(i64, String, String, String)> = sqlx::query_as(
+        "SELECT seq, prev_hash, record_hash, event_json FROM ledger_events WHERE tenant_id = $1 ORDER BY seq",
+    )
+    .bind(&src.tenant)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?;
+    let same = rows.len() == src.records.len()
+        && rows.iter().zip(&src.records).all(|(row, rec)| {
+            row.0 == rec.seq && row.1 == rec.prev_hash && row.2 == rec.record_hash && row.3 == rec.event_json
+        });
+    if !same {
+        return Err("the database rows do not equal the source ledger; refusing to retire".to_string());
+    }
+    sqlx::query(
+        "INSERT INTO tenant_cutover_log (tenant_id, seq, state, reason)          VALUES ($1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tenant_cutover_log WHERE tenant_id = $1), 'retired', 'rollback before database-mode writes')",
+    )
+    .bind(&src.tenant)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?;
+    tx.commit().await.map_err(|e| format!("commit failed; nothing was retired: {e}"))?;
+    Ok(RetireOutcome::Retired { count: src.records.len(), head_hash: src.head_hash.clone() })
 }

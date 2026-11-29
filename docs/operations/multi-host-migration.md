@@ -46,13 +46,36 @@ Exit codes: `0` verified, imported, or already imported; `2` refused (nothing wr
 
 ## Rollback
 
-- **Before the first database-mode write for the tenant:** restart the Core with `AIGOV_LEDGER_BACKEND=filesystem`. The source is
-  unchanged (the tool never writes it), so the filesystem host serves the tenant as before. Test: `test_rollback_keeps_the_filesystem_ledger_authoritative_and_unchanged`.
-- **After database-mode writes:** the filesystem ledger is behind the database. Rolling back needs an export of the new records from
-  the database into a file ledger, with its own verification. That export procedure is **not built**. Until it is, do not roll back
-  a tenant after it has taken database-mode writes; restore from backup instead, after the owner decides.
-- The database rows cannot be deleted by the tool or by Core: the `ledger_events` table is append-only (triggers). Removing a wrongly
-  imported tenant requires a database restore from a backup taken before the import.
+There are two cases, and they are enforced differently.
+
+**A. Rollback before any database-mode write (supported).** The database holds exactly the source ledger, and no write has reached it.
+Run the retirement:
+
+    AIGOV_DATABASE_URL=... migrate_ledger_to_postgres --tenant T --source S --manifest retire.json --retire
+
+The retirement takes the tenant's head lock, checks that the database rows equal the source record by record and that the head
+matches, and then appends a `retired` row to the append-only cutover log, all in one transaction. After it:
+
+- the database refuses every write for the tenant with `423 LEDGER_TENANT_RETIRED`, and records nothing;
+- no row is deleted or changed (the database copy stays as evidence);
+- the filesystem ledger is unchanged and authoritative again: restart the Core for the tenant with `AIGOV_LEDGER_BACKEND=filesystem`;
+- re-migrating the tenant is refused. Use a new tenant id, or restore a backup.
+
+**B. Rollback after database-mode writes (not reversible; refused by the tool).** The database now holds evidence the filesystem ledger
+does not. A reverse migration would copy records back, and in doing so could lose evidence, fork the chain, duplicate an approval
+consumption, or restore a revoked permission. Rather than attempt a lossless reverse migration (not built), the tool refuses:
+`retirement refused: ... database-mode writes exist ... Recover from a backup taken before the migration`. Nothing changes. The
+supported recovery is:
+
+1. Stop writes to the tenant (stop the database-mode Core instances for it).
+2. Restore the database from the backup taken before the migration (the `pg_dump` of step 2 of the procedure), into a new database.
+3. Start the filesystem Core for the tenant against the filesystem ledger, which holds everything up to the migration.
+4. Record, for the owner, the evidence written in database mode between the migration and the restore: it is in the old database,
+   which is kept, not in the filesystem ledger.
+
+**Races.** A write in flight during a retirement is either recorded before it (and the retirement then refuses), or it waits for the
+tenant's head lock and is refused by the fence. The write path checks the cutover log inside the same transaction, after it takes the
+head lock. Tested: `test_a_write_racing_a_retirement_is_either_recorded_first_or_refused`.
 
 ## Failure behaviour (tested)
 
@@ -65,6 +88,8 @@ Exit codes: `0` verified, imported, or already imported; `2` refused (nothing wr
 | Interrupted during the import | the transaction rolls back; no rows, no consumptions, no manifest; rerun succeeds (`an_interrupted_migration_leaves_nothing_behind_and_can_be_rerun`) |
 | Run twice | the second run is a no-op (`a_second_import_of_the_same_ledger_is_a_no_op`) |
 | Core writes during the import | the tenant's head lock serializes them; a write that lands before the import's snapshot makes the import refuse |
+| Retirement after database-mode writes | refused, nothing changed (`test_rollback_after_a_database_write_is_refused_and_the_database_keeps_serving`) |
+| Retirement before any write | the database refuses further writes (423), the filesystem continues, nothing is deleted (`test_rollback_before_database_writes_retires_the_database_and_the_filesystem_continues`) |
 
 ## What the migration does not carry
 
