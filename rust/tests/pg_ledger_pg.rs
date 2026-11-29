@@ -5,7 +5,12 @@
 mod common;
 
 use aigov_audit::db;
-use aigov_audit::pg_ledger::{append, verify_chain, AppendError, Request};
+use aigov_audit::pg_ledger::{append, verify_chain, AppendError, Pins, Request};
+use aigov_audit::schema::EvidenceEvent;
+
+fn ok_check(_: &[EvidenceEvent]) -> Result<(), String> {
+    Ok(())
+}
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPoolOptions;
 
@@ -36,8 +41,11 @@ async fn fresh() -> (String, sqlx::PgPool) {
     (url, pool)
 }
 
+/// A complete evidence event, as the service stores it (the run reader parses every record as an event).
 fn event_json(id: &str) -> String {
-    format!(r#"{{"event_id":"{id}","event_type":"ai_discovery_reported","run":"r"}}"#)
+    format!(
+        r#"{{"event_id":"{id}","event_type":"ai_discovery_reported","ts_utc":"2026-11-29T10:00:00Z","actor":"a","system":"s","run_id":"r","payload":{{}}}}"#
+    )
 }
 
 #[tokio::test]
@@ -52,7 +60,7 @@ async fn four_hosts_append_one_chain_without_loss() {
             for i in 0..25 {
                 let id = format!("h{h}-e{i}");
                 let json = event_json(&id);
-                let r = append(&pool, Request { tenant: "t1", event_id: &id, event_type: "ai_discovery_reported", event_json: &json, consumes_approval: None }, no_sign()).await;
+                let r = append(&pool, Request { tenant: "t1", run_id: "r", event_id: &id, event_type: "ai_discovery_reported", event_json: &json, consumes_approval: None }, Pins::default(), ok_check, no_sign()).await;
                 assert!(r.is_ok(), "append {id} failed: {r:?}");
                 ok += 1;
             }
@@ -77,7 +85,7 @@ async fn duplicate_event_id_is_recorded_once_across_hosts() {
     for pool in pools.into_iter().cycle().take(8) {
         tasks.push(tokio::spawn(async move {
             let json = event_json("same-id");
-            append(&pool, Request { tenant: "t1", event_id: "same-id", event_type: "ai_discovery_reported", event_json: &json, consumes_approval: None }, no_sign()).await
+            append(&pool, Request { tenant: "t1", run_id: "r", event_id: "same-id", event_type: "ai_discovery_reported", event_json: &json, consumes_approval: None }, Pins::default(), ok_check, no_sign()).await
         }));
     }
     let mut ok = 0;
@@ -100,7 +108,7 @@ async fn one_approval_authorizes_once_across_four_hosts() {
     let (url, _) = fresh().await;
     let pools = hosts(&url, 4).await;
     let appr = event_json("appr-1");
-    let approval = append(&pools[0], Request { tenant: "t1", event_id: "appr-1", event_type: "human_approved", event_json: &appr, consumes_approval: None }, no_sign()).await;
+    let approval = append(&pools[0], Request { tenant: "t1", run_id: "r", event_id: "appr-1", event_type: "human_approved", event_json: &appr, consumes_approval: None }, Pins::default(), ok_check, no_sign()).await;
     assert!(approval.is_ok());
 
     let mut tasks = Vec::new();
@@ -111,7 +119,7 @@ async fn one_approval_authorizes_once_across_four_hosts() {
                 let id = format!("call-{h}-{i}");
                 let json = event_json(&id);
                 let sign = Some(|hash: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &hash[..8])));
-                append(&pool, Request { tenant: "t1", event_id: &id, event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-1") }, sign).await
+                append(&pool, Request { tenant: "t1", run_id: "r", event_id: &id, event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-1") }, Pins::default(), ok_check, sign).await
             }));
         }
     }
@@ -140,12 +148,12 @@ async fn one_approval_authorizes_once_across_four_hosts() {
 async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {
     let (url, pool) = fresh().await;
     let appr = event_json("appr-2");
-    append(&pool, Request { tenant: "t1", event_id: "appr-2", event_type: "human_approved", event_json: &appr, consumes_approval: None }, no_sign()).await.unwrap();
+    append(&pool, Request { tenant: "t1", run_id: "r", event_id: "appr-2", event_type: "human_approved", event_json: &appr, consumes_approval: None }, Pins::default(), ok_check, no_sign()).await.unwrap();
     let json = event_json("call-x");
-    let first = append(&pool, Request { tenant: "t1", event_id: "call-x", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-2") },
+    let first = append(&pool, Request { tenant: "t1", run_id: "r", event_id: "call-x", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-2") },Pins::default(), ok_check,
         Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8])))).await.unwrap();
     // The response was lost; the client retries with the same event id and a different signer. The stored answer is returned.
-    let retry = append(&pool, Request { tenant: "t1", event_id: "call-x", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-2") },
+    let retry = append(&pool, Request { tenant: "t1", run_id: "r", event_id: "call-x", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-2") },Pins::default(), ok_check,
         Some(|_h: &str, _t: DateTime<Utc>| Ok::<String, String>("DIFFERENT".to_string()))).await;
     assert_eq!(retry, Err(AppendError::Duplicate { authorization_json: first.authorization_json.clone() }));
     let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM approval_consumptions WHERE approval_event_id='appr-2'").fetch_one(&pool).await.unwrap();
@@ -158,16 +166,16 @@ async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {
 async fn a_signing_refusal_records_nothing_and_consumes_nothing() {
     let (_url, pool) = fresh().await;
     let appr = event_json("appr-3");
-    append(&pool, Request { tenant: "t1", event_id: "appr-3", event_type: "human_approved", event_json: &appr, consumes_approval: None }, no_sign()).await.unwrap();
+    append(&pool, Request { tenant: "t1", run_id: "r", event_id: "appr-3", event_type: "human_approved", event_json: &appr, consumes_approval: None }, Pins::default(), ok_check, no_sign()).await.unwrap();
     let json = event_json("call-refused");
-    let refused = append(&pool, Request { tenant: "t1", event_id: "call-refused", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-3") },
+    let refused = append(&pool, Request { tenant: "t1", run_id: "r", event_id: "call-refused", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("appr-3") },Pins::default(), ok_check,
         Some(|_h: &str, _t: DateTime<Utc>| Err::<String, String>("key retired".to_string()))).await;
     assert!(matches!(refused, Err(AppendError::Store(ref m)) if m.contains("signing refused")), "{refused:?}");
     assert_eq!(verify_chain(&pool, "t1").await.unwrap(), 1, "the refused event is not in the chain");
     let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM approval_consumptions WHERE approval_event_id='appr-3'").fetch_one(&pool).await.unwrap();
     assert_eq!(n, 0, "the approval is not consumed by a refused call");
     // The approval remains usable.
-    let ok = append(&pool, Request { tenant: "t1", event_id: "call-later", event_type: "consequential_tool_call", event_json: &event_json("call-later"), consumes_approval: Some("appr-3") },
+    let ok = append(&pool, Request { tenant: "t1", run_id: "r", event_id: "call-later", event_type: "consequential_tool_call", event_json: &event_json("call-later"), consumes_approval: Some("appr-3") },Pins::default(), ok_check,
         Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8])))).await;
     assert!(ok.is_ok(), "{ok:?}");
 }
@@ -193,7 +201,7 @@ async fn an_uncommitted_transaction_leaves_nothing_behind() {
 async fn an_approval_that_is_not_recorded_is_refused() {
     let (_url, pool) = fresh().await;
     let json = event_json("call-noappr");
-    let r = append(&pool, Request { tenant: "t1", event_id: "call-noappr", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("never-recorded") },
+    let r = append(&pool, Request { tenant: "t1", run_id: "r", event_id: "call-noappr", event_type: "consequential_tool_call", event_json: &json, consumes_approval: Some("never-recorded") },Pins::default(), ok_check,
         Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8])))).await;
     assert_eq!(r, Err(AppendError::ApprovalNotFound));
     assert_eq!(verify_chain(&pool, "t1").await.unwrap_or(0), 0);
@@ -208,7 +216,7 @@ async fn an_unreachable_database_refuses_without_partial_state() {
         .connect_lazy("postgresql://nobody:nothing@127.0.0.1:1/none")
         .unwrap();
     let json = event_json("unreachable");
-    let r = append(&pool, Request { tenant: "t1", event_id: "unreachable", event_type: "ai_discovery_reported", event_json: &json, consumes_approval: None }, no_sign()).await;
+    let r = append(&pool, Request { tenant: "t1", run_id: "r", event_id: "unreachable", event_type: "ai_discovery_reported", event_json: &json, consumes_approval: None }, Pins::default(), ok_check, no_sign()).await;
     assert!(matches!(r, Err(AppendError::Store(_))), "{r:?}");
 }
 
