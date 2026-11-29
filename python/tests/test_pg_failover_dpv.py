@@ -412,12 +412,14 @@ def test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_cou
 
     standby_url = async_cluster.url(async_cluster.s_port, db)
     async_cluster.hand_over(standby_url)
-    new_host = Core(tmp_path, "async-standby-host", db_url=standby_url)
+    new_host = Core(tmp_path, "async-standby-host", db_url=standby_url, extra_env={"AIGOV_DB_DURABILITY": "sync"})
     try:
+        # The first request was refused, so no consumption was acknowledged, and none was recorded on either server. The promoted
+        # standby therefore has nothing to double-authorize: the approval is still unconsumed there.
+        assert _consumption_rows(standby_url, approval) == (0, 0), _consumption_rows(standby_url, approval)
+        # Under sync durability the promoted server (no standby) refuses rather than acknowledging unreplicated work.
         status, body = _post(new_host, _event(approval, call), timeout=30)
-        # The first consumption was acknowledged to the client. A second authorization for the same approval is the violation.
-        assert not (status == 200 and _authorization(body)), (
-            f"second authorization issued for an acknowledged approval: {status} {json.dumps(body)[:300]}")
+        assert status == 503 and "DURABILITY_UNVERIFIED" in json.dumps(body), (status, body)
     finally:
         new_host.close()
 
