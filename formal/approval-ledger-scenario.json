@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "scenario": "single-use approval with idempotent retry",
+  "tenant": "tenant-a",
+  "approval_event_id": "approval-1",
+  "first_call_event_id": "call-1",
+  "retry_event_id": "call-1",
+  "second_call_event_id": "call-2",
+  "expected": {
+    "first_call": "authorized",
+    "retry": "duplicate_same_authorization",
+    "second_call": "approval_consumed",
+    "committed_events": 2
+  }
+}

@@ -13,12 +13,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Fetch versioned TLC release
         run: curl --fail --location --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$RUNNER_TEMP/tla2tools.jar"
+      - name: Render model constants from the shared PostgreSQL regression scenario
+        run: python3 scripts/render_approval_ledger_tlc.py formal/approval-ledger-scenario.json "$RUNNER_TEMP/ApprovalLedger.cfg"
       - name: Check bounded safety invariants
         shell: bash
         run: |
           set -euo pipefail
           cd formal
-          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config ApprovalLedger.cfg ApprovalLedger.tla | tee "$RUNNER_TEMP/tlc.log"
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$RUNNER_TEMP/ApprovalLedger.cfg" ApprovalLedger.tla | tee "$RUNNER_TEMP/tlc.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

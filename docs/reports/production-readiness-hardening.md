@@ -8,14 +8,14 @@ This report tracks the production-readiness items in PR #537. During refresh, th
 
 | Criterion | Status | Evidence and remaining work |
 | --- | --- | --- |
-| Retain measured Rust results and environment metadata | Partial | The refreshed workflow now schedules three PostgreSQL benchmark repetitions and three separate HTTP runs, retaining raw JSON/JSONL plus environment metadata as 90-day CI artifacts. This is bounded CI retention, not a durable archive; the new workflow has not yet completed on this head. |
+| Retain measured Rust results and environment metadata | Current run durably archived | Raw JSON/JSONL and environment metadata from run 46269839501 are committed under `docs/evidence/benchmarks/pr537-2026-11-29/`, with provenance and digests. The measurements are synthetic CI results for the GitHub merge commit `d277874…`, not production capacity; future workflow runs still have 90-day artifact retention unless separately archived. |
 | Measure HTTP and PostgreSQL workloads with correctness assertions | Partial | The HTTP harness exercises the current HTTP service and verifies retrieved event IDs; its ledger remains filesystem-backed. The separate PostgreSQL benchmark exercises `pg_ledger`, verifies the chain after each repetition, and writes raw per-event latency samples. The refreshed workflow must pass before new numbers are reported. |
-| Audit multi-host storage and authorization before topology changes | Design and anchor primitive present; end-to-end implementation open | The canonical architecture documents host-local state, lock order, transaction semantics, and failure cases. `append_anchored` checks the caller's policy revision/digest and registry sequence/head against PostgreSQL anchors while holding shared row locks through policy evaluation and append. HTTP authorization still uses the filesystem ledger and is not wired to this primitive. Keep one replica. |
-| Verify replay, policy changes, crash recovery, and partitions | Partial | PostgreSQL tests cover concurrent appends, duplicate event IDs, one-time approval use, cross-tenant refusal, backend termination after the approval reservation/record insert, stale policy/registry snapshots, missing anchors, policy refusal, and policy-update lock ordering. The new backend-kill regression is pending exact-head CI. Separate-host failover/partition tests, registry-update lock ordering, and end-to-end HTTP authorization are not complete. |
+| Audit multi-host storage and authorization before topology changes | Open in #537; implementation proposed in separate PR #553 | PR #553 contains the HTTP PostgreSQL backend path and migration/cutover work, but is separate and unmerged. This PR does not include that implementation. Keep one replica until the integrated path is reviewed and its tests run against the exact head. |
+| Verify replay, policy changes, crash recovery, and partitions | Primitive coverage present; HTTP/distributed gate open in #537 | #537 has PostgreSQL primitive tests for concurrency, retries, anchors, policy refusal, and transaction rollback. Separate-Core HTTP, partition, failover, and recovery scenarios are present on the separate #553 branch; they are not a passing exact-head check for this PR. |
 | Verify independent clean builds with exact artifact digests | Workflow exists; exact refreshed head pending | Two independent clean CI builders compare binary, toolchain, and revision. It passed on the earlier head `3cdbb4593af26df3483c972b1bd484fac116f343`; rerun on the refreshed head is required. |
 | Audit offline verification and cross-organization trust | Partial | Offline checkpoint verification and Ed25519 attestation tests cover tampering, scope, continuity, and caller-provisioned trust anchors. Input and record-count limits are enforced. Trust-anchor provisioning/rotation and independent identity verification remain out of scope. |
-| Formalize invariants and test model assumptions | Traceability added; refinement open | The model now covers only the implementation's bounded approval issuance, consumption, tenant, and ledger invariants; a code/test mapping is below. TLC does not prove Rust refinement. |
-| Validate Kubernetes and keep unsupported multi-replica disabled | Guard plus render test configured | CI now lints/renders the chart and asserts replicaCount=2 is rejected, with default security settings present. A real cluster installation is not configured or claimed. Exact-head CI is pending. |
+| Formalize invariants and test model assumptions | Shared executable scenario added; refinement open | A single JSON approval/retry scenario now supplies identifiers to the PostgreSQL regression test and generated TLC constants. The model and Rust test check the same scenario inputs, but this remains executable traceability, not proof that Rust refines TLA+. |
+| Validate Kubernetes and keep unsupported multi-replica disabled | Cluster installation workflow added; exact-head result pending | CI now builds the runtime image, loads it into kind, installs the Helm release, waits for rollout, and probes `/health` and `/ready`. This has not yet passed on the updated PR head. The single-replica guard remains. |
 
 ## Security boundaries
 
@@ -39,7 +39,7 @@ This is a review map, not a refinement proof. The model intentionally excludes p
 | `TypeOK` and `Authorized` | Composite tenant keys and foreign keys in migration `0005_pg_ledger.sql`; approval lookup always includes tenant. | cross-tenant approval refusal; concurrent tenant-scoped append tests. | Tenant isolation through the full HTTP route and export/read path is not proven by these primitive tests. |
 | `SingleUse` | Unique consumption row prevents a second commit for the same tenant-scoped approval. | 16 concurrent calls across four pools yield one authorized append and 15 refusals. | Tests exercise independent pools in one process and database, not separate Core hosts under partition. |
 
-The former model-level `UniqueDecision` condition was removed because the implementation has no matching constraint; keeping it would have made the model stricter than the code and obscured the refinement gap.
+The former model-level `UniqueDecision` condition was removed because the implementation has no matching constraint; keeping it would have made the model stricter than the code and obscured the refinement gap. The shared fixture at `formal/approval-ledger-scenario.json` is consumed by `rust/tests/pg_ledger_pg.rs` and `scripts/render_approval_ledger_tlc.py`; the latter supplies the finite TLC constants used in CI. That shared input strengthens reproducibility but does not establish behavioral equivalence.
 
 ## Historical benchmark evidence
 
@@ -52,7 +52,7 @@ These are single-run synthetic results, not production capacity or comparative c
 
 ## Evaluation gate
 
-The pre-increment local validation passed Rust `cargo test --locked --all-targets` (PostgreSQL-only tests remained ignored without a local service), the full Python suite (1,341 passed, 108 skipped), the crash-consistency gate (9 passed), the release fault-absence check, changed-file Rust formatting, focused Ruff checks, workflow YAML parsing, and the base-to-head `git diff --check`. This increment adds a PostgreSQL backend-termination test, repeated raw benchmark outputs, Helm rendering assertions, and a focused rustfmt CI step. The current editing environment has no Cargo, rustfmt, or Helm executable, so these new Rust/Helm checks have not run locally. YAML parsing, `bash -n` for the Helm checker, report-gate validation, and the current PR-base diff whitespace check passed. The exact-head GitHub Actions jobs are the authoritative validation for this increment; no result is claimed until they complete.
+This increment adds a kind cluster install and live health/readiness probes, durable archival of the available benchmark raw files, and a shared JSON scenario exercised by Rust and TLC. The current editing environment has no Cargo, rustfmt, Helm, kind, or Docker executable, so Rust compilation and actual cluster installation require CI. The two modified workflow YAML files parse, the scenario generator runs, JSON parses, and `git diff --check` passes. No exact-head CI result is claimed until the workflows complete.
 
 The broader production gates in this report remain open. Passing local tests does not make the PostgreSQL primitive production multi-host authorization, and earlier benchmark data is not evidence for this refreshed head.
 
@@ -62,11 +62,11 @@ Keep PR #537 in draft. Do not merge it or enable multiple replicas until maintai
 
 ## Release gates
 
-1. Run exact-head CI, including all PostgreSQL tests, Helm render checks, and retained repeated benchmark artifacts.
-2. Wire the database ledger and anchor checks into HTTP authorization, policy/registry reads, verification, and exports—or keep the feature explicitly experimental and single-host.
-3. Add exact approval revocation and tool/argument binding; define safe import and cutover from existing JSONL evidence.
-4. Test independent Core processes on separate hosts and filesystems under policy/key changes, crash points, database restart, failover, and network partition.
-5. Extend the current bounded TLA+ map only alongside executable tests of corresponding implementation paths; obtain independent review before making a refinement claim.
-6. Keep raw benchmark artifacts past the 90-day CI window in a versioned, reviewable archive before treating measurements as durable evidence.
+1. Pass exact-head CI, including the kind chart installation, PostgreSQL tests, and the generated TLC scenario.
+2. Review and consolidate the HTTP PostgreSQL implementation currently proposed in separate PR #553; until then, #537 does not wire the lifecycle.
+3. Run the independent-Core, failure, policy/key concurrency, network partition, failover, and recovery tests from #553 against the exact code that will be merged.
+4. Resolve approval revocation and exact tool/argument binding, and review the documented import/cutover behavior before enabling multi-host authorization.
+5. Extend the model/code relation with an explicit refinement argument and independent review; the shared scenario alone is not a proof.
+6. Keep subsequent benchmark run data in a durable versioned archive as well; this commit archives the current run only.
 
 PR #537 remains a draft. Do not enable multi-replica deployment or merge until the applicable release gates pass and maintainers review the exact head.

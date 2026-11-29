@@ -255,6 +255,101 @@ async fn one_approval_authorizes_once_across_four_hosts() {
     assert_eq!(verify_chain(&check, "t1").await.unwrap(), 2);
 }
 
+/// This fixture is also rendered into the bounded TLA+ model constants by
+/// scripts/render_approval_ledger_tlc.py. The same scenario therefore checks
+/// concrete PostgreSQL outcomes and the model's safety invariants. It is not a
+/// refinement proof between the model and the Rust implementation.
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn shared_model_scenario_matches_postgres_approval_retry_contract() {
+    let scenario: serde_json::Value =
+        serde_json::from_str(include_str!("../../formal/approval-ledger-scenario.json"))
+            .expect("shared formal scenario is valid JSON");
+    let tenant = scenario["tenant"].as_str().unwrap();
+    let approval_id = scenario["approval_event_id"].as_str().unwrap();
+    let call_id = scenario["first_call_event_id"].as_str().unwrap();
+    let retry_id = scenario["retry_event_id"].as_str().unwrap();
+    let second_call_id = scenario["second_call_event_id"].as_str().unwrap();
+
+    let (_url, pool) = fresh().await;
+    let approval_json = event_json_for(approval_id, "human_approved");
+    append(
+        &pool,
+        Request {
+            tenant,
+            event_id: approval_id,
+            event_type: "human_approved",
+            event_json: &approval_json,
+            consumes_approval: None,
+        },
+        no_sign(),
+    )
+    .await
+    .expect("approval is committed");
+
+    let call_json = event_json_for(call_id, "consequential_tool_call");
+    let sign = |hash: &str, _time: DateTime<Utc>| {
+        Ok::<String, String>(format!("authorization-{}", &hash[..8]))
+    };
+    let first = append(
+        &pool,
+        Request {
+            tenant,
+            event_id: call_id,
+            event_type: "consequential_tool_call",
+            event_json: &call_json,
+            consumes_approval: Some(approval_id),
+        },
+        Some(sign),
+    )
+    .await
+    .expect("first call is authorized");
+    assert_eq!(scenario["expected"]["first_call"], "authorized");
+
+    let retry_json = event_json_for(retry_id, "consequential_tool_call");
+    let retry = append(
+        &pool,
+        Request {
+            tenant,
+            event_id: retry_id,
+            event_type: "consequential_tool_call",
+            event_json: &retry_json,
+            consumes_approval: Some(approval_id),
+        },
+        Some(|_hash: &str, _time: DateTime<Utc>| {
+            Ok::<String, String>("must-not-replace-stored-authorization".to_string())
+        }),
+    )
+    .await;
+    assert_eq!(
+        retry,
+        Err(AppendError::Duplicate {
+            authorization_json: first.authorization_json.clone()
+        })
+    );
+    assert_eq!(scenario["expected"]["retry"], "duplicate_same_authorization");
+
+    let second_json = event_json_for(second_call_id, "consequential_tool_call");
+    let second = append(
+        &pool,
+        Request {
+            tenant,
+            event_id: second_call_id,
+            event_type: "consequential_tool_call",
+            event_json: &second_json,
+            consumes_approval: Some(approval_id),
+        },
+        Some(|hash: &str, _time: DateTime<Utc>| {
+            Ok::<String, String>(format!("authorization-{}", &hash[..8]))
+        }),
+    )
+    .await;
+    assert_eq!(second, Err(AppendError::ApprovalConsumed));
+    assert_eq!(scenario["expected"]["second_call"], "approval_consumed");
+    assert_eq!(verify_chain(&pool, tenant).await.unwrap(), 2);
+    assert_eq!(scenario["expected"]["committed_events"], 2);
+}
+
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {

@@ -122,6 +122,43 @@ jobs:
           set -euo pipefail
           make helm-chart-check
 
+      - name: Create disposable Kubernetes cluster
+        uses: helm/kind-action@92086f6be054225fa813e0a4b13787fc9088faab # v1.13.0
+        with:
+          version: v0.28.0
+          kubectl_version: v1.32.0
+          cluster_name: aigov-core-ci
+          wait: 120s
+
+      - name: Build and load the runtime image into kind
+        run: |
+          set -euo pipefail
+          docker build --pull=false -t aigov-core:ci .
+          kind load docker-image aigov-core:ci --name aigov-core-ci
+
+      - name: Install chart and verify a live pod
+        run: |
+          set -euo pipefail
+          helm upgrade --install aigov-core deployments/helm/aigov-core \
+            --namespace aigov-core-ci --create-namespace \
+            --set image.repository=aigov-core \
+            --set image.tag=ci \
+            --set image.pullPolicy=IfNotPresent \
+            --set persistence.enabled=false \
+            --set env.AIGOV_ENVIRONMENT=dev \
+            --set env.AIGOV_LEDGER_DIR=/tmp/aigov-ledger \
+            --wait --timeout 180s
+          kubectl rollout status deployment/aigov-core -n aigov-core-ci --timeout=180s
+          kubectl port-forward -n aigov-core-ci svc/aigov-core 18088:8088 >"$RUNNER_TEMP/aigov-port-forward.log" 2>&1 &
+          port_forward_pid=$!
+          trap 'kill "$port_forward_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18088/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18088/health >/dev/null
+          curl --fail --silent http://127.0.0.1:18088/ready >/dev/null
+
       - name: Runtime observability contract
         run: |
           set -euo pipefail
