@@ -693,35 +693,39 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
         .await
         .unwrap();
     insert_anchors(&pool, 8, &"a".repeat(64), 3, "registry-head-3").await;
+
     let in_policy_check = Arc::new(Notify::new());
     let signal = in_policy_check.clone();
     let (release_tx, release_rx) = mpsc::channel();
-    let release_rx = Arc::new(std::sync::Mutex::new(release_rx));
     let writer = pool.clone();
-    let append_task = tokio::spawn(async move {
-        let json = event_json("anchor-lock-call");
-        append_anchored(
-            &writer,
-            Request {
-                tenant: "t1",
-                event_id: "anchor-lock-call",
-                event_type: "ai_discovery_reported",
-                event_json: &json,
-                consumes_approval: None,
-            },
-            anchors(8, &"a".repeat(64), 3, "registry-head-3"),
-            |_| {
-                signal.notify_one();
-                release_rx
-                    .lock()
-                    .map_err(|error| error.to_string())?
-                    .recv_timeout(std::time::Duration::from_secs(10))
-                    .map_err(|error| error.to_string())?;
-                Ok(())
-            },
-            no_sign(),
-        )
-        .await
+    let append_thread = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async move {
+            let json = event_json("anchor-lock-call");
+            append_anchored(
+                &writer,
+                Request {
+                    tenant: "t1",
+                    event_id: "anchor-lock-call",
+                    event_type: "ai_discovery_reported",
+                    event_json: &json,
+                    consumes_approval: None,
+                },
+                anchors(8, &"a".repeat(64), 3, "registry-head-3"),
+                |_| {
+                    signal.notify_one();
+                    release_rx
+                        .recv_timeout(std::time::Duration::from_secs(10))
+                        .map_err(|error| error.to_string())?;
+                    Ok(())
+                },
+                no_sign(),
+            )
+            .await
+        })
     });
 
     tokio::time::timeout(
@@ -746,13 +750,18 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
         .as_deref()
         == Some("55P03");
 
-    release_tx.send(()).expect("release the append transaction");
+    let _ = release_tx.send(());
     update.rollback().await.unwrap();
+    let append_result = tokio::task::spawn_blocking(move || {
+        append_thread.join().expect("append thread must not panic")
+    })
+    .await
+    .unwrap();
     assert!(
         is_lock_conflict,
         "policy activation must be blocked while an anchored decision holds its snapshot"
     );
-    assert!(append_task.await.unwrap().is_ok());
+    assert!(append_result.is_ok());
     let (revision,): (i64,) =
         sqlx::query_as("SELECT revision FROM policy_revision_anchor WHERE policy_id = 'policy-1'")
             .fetch_one(&pool)
