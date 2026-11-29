@@ -13,6 +13,8 @@ on:
       - 'python/tests/test_governance_activation_kill_dpv.py'
       - 'python/tests/test_event_id_cross_tenant_dpv.py'
       - '.github/workflows/multi-host-postgres-ci.yml'
+      - 'docs/reports/distributed-production-verification-2026-11-29.md'
+      - 'docs/reports/multi-host-core-integration-2026-11-29.md'
   workflow_dispatch:
 
 permissions:
