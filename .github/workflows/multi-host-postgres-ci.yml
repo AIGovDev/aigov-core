@@ -63,7 +63,7 @@ jobs:
             --bin aigov_audit --bin migrate_ledger_to_postgres
 
       - name: Install isolated-test Python dependencies
-        run: python -m pip install 'psycopg[binary]>=3.3.9' pytest pytest-timeout
+        run: python -m pip install 'psycopg[binary]>=3.3.9' PyNaCl pytest pytest-timeout
 
       - name: Build Core container for independent-container test
         run: docker build -t aigov-core:multi-host-ci .
