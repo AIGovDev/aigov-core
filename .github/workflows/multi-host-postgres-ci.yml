@@ -1,0 +1,86 @@
+name: Multi-host PostgreSQL authorization
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'rust/src/**'
+      - 'rust/tests/**'
+      - 'rust/migrations/**'
+      - 'python/tests/test_pg_*.py'
+      - 'python/tests/test_governance_http.py'
+      - 'python/tests/test_governance_activation_kill_dpv.py'
+      - 'python/tests/test_event_id_cross_tenant_dpv.py'
+      - '.github/workflows/multi-host-postgres-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  multi-host-postgres:
+    name: Separate Core processes, failure recovery, and failover
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AIGOV_TEST_PG_ADMIN_URL: postgresql://postgres:aigov_ci_test_only@127.0.0.1:5432/postgres
+      AIGOV_TEST_OWNER_ID: ${{ github.run_id }}
+      AIGOV_TEST_CORE_BIN: ${{ github.workspace }}/rust/target/release/aigov_audit
+      AIGOV_TEST_FAULT_CORE_BIN: ${{ github.workspace }}/target-fault/release/aigov_audit
+      AIGOV_TEST_MIGRATE_BIN: ${{ github.workspace }}/rust/target/release/migrate_ledger_to_postgres
+      AIGOV_TEST_MIGRATE_FAULT_BIN: ${{ github.workspace }}/target-fault/release/migrate_ledger_to_postgres
+      AIGOV_TEST_CORE_IMAGE: aigov-core:multi-host-ci
+      DPV_PG_BIN: /usr/lib/postgresql/16/bin
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PostgreSQL test tools and configure a disposable local test server
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-client-16
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'aigov_ci_test_only'"
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres
+
+      - name: Build production and fault-injection test binaries
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path rust/Cargo.toml --release --locked \
+            --bin aigov_audit --bin migrate_ledger_to_postgres
+          cargo build --manifest-path rust/Cargo.toml --release --locked \
+            --features fault-injection --target-dir target-fault \
+            --bin aigov_audit --bin migrate_ledger_to_postgres
+
+      - name: Install isolated-test Python dependencies
+        run: python -m pip install 'psycopg[binary]>=3.3.9' pytest pytest-timeout
+
+      - name: Build Core container for independent-container test
+        run: docker build -t aigov-core:multi-host-ci .
+
+      - name: Run real-process PostgreSQL authorization and failure tests
+        working-directory: python
+        run: |
+          set -euo pipefail
+          python -m pytest -q -ra --timeout=180 --tb=short \
+            tests/test_pg_multihost_http.py \
+            tests/test_pg_failover_dpv.py \
+            tests/test_pg_failure_matrix.py \
+            tests/test_pg_restore.py \
+            tests/test_pg_rollback.py \
+            tests/test_pg_migration.py \
+            tests/test_pg_containers.py \
+            tests/test_pg_guard.py \
+            tests/test_governance_http.py \
+            tests/test_governance_activation_kill_dpv.py \
+            tests/test_event_id_cross_tenant_dpv.py

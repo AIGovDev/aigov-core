@@ -146,7 +146,8 @@ What the numbers show, and what they do not:
 | Item | Status |
 |---|---|
 | Live staging checks of the policy simulation | Blocked: needs `AIGOV_STAGING_BASE_URL` and `AIGOV_STAGING_API_KEY` for a deployed staging service. |
-| Multi-machine validation, managed PostgreSQL, replicas, failover | Not built. Tests run on one host with containers. |
+| Multi-machine validation and managed PostgreSQL | Not tested; available infrastructure runs on one host. |
+| Automatic failover and fencing | Not implemented. Local-primary/standby tests cover synchronous promotion, standby partition, and stale-primary cases; they record asynchronous double-use and missing fencing as unresolved violations. |
 | Filesystem rollback after database writes | Not built. Refused by the tool; recovery is a backup restore. |
 | Stale-policy process termination (kill during activation over HTTP) | Kill during rotation is tested; kill during activation is not. |
 | Benchmarks on separate machines | Not run. |
@@ -181,7 +182,12 @@ Reconciliation with staging: no staging commit is missing from the branch, and t
 Not approved for production, deployment, or any multi-host use in a real environment. The shared-instance cleanup proposal needs the owner's
 authorization for each batch. Live staging checks are required before any pilot and have not been run.
 
+An exact-head CI workflow, `.github/workflows/multi-host-postgres-ci.yml`, builds the release and fault-injection binaries and runs the
+separate-Core-process, network-cut, PostgreSQL-restart, synchronous/asynchronous failover, restore, migration, rollback, and governance
+concurrency tests. The workflow has not yet completed on the updated branch; the local results above are not presented as CI results.
+
 ## Evaluation gate
 
-Passes when the signed governance scenarios, isolation, rollback, repetitions, and the named validations pass on the tested code. Status: they pass locally
-at HEAD. Live staging validation has not been run and is not counted as passed. Issue #501 is not closed by this report.
+The recorded PostgreSQL, governance, isolation, rollback, and benchmark results are local internal validation. Exact-head GitHub Actions,
+including the new dedicated multi-host PostgreSQL job, must pass before treating the implementation as CI-verified. Live staging and
+multi-machine validation have not been run and are not counted as passed. Issue #501 is not closed by this report.
