@@ -45,7 +45,11 @@ async fn fresh() -> (String, sqlx::PgPool) {
 }
 
 fn event_json(id: &str) -> String {
-    format!(r#"{{"event_id":"{id}","event_type":"ai_discovery_reported","run":"r"}}"#)
+    event_json_for(id, "ai_discovery_reported")
+}
+
+fn event_json_for(id: &str, event_type: &str) -> String {
+    format!(r#"{{"event_id":"{id}","event_type":"{event_type}","run":"r"}}"#)
 }
 
 async fn insert_anchors(
@@ -187,7 +191,7 @@ async fn duplicate_event_id_is_recorded_once_across_hosts() {
 async fn one_approval_authorizes_once_across_four_hosts() {
     let (url, _) = fresh().await;
     let pools = hosts(&url, 4).await;
-    let appr = event_json("appr-1");
+    let appr = event_json_for("appr-1", "human_approved");
     let approval = append(
         &pools[0],
         Request {
@@ -208,7 +212,7 @@ async fn one_approval_authorizes_once_across_four_hosts() {
             let pool = pool.clone();
             tasks.push(tokio::spawn(async move {
                 let id = format!("call-{h}-{i}");
-                let json = event_json(&id);
+                let json = event_json_for(&id, "consequential_tool_call");
                 let sign = Some(|hash: &str, _t: DateTime<Utc>| {
                     Ok::<String, String>(format!("auth-{}", &hash[..8]))
                 });
@@ -255,7 +259,7 @@ async fn one_approval_authorizes_once_across_four_hosts() {
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {
     let (url, pool) = fresh().await;
-    let appr = event_json("appr-2");
+    let appr = event_json_for("appr-2", "human_approved");
     append(
         &pool,
         Request {
@@ -269,7 +273,7 @@ async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {
     )
     .await
     .unwrap();
-    let json = event_json("call-x");
+    let json = event_json_for("call-x", "consequential_tool_call");
     let first = append(
         &pool,
         Request {
@@ -316,7 +320,7 @@ async fn a_retry_after_a_lost_response_returns_the_stored_authorization() {
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn a_signing_refusal_records_nothing_and_consumes_nothing() {
     let (_url, pool) = fresh().await;
-    let appr = event_json("appr-3");
+    let appr = event_json_for("appr-3", "human_approved");
     append(
         &pool,
         Request {
@@ -330,7 +334,7 @@ async fn a_signing_refusal_records_nothing_and_consumes_nothing() {
     )
     .await
     .unwrap();
-    let json = event_json("call-refused");
+    let json = event_json_for("call-refused", "consequential_tool_call");
     let refused = append(
         &pool,
         Request {
@@ -366,7 +370,7 @@ async fn a_signing_refusal_records_nothing_and_consumes_nothing() {
             tenant: "t1",
             event_id: "call-later",
             event_type: "consequential_tool_call",
-            event_json: &event_json("call-later"),
+            event_json: &event_json_for("call-later", "consequential_tool_call"),
             consumes_approval: Some("appr-3"),
         },
         Some(|h: &str, _t: DateTime<Utc>| Ok::<String, String>(format!("auth-{}", &h[..8]))),
@@ -406,7 +410,7 @@ async fn an_uncommitted_transaction_leaves_nothing_behind() {
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn an_approval_that_is_not_recorded_is_refused() {
     let (_url, pool) = fresh().await;
-    let json = event_json("call-noappr");
+    let json = event_json_for("call-noappr", "consequential_tool_call");
     let r = append(
         &pool,
         Request {
@@ -720,7 +724,7 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
         .await
         .unwrap();
     let result = sqlx::query(
-        "UPDATE policy_revision_anchor SET revision = 9, digest_sha256 = $2 WHERE policy_id = 'policy-1'",
+        "UPDATE policy_revision_anchor SET revision = 9, digest_sha256 = $1 WHERE policy_id = 'policy-1'",
     )
     .bind("c".repeat(64))
     .execute(&mut *update)
@@ -755,7 +759,7 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
 
     let (url, admin) = fresh().await;
     insert_anchors(&admin, 8, &"a".repeat(64), 3, "registry-head-3").await;
-    let approval_json = event_json("kill-approval");
+    let approval_json = event_json_for("kill-approval", "human_approved");
     append(
         &admin,
         Request {
@@ -782,7 +786,7 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
     let signing_started = Arc::new(Notify::new());
     let notify_signing = signing_started.clone();
     let append_task = tokio::spawn(async move {
-        let event = event_json("kill-call");
+        let event = event_json_for("kill-call", "consequential_tool_call");
         append_anchored(
             &writer,
             Request {
@@ -834,7 +838,7 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
         "backend termination rolls the reservation back"
     );
 
-    let retry_json = event_json("kill-call");
+    let retry_json = event_json_for("kill-call", "consequential_tool_call");
     let retry = append_anchored(
         &admin,
         Request {
