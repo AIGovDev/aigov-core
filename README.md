@@ -625,7 +625,7 @@ Hosted **Stripe billing** is supported for operator-managed pilots (checkout, we
 
 ## Community and Launch
 
-Draft **channel announcements**, **FAQ**, **technical article**, **benchmark summary**, and **positioning** live under `docs/launch/` (see [launch checklist](docs/launch/launch-checklist.md)). They are not published announcements. The browser evidence viewer is packaged in `spaces/aigov-core-evidence-viewer/`; the public Space is pending authorized Hugging Face publication. **Integration examples** and **reference hubs** explain practical adoption paths without duplicating the canonical GitHub Action spec.
+Draft **channel announcements**, **FAQ**, **technical article**, **benchmark summary**, and **positioning** live under `docs/launch/` (see [launch checklist](docs/launch/launch-checklist.md)). They are not published announcements. The browser evidence viewer is packaged in [`spaces/aigov-core-evidence-viewer/`](spaces/aigov-core-evidence-viewer/README.md). The public Static Space exists at [huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer); its current page is still the Hugging Face default because the repository sync workflow has not yet completed. **Integration examples** and **reference hubs** explain practical adoption paths without duplicating the canonical GitHub Action spec.
 
 **Launch materials**
 
