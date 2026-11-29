@@ -56,10 +56,13 @@ def _database_url(name: str) -> str:
 
 @pytest.fixture()
 def database():
-    """A fresh disposable database, dropped afterwards."""
+    """A fresh disposable database owned by this run, dropped afterwards. Refused unless the admin server passes pg_guard."""
     import psycopg
 
-    name = f"aigov_mh_test_{uuid.uuid4().hex[:12]}"
+    import pg_guard
+
+    pg_guard.check_admin_url(ADMIN_URL)
+    name = pg_guard.new_database_name(pg_guard.owner_id(), "mh")
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
         admin.execute(f'create database "{name}"')
     try:
