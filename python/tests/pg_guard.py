@@ -43,16 +43,66 @@ def check_admin_url(url: str) -> None:
         raise UnsafeTarget(f"the admin URL must name the maintenance database 'postgres', not {database!r}")
 
 
-def owner_id() -> str:
-    """The run's owner identifier: from AIGOV_TEST_OWNER_ID when set, otherwise generated once per process."""
-    current = os.environ.get("AIGOV_TEST_OWNER_ID")
-    if current:
-        if not OWNER_RE.match(current):
+_CLAIMED: dict = {}
+
+
+def _owner_lock_path(owner: str) -> str:
+    import tempfile
+
+    return os.path.join(tempfile.gettempdir(), f"aigov-test-owner-{owner}.lock")
+
+
+def claim_owner() -> str:
+    """Claim this process's owner identifier. Idempotent within a process.
+
+    A fresh identifier is generated for every independent test invocation. An identifier inherited from the environment is reused only
+    if no other live process holds its lock, so two runs cannot share one owner and delete each other's databases. The claim is an
+    exclusive file lock held until the process exits."""
+    import fcntl
+
+    if "owner" in _CLAIMED:
+        return _CLAIMED["owner"]
+    candidates = []
+    inherited = os.environ.get("AIGOV_TEST_OWNER_ID", "")
+    if inherited:
+        if not OWNER_RE.match(inherited):
             raise UnsafeTarget(f"AIGOV_TEST_OWNER_ID must match {OWNER_RE.pattern}")
-        return current
-    generated = uuid.uuid4().hex[:10]
-    os.environ["AIGOV_TEST_OWNER_ID"] = generated
-    return generated
+        candidates.append(inherited)
+    for _ in range(8):
+        candidates.append(uuid.uuid4().hex[:10])
+    for owner in candidates:
+        handle = open(_owner_lock_path(owner), "w")  # noqa: SIM115 - held for the process lifetime
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            continue
+        _CLAIMED["owner"] = owner
+        _CLAIMED["handle"] = handle
+        os.environ["AIGOV_TEST_OWNER_ID"] = owner
+        return owner
+    raise UnsafeTarget("could not claim a test owner identifier")
+
+
+def owner_is_held(owner: str) -> bool:
+    """True when another live process holds this owner's lock."""
+    import fcntl
+
+    path = _owner_lock_path(owner)
+    if not os.path.exists(path):
+        return False
+    with open(path, "w") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    return False
+
+
+def owner_id() -> str:
+    """The owner this process claimed (generated, or inherited when no other live run holds it)."""
+    return claim_owner()
 
 
 def owned_prefix(owner: str) -> str:
@@ -81,10 +131,14 @@ def with_database(admin_url: str, name: str) -> str:
 
 
 def drop_owned_databases(admin_url: str, owner: str) -> list[str]:
-    """Drop the databases this owner created, and only those. Returns the names dropped."""
+    """Drop the databases this owner created, and only those. Returns the names dropped.
+
+    Only the process that holds the owner's lock may drop them, so a second run cannot remove the first run's databases."""
     import psycopg
 
     check_admin_url(admin_url)
+    if _CLAIMED.get("owner") != owner:
+        raise UnsafeTarget(f"refusing to drop databases of owner {owner!r}: this process does not hold its lock")
     prefix = owned_prefix(owner)
     dropped: list[str] = []
     with psycopg.connect(admin_url, autocommit=True) as admin:

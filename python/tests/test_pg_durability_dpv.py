@@ -182,3 +182,35 @@ def test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly
             host.close()
     finally:
         c.stop()
+
+
+@pytest.mark.xfail(strict=True, reason="OPEN, CRITICAL: the durability check runs before the commit. A commit already waiting for the "
+                   "synchronous standby is released when an operator clears synchronous_standby_names, with the standby still frozen. "
+                   "The append is then acknowledged without a standby copy.")
+def test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement(tmp_path):
+    import threading
+
+    from test_pg_failover_dpv import _post as _post_http
+
+    c = Cluster(tmp_path / "pg", sync=True)
+    try:
+        db = c.create_db("durpend")
+        url = c.url(c.p_port, db)
+        host = Core(tmp_path, "durpend-host", db_url=url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
+        try:
+            approval, call = _new_approval(url)
+            ev = _event(approval, call)
+            result: dict = {}
+            with c.freeze_standby():
+                t = threading.Thread(target=lambda: result.update(out=_post_http(host, ev, timeout=60)), daemon=True)
+                t.start()
+                time.sleep(2)  # the commit is now waiting for the frozen standby
+                c.hand_over(url)  # operator clears the synchronous setting while the commit waits
+                t.join(timeout=10)
+                released_while_frozen = not t.is_alive() and "out" in result and result["out"][0] == 200
+            print("OUTCOME", result.get("out", ("none",))[0], "thread_alive", t.is_alive())
+            assert not released_while_frozen, "a commit was acknowledged while its synchronous standby was still frozen"
+        finally:
+            host.close()
+    finally:
+        c.stop()

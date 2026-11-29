@@ -22,7 +22,7 @@ def pytest_configure(config) -> None:  # noqa: F811  (extends the configuration 
 
     import pg_guard
 
-    os.environ.setdefault("AIGOV_TEST_OWNER_ID", pg_guard.owner_id())
+    pg_guard.claim_owner()
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

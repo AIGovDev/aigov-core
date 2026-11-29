@@ -48,11 +48,29 @@ def test_legacy_or_foreign_names_are_never_owned(name):
 
 
 def test_owner_ids_are_validated(monkeypatch):
+    # Each case starts with no claim in this process.
+    monkeypatch.setattr(g, "_CLAIMED", {})
     monkeypatch.setenv("AIGOV_TEST_OWNER_ID", "Not Valid")
     with pytest.raises(g.UnsafeTarget):
-        g.owner_id()
+        g.claim_owner()
+    monkeypatch.setattr(g, "_CLAIMED", {})
     monkeypatch.setenv("AIGOV_TEST_OWNER_ID", "run20261129")
-    assert g.owner_id() == "run20261129"
+    assert g.claim_owner() == "run20261129"
+    monkeypatch.setattr(g, "_CLAIMED", {})
+
+
+def test_an_inherited_owner_held_by_a_live_run_is_not_reused(monkeypatch):
+    monkeypatch.setattr(g, "_CLAIMED", {})
+    monkeypatch.setenv("AIGOV_TEST_OWNER_ID", "heldtest01")
+    import fcntl
+
+    blocker = open(g._owner_lock_path("heldtest01"), "w")  # noqa: SIM115
+    fcntl.flock(blocker.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        assert g.claim_owner() != "heldtest01"
+    finally:
+        blocker.close()
+        monkeypatch.setattr(g, "_CLAIMED", {})
 
 
 def test_the_database_url_is_built_on_the_same_server():
