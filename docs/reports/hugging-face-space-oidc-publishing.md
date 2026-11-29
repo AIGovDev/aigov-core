@@ -5,6 +5,8 @@ Change: Replace the long-lived Hugging Face write-token secret in the evidence-v
 
 ## Scope
 
+The Space owner confirmed the existing public Space URL under the personal account `MonikaDvorackova`: `https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer`. This follow-up corrects the earlier organization target; it does not claim the workflow has successfully published or verified the deployed page.
+
 The workflow validates that the canonical viewer and packaged Space match, runs the Python package test and JavaScript chain verification, then uploads the packaged static viewer to the fixed Space. It is triggered by relevant changes on `staging` and supports manual dispatch.
 
 This report covers the CI-to-Hugging-Face publishing identity only. It is not an independent security audit and does not verify the deployed Space.
@@ -14,8 +16,8 @@ This report covers the CI-to-Hugging-Face publishing identity only. It is not an
 - GitHub Actions is the OIDC identity provider; the Hugging Face Hub validates the workflow identity claims.
 - The workflow requests `id-token: write` only at job scope and requests no repository write permission.
 - The intended trusted-publisher claims are pinned to repository `AIGovDev/aigov-core`, branch `staging`, and workflow `.github/workflows/sync-huggingface-space.yml`.
-- `HF_OIDC_RESOURCE` identifies only `spaces/aigovdev/aigov-core-evidence-viewer`. Hugging Face's exchanged credential is short-lived and repository-scoped.
-- The upload target is fixed and checked against `aigovdev/aigov-core-evidence-viewer`.
+- `HF_OIDC_RESOURCE` identifies only `spaces/MonikaDvorackova/aigov-core-evidence-viewer`. Hugging Face's exchanged credential is short-lived and repository-scoped.
+- The upload target is fixed and checked against `MonikaDvorackova/aigov-core-evidence-viewer`.
 - No long-lived Hugging Face credential is stored in GitHub Actions or in the repository.
 - The workflow does not configure Trusted Publishers or create the Space. Those are one-time owner actions; the Space must exist first.
 
