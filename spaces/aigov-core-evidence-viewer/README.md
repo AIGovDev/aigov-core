@@ -40,11 +40,26 @@ python3 scripts/prepare_hf_space.py --check
 node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
 ```
 
-The `Sync Hugging Face Space` workflow publishes this directory to the fixed
-public Static Space only when manually dispatched, using the repository's
-`HF_TOKEN` secret. Never place a token in source control. A successful workflow
-prints the Space URL and upload commit. Until that workflow succeeds, no public
-Space URL is claimed.
+## One-time publishing setup
+
+1. Create a **public Static Space** named `aigov-core-evidence-viewer` under the
+   Hugging Face `aigovdev` organization. The Space must exist before its
+   repository-scoped trusted publisher can be configured.
+2. In that Space's **Settings → Trusted Publishers**, add a GitHub Actions
+   publisher with these exact claims:
+   - Repository: `AIGovDev/aigov-core`
+   - Branch: `staging`
+   - Workflow: `.github/workflows/sync-huggingface-space.yml`
+3. Merge the publishing workflow to `staging`. Subsequent changes to the
+   canonical viewer or packaged Space on `staging` trigger a sync. It can also
+   be manually dispatched where GitHub exposes the workflow.
+
+The workflow uses Hugging Face's GitHub Actions OIDC exchange. It does not use
+or require an `HF_TOKEN` repository secret. The exchanged credential is
+short-lived and scoped to the Space. Do not broaden the publisher claims.
+
+Until a successful workflow run and a public Space page have both been verified,
+no public demo URL is claimed.
 
 ## Privacy and verification scope
 
