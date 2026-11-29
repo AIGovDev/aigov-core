@@ -696,6 +696,7 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
     let in_policy_check = Arc::new(Notify::new());
     let signal = in_policy_check.clone();
     let (release_tx, release_rx) = mpsc::channel();
+    let release_rx = Arc::new(std::sync::Mutex::new(release_rx));
     let writer = pool.clone();
     let append_task = tokio::spawn(async move {
         let json = event_json("anchor-lock-call");
@@ -712,6 +713,8 @@ async fn policy_activation_waits_for_anchored_decision_to_commit() {
             |_| {
                 signal.notify_one();
                 release_rx
+                    .lock()
+                    .map_err(|error| error.to_string())?
                     .recv_timeout(std::time::Duration::from_secs(10))
                     .map_err(|error| error.to_string())?;
                 Ok(())
