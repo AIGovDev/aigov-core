@@ -33,12 +33,13 @@ Before upload, the workflow runs:
 - `python3 -m unittest python.tests.test_hf_space_package -v`
 - `node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs`
 
-At report creation, the current PR check run had not completed. Results must be taken from the checks attached to the final PR head SHA; no pass is claimed here. The deployment remains unverified until the Space exists, the owner configures the pinned Trusted Publisher, and a successful workflow run is followed by public browser verification.
+At report creation, the follow-up PR check run had not completed. Results must be taken from checks attached to the final PR head SHA; no pass is claimed here. In a live browser on 2026-11-29, the public Space URL resolved and showed status `Running`, but the embedded app was Hugging Face's default “Welcome to your static Space!” placeholder. Therefore the viewer package is not yet verified as deployed. Deployment requires a successful workflow run followed by public browser verification.
 
 ## Remaining verification gaps
 
 - No independent assessment of the GitHub-to-Hugging-Face OIDC configuration has been performed.
 - The live publisher claim match and target Space permissions have not yet been exercised.
+- The public Space page exists under the personal account, but the viewer package upload has not yet completed.
 - The hosted Space and mobile rendering have not yet been verified.
 
 ## Evaluation gate
@@ -47,4 +48,4 @@ No model evaluation, policy outcome, or production governance decision is change
 
 ## Human approval gate
 
-The Hub owner must create the public Static Space and explicitly configure the narrowly scoped Trusted Publisher. The AIGov Core PR remains subject to maintainer review and merge approval. Neither owner setup nor PR merge is claimed complete in this report.
+The public Static Space exists under `MonikaDvorackova`. The Hub owner must confirm that the narrowly scoped Trusted Publisher claims match the workflow. The AIGov Core follow-up PR remains subject to maintainer review and merge approval. Neither the publisher claim match nor PR merge is claimed complete in this report.
