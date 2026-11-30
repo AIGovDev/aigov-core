@@ -54,3 +54,8 @@ The demo emits a machine-readable trace and Core audit export from the real inte
 **Current state: final-head CI is required.** A first service-backed run exposed that the offline check needed the read authorization as well as the approved write authorization. The current PR head captures both at the host boundary; its CI result must pass before the output is used to produce the shareable demonstration.
 
 This report documents engineering behavior only. It does not claim legal compliance, signer identity beyond the stated trust root, or external effects.
+
+
+## Human approval gate
+
+This change is in an open, unmerged pull request. It has not been published or deployed. Maintainer review is required before merge, and a separate authorized package release is required before the updated `aigov` console entry point is available from PyPI.
