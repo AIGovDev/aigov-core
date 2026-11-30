@@ -17,15 +17,18 @@ jobs:
         run: echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --status
       - name: Render model constants from the shared PostgreSQL regression scenario
         run: python3 scripts/render_approval_ledger_tlc.py formal/approval-ledger-scenario.json "$RUNNER_TEMP/ApprovalLedger.cfg"
-      - name: Check bounded safety invariants
+      - name: Guard Rust transaction ordering against the formal mapping
+        run: python3 scripts/check_pg_ledger_refinement.py
+      - name: Check bounded safety and PostgreSQL transaction refinement
         shell: bash
         run: |
           set -euo pipefail
           cd formal
-          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$RUNNER_TEMP/ApprovalLedger.cfg" ApprovalLedger.tla | tee "$RUNNER_TEMP/tlc.log"
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$RUNNER_TEMP/ApprovalLedger.cfg" ApprovalLedger.tla | tee "$RUNNER_TEMP/tlc-abstract.log"
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config PgAuthorizationTransaction.cfg PgAuthorizationTransaction.tla | tee "$RUNNER_TEMP/tlc-postgres-transaction.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: formal-invariants-evidence
-          path: ${{ runner.temp }}/tlc.log
+          path: ${{ runner.temp }}/tlc-*.log
           if-no-files-found: error
