@@ -7,8 +7,7 @@ session-owned primary, and every test database name is checked by pg_guard befor
 Requires:  DPV_PG_BIN=<dir with initdb, pg_ctl, pg_basebackup>   and a release Core binary (AIGOV_TEST_CORE_BIN or rust/target/release).
 Skipped otherwise.
 
-Tests marked xfail(strict=True) record a verified violation of an invariant. They pass as expected failures today; when the
-behaviour is fixed the strict marker turns them into failures so the marker is removed.
+Historical note: the violations recorded in earlier passes are now passing regression tests (no strict xfail markers remain).
 """
 
 from __future__ import annotations
