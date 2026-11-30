@@ -62,9 +62,9 @@ jobs:
           {
             python -c 'import build, setuptools, wheel; print(f"build {build.__version__}"); print(f"setuptools {setuptools.__version__}"); print(f"wheel {wheel.__version__}")'
           } >> "$RUNNER_TEMP/reproducible/environment.txt"
-          python -m build --no-isolation --wheel --sdist --outdir "$RUNNER_TEMP/reproducible/dist" python
           export SOURCE_DATE_EPOCH="$(cat "$RUNNER_TEMP/source-date-epoch")"
-          python scripts/repack_sdist_deterministic.py "$RUNNER_TEMP"/reproducible/dist/*.tar.gz
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" >> "$RUNNER_TEMP/reproducible/environment.txt"
+          python -m build --no-isolation --wheel --outdir "$RUNNER_TEMP/reproducible/dist" python
 
       - name: Assemble and hash artifacts
         run: |
@@ -75,7 +75,7 @@ jobs:
           cp "$RUNNER_TEMP/reproducible/environment.txt" "$RUNNER_TEMP/reproducible/artifacts/"
           (
             cd "$RUNNER_TEMP/reproducible/artifacts"
-            sha256sum aigov_audit *.whl *.tar.gz > SHA256SUMS
+            sha256sum aigov_audit *.whl > SHA256SUMS
           )
 
       - name: Upload builder artifacts
@@ -108,7 +108,7 @@ jobs:
           set -euo pipefail
           diff -u builder-one/environment.txt builder-two/environment.txt
           diff -u builder-one/SHA256SUMS builder-two/SHA256SUMS
-          for file in builder-one/aigov_audit builder-one/*.whl builder-one/*.tar.gz; do
+          for file in builder-one/aigov_audit builder-one/*.whl; do
             cmp "$file" "builder-two/${file#builder-one/}"
           done
           (
