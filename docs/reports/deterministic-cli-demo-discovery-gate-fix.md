@@ -22,3 +22,11 @@ Both demo sequences now include an `ai_discovery_reported` evidence fixture. Its
 ## Limitations
 
 The command is a deterministic lifecycle quickstart only. The separately documented smolagents trusted-execution integration governs registered tool calls through Core and an executor; this change does not alter that authorization path.
+
+## Evaluation gate
+
+**Result: passed in local targeted verification; final CI remains required.** The CLI unit tests passed, and both demo commands were run against the actual local Rust runtime with a filesystem ledger. The runtime returned `VALID` after the synthetic fixture was included. This demonstrates evidence-lifecycle behavior only.
+
+## Human approval gate
+
+This change is submitted as an open pull request for maintainer review. It has not been merged or deployed. It does not execute external agent actions or perform a host discovery scan. A maintainer must review and approve before merging.
