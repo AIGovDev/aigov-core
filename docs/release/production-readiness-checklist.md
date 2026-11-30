@@ -238,4 +238,5 @@ Code head for the verification in this checklist: `93ec60a2` (the same tree was 
   pulls (`postgres:16-alpine`) failing in the Docker daemon (blocked item T10/T16); they are environment failures, not test failures.
 - Rust (`cargo test --locked`): 516 passed, 0 failed, 40 ignored.
 - Flaky test found and fixed in this pass: `test_one_coordinator_member_down_keeps_authority_and_epoch` (budget raised, see G13).
-- CI on the pushed head is recorded in the consolidated report (eighth pass), not in this file. Until it is read, CI is not reported as passing.
+- CI on `67e7b6c5` (the code head after the rebase): 14 runs completed with success, including `Multi-host PostgreSQL authorization`,
+  `Formal invariants`, `python-aigov` and `container-runtime`. `CLA Assistant` was skipped. No run failed.

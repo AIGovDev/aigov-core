@@ -583,6 +583,7 @@ Statuses and counts are in `docs/release/production-readiness-checklist.md`. Cou
   small sample and not a reliability guarantee.
 - The formal-invariants workflow now also checks the fencing procedure model, its negative control, and both mutants (commit `93ec60a2`).
 - A formal-scenario test failure seen before rebasing was fixed upstream by `1a9f8c34`; it passes on the rebased tree.
-- CI on the pushed head: see the final report message. It is not claimed as passing until it has been read.
+- CI on `67e7b6c5` (code head): all 14 completed runs succeeded, including `Multi-host PostgreSQL authorization` (the multi-host, etcd and OIDC
+  tests), `Formal invariants`, `python-aigov`, `container-runtime`, `security-scan` and `supply-chain-audit`. `CLA Assistant` was skipped.
 
 Merge and release decision: **NO-GO**, unchanged. PR #553 stays open; PR #537 is not merged by this work; issue #501 stays open.
