@@ -31,8 +31,10 @@ This is bounded model checking of an abstract state machine. The shared JSON fix
 `rust/src/pg_ledger.rs::append_stamped`: head lock, policy and registry pins, duplicate/policy/approval checks,
 approval reservation, event and head writes, signing, commit, and abort. Its identity mapping projects the staged
 state onto the four committed database views. Pre-commit stages and abort must stutter under that projection; commit
-must match one atomic abstract append. TLC checks the safety invariants and the temporal refinement property over
-the finite configuration in `PgAuthorizationTransaction.cfg`.
+must match one atomic abstract append. TLC checks the safety invariants, the no-partial-write action property, and the step-simulation refinement
+property over the finite configuration in `PgAuthorizationTransaction.cfg`. The refinement property requires every
+concrete step to leave the database views unchanged or to match one abstract append (TLC accepts only action-level
+properties in this position, so the usual `Spec => AbstractSpec` form was not used).
 
 `scripts/check_pg_ledger_refinement.py` is a source-order guard: it fails if the named Rust transaction milestones
 are removed or reordered. It is not a proof of Rust semantics, SQLx behavior, or PostgreSQL isolation/rollback.

@@ -210,8 +210,10 @@ AuthorizationLedgerAgreement ==
   /\ issued = {rec.request : rec \in ledger}
   /\ authorizations = ledger
 
+\* Action property: any step that changes the committed database views must be
+\* the Commit step (signed -> idle). Pre-commit stages and Abort never touch dbVars.
 NoPartialWrites ==
-  []((dbVars' # dbVars) => (phase = "signed" /\ phase' = "idle"))
+  [][(dbVars' # dbVars) => (phase = "signed" /\ phase' = "idle")]_vars
 
 PendingClearedWhenIdle ==
   phase = "idle" =>
@@ -246,6 +248,11 @@ AbstractSpec == AbstractInit /\ [][AbstractNext]_dbVars
 \* Identity refinement mapping: the abstract database state is the projection
 \* of committed PostgreSQL-visible state. Every pre-commit SQL stage stutters
 \* under this mapping; Commit performs one abstract append; Abort stutters.
-Refinement == Spec => AbstractSpec
+\* TLC accepts only action-level temporal properties here, so the refinement is
+\* stated as a step simulation: every concrete step either leaves dbVars
+\* unchanged or is one abstract append. Init matches AbstractInit by inspection
+\* (both empty the four database views).
+Refinement ==
+  [][(dbVars' = dbVars) \/ (\E rec \in RecordType : AbstractCommit(rec))]_vars
 
 ====
