@@ -73,7 +73,7 @@
   </header>
   <main>
     <section class="notice" aria-label="Privacy and verification limits">
-      <p><strong>Local-only demo.</strong> The selected JSON file is read in this browser tab; the viewer has no upload endpoint or external script.</p>
+      <p><strong>Browser-local files.</strong> The selected JSON file stays in this browser tab and is not sent to the server. Separate MCP verification runs only on the bundled synthetic sample.</p>
       <p>This viewer recomputes SHA-256 record hashes and checks chain links in the supplied export. A passing chain does not prove who created it, that an action occurred, or that the included chain head is independently trusted. It does not verify export signatures or legal compliance.</p>
     </section>
     <section class="loader" aria-label="Load audit export">
@@ -84,6 +84,13 @@
       <button type="button" id="loadUrl">Load path</button>
       <button type="button" id="clear">Clear</button>
       <div id="status" role="status" aria-live="polite">No file loaded.</div>
+    </section>
+    <section class="card" aria-label="Live AIGov MCP sample verification">
+      <h2>Live AIGov MCP verification</h2>
+      <p class="meta">This button starts the bundled stdio MCP server and validates one fixed synthetic evidence pack. It does not send the file selected above.</p>
+      <button type="button" id="verifyMcpSample">Verify bundled sample through AIGov MCP</button>
+      <p id="mcpStatus" role="status" aria-live="polite">MCP verification has not been run.</p>
+      <details><summary>Show MCP tool result</summary><pre id="mcpResult">No MCP result yet.</pre></details>
     </section>
     <section class="card" aria-label="Inspect a recorded trusted-execution trace">
       <h2>Inspect a recorded agent action trace</h2>
@@ -399,6 +406,33 @@
     });
 
     document.getElementById("loadUrl").addEventListener("click", loadSameOriginPath);
+    document.getElementById("verifyMcpSample").addEventListener("click", async () => {
+      const mcpStatus = document.getElementById("mcpStatus");
+      const mcpResult = document.getElementById("mcpResult");
+      mcpStatus.textContent = "Starting AIGov MCP and verifying the bundled sample…";
+      mcpStatus.dataset.kind = "info";
+      mcpResult.textContent = "Waiting for the read-only MCP tool result.";
+      try {
+        const response = await fetch("/api/mcp/verify-sample", {
+          method: "POST",
+          mode: "same-origin",
+          credentials: "omit",
+          redirect: "error",
+          headers: { "Accept": "application/json" },
+          referrerPolicy: "no-referrer",
+        });
+        const result = await response.json();
+        mcpResult.textContent = JSON.stringify(result, null, 2);
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.detail || result.error || `HTTP ${response.status}`);
+        }
+        mcpStatus.textContent = "AIGov MCP returned a successful read-only evidence-pack validation.";
+        mcpStatus.dataset.kind = "success";
+      } catch (error) {
+        mcpStatus.textContent = error instanceof Error ? error.message : "MCP verification failed.";
+        mcpStatus.dataset.kind = "error";
+      }
+    });
     const exportPath = new URLSearchParams(location.search).get("export");
     if (exportPath) {
       urlInput.value = exportPath;
