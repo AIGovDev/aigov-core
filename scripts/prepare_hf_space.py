@@ -1,4 +1,4 @@
-"""Sync and validate the static Hugging Face Space package."""
+"""Sync and validate the Hugging Face viewer and bundled MCP Space package."""
 
 from __future__ import annotations
 
@@ -11,6 +11,9 @@ SOURCE = ROOT / "examples/reconstructible-agent-demo/viewer/index.html"
 SPACE = ROOT / "spaces/aigov-core-evidence-viewer"
 TARGET = SPACE / "index.html"
 README = SPACE / "README.md"
+APP = SPACE / "app.py"
+DOCKERFILE = SPACE / "Dockerfile"
+REQUIREMENTS = SPACE / "requirements.txt"
 SAMPLE = SPACE / "sample-evidence-export.json"
 FORBIDDEN = ("innerhtml", "outerhtml", "xmlhttprequest", "<script src=")
 
@@ -39,9 +42,24 @@ def check() -> list[str]:
         if required not in source:
             errors.append(f"Canonical viewer is missing expected behavior: {required}")
     readme = README.read_text(encoding="utf-8")
-    for required in ("sdk: static", "app_file: index.html"):
+    for required in ("sdk: docker", "app_port: 7860"):
         if required not in readme:
             errors.append(f"Space README is missing configuration: {required}")
+    for path, label in ((APP, "app.py"), (DOCKERFILE, "Dockerfile"), (REQUIREMENTS, "requirements.txt")):
+        if not path.is_file():
+            errors.append(f"Space runtime file is missing: {label}")
+    if APP.is_file():
+        app_source = APP.read_text(encoding="utf-8")
+        for required in ("MCPClient", "installation_check", "govai_verify_evidence_pack", "path=SAMPLE_PATH"):
+            if required not in app_source:
+                errors.append(f"Space MCP runtime is missing expected behavior: {required}")
+        if "govai_generate_audit_report_template" in app_source:
+            errors.append("Space HTTP app must not expose the write-capable MCP tool")
+    if REQUIREMENTS.is_file():
+        requirements = REQUIREMENTS.read_text(encoding="utf-8")
+        for required in ("smolagents[mcp]==1.26.0", "fastapi==", "uvicorn[standard]=="):
+            if required not in requirements:
+                errors.append(f"Space requirements are missing a pinned dependency: {required}")
     if not SAMPLE.is_file():
         errors.append("Space sample evidence export is missing")
     else:
@@ -74,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print(error, file=sys.stderr)
         return 1
-    print("Hugging Face static Space package is synchronized and passed safety checks.")
+    print("Hugging Face viewer and read-only MCP Space package passed safety checks.")
     return 0
 
 
