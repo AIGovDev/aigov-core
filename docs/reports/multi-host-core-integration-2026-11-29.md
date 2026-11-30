@@ -545,3 +545,123 @@ Raw evidence (per-test outcomes, cargo summary, negative-control Core logs): `do
 
 **Merge and release decision: NO-GO.** Blockers: Docker container tests cannot run; no independent-host validation; no automated failover or
 rejoin; the live staging version is unconfirmed; no external audit; the etcd isolation gap. PR #553 stays open. Issue #501 stays open.
+
+## Sixth pass (2026-11-30): external side effects, failover and rejoin, etcd isolation, staging, release checklist
+
+Invariants and trust boundaries: `docs/architecture/fencing-invariants.md`. Raw evidence for earlier passes: `docs/evidence/multi-host/`.
+
+### Completed in this pass (each with a passing test)
+
+- **Fenced target at the external side-effect boundary** (`python/aigov_py/fenced_target.py`). The target keeps the highest accepted epoch
+  per resource. The epoch check, the single-use record, and the mutation run in one transaction after a row lock. A stale epoch is refused
+  with nothing written. Replays return the recorded outcome. The same authorization id with a different payload is refused. A target that
+  cannot enforce epochs atomically is refused in strict mode. Eleven tests against real PostgreSQL and the real etcd quorum, including the
+  authority change between validation and execution, delayed and replayed requests, concurrent writers, concurrent promotion, a partitioned
+  target, a lost quorum, an unsupported target, an unfenced request, and an end-to-end run with an authorization signed by a real Core.
+- **Automated failover and rejoin** (`python/aigov_py/failover.py`). Acknowledged-WAL eligibility; fencing of the former primary (idempotent);
+  promotion; the serving Core acquires the authority once; the target is attached to the current epoch after the holder is checked;
+  divergence detected from the timeline after the promoted server's checkpoint; rejoin by `pg_rewind` with the former primary's own port and
+  replication target restored, and the rejoined node required to stream the promoted timeline live. Six tests on real processes: a full cycle
+  with a real rewind; two repeated cycles; an interrupted promotion resumed without a second authority; a failed rejoin that leaves the former
+  primary stopped; coordinator loss during promotion; concurrent promotion with exactly one authority.
+- **Two defects found by these tests and fixed.** (1) The procedure read the timeline from the control file before the promoted server had
+  checkpointed, so a divergent former primary looked current and would have skipped the rewind. The earlier "passing" full-cycle test was
+  wrong for this reason; it now runs a real rewind. (2) `pg_rewind` copies the source's configuration, including its port, so the rejoined
+  node could not bind its own port; the procedure now restores it.
+- **etcd test isolation.** Each invocation draws a free port range, its own data directory, and its own cluster token (`conftest.py`). Shutdown
+  signals only the members whose command line names this invocation's data directory, waits for them to exit, and then force-kills only those.
+  Regression tests: two clusters side by side (killing or stopping one leaves the other intact), and two complete fencing suites run at the same
+  time, each passing. Four leftover members from earlier manual runs were found and stopped.
+- **Shipped-package rule.** The fenced target's schema had been inside the shipped package, which breaks the DDL boundary test. The schema is
+  now a test fixture, and `install()` takes it from the caller.
+- **Staging, read-only** (`aigov-staging`, audit service). Deployment list: the latest SUCCESS deployment was created 2026-11-24. Its image digest
+  is `sha256:c8ccb678…`, built from `rust/Dockerfile`. The build log's `containerimage.digest` matches the deployment's `imageDigest`. The
+  deployment was created by a local upload from a command-line caller, not from a git commit.
+
+### Not completed, and the exact missing evidence
+
+- **Deployed revision of `aigov-staging`: NOT ESTABLISHED.** Missing: the source commit of the 2026-11-24 deployment (the deployment metadata
+  and the build log record no commit or tag), and any build-time version stamp inside the image. Consequence: this head is not known to be
+  deployed, and the deployed build is at least from before the work in this PR. To establish it: the source commit from whoever ran the
+  upload, or a version stamp in the image, which needs a Core change (embed the commit at build time) and a new deployment, which needs approval.
+- **Docker restart.** Prepared, not performed. Current state (read-only): zero running containers; two stopped containers, `aigov-dgo2027-postgres`
+  (image `postgres:16`, exited 2 weeks ago) and `aigov-restore` (image `postgres:18`, exited 3 weeks ago); seven images; about 77 volumes.
+  Neither stopped container uses `postgres:16-alpine`, the image whose blob is unreadable. Expected interruption: the Docker CLI and daemon for a
+  few minutes; no running workload. Preserved: all images, volumes, and container definitions; nothing pruned or reset. Recovery steps: snapshot
+  `docker ps -a`, `docker images`, `docker volume ls`; quit Docker Desktop gracefully; start it; `docker info`; pull `postgres:16-alpine`; if the
+  I/O error persists, the next step (disk-level) needs a separate approval. After recovery: rerun the two blocked Python tests and the container suite.
+- **Container and independent-machine reproducibility:** not performed. Containers need Docker; independent machines need a second host.
+- **Independent-host validation (VM):** deferred. Free disk is about 32 GB at the time of this pass; the minimal ARM64 guest needs about 1 GB to
+  download and 10 GB to allocate. Not downloaded, not allocated. The resource threshold for "sufficient headroom" was not defined in the request.
+- **Adversarial security review:** partial. Reviewed: the duplicate and retry paths (gated on epoch), the database append path (tenant scope),
+  the fault-injection exception (refused in release), and the executor rule. Not reviewed: the policy and key-registry signing code, the rate
+  limits, the SDK, and the Python reference executor's deployment hardening. This is not an external audit.
+- **External audit preparation:** the invariants document and this report are the inputs. No audit has been commissioned or performed.
+- **Formal invariants:** written as prose with tests, in `docs/architecture/fencing-invariants.md`. Not a machine-checked model.
+
+### Cumulative release checklist
+
+The request asks for an 80-item checklist. No canonical 80-item list exists in this repository or in this session, and I have not invented one.
+The checklist below tracks the items this work has defined. If you have the 80-item list, send it and each item will be mapped to a status.
+
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | Idempotent, single-use authorization | Done | fenced target replay tests; durability retry test |
+| 2 | Durability guard before commit | Done | `test_pg_durability_dpv.py` |
+| 3 | Acknowledgement barrier before disclosure | Done | pending-acknowledgement and retry tests |
+| 4 | Pending-acknowledgement violation closed | Done | converted to a passing test |
+| 5 | Tenant-scoped event identifiers | Done | migration 0009; cross-tenant tests |
+| 6 | Activation crash consistency (four boundaries) | Done | `test_policy_activation_crash_dpv.py` |
+| 7 | Fencing authority (etcd, quorum) | Done | `test_fencing_etcd_dpv.py` (9) |
+| 8 | Epoch bound into the signed payload | Done | `test_fencing_core_dpv.py` (6) |
+| 9 | Executor epoch rule, fail closed | Done | authority-transfer tests |
+| 10 | Duplicate disclosure gated on epoch | Done | fencing core tests |
+| 11 | External side-effect fencing (reference target) | Done for targets the system controls | `test_fenced_target_dpv.py` (11) |
+| 12 | Unsupported targets refused in strict mode | Done | fenced target tests |
+| 13 | Stale-primary issuance refused | Done | converted stale-primary test |
+| 14 | Promoted-standby procedure | Done | converted procedure test |
+| 15 | Fenced promotion and attach | Done | `test_failover_cycle_dpv.py` |
+| 16 | Acknowledged WAL eligibility for promotion | Done | cycle test; `test_failover_procedure_dpv.py` |
+| 17 | Divergent timeline detection | Done | timeline tests |
+| 18 | Rejoin by pg_rewind, with port and replication restored | Done | cycle and repeated-cycle tests |
+| 19 | Failed rejoin leaves the node stopped | Done | `test_failover_scenarios_dpv.py` |
+| 20 | Repeated failover cycles | Done (two cycles) | repeated-cycle test |
+| 21 | Interrupted promotion resumed | Done | scenario test |
+| 22 | Coordinator loss during promotion | Done | scenario test |
+| 23 | Concurrent promotion, one authority | Done | scenario and fencing tests |
+| 24 | etcd test isolation | Done | isolation regression tests |
+| 25 | PostgreSQL test-owner isolation | Done | owner tests |
+| 26 | Test-only switches refused in release | Done | `test_release_rejects_test_switches.py` |
+| 27 | Fault-injection artifact check | Done | `check_no_fault_injection.py` |
+| 28 | Security advisory RUSTSEC-2026-0620 | Done | Cargo.lock minimal update |
+| 29 | DDL boundary for shipped packages | Done | `test_runtime_ddl_boundary.py` |
+| 30 | Sdist byte reproducibility (same host) | Done | repack script; identical builds |
+| 31 | Wheel byte reproducibility (same host) | Done | identical builds with SOURCE_DATE_EPOCH |
+| 32 | Rust binary reproducibility (same host) | Done | identical builds (`5189b80a…`) |
+| 33 | Container reproducibility | Not done | Docker blocked |
+| 34 | Independent-machine reproducibility | Not done | needs a second host |
+| 35 | Independent-host validation | Not done | deferred (disk headroom, approval) |
+| 36 | Docker recovery | Blocked on approval | plan in this section |
+| 37 | Live staging revision | Partial | digest matches; source commit missing |
+| 38 | Infrastructure fencing (STONITH) | Not done | not built |
+| 39 | Formal invariants | Partial | prose plus tests; no machine-checked model |
+| 40 | Adversarial review | Partial | reviewed paths listed above |
+| 41 | External audit | Not done | not commissioned |
+| 42 | Automated promotion orchestration (single command) | Partial | functions tested; no single entry point |
+| 43 | Release decision | NO-GO | see below |
+
+Newly added requirements in this request (not in earlier lists): fenced external target boundary; automated failover orchestration including
+interrupted-promotion and crash-recovery tests; etcd isolation with a concurrent-suite regression; Docker recovery preparation with a
+preserved-storage constraint; staging revision establishment with the missing-evidence report; formal invariants; external audit preparation.
+
+### Test counts and CI
+
+Local, at the head of this pass (`431ebf95`): cargo 516 passed, 0 failed. Python: the full run is recorded with this pass; the two Docker-blocked
+tests are the only known errors. The CI result for `431ebf95` is reported with this pass.
+
+### Merge and release decision: NO-GO
+
+Blockers, each listed above: (1) the Docker-blocked container tests (needs approval); (2) no independent-host validation (VM deferred); (3) the
+deployed staging revision is not established; (4) infrastructure fencing (STONITH) is not built, so a stale primary that still runs cannot be
+stopped by the system; (5) no external audit; (6) the 80-item checklist is not available to check against. Green CI is not release approval.
+PR #553 stays open. Issue #501 stays open.
