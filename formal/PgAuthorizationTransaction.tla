@@ -211,7 +211,7 @@ AuthorizationLedgerAgreement ==
   /\ authorizations = ledger
 
 NoPartialWrites ==
-  phase # "idle" => UNCHANGED dbVars
+  []((dbVars' # dbVars) => (phase = "signed" /\ phase' = "idle"))
 
 PendingClearedWhenIdle ==
   phase = "idle" =>
