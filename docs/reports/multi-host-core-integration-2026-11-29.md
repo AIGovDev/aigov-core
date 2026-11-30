@@ -503,11 +503,10 @@ Statuses are binary. **HOTOVO** means the stated acceptance criterion has eviden
 | 6 | Define formal security invariants, verify the model, and connect it to implementation behavior. | **NEHOTOVO** | The bounded TLA+ model and shared fixtures run in CI. They provide traceability and bounded model checking, not a refinement proof or equivalence between the model and Rust implementation. |
 | 7 | Render and install the Helm chart; enforce one replica until multi-node operation is validated. | **HOTOVO** | The chart's one-replica guard and `Recreate` strategy are covered by the `kind` install/health workflow in PR #537. Keep that restriction while item 2 is NEHOTOVO. |
 
-### Current exact-head CI and status
+### Verified CI evidence and status
 
-- PR #553 code head: `c783d7167af3c61be71d6b05141bb2ee720c09dd`; report-only head: `86de5bb42dd952583f04a6f459e10b45a249bbb2`.
-- On code head c783, all 11 unique PR workflows succeeded. The dedicated PostgreSQL authorization/failover workflow passed **107 tests in 192.02 s** ([run](https://github.com/AIGovDev/aigov-core/actions/runs/46371105035)).
-- On report-only head 86de, all 11 unique workflow names succeeded (12 run entries include a repeated PR branch-policy run). The dedicated workflow passed **107 tests in 158.31 s** ([run](https://github.com/AIGovDev/aigov-core/actions/runs/46372953266)).
+- On PR #553 code head `c783d7167af3c61be71d6b05141bb2ee720c09dd`, all 11 unique PR workflows succeeded. The dedicated PostgreSQL authorization/failover workflow passed **107 tests in 192.02 s** ([run](https://github.com/AIGovDev/aigov-core/actions/runs/46371105035)).
+- On the report-only predecessor `86de5bb42dd952583f04a6f459e10b45a249bbb2`, all 11 unique workflow names succeeded. Its dedicated workflow passed **107 tests in 158.31 s** ([run](https://github.com/AIGovDev/aigov-core/actions/runs/46372953266)).
 - PR #537 exact head `4e2431702343aa8cbfe1eb397d78917fc9d1f6e0` passed all 15 PR-triggered workflow runs, including Clippy, Rust tests, security/supply-chain scans, Helm `kind` installation, benchmark workflows, and independent reproducible builds.
 - These are internal automated validations. They do not constitute an independent security audit or physical multi-host/managed-PostgreSQL validation.
 
