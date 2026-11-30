@@ -30,7 +30,7 @@ Init ==
     /\ issued = {}
 
 (* The procedure fences every former holder's node before a new authority is taken. *)
-OldHolderFenced == \A m \in Nodes : nodeEpoch[m] = authEpoch => fenced[m]
+OldHolderFenced == \A m \in Nodes : (authEpoch > 0 /\ nodeEpoch[m] = authEpoch) => fenced[m]
 
 Acquire(n) ==
     /\ holder = "none"

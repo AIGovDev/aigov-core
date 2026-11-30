@@ -1,0 +1,60 @@
+# Keyless release provenance. PREPARED, NOT RUN: manual dispatch only; it publishes nothing and creates no signing key.
+# Before first use the owner must approve it and pin every action to a full commit SHA (repository convention for release workflows).
+name: Release provenance (keyless, prepared)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write      # Sigstore keyless identity for the attestation
+      attestations: write  # store the attestation for this repository
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Source revision and reproducible timestamp
+        run: |
+          echo "SOURCE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)" >> "$GITHUB_ENV"
+      - name: Build the Core binary with the revision stamped in
+        working-directory: rust
+        env:
+          AIGOV_BUILD_REVISION: ${{ env.SOURCE_REVISION }}
+        run: cargo build --locked --release --bin aigov_audit
+      - name: Build the Python wheel and sdist, then repack the sdist deterministically
+        working-directory: python
+        run: |
+          pip install uv
+          uv build --out-dir ../dist .
+          python ../scripts/repack_sdist_deterministic.py ../dist/*.tar.gz
+      - name: Copy the binary and write digests
+        run: |
+          mkdir -p dist
+          cp rust/target/release/aigov_audit dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Generate SBOMs
+        run: |
+          python3 -m venv .sbom-venv
+          .sbom-venv/bin/pip install -q -e python
+          .sbom-venv/bin/python scripts/sbom/generate_sbom.py dist/sbom .sbom-venv/bin/python
+          .sbom-venv/bin/python scripts/sbom/validate_sbom.py dist/sbom
+      - name: Attest build provenance (keyless)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/aigov_audit
+            dist/*.whl
+            dist/*.tar.gz
+      - name: Upload the artifacts for review (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-provenance-candidate
+          path: dist/
+          retention-days: 14

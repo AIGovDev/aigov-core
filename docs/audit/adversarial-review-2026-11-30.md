@@ -29,8 +29,11 @@ Test: `test_a_minority_of_cut_links_does_not_stop_a_core_that_still_reaches_the_
 
 **A3. The shorter timeout exposed an election-window refusal. Severity: medium. Fixed.**
 After a member failed, the surviving members answered "unavailable" for the length of the election, and a single pass over the endpoints
-refused issuance. The client now retries across the members within TTL/2. A real outage still refuses well inside the TTL.
-Test: `test_one_coordinator_member_down_keeps_authority_and_epoch` (passes).
+refused issuance. The client now retries across the members within 2/3 of the TTL. A real outage still refuses before the lease expires.
+Test: `test_one_coordinator_member_down_keeps_authority_and_epoch`. In the eighth pass this test failed in about half of isolated runs at the
+earlier budget of TTL/2: the measured election window was 1.1 to 1.6 s and the budget was 1.5 s at TTL 3 s. The budget was raised to 2/3 of the
+TTL, and the test is re-run to show the change (see the eighth-pass section of the consolidated report). The earlier note "passes" was based on
+a single run and was not a reliability measurement.
 
 **A4. Production-looking key guard was defeated by the directory name (signing tooling). Severity: medium. Fixed.**
 The guard exempted any path containing "test", and temporary directories contain that word. The guard now looks only at the key's file name;

@@ -92,9 +92,11 @@ impl Authority {
     /// POST to the first member that answers. A member that cannot reach the quorum does not answer linearizable requests, so a
     /// reply is only ever a quorum reply. No answer from any member is an error.
     async fn post(&self, path: &str, body: Value) -> Result<Value, String> {
-        // Retry across the members within half the TTL. A leader election after one member fails answers "unavailable" for a short
-        // window; that is tolerated, but the budget is bounded, so a real outage still refuses well inside the TTL.
-        let budget = self.ttl / 2;
+        // Retry across the members within two thirds of the TTL. Measured on a three-member etcd cluster, the first read served by the
+        // survivors after the leader is killed took 1.1 to 1.6 s, so a budget of half the TTL (1.5 s at TTL 3 s) refused issuance in
+        // about half of the runs. Two thirds covers that window and still refuses before the lease can expire (an outage refuses at
+        // 2 s of a 3 s TTL). The quorum reply is linearizable, so a longer budget cannot issue on a stale epoch.
+        let budget = self.ttl * 2 / 3;
         let started = Instant::now();
         let mut last = String::from("no endpoint");
         loop {

@@ -534,3 +534,47 @@ The canonical 81-item checklist is `docs/release/production-readiness-checklist.
   (Docker-blocked container tests).
 
 Merge and release decision: **NO-GO**, unchanged. PR #553 stays open; issue #501 stays open.
+
+## Eighth pass (2026-11-30): remaining implementation and verification gaps
+
+Scope: the canonical checklist items G03, G05, G08, G13, R05, R06, R10, F11, R11 (IDs unchanged). Nothing merged, published, deployed, or
+closed. Docker restart and the VM remain gated and deferred. No Railway change. No paid audit. No production signing key.
+
+### What changed
+
+- **G05 distributed OIDC.** `python/tests/test_oidc_distributed_dpv.py` (6 tests). A loopback controlled issuer serves a JWKS and signs RS256
+  tokens with keys generated per run. Two Core processes share one database. Verified: concurrent single-use authorization across cores;
+  issuer, audience, and expiry mismatches refused on both cores; JWKS rotation (refused before publication, accepted after); workload
+  impersonation and workload approval refused; a principal removed from the rules is refused after restart. The gate-only tests do not
+  establish this. The issuer is controlled, not a production identity provider.
+- **G03 trust root (partial).** `python/tests/test_trust_root_lifecycle_dpv.py` (4 tests): rolled-back log refused (`anchor_log_behind`),
+  substitution under another root refused (`request_signature_invalid`), tampered exchanged event refused, eight concurrent consumers agree.
+  Root rotation of the trust root itself and retirement of a stale root are not tested. G03 is not complete.
+- **G08 SDK compatibility.** `scripts/sdk/downstream_check.py` run against the installed wheel `aigov_py-0.2.1` under Python 3.10.22,
+  3.11.16, and 3.12.1. Each run: all six PostgreSQL checks passed, and with a live three-member etcd cluster the three authority checks
+  passed. Nothing beyond these three versions is tested.
+- **R05/R06/R10 formal.** A defect in the fencing model was found and corrected. Its first "no error" result was vacuous, because the fence
+  precondition made authority unacquirable. Reachability probes now show every procedure step reachable. Corrected procedure model: 2,783
+  states, depth 21, no error. Negative control and mutants M1 (epoch guard removed, violates `MonotoneApply`) and M2 (fencing ignored,
+  violates `AtMostOneWritablePrimary`) are detected. The approval-ledger model was re-run from the branch renderer (15,680 states, no error)
+  and its consumption is reachable. Evidence and the correction note are in `docs/evidence/formal/2026-11-30/`. The correspondence document is
+  `docs/architecture/formal-correspondence.md`. R06 remains incomplete: no trace from TLC is replayed through Rust or Python.
+- **G13 adversarial review.** Internal self-review only, as recorded in `docs/audit/adversarial-review-2026-11-30.md`. This pass found no
+  new defect in the OIDC or trust-root code. It is not an independent review.
+- **F11 provider adapter.** `python/aigov_py/fencing_gcp.py` implements the `InfraFencer` contract for Compute Engine. It confirms only on
+  status `TERMINATED` and fails closed otherwise. `python/tests/test_fencing_gcp_adapter_dpv.py` (5 tests) runs against a simulated client.
+  No GCP call was made and nothing was provisioned.
+- **R11 keyless provenance.** `.github/workflows/release-provenance.yml` is manual dispatch only and has not been run. Its actions are not
+  yet pinned to SHAs. `docs/release/keyless-provenance.md` gives the verification steps and limits.
+
+### Checklist
+
+Statuses and counts are in `docs/release/production-readiness-checklist.md`. Counts: 54 locally verified, 2 implemented, 10 blocked,
+7 incomplete, 1 pending, 7 not started; total 81; independently verified 0.
+
+### Regression and CI
+
+See the "Exact HEAD" section of the checklist for the commit the regression ran on and the CI result. Items not run in this pass are listed
+there and are not reported as passing.
+
+Merge and release decision: **NO-GO**, unchanged. PR #553 stays open; PR #537 is not merged by this work; issue #501 stays open.
