@@ -23,13 +23,14 @@ import fencing_authority as fa  # noqa: E402
 SCRIPT = ROOT / "scripts" / "fencing" / "etcd_cluster.sh"
 ETCD = Path(os.environ.get("ETCD_BIN", "/opt/homebrew/opt/etcd/bin/etcd"))
 DIR = os.environ.get("FENCING_DIR", "")
-ENDPOINTS = ["http://127.0.0.1:23791", "http://127.0.0.1:23792", "http://127.0.0.1:23793"]
+BASE = int(os.environ.get("FENCING_PORT_BASE", "23790"))
+ENDPOINTS = [f"http://127.0.0.1:{BASE + i}" for i in range(3)]
 
 pytestmark = pytest.mark.skipif(not (ETCD.exists() and DIR), reason="needs etcd and FENCING_DIR")
 
 
 def _cluster(cmd: str, *args: str) -> None:
-    env = {**os.environ, "FENCING_DIR": DIR}
+    env = {**os.environ, "FENCING_DIR": DIR}  # FENCING_PORT_BASE and FENCING_CLUSTER_ID are inherited from this invocation
     subprocess.run([str(SCRIPT), cmd, *args], env=env, check=True, capture_output=True, timeout=60)
 
 
@@ -60,9 +61,9 @@ def cluster():
 
 
 def _members_alive() -> int:
-    """Count live etcd member processes, so a quorum-loss test can prove that the quorum really is gone."""
+    """Count live etcd member processes of this invocation's cluster, so a quorum-loss test can prove that the quorum really is gone."""
     out = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
-    return sum(1 for line in out.splitlines() if f"{ETCD} --name m" in line)
+    return sum(1 for line in out.splitlines() if f"{ETCD} --name m" in line and f"--data-dir {DIR}/" in line)
 
 
 def _authority(name: str, ttl: int = 3) -> fa.Authority:
