@@ -214,3 +214,26 @@ def test_two_cores_cannot_both_start_as_the_authority(tmp_path, database, quorum
             _start_core(tmp_path, "core-g", database, quorum, "core-g")
     finally:
         first.close()
+
+
+def test_the_status_endpoint_reports_a_stale_epoch_after_a_transfer(tmp_path, database, quorum):  # noqa: F811
+    """Adversarial review finding: the executor status endpoint did not check the fencing epoch, so an executor relying on it alone would
+    have treated a stale authorization as usable. The status now reports epoch_stale."""
+    from test_pg_multihost_http import EXECUTOR_KEY, RUN
+
+    old = _start_core(tmp_path, "st-old", database, quorum, "st-old", migrate=True)
+    try:
+        status, body = _authorize(old)
+        assert status == 200, (status, body)
+        signed = body["execution_authorization"]
+        auth_id = signed["payload"]["authorization_id"]
+        old.close()
+        _revoke_leader(quorum)
+        new = _start_core(tmp_path, "st-new", database, quorum, "st-new")
+        try:
+            status, reply = new.request("GET", f"/execution-authorizations/{RUN}/{auth_id}/status", key=EXECUTOR_KEY)
+            assert status == 200 and reply.get("state") == "epoch_stale", (status, reply)
+        finally:
+            new.close()
+    finally:
+        old.close()

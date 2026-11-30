@@ -1,0 +1,512 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:pypi/aigov-py@0.2.1",
+      "name": "aigov-py",
+      "purl": "pkg:pypi/aigov-py@0.2.1",
+      "scope": "required",
+      "type": "library",
+      "version": "0.2.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/annotated-types@0.8.0",
+      "name": "annotated-types",
+      "purl": "pkg:pypi/annotated-types@0.8.0",
+      "scope": "required",
+      "type": "library",
+      "version": "0.8.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/anyio@4.16.0",
+      "name": "anyio",
+      "purl": "pkg:pypi/anyio@4.16.0",
+      "scope": "required",
+      "type": "library",
+      "version": "4.16.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/certifi@2026.11.20",
+      "name": "certifi",
+      "purl": "pkg:pypi/certifi@2026.11.20",
+      "scope": "required",
+      "type": "library",
+      "version": "2026.11.20"
+    },
+    {
+      "bom-ref": "pkg:pypi/cffi@2.1.1",
+      "name": "cffi",
+      "purl": "pkg:pypi/cffi@2.1.1",
+      "scope": "required",
+      "type": "library",
+      "version": "2.1.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/charset-normalizer@3.5.3",
+      "name": "charset-normalizer",
+      "purl": "pkg:pypi/charset-normalizer@3.5.3",
+      "scope": "required",
+      "type": "library",
+      "version": "3.5.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/click@8.5.1",
+      "name": "click",
+      "purl": "pkg:pypi/click@8.5.1",
+      "scope": "required",
+      "type": "library",
+      "version": "8.5.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/cloudpickle@3.1.3",
+      "name": "cloudpickle",
+      "purl": "pkg:pypi/cloudpickle@3.1.3",
+      "scope": "required",
+      "type": "library",
+      "version": "3.1.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/cryptography@50.0.2",
+      "name": "cryptography",
+      "purl": "pkg:pypi/cryptography@50.0.2",
+      "scope": "required",
+      "type": "library",
+      "version": "50.0.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/dnspython@2.9.2",
+      "name": "dnspython",
+      "purl": "pkg:pypi/dnspython@2.9.2",
+      "scope": "required",
+      "type": "library",
+      "version": "2.9.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/email-validator@2.4.0",
+      "name": "email-validator",
+      "purl": "pkg:pypi/email-validator@2.4.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/filelock@4.3.2",
+      "name": "filelock",
+      "purl": "pkg:pypi/filelock@4.3.2",
+      "scope": "required",
+      "type": "library",
+      "version": "4.3.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/fsspec@2026.9.0",
+      "name": "fsspec",
+      "purl": "pkg:pypi/fsspec@2026.9.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2026.9.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/h11@0.16.0",
+      "name": "h11",
+      "purl": "pkg:pypi/h11@0.16.0",
+      "scope": "required",
+      "type": "library",
+      "version": "0.16.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/hf-xet@1.8.0",
+      "name": "hf-xet",
+      "purl": "pkg:pypi/hf-xet@1.8.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.8.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/httpcore2@2.16.2",
+      "name": "httpcore2",
+      "purl": "pkg:pypi/httpcore2@2.16.2",
+      "scope": "required",
+      "type": "library",
+      "version": "2.16.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/httpx2@2.16.2",
+      "name": "httpx2",
+      "purl": "pkg:pypi/httpx2@2.16.2",
+      "scope": "required",
+      "type": "library",
+      "version": "2.16.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/huggingface-hub@2.5.0",
+      "name": "huggingface-hub",
+      "purl": "pkg:pypi/huggingface-hub@2.5.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.5.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/id@1.6.1",
+      "name": "id",
+      "purl": "pkg:pypi/id@1.6.1",
+      "scope": "required",
+      "type": "library",
+      "version": "1.6.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/idna@3.20",
+      "name": "idna",
+      "purl": "pkg:pypi/idna@3.20",
+      "scope": "required",
+      "type": "library",
+      "version": "3.20"
+    },
+    {
+      "bom-ref": "pkg:pypi/iniconfig@2.3.1",
+      "name": "iniconfig",
+      "purl": "pkg:pypi/iniconfig@2.3.1",
+      "scope": "required",
+      "type": "library",
+      "version": "2.3.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/jinja2@3.1.6",
+      "name": "jinja2",
+      "purl": "pkg:pypi/jinja2@3.1.6",
+      "scope": "required",
+      "type": "library",
+      "version": "3.1.6"
+    },
+    {
+      "bom-ref": "pkg:pypi/joblib@1.6.0",
+      "name": "joblib",
+      "purl": "pkg:pypi/joblib@1.6.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.6.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/markdown-it-py@4.3.0",
+      "name": "markdown-it-py",
+      "purl": "pkg:pypi/markdown-it-py@4.3.0",
+      "scope": "required",
+      "type": "library",
+      "version": "4.3.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/markupsafe@3.0.4",
+      "name": "markupsafe",
+      "purl": "pkg:pypi/markupsafe@3.0.4",
+      "scope": "required",
+      "type": "library",
+      "version": "3.0.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/mdurl@0.1.2",
+      "name": "mdurl",
+      "purl": "pkg:pypi/mdurl@0.1.2",
+      "scope": "required",
+      "type": "library",
+      "version": "0.1.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/narwhals@2.29.0",
+      "name": "narwhals",
+      "purl": "pkg:pypi/narwhals@2.29.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.29.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/numpy@2.5.5",
+      "name": "numpy",
+      "purl": "pkg:pypi/numpy@2.5.5",
+      "scope": "required",
+      "type": "library",
+      "version": "2.5.5"
+    },
+    {
+      "bom-ref": "pkg:pypi/packaging@26.4",
+      "name": "packaging",
+      "purl": "pkg:pypi/packaging@26.4",
+      "scope": "required",
+      "type": "library",
+      "version": "26.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/pillow@13.0.0",
+      "name": "pillow",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "scope": "required",
+      "type": "library",
+      "version": "13.0.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/platformdirs@4.14.9",
+      "name": "platformdirs",
+      "purl": "pkg:pypi/platformdirs@4.14.9",
+      "scope": "required",
+      "type": "library",
+      "version": "4.14.9"
+    },
+    {
+      "bom-ref": "pkg:pypi/pluggy@1.7.0",
+      "name": "pluggy",
+      "purl": "pkg:pypi/pluggy@1.7.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.7.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/psycopg-binary@3.3.9",
+      "name": "psycopg-binary",
+      "purl": "pkg:pypi/psycopg-binary@3.3.9",
+      "scope": "required",
+      "type": "library",
+      "version": "3.3.9"
+    },
+    {
+      "bom-ref": "pkg:pypi/psycopg@3.3.9",
+      "name": "psycopg",
+      "purl": "pkg:pypi/psycopg@3.3.9",
+      "scope": "required",
+      "type": "library",
+      "version": "3.3.9"
+    },
+    {
+      "bom-ref": "pkg:pypi/pycparser@3.12",
+      "name": "pycparser",
+      "purl": "pkg:pypi/pycparser@3.12",
+      "scope": "required",
+      "type": "library",
+      "version": "3.12"
+    },
+    {
+      "bom-ref": "pkg:pypi/pydantic-core@2.50.5",
+      "name": "pydantic-core",
+      "purl": "pkg:pypi/pydantic-core@2.50.5",
+      "scope": "required",
+      "type": "library",
+      "version": "2.50.5"
+    },
+    {
+      "bom-ref": "pkg:pypi/pydantic@2.14.4",
+      "name": "pydantic",
+      "purl": "pkg:pypi/pydantic@2.14.4",
+      "scope": "required",
+      "type": "library",
+      "version": "2.14.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/pygments@2.21.0",
+      "name": "pygments",
+      "purl": "pkg:pypi/pygments@2.21.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.21.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/pyjwt@2.15.1",
+      "name": "pyjwt",
+      "purl": "pkg:pypi/pyjwt@2.15.1",
+      "scope": "required",
+      "type": "library",
+      "version": "2.15.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/pynacl@1.6.2",
+      "name": "pynacl",
+      "purl": "pkg:pypi/pynacl@1.6.2",
+      "scope": "required",
+      "type": "library",
+      "version": "1.6.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/pytest-timeout@2.4.0",
+      "name": "pytest-timeout",
+      "purl": "pkg:pypi/pytest-timeout@2.4.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/pytest@9.2.0",
+      "name": "pytest",
+      "purl": "pkg:pypi/pytest@9.2.0",
+      "scope": "required",
+      "type": "library",
+      "version": "9.2.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/python-dotenv@1.2.4",
+      "name": "python-dotenv",
+      "purl": "pkg:pypi/python-dotenv@1.2.4",
+      "scope": "required",
+      "type": "library",
+      "version": "1.2.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/pyyaml@6.0.4",
+      "name": "pyyaml",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "scope": "required",
+      "type": "library",
+      "version": "6.0.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/requests@2.34.2",
+      "name": "requests",
+      "purl": "pkg:pypi/requests@2.34.2",
+      "scope": "required",
+      "type": "library",
+      "version": "2.34.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/rfc3161-client@1.0.9",
+      "name": "rfc3161-client",
+      "purl": "pkg:pypi/rfc3161-client@1.0.9",
+      "scope": "required",
+      "type": "library",
+      "version": "1.0.9"
+    },
+    {
+      "bom-ref": "pkg:pypi/rfc8785@0.1.4",
+      "name": "rfc8785",
+      "purl": "pkg:pypi/rfc8785@0.1.4",
+      "scope": "required",
+      "type": "library",
+      "version": "0.1.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/rich@15.0.0",
+      "name": "rich",
+      "purl": "pkg:pypi/rich@15.0.0",
+      "scope": "required",
+      "type": "library",
+      "version": "15.0.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/scikit-learn@1.9.1",
+      "name": "scikit-learn",
+      "purl": "pkg:pypi/scikit-learn@1.9.1",
+      "scope": "required",
+      "type": "library",
+      "version": "1.9.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/scipy@1.18.1",
+      "name": "scipy",
+      "purl": "pkg:pypi/scipy@1.18.1",
+      "scope": "required",
+      "type": "library",
+      "version": "1.18.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/securesystemslib@1.6.0",
+      "name": "securesystemslib",
+      "purl": "pkg:pypi/securesystemslib@1.6.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.6.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/sigstore-models@0.0.6",
+      "name": "sigstore-models",
+      "purl": "pkg:pypi/sigstore-models@0.0.6",
+      "scope": "required",
+      "type": "library",
+      "version": "0.0.6"
+    },
+    {
+      "bom-ref": "pkg:pypi/sigstore-rekor-types@0.0.18",
+      "name": "sigstore-rekor-types",
+      "purl": "pkg:pypi/sigstore-rekor-types@0.0.18",
+      "scope": "required",
+      "type": "library",
+      "version": "0.0.18"
+    },
+    {
+      "bom-ref": "pkg:pypi/sigstore@4.6.0",
+      "name": "sigstore",
+      "purl": "pkg:pypi/sigstore@4.6.0",
+      "scope": "required",
+      "type": "library",
+      "version": "4.6.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/smolagents@1.26.0",
+      "name": "smolagents",
+      "purl": "pkg:pypi/smolagents@1.26.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.26.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/threadpoolctl@3.8.0",
+      "name": "threadpoolctl",
+      "purl": "pkg:pypi/threadpoolctl@3.8.0",
+      "scope": "required",
+      "type": "library",
+      "version": "3.8.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/tqdm@4.70.1",
+      "name": "tqdm",
+      "purl": "pkg:pypi/tqdm@4.70.1",
+      "scope": "required",
+      "type": "library",
+      "version": "4.70.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/truststore@0.10.5",
+      "name": "truststore",
+      "purl": "pkg:pypi/truststore@0.10.5",
+      "scope": "required",
+      "type": "library",
+      "version": "0.10.5"
+    },
+    {
+      "bom-ref": "pkg:pypi/tuf@7.0.1",
+      "name": "tuf",
+      "purl": "pkg:pypi/tuf@7.0.1",
+      "scope": "required",
+      "type": "library",
+      "version": "7.0.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "name": "typing-extensions",
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "scope": "required",
+      "type": "library",
+      "version": "4.16.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/typing-inspection@0.4.5",
+      "name": "typing-inspection",
+      "purl": "pkg:pypi/typing-inspection@0.4.5",
+      "scope": "required",
+      "type": "library",
+      "version": "0.4.5"
+    },
+    {
+      "bom-ref": "pkg:pypi/urllib3@2.8.0",
+      "name": "urllib3",
+      "purl": "pkg:pypi/urllib3@2.8.0",
+      "scope": "required",
+      "type": "library",
+      "version": "2.8.0"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "name": "aigov-py",
+      "purl": "pkg:pypi/aigov-py",
+      "type": "application",
+      "version": "runtime-environment"
+    }
+  },
+  "serialNumber": "urn:uuid:5754224b-e8c5-5d91-8db2-420dcfc6a59a",
+  "specVersion": "1.5",
+  "version": 1
+}

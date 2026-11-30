@@ -72,8 +72,11 @@ pub fn config_from_env() -> Result<Option<Authority>, String> {
     if ttl_secs == 0 {
         return Err("AIGOV_FENCING_TTL_SECONDS must be positive".to_string());
     }
+    // A request to a member that does not answer must give up well inside the TTL. Otherwise a few dead links make the keepalive arrive
+    // after etcd has already expired the lease, and a partial partition costs the authority it could have kept.
+    let request_timeout = Duration::from_millis((ttl_secs * 1000 / 4).max(200));
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(3))
+        .timeout(request_timeout)
         .build()
         .map_err(|e| format!("fencing client: {e}"))?;
     Ok(Some(Authority {
@@ -89,17 +92,27 @@ impl Authority {
     /// POST to the first member that answers. A member that cannot reach the quorum does not answer linearizable requests, so a
     /// reply is only ever a quorum reply. No answer from any member is an error.
     async fn post(&self, path: &str, body: Value) -> Result<Value, String> {
+        // Retry across the members within half the TTL. A leader election after one member fails answers "unavailable" for a short
+        // window; that is tolerated, but the budget is bounded, so a real outage still refuses well inside the TTL.
+        let budget = self.ttl / 2;
+        let started = Instant::now();
         let mut last = String::from("no endpoint");
-        for endpoint in &self.endpoints {
-            match self.client.post(format!("{endpoint}{path}")).json(&body).send().await {
-                Ok(resp) if resp.status().is_success() => {
-                    return resp.json::<Value>().await.map_err(|e| format!("fencing {path}: bad reply: {e}"));
+        loop {
+            for endpoint in &self.endpoints {
+                match self.client.post(format!("{endpoint}{path}")).json(&body).send().await {
+                    Ok(resp) if resp.status().is_success() => {
+                        return resp.json::<Value>().await.map_err(|e| format!("fencing {path}: bad reply: {e}"));
+                    }
+                    Ok(resp) => last = format!("{endpoint}{path}: HTTP {}", resp.status()),
+                    Err(e) => last = format!("{endpoint}{path}: {e}"),
                 }
-                Ok(resp) => last = format!("{endpoint}{path}: HTTP {}", resp.status()),
-                Err(e) => last = format!("{endpoint}{path}: {e}"),
             }
+            if started.elapsed() >= budget {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        Err(format!("no quorum answer for {path}: {last}"))
+        Err(format!("no quorum answer for {path} within {budget:?}: {last}"))
     }
 
     fn key_b64(&self) -> String {

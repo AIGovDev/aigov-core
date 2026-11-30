@@ -540,6 +540,7 @@ async fn get_execution_authorization_status(
     // File mode: the expiry stamped on the event, judged by this host's clock (as before). Database mode: the expiry the
     // transaction stored from the database clock, judged by the database clock.
     let mut key_revoked = false;
+    let mut status_epoch_stale = false;
     let (expires_at, now, expired) = match st.ledger_backend {
         LedgerBackend::Filesystem => {
             let expires_at = field("execution_authorization_expires_at_utc");
@@ -581,6 +582,26 @@ async fn get_execution_authorization_status(
                 Some((expires, json)) => (expires, Some(json)),
                 None => (None, None),
             };
+            // Fencing: an authorization minted in an epoch that is no longer the authority must not be reported as usable.
+            if let Some(json) = &authorization_json {
+                let epoch = serde_json::from_str::<Value>(json).ok().and_then(|v| v["payload"]["fencing_epoch"].as_u64());
+                if let Some(epoch) = epoch {
+                    match crate::fencing::epoch_is_current(epoch).await {
+                        Ok(true) => {}
+                        Ok(false) => status_epoch_stale = true,
+                        Err(m) => {
+                            return api_error(
+                                StatusCode::SERVICE_UNAVAILABLE,
+                                "AUTHORITY_UNCONFIRMED",
+                                &m,
+                                "The fencing authority could not be confirmed. Retry when the quorum is reachable; do not execute.",
+                                None,
+                            )
+                            .into_response();
+                        }
+                    }
+                }
+            }
             let expired = expires.is_none_or(|e| now >= e);
             let expires_at = expires.map(|e| e.to_rfc3339()).unwrap_or_default();
             // The signing key's state in the registry, as of this check. A key revoked after the authorization was issued (at its
@@ -633,6 +654,8 @@ async fn get_execution_authorization_status(
     });
     let state = if receipted {
         "receipt_recorded"
+    } else if status_epoch_stale {
+        "epoch_stale"
     } else if key_revoked {
         "key_revoked"
     } else if revoked {
