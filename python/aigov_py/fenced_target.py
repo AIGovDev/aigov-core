@@ -46,8 +46,10 @@ CREATE TABLE IF NOT EXISTS fenced_mutations (
     resource text NOT NULL,
     epoch bigint NOT NULL,
     payload_sha256 text NOT NULL,
+    request_sha256 text,
     outcome jsonb NOT NULL
 );
+ALTER TABLE fenced_mutations ADD COLUMN IF NOT EXISTS request_sha256 text;
 CREATE TABLE IF NOT EXISTS fenced_resource_state (
     resource text NOT NULL,
     key text NOT NULL,
@@ -114,7 +116,9 @@ class FencedTarget:
         the outcome is unknown; the caller may retry with the same authorization_id."""
         if not isinstance(epoch, int) or epoch <= 0:
             raise Unfenced("the request carries no usable fencing epoch")
-        digest = _digest(payload)
+        # Bind the authorization to the complete target operation. Hashing only the caller-supplied payload would let
+        # the same authorization id be replayed with a different key/value/resource under the same payload.
+        digest = _request_digest(resource, authorization_id, epoch, key, value, payload)
         try:
             with self._connect() as conn:
                 conn.execute(
@@ -128,17 +132,20 @@ class FencedTarget:
                     ).fetchone()[0]
                 )
                 prior = conn.execute(
-                    "SELECT payload_sha256, outcome FROM fenced_mutations WHERE authorization_id = %s", (authorization_id,)
+                    "SELECT resource, epoch, request_sha256, outcome FROM fenced_mutations WHERE authorization_id = %s",
+                    (authorization_id,),
                 ).fetchone()
-                if prior is not None:
-                    conn.rollback()
-                    if prior[0] != digest:
-                        raise Unfenced("this authorization id was used with a different request")
-                    recorded = json.loads(prior[1]) if isinstance(prior[1], str) else prior[1]
-                    return {**recorded, "replayed": True}
                 if epoch < accepted:
                     conn.rollback()
                     raise StaleEpoch(f"epoch {epoch} is lower than the accepted epoch {accepted} for {resource!r}; nothing written")
+                if prior is not None:
+                    conn.rollback()
+                    # Rows written before request binding was introduced are not safe to replay because their exact target
+                    # arguments cannot be reconstructed. Refuse them rather than silently granting a weaker idempotency check.
+                    if prior[2] is None or prior[0] != resource or int(prior[1]) != epoch or prior[2] != digest:
+                        raise Unfenced("this authorization id was used with a different or unverifiable request")
+                    recorded = json.loads(prior[3]) if isinstance(prior[3], str) else prior[3]
+                    return {**recorded, "replayed": True}
                 if epoch > accepted:
                     # A newer authority that was not advanced first: accept only by advancing, in this same transaction.
                     conn.execute("UPDATE fenced_resource_epochs SET max_epoch = %s WHERE resource = %s", (epoch, resource))
@@ -149,9 +156,10 @@ class FencedTarget:
                 )
                 outcome = {"applied": True, "epoch": epoch}
                 conn.execute(
-                    "INSERT INTO fenced_mutations (authorization_id, resource, epoch, payload_sha256, outcome) "
-                    "VALUES (%s, %s, %s, %s, %s::jsonb)",
-                    (authorization_id, resource, epoch, digest, json.dumps(outcome)),
+                    "INSERT INTO fenced_mutations "
+                    "(authorization_id, resource, epoch, payload_sha256, request_sha256, outcome) "
+                    "VALUES (%s, %s, %s, %s, %s, %s::jsonb)",
+                    (authorization_id, resource, epoch, digest, digest, json.dumps(outcome)),
                 )
                 conn.commit()
                 return {**outcome, "replayed": False}
@@ -170,6 +178,20 @@ def _digest(payload: dict) -> str:
     import hashlib
 
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _request_digest(resource: str, authorization_id: str, epoch: int, key: str, value: str, payload: dict) -> str:
+    """Bind idempotency to every value that can change the target effect or its fencing scope."""
+    return _digest(
+        {
+            "resource": resource,
+            "authorization_id": authorization_id,
+            "epoch": epoch,
+            "key": key,
+            "value": value,
+            "payload": payload,
+        }
+    )
 
 
 def execute(target, *, resource: str, authorization_id: str, epoch: int | None, key: str, value: str, payload: dict,

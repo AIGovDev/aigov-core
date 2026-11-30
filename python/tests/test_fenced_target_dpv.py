@@ -12,14 +12,19 @@ import uuid
 from pathlib import Path
 
 import pytest
-
-from test_fencing_core_dpv import _authority, _authorize, _revoke_leader, _start_core, quorum  # noqa: F401
+from test_fencing_core_dpv import (  # noqa: F401
+    _authority,
+    _authorize,
+    _revoke_leader,
+    _start_core,
+    quorum,
+)
 from test_pg_multihost_http import ADMIN_URL, database  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "aigov_py"))
-import fenced_target as ft  # noqa: E402
-import fencing_authority as fa  # noqa: E402
+import fenced_target as ft
+import fencing_authority as fa
 
 pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="needs AIGOV_TEST_PG_ADMIN_URL")
 
@@ -77,6 +82,37 @@ def test_replay_of_the_same_authorization_applies_once_and_a_changed_payload_is_
     assert target.read(res, "k") == ("one", 3)
 
 
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"resource": "other-resource"},
+        {"key": "other-key"},
+        {"value": "other-value"},
+        {"epoch": 4},
+    ],
+)
+def test_authorization_id_is_bound_to_the_entire_target_request(target, changes):
+    resource = _resource()
+    target.advance_epoch(resource, 3)
+    original = {"resource": resource, "authorization_id": "auth-bound", "epoch": 3, "key": "k", "value": "one", "payload": {"args": [1]}}
+    ft.execute(target, **original)
+    changed = {**original, **changes}
+    with pytest.raises(ft.Unfenced, match="different or unverifiable request"):
+        ft.execute(target, **changed)
+    assert target.read(resource, "k") == ("one", 3)
+
+
+def test_old_authorization_cannot_replay_a_record_after_epoch_advances(target):
+    resource = _resource()
+    target.advance_epoch(resource, 3)
+    request = {"resource": resource, "authorization_id": "auth-old", "epoch": 3, "key": "k", "value": "old", "payload": {"v": 1}}
+    assert ft.execute(target, **request)["applied"]
+    target.advance_epoch(resource, 4)
+    with pytest.raises(ft.StaleEpoch):
+        ft.execute(target, **request)
+    assert target.read(resource, "k") == ("old", 3)
+
+
 def test_concurrent_writers_at_a_stale_and_a_current_epoch_only_the_current_one_lands(target):
     res = _resource()
     target.advance_epoch(res, 2)
@@ -86,7 +122,7 @@ def test_concurrent_writers_at_a_stale_and_a_current_epoch_only_the_current_one_
 
     def attempt(i: int, epoch: int) -> None:
         try:
-            out = ft.execute(target, resource=res, authorization_id=f"auth-c{i}", epoch=epoch, key="k", value=f"e{epoch}-{i}", payload={"i": i})
+            ft.execute(target, resource=res, authorization_id=f"auth-c{i}", epoch=epoch, key="k", value=f"e{epoch}-{i}", payload={"i": i})
             with lock:
                 results.append(("applied", epoch))
         except ft.StaleEpoch:
@@ -165,7 +201,6 @@ def test_an_unfenced_request_is_refused(target):
 
 
 def test_a_lost_quorum_stops_the_executor_before_the_target_is_touched(target, quorum):  # noqa: F811
-    import subprocess
 
     res = _resource()
     target.advance_epoch(res, 1)

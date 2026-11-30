@@ -11,9 +11,11 @@ Model
 - A leader keeps its lease alive. If the process dies or cannot reach the quorum, the lease expires, the key is deleted, and another
   candidate can acquire with a new epoch.
 
-What this module does NOT do: it does not sign or check authorizations. The enforcement boundary is the trusted executor, which must
-reject any authorization whose epoch is not the current epoch (see ``executor_accepts``). That check is only meaningful when the
-authorization carries its epoch inside the signed payload, which the Core does not yet do.
+This module supplies quorum authority and signature/epoch verification. The Core binds the epoch into newly issued signed
+authorizations, and the executor can verify it with ``authorization_accepted``. That check alone is not an atomic fence around an
+external side effect: a target must also compare and persist the epoch in the same transaction as the mutation. The PostgreSQL
+reference target in ``fenced_target.py`` does this; arbitrary external APIs without an epoch-conditional write remain unfenced and
+must be refused in strict mode.
 """
 
 from __future__ import annotations
@@ -155,11 +157,12 @@ def authorization_accepted(authority: Authority, signed: dict, pinned_public_key
 
     Historical authorizations without an epoch are not accepted for new execution, but their signatures still verify (see
     ``verify_signature_only``)."""
-    from aigov_py.canonical_json import canonical_bytes
     from base64 import b64decode
 
     from nacl.exceptions import BadSignatureError
     from nacl.signing import VerifyKey
+
+    from aigov_py.canonical_json import canonical_bytes
 
     payload = signed["payload"]
     try:
@@ -179,9 +182,10 @@ def verify_signature_only(signed: dict, pinned_public_key_b64: str) -> bool:
     """Historical signature check: confirms who signed the bytes, and does not decide whether the authorization may execute now."""
     from base64 import b64decode
 
-    from aigov_py.canonical_json import canonical_bytes
     from nacl.exceptions import BadSignatureError
     from nacl.signing import VerifyKey
+
+    from aigov_py.canonical_json import canonical_bytes
 
     try:
         VerifyKey(b64decode(pinned_public_key_b64)).verify(
