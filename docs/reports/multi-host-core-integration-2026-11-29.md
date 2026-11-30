@@ -498,23 +498,17 @@ Statuses are binary. **HOTOVO** means the stated acceptance criterion has eviden
 | 1 | Repeat measured HTTP and PostgreSQL-ledger benchmarks; validate accounting; preserve raw results and environment metadata. | **HOTOVO** | Repeated HTTP/PostgreSQL workload runs and raw evidence are in `docs/evidence/multi-host/repetitions/`; correctness is checked against accepted responses and ledger rows. Results are synthetic, single-host, and high variance; they do not establish production capacity. |
 | 2 | Validate distributed authorization across hosts; make policy, approval consumption, deduplication, and ledger write atomic; keep replicas restricted until safe. | **NEHOTOVO** | The PostgreSQL HTTP lifecycle and fencing/reference-target code exist and pass CI. The acceptance criterion still requires independent host/network identities and managed-PostgreSQL validation, which have not been run. The one-replica Kubernetes guard remains required. |
 | 3 | Test replay, concurrent writes, policy/key races, process/database crashes, recovery, partitions, and failover. | **HOTOVO** | Exact-head dedicated CI run [#46371105035](https://github.com/AIGovDev/aigov-core/actions/runs/46371105035) passed **107 tests** in **192.02 s** on real Core processes, PostgreSQL, etcd, and a container within one Ubuntu 24.04 runner. This does not count as independent-host validation. |
-| 4 | Independently build the same commit and compare artifacts and environment records. | **HOTOVO** | PR #537's cross-runner workflow builds the Rust release binary and Python wheel on two clean Ubuntu 24.04 runners and compares environment manifests and artifact bytes. The latest exact-head run is still running at SHA `4e2431702343aa8cbfe1eb397d78917fc9d1f6e0`; status will be recorded after it completes. |
+| 4 | Independently build the same commit and compare artifacts and environment records. | **HOTOVO** | PR #537's cross-runner workflow builds the Rust release binary and Python wheel on two clean Ubuntu 24.04 runners and compares environment manifests and artifact bytes. PR #537's exact head `4e2431702343aa8cbfe1eb397d78917fc9d1f6e0` passed its cross-runner reproducible-build workflow [#46372457643](https://github.com/AIGovDev/aigov-core/actions/runs/46372457643): two clean Ubuntu 24.04 runners produced byte-identical Rust release binaries and Python wheels, with matching environment manifests. |
 | 5 | Verify evidence offline against an independent checkpoint; test tampering/continuity and cross-organization trusted-key management/exchange. | **NEHOTOVO** | Offline verification, tamper rejection, chain continuity, and Ed25519 attestation are implemented. Cross-organization key provisioning, rotation, trust bootstrap, and revocation have not been independently validated end to end. |
 | 6 | Define formal security invariants, verify the model, and connect it to implementation behavior. | **NEHOTOVO** | The bounded TLA+ model and shared fixtures run in CI. They provide traceability and bounded model checking, not a refinement proof or equivalence between the model and Rust implementation. |
 | 7 | Render and install the Helm chart; enforce one replica until multi-node operation is validated. | **HOTOVO** | The chart's one-replica guard and `Recreate` strategy are covered by the `kind` install/health workflow in PR #537. Keep that restriction while item 2 is NEHOTOVO. |
 
-`PR #553` exact head at the time of this report: `c783d7167af3c61be71d6b05141bb2ee720c09dd`. Its dedicated failover workflow passed; all 11 PR workflows reported success on that head. The dedicated job log records 107 passing tests. This is internal CI validation, not independent audit or multi-machine production certification.
+### Current exact-head CI and status
 
-**Current overall decision: NO-GO for multi-node production or merge-as-production-ready.** The open acceptance gates are items 2, 5, and 6. No production deployment or external audit is claimed.
+- PR #553 code head: `c783d7167af3c61be71d6b05141bb2ee720c09dd`; report-only head: `86de5bb42dd952583f04a6f459e10b45a249bbb2`.
+- On code head c783, all 11 unique PR workflows succeeded. The dedicated PostgreSQL authorization/failover workflow passed **107 tests in 192.02 s** ([run](https://github.com/AIGovDev/aigov-core/actions/runs/46371105035)).
+- On report-only head 86de, all 11 unique workflow names succeeded (12 run entries include a repeated PR branch-policy run). The dedicated workflow passed **107 tests in 158.31 s** ([run](https://github.com/AIGovDev/aigov-core/actions/runs/46372953266)).
+- PR #537 exact head `4e2431702343aa8cbfe1eb397d78917fc9d1f6e0` passed all 15 PR-triggered workflow runs, including Clippy, Rust tests, security/supply-chain scans, Helm `kind` installation, benchmark workflows, and independent reproducible builds.
+- These are internal automated validations. They do not constitute an independent security audit or physical multi-host/managed-PostgreSQL validation.
 
-### Test counts and CI
-
-Local, at the head of this pass (`431ebf95`): cargo 516 passed, 0 failed. Python: the full run is recorded with this pass; the two Docker-blocked
-tests are the only known errors. The CI result for `431ebf95` is reported with this pass.
-
-### Merge and release decision: NO-GO
-
-Blockers, each listed above: (1) the Docker-blocked container tests (needs approval); (2) no independent-host validation (VM deferred); (3) the
-deployed staging revision is not established; (4) infrastructure fencing (STONITH) is not built, so a stale primary that still runs cannot be
-stopped by the system; (5) no external audit; (6) Green CI is not release approval.
-PR #553 stays open. Issue #501 stays open.
+**Current decision: NO-GO for multi-node production.** Checklist items 2, 5, and 6 are **NEHOTOVO**. Keep the Kubernetes one-replica guard. The deployed staging source revision is unconfirmed; no independent external audit is claimed. PR #553 remains open; green CI is not production approval.
