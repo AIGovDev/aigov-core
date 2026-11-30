@@ -5,15 +5,6 @@ import json
 import tempfile
 from pathlib import Path
 
-from smolagents import ToolCallingAgent
-from smolagents.models import (
-    ChatMessage,
-    ChatMessageToolCall,
-    ChatMessageToolCallFunction,
-    MessageRole,
-    Model,
-)
-
 from aigov_py.runtime.adapters.smolagents import (
     invoke_registered_tool,
     make_smolagents_tool,
@@ -26,6 +17,14 @@ from aigov_py.trusted import (
     migrate,
     start_core,
     stop_core,
+)
+from smolagents import ToolCallingAgent
+from smolagents.models import (
+    ChatMessage,
+    ChatMessageToolCall,
+    ChatMessageToolCallFunction,
+    MessageRole,
+    Model,
 )
 
 
@@ -74,6 +73,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--database-url", required=True)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="Write the synthetic audit export and verified execution trace here.",
+    )
     args = parser.parse_args()
     config = IntegrationConfig(
         tenant="smolagents-test",
@@ -108,6 +112,20 @@ def main():
             work.mkdir(exist_ok=True)
             migrate(work / "executor.sqlite", backup_dir=None)
             integration = Integration(config, running.core_url, state, work, perform)
+            # Capture issued authorizations in host-owned demo state only. The
+            # adapter never places these values in model-controlled arguments.
+            signed_authorizations = []
+            original_submit_write = integration.agent.submit_write
+
+            def capture_authorization(tool, arguments, call_id, approval_event_id):
+                decision = original_submit_write(
+                    tool, arguments, call_id, approval_event_id
+                )
+                if decision.authorization:
+                    signed_authorizations.append(decision.authorization)
+                return decision
+
+            integration.agent.submit_write = capture_authorization
             inputs = {"order_id": {"type": "string", "description": "Order identifier"}}
             read = make_smolagents_tool(
                 integration.agent,
@@ -133,6 +151,7 @@ def main():
             )
             assert read_result == "read checked"
             assert len(performed) == 1
+            print("Agent read proposal: Core ALLOW; registered read executed.")
 
             write_result, write_model = run_agent(
                 [read, write],
@@ -155,6 +174,8 @@ def main():
             assert "request_event_id" not in "\n".join(write_model.inputs)
             assert "call_id" not in "\n".join(write_model.inputs)
             assert len(performed) == 1
+            assert request.event_id
+            print("Agent write proposal: approval required; no side effect executed.")
             approval = integration.approve(
                 "lead", request, "refund_order", original, cid
             )
@@ -168,6 +189,7 @@ def main():
                 approval_event_id=approval.event_id,
             )
             assert not changed["executed"]
+            print(f"Modified arguments: {changed['decision']}; execution refused.")
             allowed = invoke_registered_tool(
                 integration.agent,
                 integration.executor,
@@ -177,6 +199,8 @@ def main():
                 approval_event_id=approval.event_id,
             )
             assert allowed["executed"] and allowed["receipt_recorded"]
+            assert len(signed_authorizations) == 1
+            print("Exact approved arguments: ALLOW; execution receipt recorded.")
             replay = invoke_registered_tool(
                 integration.agent,
                 integration.executor,
@@ -187,6 +211,63 @@ def main():
             )
             assert not replay["executed"]
             assert len(performed) == 2
+            print(f"Replay: {replay['decision']}; second execution refused.")
+
+            verification = integration.verify(signed_authorizations)
+            assert all(check["ok"] for check in verification), verification
+            exported = integration.export()
+            assert exported.get("evidence_hashes", {}).get("log_chain")
+            print("Core chain and offline authorization checks: PASS.")
+
+            if args.output_dir:
+                args.output_dir.mkdir(parents=True, exist_ok=True)
+                trace = {
+                    "schema_version": "aigov.smolagents.demo.v1",
+                    "model": "deterministic local ScriptedModel; no LLM inference",
+                    "run_id": integration.run_id,
+                    "steps": [
+                        {
+                            "name": "registered_read",
+                            "decision": "ALLOW",
+                            "executed": True,
+                        },
+                        {
+                            "name": "write_proposal",
+                            "decision": "REQUIRE_APPROVAL",
+                            "executed": False,
+                        },
+                        {
+                            "name": "modified_arguments",
+                            "decision": changed["decision"],
+                            "executed": False,
+                        },
+                        {
+                            "name": "approved_exact_arguments",
+                            "decision": allowed["decision"],
+                            "executed": allowed["executed"],
+                            "receipt_recorded": allowed["receipt_recorded"],
+                        },
+                        {
+                            "name": "replay",
+                            "decision": replay["decision"],
+                            "executed": replay["executed"],
+                        },
+                    ],
+                    "verification": verification,
+                    "trust_assumptions": [
+                        "The Core authorization public key is provisioned to the executor by the local test harness.",
+                        "Only registered wrapper calls are governed; unwrapped shell or Python tools can bypass this adapter.",
+                        "The performer is an in-process synthetic callback, not an external business system.",
+                        "The model is deterministic test code, not a live LLM.",
+                    ],
+                }
+                (args.output_dir / "execution-trace.json").write_text(
+                    json.dumps(trace, indent=2) + "\n", encoding="utf-8"
+                )
+                (args.output_dir / "audit-export.json").write_text(
+                    json.dumps(exported, indent=2) + "\n", encoding="utf-8"
+                )
+                print(f"Demo evidence written to {args.output_dir}.")
         finally:
             stop_core(root, prefix)
 

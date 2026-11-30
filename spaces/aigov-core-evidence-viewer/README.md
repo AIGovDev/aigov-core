@@ -27,6 +27,12 @@ The public viewer was synchronized successfully from AIGov Core's `staging` bran
 
 The sample is deterministic synthetic data. Its recorded `VALID` label is part of that fixture; it is not a verdict produced by a live governance evaluation.
 
+## Recorded trusted-execution trace
+
+The viewer can load `execution-trace.json` emitted by the [Core-backed smolagents demo](../../examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration). It displays the recorded read, approval-required write, modified-argument refusal, authorized execution, replay refusal, and verification outputs. The page does not run policy evaluation or independently re-verify those trace outputs. Run the linked example against Core to reproduce them.
+
+The demo uses a deterministic model stub and a synthetic in-process performer. It does not call a live LLM or external business system. Use a trace and audit export from a local run or CI; do not upload private operational evidence.
+
 ## What the viewer verifies
 
 The page reads a selected file in the browser tab; it has no upload endpoint or external script. The optional JSON path only loads from the same origin. The viewer is bounded to 8 MiB and 5,000 records.

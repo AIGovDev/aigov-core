@@ -170,6 +170,8 @@ export AIGOV_API_KEY="$AIGOV_API_KEY"
 aigov run demo
 ```
 
+This command sends deterministic synthetic evidence to the running Core service and demonstrates the ledger transition from `BLOCKED` to `VALID`. Its `ai_discovery_reported` event is explicitly marked as a fixture (`scan_performed: false`): the command does not scan the host, run a model, or execute an AI agent. It is a lifecycle and API quickstart, not an agent-action enforcement demo.
+
 Expected stdout:
 
 ```text

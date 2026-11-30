@@ -11,6 +11,16 @@ const source = `const MAX_ROWS = 5000;\n${html.slice(start, end)}\nreturn verify
 const makeVerifier = new Function("crypto", "TextEncoder", "Uint8Array", source);
 const verifyHashChain = makeVerifier(webcrypto, TextEncoder, Uint8Array);
 
+const traceRenderer = html.slice(html.indexOf("    function renderTrace("), html.indexOf("    traceFileInput.addEventListener", html.indexOf("    function renderTrace(")));
+assert.match(html, /id="traceFile"/, "viewer must accept a recorded action trace");
+assert.match(traceRenderer, /aigov\.smolagents\.demo\.v1/, "trace schema must be version checked");
+const safeTextHelper = html.slice(html.indexOf("    function addText("), html.indexOf("    function clearRendered("));
+assert.match(safeTextHelper, /textContent/, "untrusted values must be inserted as text");
+assert.match(traceRenderer, /createTextNode/, "trace details must be inserted as text nodes");
+assert.doesNotMatch(traceRenderer, /innerHTML/, "trace content must not be interpreted as HTML");
+assert.match(traceRenderer, /trace\.verification/, "recorded verification results must be displayed");
+assert.match(traceRenderer, /trace\.trust_assumptions/, "trust assumptions must be displayed");
+
 const sample = JSON.parse(
   await readFile(
     new URL("../../../spaces/aigov-core-evidence-viewer/sample-evidence-export.json", import.meta.url),

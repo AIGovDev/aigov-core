@@ -352,7 +352,15 @@ jobs:
           with psycopg.connect("postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov", autocommit=True) as conn:
               conn.execute("CREATE DATABASE aigov_smolagents")
           PY
-          python examples/integrations/huggingface/smolagents_live.py --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_smolagents"
+          python examples/integrations/huggingface/smolagents_live.py --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_smolagents" --output-dir "${RUNNER_TEMP}/smolagents-output"
+
+      - name: Upload trusted-execution demo evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: smolagents-trusted-execution-demo
+          path: ${{ runner.temp }}/smolagents-output
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Create an isolated database for the recovery validation
         run: |
