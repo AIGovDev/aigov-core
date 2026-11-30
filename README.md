@@ -6,6 +6,10 @@ AIGov Core accepts structured evidence, evaluates configured governance rules, d
 
 [Quickstart](docs/quickstart-5min.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer)
 
+![Recorded Core-backed smolagents trusted-execution demonstration](docs/demo/smolagents-trusted-execution.gif)
+
+[Watch the 32-second MP4](docs/demo/smolagents-trusted-execution.mp4) · [Reproduce the run and verify its signed evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
+
 > **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. Runtime governance enforcement is opt-in and tenant-scoped; its default mode is `off`.
 
 ## Why use it?
