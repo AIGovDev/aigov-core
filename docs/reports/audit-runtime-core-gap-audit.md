@@ -2,21 +2,21 @@
 
 Date: 2026-05-25  
 Branch: `feature/audit-runtime-core-completion`  
-Scope: GovAI Core only (ledger-authoritative audit runtime)
+Scope: AIGov Core only (ledger-authoritative audit runtime)
 
 ## Implemented gaps
 
 | Gap | Resolution |
 |-----|------------|
 | No runnable HTTP binary | `rust/src/main.rs`, `aigov_audit` bin in `Cargo.toml`, `lib::run()` |
-| No HTTP router | `rust/src/govai_api.rs` — ingest, bundle, bundle-hash, compliance-summary, export, verify, health, ready, status |
+| No HTTP router | `rust/src/aigov_api.rs` — ingest, bundle, bundle-hash, compliance-summary, export, verify, health, ready, status |
 | No ledger-authoritative verdict | `rust/src/compliance_summary.rs` — `VALID` / `INVALID` / `BLOCKED` from projection + policy gates only |
 | No audit export builder | `rust/src/audit_export.rs` — `aigov.audit_export.v1` per `docs/schemas/aigov.audit_export.v1.schema.json` |
 | Missing policy ledger view | `rust/src/ledger_view.rs` — `FileLedgerView` for ingest-time gates |
-| Missing metering module reference | `rust/src/metering.rs` — optional `GOVAI_METERING=on` diagnostics (no billing) |
+| Missing metering module reference | `rust/src/metering.rs` — optional `AIGOV_METERING=on` diagnostics (no billing) |
 | No SQL migrations | `rust/migrations/0001_core_api_key_usage.sql`, `0002_core_issued_api_keys.sql`; `EXPECTED_SQLX_MIGRATION_COUNT = 2` |
 | No integration tests | `rust/tests/runtime_core_integration.rs` — in-process Axum suite |
-| CI did not build/test runtime | `.github/workflows/govai-ci.yml` — `cargo build --bin aigov_audit`, `cargo test --locked` |
+| CI did not build/test runtime | `.github/workflows/aigov-ci.yml` — `cargo build --bin aigov_audit`, `cargo test --locked` |
 | Dockerfile / Makefile drift | Dockerfile copies `migrations/`; `make build-audit` / `make run-audit` |
 
 ## Architectural decisions
@@ -31,7 +31,7 @@ Scope: GovAI Core only (ledger-authoritative audit runtime)
 
 5. **Core boundary** — No Stripe, billing, pricing, onboarding, dashboard ACL, or `/api/compliance-workflow*` routes in the default router. Enterprise handlers remain in the crate behind the platform boundary but are not mounted on `aigov_audit`.
 
-6. **Integration testing** — Single sequential in-process test suite avoids `GOVAI_API_KEYS_JSON` OnceCell races and ledger probe file collisions under parallel `cargo test`.
+6. **Integration testing** — Single sequential in-process test suite avoids `AIGOV_API_KEYS_JSON` OnceCell races and ledger probe file collisions under parallel `cargo test`.
 
 ## CI coverage
 
@@ -39,7 +39,7 @@ Scope: GovAI Core only (ledger-authoritative audit runtime)
 |-------|-------------------|
 | Build audit runtime | `cargo build --locked --bin aigov_audit` |
 | Unit + integration tests | `cargo test --locked` (includes `runtime_core_integration`) |
-| Portable digest (unchanged) | `cargo build --bin portable_evidence_digest_once`, `govai verify-evidence-pack --portable-only` |
+| Portable digest (unchanged) | `cargo build --bin portable_evidence_digest_once`, `aigov verify-evidence-pack --portable-only` |
 | Migration count parity | `db::migration_count_tests` |
 
 ## Remaining non-core exclusions (intentional)
@@ -58,9 +58,9 @@ cd rust
 cargo build --locked --bin aigov_audit
 cargo test --locked
 
-export GOVAI_LEDGER_DIR=/tmp/govai-ledger-test
-export GOVAI_API_KEYS=test-key
-export GOVAI_API_KEYS_JSON='{"test-key":"local"}'
+export AIGOV_LEDGER_DIR=/tmp/aigov-ledger-test
+export AIGOV_API_KEYS=test-key
+export AIGOV_API_KEYS_JSON='{"test-key":"local"}'
 export AIGOV_ENVIRONMENT=dev
 export AIGOV_POLICY_DIR="$(pwd)"
 cargo run --bin aigov_audit --locked

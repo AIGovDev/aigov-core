@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Describe a **portable evidence pack manifest**: a set of artifact references (by `artifact_id` and `content_digest`), a deterministic digest manifest, and an optional `run_id` tying the pack to a GovAI evidence run. This supports **AI Act–oriented evidence packaging**, **CI artefact binding narratives**, and **cross-vendor exchange** without embedding binary payloads in JSON.
+Describe a **portable evidence pack manifest**: a set of artifact references (by `artifact_id` and `content_digest`), a deterministic digest manifest, and an optional `run_id` tying the pack to a AIGov evidence run. This supports **AI Act–oriented evidence packaging**, **CI artefact binding narratives**, and **cross-vendor exchange** without embedding binary payloads in JSON.
 
-**CI and hosted gates:** Customer CI typically materializes `evidence_digest_manifest.json` plus `<run_id>.json`, submits events with `govai submit-evidence-pack`, then verifies digests against `GET /bundle-hash` with `govai verify-evidence-pack` ([github-action.md](../github-action.md)). This standard describes the **portable pack JSON** validators; the **`govai evidence-pack init`** CLI scaffolds a minimal customer pack layout—see [cli-reference.md](../cli-reference.md).
+**CI and hosted gates:** Customer CI typically materializes `evidence_digest_manifest.json` plus `<run_id>.json`, submits events with `aigov submit-evidence-pack`, then verifies digests against `GET /bundle-hash` with `aigov verify-evidence-pack` ([github-action.md](../github-action.md)). This standard describes the **portable pack JSON** validators; the **`aigov evidence-pack init`** CLI scaffolds a minimal customer pack layout—see [cli-reference.md](../cli-reference.md).
 
 ```docs
 preset: export-flow
@@ -17,7 +17,7 @@ preset: export-flow
 | `schema_version` | string | Required. |
 | `pack_id` | string | Required. |
 | `tenant_scope` | string | Required. |
-| `run_id` | string | Optional. Correlates with GovAI `run_id` when used together. |
+| `run_id` | string | Optional. Correlates with AIGov `run_id` when used together. |
 | `artifacts` | array | Required, non-empty. |
 | `digest_manifest` | object | Required. See below. |
 | `pack_digest` | string | Optional. If present, must match canonical digest of the pack preimage (excluding `pack_digest`). |
@@ -70,9 +70,9 @@ python -m aigov_py.standards.cli validate-evidence-pack path/to/pack.json
 python -m aigov_py.standards.cli digest evidence-pack path/to/pack.json
 ```
 
-## Relationship to GovAI runtime and Phase 4
+## Relationship to AIGov runtime and Phase 4
 
-- Aligns with digest-first patterns used elsewhere in GovAI (for example artefact-bound CI flows and Phase 4 signing envelope planning) but **does not** write to the ledger or change export APIs.
+- Aligns with digest-first patterns used elsewhere in AIGov (for example artefact-bound CI flows and Phase 4 signing envelope planning) but **does not** write to the ledger or change export APIs.
 - `run_id` is optional metadata for correlation with `GET /compliance-summary` and exports when operators choose to link them.
 
 ## Non-goals

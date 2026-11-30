@@ -1,15 +1,15 @@
 # AI decision flight recorder (multi-agent audit) examples
 
-These examples call the **real** management API routes merged under the assessments router (same base URL as tenant console). Traces are stored **append-only** in Postgres (`govai_ai_decision_trace_events`).
+These examples call the **real** management API routes merged under the assessments router (same base URL as tenant console). Traces are stored **append-only** in Postgres (`aigov_ai_decision_trace_events`).
 
 ## Prerequisites
 
 - Team must be **ledger-bound** (`POST /api/tenant-console/ledger-binding`) or traces return `400 LEDGER_BINDING_REQUIRED`.
 - Caller needs **`ai_decision_trace_write`** to create/append and **`ai_decision_trace_read`** to read/export/list.
 - Environment:
-  - `GOVAI_BASE_URL` — e.g. `http://127.0.0.1:8088`
-  - `GOVAI_ACCESS_TOKEN` — Supabase JWT (same as tenant console smoke)
-  - `GOVAI_TEAM_ID` — UUID sent as `x-govai-team-id`
+  - `AIGOV_BASE_URL` — e.g. `http://127.0.0.1:8088`
+  - `AIGOV_ACCESS_TOKEN` — Supabase JWT (same as tenant console smoke)
+  - `AIGOV_TEAM_ID` — UUID sent as `x-aigov-team-id`
 
 ## Run
 

@@ -15,12 +15,12 @@ MAX_STANDARDS_DOCUMENT_BYTES = 4 * 1024 * 1024
 
 
 _SCHEMA_KIND_PREFIXES: tuple[tuple[str, str], ...] = (
-    ("govai.standards.capability_policy.", "capability-policy"),
-    ("govai.standards.delegation_graph.", "delegation-graph"),
-    ("govai.standards.trace_verification_plan.", "trace-verification-plan"),
-    ("govai.standards.governance_evidence_pack.", "evidence-pack"),
-    ("govai.standards.governance_policy_module.", "policy-module"),
-    ("govai.standards.governance_decision_trace.", "decision-trace"),
+    ("aigov.standards.capability_policy.", "capability-policy"),
+    ("aigov.standards.delegation_graph.", "delegation-graph"),
+    ("aigov.standards.trace_verification_plan.", "trace-verification-plan"),
+    ("aigov.standards.governance_evidence_pack.", "evidence-pack"),
+    ("aigov.standards.governance_policy_module.", "policy-module"),
+    ("aigov.standards.governance_decision_trace.", "decision-trace"),
 )
 
 

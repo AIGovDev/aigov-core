@@ -1,6 +1,6 @@
 # Decision trace lifecycle
 
-A **decision trace** documents multi-step AI or agent activity (tools, delegations, intermediate outcomes) for review and interchange. In GovAI vocabulary it is distinct from the **compliance verdict** but can be bound to the same `run_id` through audit evidence.
+A **decision trace** documents multi-step AI or agent activity (tools, delegations, intermediate outcomes) for review and interchange. In AIGov vocabulary it is distinct from the **compliance verdict** but can be bound to the same `run_id` through audit evidence.
 
 ## Concepts
 
@@ -34,7 +34,7 @@ flowchart LR
 | 1. Allocate `run_id` | Integrator | Same id across evidence and trace |
 | 2. Execute decision path | Application | Tools, models, human steps |
 | 3. Capture trace | Integrator or exporter | JSON per interchange spec |
-| 4. Validate offline | `govai standards` / CI | Deterministic validators |
+| 4. Validate offline | `aigov standards` / CI | Deterministic validators |
 | 5. Bind to governance | Evidence events referencing trace digest or step outcomes | Required for hosted authority |
 | 6. Review verdict | Auditor | Summary authoritative; trace is supporting detail |
 | 7. Export bundle | `GET /api/export` + optional trace file in evidence pack | Chain-of-custody to GRC |

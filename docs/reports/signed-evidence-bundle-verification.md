@@ -2,7 +2,7 @@
 
 ## Summary
 
-Adds Ed25519 signing and verification for `aigov.audit_export.v1` exports: a deterministic canonical signing payload, integrity checks (schema, `run_id`, `events_content_sha256`, `bundle_sha256`, verdict binding), CLI commands `govai sign-audit-export` and `govai verify-audit-export`, and unit tests for valid and tampered documents. Ledger append-only semantics and runtime projection are unchanged; signing is post-export only.
+Adds Ed25519 signing and verification for `aigov.audit_export.v1` exports: a deterministic canonical signing payload, integrity checks (schema, `run_id`, `events_content_sha256`, `bundle_sha256`, verdict binding), CLI commands `aigov sign-audit-export` and `aigov verify-audit-export`, and unit tests for valid and tampered documents. Ledger append-only semantics and runtime projection are unchanged; signing is post-export only.
 
 ## Evaluation gate
 
@@ -33,7 +33,7 @@ cd ../rust && cargo build --locked --bin aigov_audit && cargo test --locked
 Operator flow:
 
 ```bash
-govai export-run --run-id "$GOVAI_RUN_ID" > export.json
-govai sign-audit-export --in export.json --out export.signed.json ...
-govai verify-audit-export --path export.signed.json
+aigov export-run --run-id "$AIGOV_RUN_ID" > export.json
+aigov sign-audit-export --in export.json --out export.signed.json ...
+aigov verify-audit-export --path export.signed.json
 ```

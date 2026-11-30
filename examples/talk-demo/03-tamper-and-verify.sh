@@ -7,10 +7,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # shellcheck disable=SC1091
 source examples/talk-demo/env.sh
 
-LEDGER="$GOVAI_LEDGER_DIR/audit_log__local-dev.jsonl"
+LEDGER="$AIGOV_LEDGER_DIR/audit_log__local-dev.jsonl"
 
 echo "== /verify — before =="
-curl -sS "$GOVAI_AUDIT_BASE_URL/verify" -H "Authorization: Bearer $GOVAI_API_KEY"
+curl -sS "$AIGOV_AUDIT_BASE_URL/verify" -H "Authorization: Bearer $AIGOV_API_KEY"
 echo ""
 echo ""
 
@@ -33,7 +33,7 @@ PY
 
 echo ""
 echo "== /verify — after (one byte changed, by hand, just now) =="
-curl -sS "$GOVAI_AUDIT_BASE_URL/verify" -H "Authorization: Bearer $GOVAI_API_KEY"
+curl -sS "$AIGOV_AUDIT_BASE_URL/verify" -H "Authorization: Bearer $AIGOV_API_KEY"
 echo ""
 echo ""
 echo "Reset for another rehearsal with: examples/talk-demo/09-restore-ledger.sh"

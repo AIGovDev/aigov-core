@@ -1,0 +1,59 @@
+# Local multi-instance example: two Core instances on one Docker host sharing one ledger volume, plus PostgreSQL for the
+# shared executor store, the policy anchor, and the key registry anchor.
+#
+# This is a local example only. It is not a deployment. It creates named volumes and containers on this machine.
+# Supported topology: several Core instances that share the ledger volume on ONE Docker host (the ledger is serialized by a
+# cross-process flock on that volume). Instances on different hosts must not share a ledger volume. See
+# docs/operations/distributed-execution-runbook.md.
+#
+#   docker compose -f examples/distributed-execution/docker-compose.yml up -d
+#   docker compose -f examples/distributed-execution/docker-compose.yml down -v     # removes this example's volumes only
+name: aigov-distributed-example
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: aigov
+      POSTGRES_PASSWORD: aigov-local-example-only
+      POSTGRES_DB: aigov
+    tmpfs:
+      - /var/lib/postgresql   # PostgreSQL 18 keeps its data under /var/lib/postgresql/18/docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aigov -d aigov"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  core-a:
+    image: aigov-core:test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &core-env
+      AIGOV_ENVIRONMENT: dev
+      AIGOV_LEDGER_DIR: /var/lib/aigov/ledger
+      AIGOV_DATABASE_URL: postgres://aigov:aigov-local-example-only@postgres:5432/aigov
+      AIGOV_API_KEYS: example-agent-key
+      AIGOV_API_KEYS_JSON: '{"example-agent-key":"tenant-example"}'
+      AIGOV_PRINCIPALS_JSON: '{"example-agent-key":{"principal":"agent:example","identity":"agent:example","role":"agent","tenant":"tenant-example"}}'
+      AIGOV_BIND: 0.0.0.0:8088
+      AIGOV_AUTO_MIGRATE: "true"   # applies the Core migrations at start; sqlx serializes concurrent starts
+    volumes:
+      - ledger:/var/lib/aigov/ledger
+    ports:
+      - "18181:8088"
+
+  core-b:
+    image: aigov-core:test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *core-env
+    volumes:
+      - ledger:/var/lib/aigov/ledger
+    ports:
+      - "18182:8088"
+
+volumes:
+  ledger:

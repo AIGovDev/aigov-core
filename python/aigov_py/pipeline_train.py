@@ -17,7 +17,7 @@ from .prototype_domain import (
   risk_lifecycle_payloads,
 )
 
-AUDIT_URL = os.environ.get("GOVAI_AUDIT_BASE_URL") or os.environ.get("AIGOV_AUDIT_URL", "http://127.0.0.1:8088")
+AUDIT_URL = os.environ.get("AIGOV_AUDIT_BASE_URL") or os.environ.get("AIGOV_AUDIT_URL", "http://127.0.0.1:8088")
 SYSTEM = os.environ.get("AIGOV_SYSTEM", "aigov_poc")
 ACTOR = os.environ.get("AIGOV_ACTOR", "monika")
 THRESHOLD = float(os.environ.get("AIGOV_ACC_THRESHOLD", "0.8"))
@@ -28,11 +28,11 @@ def now_utc() -> str:
 
 
 def post_event(event: dict) -> dict:
-  api_key = os.environ.get("GOVAI_API_KEY", "").strip()
-  project = os.environ.get("GOVAI_PROJECT", "github-actions").strip() or "github-actions"
+  api_key = os.environ.get("AIGOV_API_KEY", "").strip()
+  project = os.environ.get("AIGOV_PROJECT", "github-actions").strip() or "github-actions"
 
   headers = {
-    "X-GovAI-Project": project,
+    "X-AIGov-Project": project,
     "Content-Type": "application/json",
   }
 

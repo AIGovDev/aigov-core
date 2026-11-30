@@ -1,12 +1,12 @@
 # Local developer quickstart (≤5 minutes)
 
-If you are integrating with a hosted GovAI backend, start here instead (canonical):
+If you are integrating with a hosted AIGov Core backend, start here instead (canonical):
 
 - [customer-onboarding-10min.md](customer-onboarding-10min.md)
 
 Goal: create an API key, send your first evidence event, run a compliance check, and interpret the result.
 
-This guide uses the **core v1 HTTP API** (`api/govai-http-v1.openapi.yaml`) and the shipped **`govai` CLI** (`python/aigov_py/cli.py`).
+This guide uses the **core v1 HTTP API** (`api/aigov-http-v1.openapi.yaml`) and the shipped **`aigov` CLI** (`python/aigov_py/cli.py`).
 
 ```docs
 preset: cli-catalog
@@ -24,7 +24,7 @@ demo: evidence
 
 - Rust toolchain
 - Python ≥ 3.10
-- Writable directory for the ledger (`GOVAI_LEDGER_DIR`)
+- Writable directory for the ledger (`AIGOV_LEDGER_DIR`)
 - PostgreSQL is **optional** (only needed for issued API keys in Postgres or `GET /ready` DB checks)
 
 ## 0) Install the CLI (local editable)
@@ -35,23 +35,23 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 cd ..
-govai --version
+aigov --version
 ```
 
 ## 1) Create an API key (shared secret)
 
-GovAI audit API keys are **configured on the audit service** via `GOVAI_API_KEYS` (comma-separated). When set, audit routes require `Authorization: Bearer <secret>`.
+AIGov Core audit API keys are **configured on the audit service** via `AIGOV_API_KEYS` (comma-separated). When set, audit routes require `Authorization: Bearer <secret>`.
 
 **Note (local/dev vs hosted):**
-This quickstart uses `GOVAI_API_KEYS` for simple local/dev setups. **Hosted / staging / production deployments MUST define `GOVAI_API_KEYS_JSON`** so each API key is mapped to a tenant id and ledger isolation is enforced correctly. **Dev mode without API keys is not suitable for pilots**: hosted pilots must run with real key → tenant mapping.
+This quickstart uses `AIGOV_API_KEYS` for simple local/dev setups. **Hosted / staging / production deployments MUST define `AIGOV_API_KEYS_JSON`** so each API key is mapped to a tenant id and ledger isolation is enforced correctly. **Dev mode without API keys is not suitable for pilots**: hosted pilots must run with real key → tenant mapping.
 
 - Ledger tenant isolation is derived from the **API key → tenant mapping** (not from request headers).
-- `X-GovAI-Project` is optional metadata (usage/billing label) and **does not** isolate ledger tenant.
+- `X-AIGov-Project` is optional metadata (usage/billing label) and **does not** isolate ledger tenant.
 
 Generate a local key:
 
 ```bash
-export GOVAI_API_KEY="$(python3 - <<'PY'
+export AIGOV_API_KEY="$(python3 - <<'PY'
 import secrets
 print(secrets.token_urlsafe(32))
 PY
@@ -61,10 +61,10 @@ PY
 ## 2) Start the audit runtime with that key
 
 ```bash
-export GOVAI_LEDGER_DIR="$(pwd)/.govai-ledger"
-mkdir -p "$GOVAI_LEDGER_DIR"
-export GOVAI_API_KEYS="$GOVAI_API_KEY"
-export GOVAI_API_KEYS_JSON="{\"$GOVAI_API_KEY\":\"local-dev\"}"
+export AIGOV_LEDGER_DIR="$(pwd)/.aigov-ledger"
+mkdir -p "$AIGOV_LEDGER_DIR"
+export AIGOV_API_KEYS="$AIGOV_API_KEY"
+export AIGOV_API_KEYS_JSON="{\"$AIGOV_API_KEY\":\"local-dev\"}"
 export AIGOV_ENVIRONMENT=dev
 export AIGOV_POLICY_DIR="$(pwd)/rust"
 
@@ -78,14 +78,14 @@ curl -sS http://127.0.0.1:8088/health
 
 ## 3) Send your first evidence event (HTTP)
 
-Pick a `run_id` (`GOVAI_RUN_ID`), then append one `data_registered` event.
+Pick a `run_id` (`AIGOV_RUN_ID`), then append one `data_registered` event.
 
 ```steps
 title: Register evidence for a new run
 steps:
   - label: Set run_id
     command: |
-      export GOVAI_RUN_ID="$(python3 - <<'PY'
+      export AIGOV_RUN_ID="$(python3 - <<'PY'
       import uuid
       print(uuid.uuid4())
       PY
@@ -101,7 +101,7 @@ steps:
     command: |
       curl -sS http://127.0.0.1:8088/evidence \
         -H "content-type: application/json" \
-        -H "authorization: Bearer $GOVAI_API_KEY" \
+        -H "authorization: Bearer $AIGOV_API_KEY" \
         -d "$(python3 - <<PY
       import json, os
       from datetime import datetime, timezone
@@ -111,7 +111,7 @@ steps:
         "ts_utc": datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
         "actor": "quickstart",
         "system": "quickstart",
-        "run_id": os.environ["GOVAI_RUN_ID"],
+        "run_id": os.environ["AIGOV_RUN_ID"],
         "payload": {
           "ai_system_id": "expense-ai",
           "dataset_id": "expense_dataset_v1",
@@ -143,13 +143,13 @@ steps:
   - label: HTTP compliance-summary
     explain: Query the immutable ledger verdict for your run_id using your API key.
     command: |
-      curl -sS "http://127.0.0.1:8088/compliance-summary?run_id=$GOVAI_RUN_ID" \
-        -H "authorization: Bearer $GOVAI_API_KEY"
+      curl -sS "http://127.0.0.1:8088/compliance-summary?run_id=$AIGOV_RUN_ID" \
+        -H "authorization: Bearer $AIGOV_API_KEY"
     expected: '{"verdict":"BLOCKED",...}'
   - label: CLI gate check
     explain: The CLI prints the verdict and exits non-zero when the run is not VALID.
     command: |
-      govai check --audit-base-url "http://127.0.0.1:8088" --api-key "$GOVAI_API_KEY" --run-id "$GOVAI_RUN_ID"
+      aigov check --audit-base-url "http://127.0.0.1:8088" --api-key "$AIGOV_API_KEY" --run-id "$AIGOV_RUN_ID"
       echo $?
     expected: stdout BLOCKED; exit code 2
 ```
@@ -164,10 +164,10 @@ At this point (only 1 event), the expected verdict is **`BLOCKED`**.
 The fastest path to a complete, policy-satisfying sequence is the built-in scripted demo flow.
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"
-export GOVAI_API_KEY="$GOVAI_API_KEY"
+export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"
+export AIGOV_API_KEY="$AIGOV_API_KEY"
 
-govai run demo
+aigov run demo
 ```
 
 Expected stdout:
@@ -176,11 +176,11 @@ Expected stdout:
 VALID
 ```
 
-Note: `govai run demo` generates its **own** `run_id` internally. It is a separate path from the API-only steps above (which use your `$GOVAI_RUN_ID`).
+Note: `aigov run demo` generates its **own** `run_id` internally. It is a separate path from the API-only steps above (which use your `$AIGOV_RUN_ID`).
 
 ## Optional: minimal VALID evidence sequence (API-only)
 
-If you want to reach `VALID` **using only the HTTP API**, append the remaining required evidence for the same `$GOVAI_RUN_ID` (in this order):
+If you want to reach `VALID` **using only the HTTP API**, append the remaining required evidence for the same `$AIGOV_RUN_ID` (in this order):
 
 1. `model_trained`
 2. `evaluation_reported` (with `"passed": true`)
@@ -190,24 +190,24 @@ If you want to reach `VALID` **using only the HTTP API**, append the remaining r
 6. `human_approved` (with `"scope":"model_promoted"` and `"decision":"approve"`)
 7. `model_promoted`
 
-Copy/paste (uses deterministic IDs derived from `$GOVAI_RUN_ID`):
+Copy/paste (uses deterministic IDs derived from `$AIGOV_RUN_ID`):
 
 ```bash
-export MODEL_VERSION_ID="mv_$GOVAI_RUN_ID"
-export ASSESSMENT_ID="asmt_$GOVAI_RUN_ID"
-export RISK_ID="risk_$GOVAI_RUN_ID"
-export ARTIFACT_PATH="python/artifacts/model_${GOVAI_RUN_ID}.joblib"
+export MODEL_VERSION_ID="mv_$AIGOV_RUN_ID"
+export ASSESSMENT_ID="asmt_$AIGOV_RUN_ID"
+export RISK_ID="risk_$AIGOV_RUN_ID"
+export ARTIFACT_PATH="python/artifacts/model_${AIGOV_RUN_ID}.joblib"
 
 post_ev () {
   local event_type="$1"
   python3 - "$event_type" <<'PY' | curl -sS http://127.0.0.1:8088/evidence \
     -H "content-type: application/json" \
-    -H "authorization: Bearer $GOVAI_API_KEY" \
+    -H "authorization: Bearer $AIGOV_API_KEY" \
     -d @-
 import json, os, sys
 from datetime import datetime, timezone
 event_type = sys.argv[1]
-run_id = os.environ["GOVAI_RUN_ID"]
+run_id = os.environ["AIGOV_RUN_ID"]
 now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 def base(payload):
@@ -324,17 +324,17 @@ post_ev model_promoted
 Now the expected verdict is `VALID`:
 
 ```bash
-curl -sS "http://127.0.0.1:8088/compliance-summary?run_id=$GOVAI_RUN_ID" \
-  -H "authorization: Bearer $GOVAI_API_KEY"
+curl -sS "http://127.0.0.1:8088/compliance-summary?run_id=$AIGOV_RUN_ID" \
+  -H "authorization: Bearer $AIGOV_API_KEY"
 
-govai check --audit-base-url "http://127.0.0.1:8088" --api-key "$GOVAI_API_KEY" --run-id "$GOVAI_RUN_ID"
+aigov check --audit-base-url "http://127.0.0.1:8088" --api-key "$AIGOV_API_KEY" --run-id "$AIGOV_RUN_ID"
 echo $?
 ```
 
 Expected:
 
 - `GET /compliance-summary`: `"verdict":"VALID"`
-- `govai check`: stdout `VALID`, exit code `0`
+- `aigov check`: stdout `VALID`, exit code `0`
 
 ## 5) Interpret the result
 
@@ -347,7 +347,7 @@ Expected:
 Minimal, machine-friendly check (exit code 0 only if `VALID`):
 
 ```bash
-govai check --audit-base-url "http://127.0.0.1:8088" --api-key "$GOVAI_API_KEY" --run-id "$GOVAI_RUN_ID"
+aigov check --audit-base-url "http://127.0.0.1:8088" --api-key "$AIGOV_API_KEY" --run-id "$AIGOV_RUN_ID"
 ```
 
 ## 6) Export the run (machine-readable JSON)
@@ -360,26 +360,26 @@ Use the dedicated export endpoint to fetch a **stable JSON document** that inclu
 CLI:
 
 ```bash
-govai export-run \
+aigov export-run \
   --audit-base-url "http://127.0.0.1:8088" \
-  --api-key "$GOVAI_API_KEY" \
-  --run-id "$GOVAI_RUN_ID"
+  --api-key "$AIGOV_API_KEY" \
+  --run-id "$AIGOV_RUN_ID"
 ```
 
 HTTP:
 
 ```bash
-curl -sS "http://127.0.0.1:8088/api/export/$GOVAI_RUN_ID" \
-  -H "authorization: Bearer $GOVAI_API_KEY"
+curl -sS "http://127.0.0.1:8088/api/export/$AIGOV_RUN_ID" \
+  -H "authorization: Bearer $AIGOV_API_KEY"
 ```
 
 ## Appendix: single-line compliance summary (CLI)
 
 ```bash
-govai compliance-summary \
+aigov compliance-summary \
   --audit-base-url "http://127.0.0.1:8088" \
-  --api-key "$GOVAI_API_KEY" \
-  --run-id "$GOVAI_RUN_ID" \
+  --api-key "$AIGOV_API_KEY" \
+  --run-id "$AIGOV_RUN_ID" \
   --compact-json
 ```
 

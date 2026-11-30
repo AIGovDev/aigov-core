@@ -1,0 +1,11 @@
+{
+  "registry_id": "fixture-registry",
+  "roots": [
+    {
+      "kid": "root-a",
+      "public_key_b64": "Y4xlgzO+bwHzDNbpb+zS/WnipeumIuMhMAJEycPbXvg=",
+      "status": "current"
+    }
+  ],
+  "schema": "aigov.key_registry_trust.v1"
+}

@@ -1,6 +1,6 @@
 # Multi-tenant governance and enterprise RBAC
 
-This section describes **enterprise multi-tenant governance** for GovAI: tenant isolation models, RBAC hierarchies, delegated administration, environment segmentation, and separation-of-duties (SoD). It complements runtime concepts in [`../security/tenant-isolation.md`](../security/tenant-isolation.md) with **operator-facing** contracts and review checklists.
+This section describes **enterprise multi-tenant governance** for AIGov: tenant isolation models, RBAC hierarchies, delegated administration, environment segmentation, and separation-of-duties (SoD). It complements runtime concepts in [`../security/tenant-isolation.md`](../security/tenant-isolation.md) with **operator-facing** contracts and review checklists.
 
 ## Machine-readable bundle
 

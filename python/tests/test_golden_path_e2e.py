@@ -1,7 +1,7 @@
 """
-End-to-end golden path: local audit service + artefact submit/verify + govai check => VALID.
+End-to-end golden path: local audit service + artefact submit/verify + aigov check => VALID.
 
-Requires Postgres (DATABASE_URL), same shape as compliance `make_verify` / govai-ci.
+Requires Postgres (DATABASE_URL), same shape as compliance `make_verify` / aigov-ci.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def audit_base_url(tmp_path: Path) -> str:
         check=True,
     )
     bin_path = rust_dir / "target" / "debug" / "aigov_audit"
-    ledger = tmp_path / "govai-ledger"
+    ledger = tmp_path / "aigov-ledger"
     ledger.mkdir(parents=True, exist_ok=True)
 
     bind = "127.0.0.1:18088"
@@ -62,9 +62,9 @@ def audit_base_url(tmp_path: Path) -> str:
     env.update(
         {
             "DATABASE_URL": db_url,
-            "GOVAI_LEDGER_DIR": str(ledger),
-            "GOVAI_API_KEYS_JSON": '{"ci-test-api-key":"github-actions"}',
-            "GOVAI_AUTO_MIGRATE": "true",
+            "AIGOV_LEDGER_DIR": str(ledger),
+            "AIGOV_API_KEYS_JSON": '{"ci-test-api-key":"github-actions"}',
+            "AIGOV_AUTO_MIGRATE": "true",
             "AIGOV_ENVIRONMENT": "dev",
             "AIGOV_BIND": bind,
             "AIGOV_POLICY_DIR": str(rust_dir.resolve()),
@@ -96,13 +96,13 @@ def test_golden_path_e2e_valid_verdict(audit_base_url: str, tmp_path: Path) -> N
     generate_demo_golden_path(run_id=run_id, output_dir=artefacts)
 
     env = os.environ.copy()
-    env["GOVAI_AUDIT_BASE_URL"] = audit_base_url
-    env["GOVAI_API_KEY"] = "ci-test-api-key"
-    env["GOVAI_PROJECT"] = "github-actions"
+    env["AIGOV_AUDIT_BASE_URL"] = audit_base_url
+    env["AIGOV_API_KEY"] = "ci-test-api-key"
+    env["AIGOV_PROJECT"] = "github-actions"
 
     subprocess.run(
         [
-            "govai",
+            "aigov",
             "--project",
             "github-actions",
             "submit-evidence-pack",
@@ -116,7 +116,7 @@ def test_golden_path_e2e_valid_verdict(audit_base_url: str, tmp_path: Path) -> N
     )
     subprocess.run(
         [
-            "govai",
+            "aigov",
             "--project",
             "github-actions",
             "verify-evidence-pack",
@@ -130,7 +130,7 @@ def test_golden_path_e2e_valid_verdict(audit_base_url: str, tmp_path: Path) -> N
         env=env,
     )
     completed = subprocess.run(
-        ["govai", "check", "--run-id", run_id],
+        ["aigov", "check", "--run-id", run_id],
         capture_output=True,
         text=True,
         env=env,

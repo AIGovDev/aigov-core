@@ -3,7 +3,7 @@
 ## Cast
 
 - **Champion** — internal advocate.
-- **GovAI operator** — runs or owns the audit deployment.
+- **AIGov operator** — runs or owns the audit deployment.
 - **Security observer** — asks traceability questions.
 
 ## Act 1 — Problem (5 minutes)

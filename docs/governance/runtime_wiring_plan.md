@@ -34,7 +34,7 @@ Until **M7.7** explicit opt-in (and even then, limited to agreed scope):
 - **Database schema:** No migrations in M7.x wiring series; any persistence prototypes use in-memory or fixture-only tests.
 - **Audit export execution:** Manifest *planning* only until a later phase; no bulk export jobs triggered from evaluate.
 
-Shadow lineage/override attachments (**M7.3**, **M7.4**) are **validated metadata** that shipped without changing core **`GOVAI_RUNTIME_EVALUATE`** preview defaults. **M7.8 (`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT*`)** is the explicit opt-in that may merge governance overlays — including optional top-level **`verdict`** elevations — only under **`enforced`** with a tenant allowlist (**`shadow`** governance never silently flips previews; **`off`** keeps legacy **`GOVAI_RUNTIME_EVALUATE`** semantics).
+Shadow lineage/override attachments (**M7.3**, **M7.4**) are **validated metadata** that shipped without changing core **`AIGOV_RUNTIME_EVALUATE`** preview defaults. **M7.8 (`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT*`)** is the explicit opt-in that may merge governance overlays — including optional top-level **`verdict`** elevations — only under **`enforced`** with a tenant allowlist (**`shadow`** governance never silently flips previews; **`off`** keeps legacy **`AIGOV_RUNTIME_EVALUATE`** semantics).
 
 ---
 
@@ -101,7 +101,7 @@ Each PR is independently reviewable; merge order is numeric.
 
 - **M3 linkage:** `override_id` from override store or request header (product decision per API design — **no new endpoint** in M7.x; use existing evaluate request fields if available, or enrichment from server-side lookup by `runtime_decision_id`).
 - **M7.4 (implemented):** Request JSON `override_ref` on `POST /v1/runtime/evaluate` carries **`override_id`** + **`target_decision_id`** (trimmed, non-empty). **`target_decision_id`** must match the generated **`decision_id`** **or** **`runtime_<correlation_id>`**; mismatch ⇒ **400** `VALIDATION_ERROR`. Echoed in **`governance_enrichment.override_ref`** (same JSON as HTTP). **Shadow metadata only** — **no bypass authorization**, **no RBAC/SoD enforcement** on this path yet.
-- **`off`/`shadow` global enforcement (`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT`):** Valid `override_ref` remains **audit metadata only** — it cannot convert **`INVALID`/`BLOCKED`** → **`VALID`**. **`enforced`** + allowlisted tenant may elevate failures from lineage/context/mapping per **`runtime_enforcement_gate.md`**; **`override_ref` alone still cannot authorize bypass**.
+- **`off`/`shadow` global enforcement (`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`):** Valid `override_ref` remains **audit metadata only** — it cannot convert **`INVALID`/`BLOCKED`** → **`VALID`**. **`enforced`** + allowlisted tenant may elevate failures from lineage/context/mapping per **`runtime_enforcement_gate.md`**; **`override_ref` alone still cannot authorize bypass**.
 - **Invariant:** Invalid `override_ref` fails the request with **400** (`VALIDATION_ERROR`, fail-fast) — it never weakens outcomes for malformed requests on other tenants.
 
 ---
@@ -121,13 +121,13 @@ Each PR is independently reviewable; merge order is numeric.
 | **M7.5** | `audit_export_manifest` helper + docs | Manifest planning helper only |
 | **M7.6** | `rbac_enforcement_plan.md` | RBAC scopes management APIs future |
 | **M7.7** | `runtime_enforcement_gate.md` | Human NO-GOs + operational checklist |
-| **M7.8** | **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT*` wiring** | Implements default-off summaries + enforced gate for explicitly allowlisted tenants |
+| **M7.8** | **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT*` wiring** | Implements default-off summaries + enforced gate for explicitly allowlisted tenants |
 
 Sequence now:
 
 1. Keep governance enforcement **OFF** globally until operators validate previews.
 2. Enable **`shadow`** to train telemetry / warnings without flipping verdict semantics.
-3. Enable **`enforced`** only alongside `GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS=<allowlist>` + readiness sign-off (**`/ready`** + audit stakeholders).
+3. Enable **`enforced`** only alongside `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS=<allowlist>` + readiness sign-off (**`/ready`** + audit stakeholders).
 
 ---
 

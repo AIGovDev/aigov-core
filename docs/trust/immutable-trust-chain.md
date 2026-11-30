@@ -1,6 +1,6 @@
 # Immutable trust chain
 
-This page describes how **cryptographic continuity** complements GovAI’s append-only audit ledger. It does **not** replace ledger enforcement or change compliance verdict semantics (`VALID`, `INVALID`, `BLOCKED`).
+This page describes how **cryptographic continuity** complements AIGov’s append-only audit ledger. It does **not** replace ledger enforcement or change compliance verdict semantics (`VALID`, `INVALID`, `BLOCKED`).
 
 ## Layers
 
@@ -22,6 +22,6 @@ Consumers should:
 
 See [verification-workflows.md](verification-workflows.md) for a stepwise consumer checklist.
 
-## Relationship to GovAI verdicts
+## Relationship to AIGov verdicts
 
-Cryptographic verification of a signed artefact can still yield **INVALID** at the GovAI layer if policy or evidence requirements fail. Signing proves **origin and integrity of a blob**; GovAI proves **governance eligibility** for a `run_id`.
+Cryptographic verification of a signed artefact can still yield **INVALID** at the AIGov layer if policy or evidence requirements fail. Signing proves **origin and integrity of a blob**; AIGov proves **governance eligibility** for a `run_id`.

@@ -1,6 +1,6 @@
 # Enterprise immutable S3 (Object Lock)
 
-GovAI supports an **enterprise** immutable storage backend backed by **AWS S3 Object Lock**.
+AIGov supports an **enterprise** immutable storage backend backed by **AWS S3 Object Lock**.
 
 ## OSS vs enterprise
 
@@ -19,7 +19,7 @@ Phase 1 production hardening requirement: **both** the OSS core and the enterpri
 
 ## Fail-closed behavior
 
-If `GOVAI_IMMUTABLE_BACKEND=aws_s3_object_lock` is configured but the enterprise adapter is not wired into the running process, GovAI fails closed with:
+If `AIGOV_IMMUTABLE_BACKEND=aws_s3_object_lock` is configured but the enterprise adapter is not wired into the running process, AIGov fails closed with:
 
 `immutable S3 backend requires the enterprise immutable_s3 adapter`
 
@@ -46,10 +46,10 @@ Enterprise builds should:
 
 The OSS config/validation lives in `ImmutableStoreConfig::from_env()` and `validate_startup()`:
 
-- `GOVAI_IMMUTABLE_BACKEND=aws_s3_object_lock`
-- `GOVAI_S3_OBJECT_LOCK_BUCKET` (required)
-- `GOVAI_S3_OBJECT_LOCK_PREFIX` (default: `govai/anchors`)
-- `AWS_REGION` or `GOVAI_S3_OBJECT_LOCK_REGION` (optional; depends on your AWS config chain)
-- `GOVAI_S3_OBJECT_LOCK_RETENTION_DAYS` (default: `365`)
-- `GOVAI_S3_OBJECT_LOCK_MODE` (`COMPLIANCE` or `GOVERNANCE`, default: `COMPLIANCE`)
+- `AIGOV_IMMUTABLE_BACKEND=aws_s3_object_lock`
+- `AIGOV_S3_OBJECT_LOCK_BUCKET` (required)
+- `AIGOV_S3_OBJECT_LOCK_PREFIX` (default: `aigov/anchors`)
+- `AWS_REGION` or `AIGOV_S3_OBJECT_LOCK_REGION` (optional; depends on your AWS config chain)
+- `AIGOV_S3_OBJECT_LOCK_RETENTION_DAYS` (default: `365`)
+- `AIGOV_S3_OBJECT_LOCK_MODE` (`COMPLIANCE` or `GOVERNANCE`, default: `COMPLIANCE`)
 

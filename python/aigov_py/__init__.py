@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from aigov_py.client import GovaiClient
-from aigov_py.types import AssessmentCreate, AssessmentOut, GovaiError
+from aigov_py.client import AIGovClient
+from aigov_py.types import AssessmentCreate, AssessmentOut, AIGovError
 
 __all__ = [
-    "GovaiClient",
+    "AIGovClient",
     "AssessmentCreate",
     "AssessmentOut",
-    "GovaiError",
+    "AIGovError",
 ]

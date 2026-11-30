@@ -11,7 +11,7 @@ from typing import Any
 
 
 def _find_verify_binary() -> str | None:
-    env = (os.environ.get("GOVAI_VERIFY_AUDIT_EXPORT_BUNDLE_BIN") or "").strip()
+    env = (os.environ.get("AIGOV_VERIFY_AUDIT_EXPORT_BUNDLE_BIN") or "").strip()
     if env and Path(env).is_file():
         return env
     found = shutil.which("verify_audit_export_bundle_once")
@@ -49,7 +49,7 @@ def verify_audit_export_bundle(
         raise RuntimeError(
             "verify_audit_export_bundle_once not found. Build with: "
             "cd rust && cargo build --bin verify_audit_export_bundle_once. "
-            "Or set GOVAI_VERIFY_AUDIT_EXPORT_BUNDLE_BIN."
+            "Or set AIGOV_VERIFY_AUDIT_EXPORT_BUNDLE_BIN."
         )
     cmd = [bin_path]
     if json_output:

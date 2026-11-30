@@ -8,10 +8,8 @@ import json
 from pathlib import Path
 
 import pytest
-
 from aigov_py.audit_export_signing import (
     SUPPORTED_EXPORT_SCHEMA,
-    audit_export_payload_digest_sha256_hex,
     sign_audit_export_ed25519,
     verify_signed_audit_export,
 )
@@ -26,7 +24,7 @@ def _trust_for_seed(seed: bytes = _TEST_SEED) -> list:
 
     pk_b64 = base64.b64encode(SigningKey(seed).verify_key.encode()).decode("ascii")
     return load_trust_from_env_json(
-        json.dumps([{"issuer_id": "govai-export-signer", "pubkeys_base64": [pk_b64]}])
+        json.dumps([{"issuer_id": "aigov-export-signer", "pubkeys_base64": [pk_b64]}])
     )
 
 
@@ -88,7 +86,7 @@ def _sign_fixture(tmp_path: Path, doc: dict) -> dict:
     sign_audit_export_ed25519(
         raw,
         out_path=signed,
-        issuer_id="govai-export-signer",
+        issuer_id="aigov-export-signer",
         signer="test",
         private_key_base64=base64.b64encode(_TEST_SEED).decode("ascii"),
         created_at_utc="2026-01-01T00:00:00Z",
@@ -101,8 +99,19 @@ def test_valid_signed_export(tmp_path: Path) -> None:
     payload = verify_signed_audit_export(signed, trust=_trust_for_seed())
     assert payload.run_id == "run-sign-test"
     assert payload.decision_verdict == "BLOCKED"
-    digest = audit_export_payload_digest_sha256_hex(signed)
-    assert signed["signatures"][0]["payload_digest_sha256"] == digest
+    record = signed["signatures"][0]
+    assert record["payload_version"] == 2
+    # v2 binds issuer, signer, creation time, expiry and the whole document (not only the payload).
+    from aigov_py.audit_export_signing import audit_export_signing_digest_v2
+
+    digest = audit_export_signing_digest_v2(
+        signed,
+        issuer_id=record["issuer_id"],
+        signer=record["signer"],
+        created_at_utc=record["created_at_utc"],
+        expires_at_utc=record["expires_at_utc"],
+    )
+    assert record["payload_digest_sha256"] == digest
 
 
 def test_tampered_event_fails(tmp_path: Path) -> None:
@@ -137,7 +146,7 @@ def test_unsupported_schema_version_fails(tmp_path: Path) -> None:
         sign_audit_export_ed25519(
             raw,
             out_path=tmp_path / "out.json",
-            issuer_id="govai-export-signer",
+            issuer_id="aigov-export-signer",
             signer="test",
             private_key_base64=base64.b64encode(_TEST_SEED).decode("ascii"),
             created_at_utc="2026-01-01T00:00:00Z",

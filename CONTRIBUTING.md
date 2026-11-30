@@ -23,18 +23,18 @@ Do not add to this repository:
 - Dashboard access control
 - Managed tenant provisioning beyond env/DB key maps documented for core
 
-Platform-only features belong in the **GovAI Platform** product, not in `aigov_audit`.
+Platform-only features belong in the **AIGov Platform** product, not in `aigov_audit`.
 
 ## Technical invariants (do not weaken)
 
 | Invariant | Requirement |
 |-----------|-------------|
 | Append-only ledger | Evidence files are append-only; duplicate `event_id` rejected deterministically |
-| Tenant isolation | Ledger tenant from API key mapping only; `X-GovAI-Project` is metadata only |
+| Tenant isolation | Ledger tenant from API key mapping only; `X-AIGov-Project` is metadata only |
 | Deterministic reconstruction | Bundle/export hashes stable for the same ledger contents |
 | Non-mutating readiness | `GET /ready` must not append evidence or grow chains |
 | Ledger-authoritative verdict | `GET /compliance-summary` derives from ledger projection, not Postgres traces |
-| Fail-closed API keys | When `GOVAI_API_KEYS` is set, `GOVAI_API_KEYS_JSON` is required; no implicit shared `"default"` tenant for unknown keys |
+| Fail-closed API keys | When `AIGOV_API_KEYS` is set, `AIGOV_API_KEYS_JSON` is required; no implicit shared `"default"` tenant for unknown keys |
 | Reproducible export | `aigov.audit_export.v1` matches `docs/schemas/aigov.audit_export.v1.schema.json` |
 
 ## Community standards
@@ -50,7 +50,7 @@ External code contributions to this Covered Project require acceptance of an AIM
 - **Individuals:** [Individual CLA](legal/published/individual-contributor-license-agreement.md)
 - **Organizations:** [Corporate CLA](legal/published/corporate-contributor-license-agreement.md)
 
-Sign by commenting on the pull request (see **[docs/community/cla.md](docs/community/cla.md)**). The status check name is `CLAAssistant`.
+Sign by commenting on the pull request (see **[docs/community/cla.md](docs/community/cla.md)**). The required status check name is `CLA v2 / agreement`.
 
 ## Development workflow
 
@@ -99,8 +99,8 @@ python3 examples/python-runtime-client/run_runtime_smoke.py
 
 Configure both:
 
-- `GOVAI_API_KEYS` — bearer allowlist
-- `GOVAI_API_KEYS_JSON` — `{"<api_key>": "<ledger_tenant_id>"}`
+- `AIGOV_API_KEYS` — bearer allowlist
+- `AIGOV_API_KEYS_JSON` — `{"<api_key>": "<ledger_tenant_id>"}`
 
 ## Security
 

@@ -30,7 +30,7 @@ Capture:
 1. Identify which **policy** and **evidence** types your feature triggers (`python/aigov_py/policy_loader.py` patterns, discovery scan output).
 2. Specify required **events** and **approvals** for a valid `VALID` verdict in your deployment mode (consult **`docs/technical-documentation.md`** and **`docs/golden-path.md`** if present).
 3. Add a **`docs/reports/*.md`** section under `## Risk assessment` tying feature risks to mitigations and residual risk.
-4. Run offline validators where applicable (`govai standards validate-*` via `python -m aigov_py.standards.cli`).
+4. Run offline validators where applicable (`aigov standards validate-*` via `python -m aigov_py.standards.cli`).
 
 ## 4. Non-goals
 

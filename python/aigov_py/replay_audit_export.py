@@ -11,7 +11,7 @@ from typing import Any
 
 
 def _find_replay_binary() -> str | None:
-    env = (os.environ.get("GOVAI_REPLAY_AUDIT_EXPORT_BIN") or "").strip()
+    env = (os.environ.get("AIGOV_REPLAY_AUDIT_EXPORT_BIN") or "").strip()
     if env and Path(env).is_file():
         return env
     found = shutil.which("replay_audit_export_once")
@@ -51,7 +51,7 @@ def replay_audit_export(path: str | Path) -> dict[str, Any]:
         raise RuntimeError(
             "replay_audit_export_once not found. Build with: "
             "cd rust && cargo build --bin replay_audit_export_once. "
-            "Or set GOVAI_REPLAY_AUDIT_EXPORT_BIN."
+            "Or set AIGOV_REPLAY_AUDIT_EXPORT_BIN."
         )
     p = Path(path)
     proc = subprocess.run(
@@ -74,7 +74,7 @@ def format_replay_report(result: dict[str, Any], *, compact: bool = False) -> st
     """Human-readable replay summary for CLI output."""
 
     lines = [
-        "GovAI deterministic replay",
+        "AIGov deterministic replay",
         f"run_id={result.get('run_id')}",
         f"event_count={result.get('event_count')}",
         f"exported_verdict={result.get('exported_verdict')}",

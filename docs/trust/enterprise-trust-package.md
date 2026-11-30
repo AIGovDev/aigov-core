@@ -1,17 +1,17 @@
 # Enterprise trust package
 
-This page is the **procurement and security entry** for GovAI trust posture. It states what the software provides, what operators and customers must provide, and explicit **non-goals** — without fabricated certifications or compliance guarantees.
+This page is the **procurement and security entry** for AIGov trust posture. It states what the software provides, what operators and customers must provide, and explicit **non-goals** — without fabricated certifications or compliance guarantees.
 
-## What GovAI is
+## What AIGov is
 
-GovAI is **evidence-grade AI governance infrastructure**:
+AIGov is **evidence-grade AI governance infrastructure**:
 
 - Append-only **audit evidence** with hash-chained integrity
 - **Fail-closed** compliance verdicts (`VALID`, `INVALID`, `BLOCKED`)
 - Deterministic **policy evaluation** at ingest and projection
 - Exportable artefacts for GRC, internal audit, and indicative regulatory narratives
 
-GovAI is **not** a generic AI observability product, a copilot wrapper, or a substitute for legal counsel or notified-body conformity assessment.
+AIGov is **not** a generic AI observability product, a copilot wrapper, or a substitute for legal counsel or notified-body conformity assessment.
 
 ## Trust principles
 
@@ -27,7 +27,7 @@ GovAI is **not** a generic AI observability product, a copilot wrapper, or a sub
 
 | Area | Hosted Professional | Self-host Enterprise |
 |------|---------------------|----------------------|
-| Runtime availability | GovAI Platform operator | Customer |
+| Runtime availability | AIGov Platform operator | Customer |
 | Postgres and migrations | Operator | Customer |
 | API keys and rotation | Platform onboarding + operator | Customer |
 | Ledger backup / DR | Operator per contract | Customer |
@@ -44,13 +44,13 @@ Reviews should assume:
 - **Stolen API keys** grant ledger write and read within a tenant until rotation.
 - **Insider with operator access** can affect hosted availability and configuration; cryptographic signing reduces undetected export tampering when enabled.
 - **Incomplete submission** produces **BLOCKED**, not silent pass — attackers cannot bypass policy by omitting events unless your gate is misconfigured to ignore summary.
-- **Client headers** (`X-GovAI-Project`) are not isolation controls.
+- **Client headers** (`X-AIGov-Project`) are not isolation controls.
 
 Deeper material: [threat-model-summary.md](../security/threat-model-summary.md), [../standards/threat-model.md](../standards/threat-model.md).
 
 ## Evidence limitations (explicit)
 
-GovAI **does not** by itself prove:
+AIGov **does not** by itself prove:
 
 - Truthfulness of model inputs or outputs
 - That all production traffic was logged
@@ -58,7 +58,7 @@ GovAI **does not** by itself prove:
 - Regulatory conformity or CE marking
 - SOC 2, ISO 27001, or FedRAMP certification (unless your organization attains them separately)
 
-GovAI **does** support:
+AIGov **does** support:
 
 - Tamper-evident recording of submitted events
 - Deterministic verdict given recorded events and `policy_version`
@@ -86,7 +86,7 @@ Detail: [data-handling.md](../security/data-handling.md).
 
 ## Regulatory positioning (non-certifying)
 
-EU AI Act **mapping is indicative** — see [../regulatory/ai-act-mapping.md](../regulatory/ai-act-mapping.md) and [../regulatory/ai-act-enterprise-positioning.md](../regulatory/ai-act-enterprise-positioning.md). GovAI supplies technical evidence artefacts; **providers and deployers** remain responsible for legal classification and conformity.
+EU AI Act **mapping is indicative** — see [../regulatory/ai-act-mapping.md](../regulatory/ai-act-mapping.md) and [../regulatory/ai-act-enterprise-positioning.md](../regulatory/ai-act-enterprise-positioning.md). AIGov supplies technical evidence artefacts; **providers and deployers** remain responsible for legal classification and conformity.
 
 ## Document map for reviewers
 

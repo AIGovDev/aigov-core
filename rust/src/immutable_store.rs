@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -25,7 +25,7 @@ impl ImmutableObjectLockMode {
             "COMPLIANCE" => Ok(Self::Compliance),
             "GOVERNANCE" => Ok(Self::Governance),
             other => Err(format!(
-                "Invalid immutable audit configuration: refusing to start — GOVAI_S3_OBJECT_LOCK_MODE must be COMPLIANCE or GOVERNANCE (got {other:?})"
+                "Invalid immutable audit configuration: refusing to start — AIGOV_S3_OBJECT_LOCK_MODE must be COMPLIANCE or GOVERNANCE (got {other:?})"
             )),
         }
     }
@@ -44,7 +44,7 @@ pub struct ImmutableStoreConfig {
 
 impl ImmutableStoreConfig {
     pub fn from_env() -> Result<Self, String> {
-        let kind = std::env::var("GOVAI_IMMUTABLE_BACKEND")
+        let kind = std::env::var("AIGOV_IMMUTABLE_BACKEND")
             .ok()
             .unwrap_or_default()
             .trim()
@@ -55,16 +55,16 @@ impl ImmutableStoreConfig {
             "aws_s3_object_lock" | "s3_object_lock" | "aws_s3" => {
                 ImmutableBackendKind::AwsS3ObjectLock
             }
-            other => return Err(format!("invalid GOVAI_IMMUTABLE_BACKEND={other:?}")),
+            other => return Err(format!("invalid AIGOV_IMMUTABLE_BACKEND={other:?}")),
         };
 
-        let s3_bucket = std::env::var("GOVAI_S3_OBJECT_LOCK_BUCKET")
+        let s3_bucket = std::env::var("AIGOV_S3_OBJECT_LOCK_BUCKET")
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
-        let s3_prefix = std::env::var("GOVAI_S3_OBJECT_LOCK_PREFIX")
+        let s3_prefix = std::env::var("AIGOV_S3_OBJECT_LOCK_PREFIX")
             .ok()
-            .unwrap_or_else(|| "govai/anchors".to_string());
+            .unwrap_or_else(|| "aigov/anchors".to_string());
         let s3_prefix = s3_prefix.trim().trim_matches('/').to_string();
 
         let s3_region = std::env::var("AWS_REGION")
@@ -72,24 +72,24 @@ impl ImmutableStoreConfig {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .or_else(|| {
-                std::env::var("GOVAI_S3_OBJECT_LOCK_REGION")
+                std::env::var("AIGOV_S3_OBJECT_LOCK_REGION")
                     .ok()
                     .map(|s| s.trim().to_string())
                     .filter(|s| !s.is_empty())
             });
 
-        let retention_days = std::env::var("GOVAI_S3_OBJECT_LOCK_RETENTION_DAYS")
+        let retention_days = std::env::var("AIGOV_S3_OBJECT_LOCK_RETENTION_DAYS")
             .ok()
             .and_then(|s| s.trim().parse::<u32>().ok())
             .unwrap_or(365);
 
-        let object_lock_mode = std::env::var("GOVAI_S3_OBJECT_LOCK_MODE")
+        let object_lock_mode = std::env::var("AIGOV_S3_OBJECT_LOCK_MODE")
             .ok()
             .unwrap_or_else(|| "COMPLIANCE".to_string())
             .trim()
             .to_string();
 
-        let require_in_staging_prod = std::env::var("GOVAI_IMMUTABLE_REQUIRED")
+        let require_in_staging_prod = std::env::var("AIGOV_IMMUTABLE_REQUIRED")
             .ok()
             .map(|s| {
                 matches!(
@@ -110,13 +110,27 @@ impl ImmutableStoreConfig {
         })
     }
 
-    pub fn validate_startup(&self, env: GovaiEnvironment) -> Result<(), String> {
+    /// Startup gate called by `build_app_state`. This build does not link the enterprise
+    /// `immutable_s3` adapter, so no anchors are written. Any configured backend therefore
+    /// refuses to start, rather than running without immutable anchoring.
+    pub fn validate_startup_wiring(&self, env: AIGovEnvironment) -> Result<(), String> {
+        self.validate_startup(env)?;
+        if !matches!(self.kind, ImmutableBackendKind::Disabled) {
+            return Err(
+                "immutable S3 backend requires the enterprise immutable_s3 adapter, which is not wired into this build; unset AIGOV_IMMUTABLE_BACKEND"
+                    .to_string(),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn validate_startup(&self, env: AIGovEnvironment) -> Result<(), String> {
         let must = self.require_in_staging_prod
-            && matches!(env, GovaiEnvironment::Staging | GovaiEnvironment::Prod);
+            && matches!(env, AIGovEnvironment::Staging | AIGovEnvironment::Prod);
         match self.kind {
             ImmutableBackendKind::Disabled => {
                 if must {
-                    return Err("Invalid immutable audit configuration: refusing to start — GOVAI_IMMUTABLE_BACKEND must be set in staging/prod when GOVAI_IMMUTABLE_REQUIRED=true".to_string());
+                    return Err("Invalid immutable audit configuration: refusing to start — AIGOV_IMMUTABLE_BACKEND must be set in staging/prod when AIGOV_IMMUTABLE_REQUIRED=true".to_string());
                 }
                 Ok(())
             }
@@ -124,7 +138,7 @@ impl ImmutableStoreConfig {
                 let _ = env;
                 let bucket = self.s3_bucket.as_deref().unwrap_or("").trim();
                 if bucket.is_empty() {
-                    return Err("Invalid immutable audit configuration: refusing to start — GOVAI_S3_OBJECT_LOCK_BUCKET required when GOVAI_IMMUTABLE_BACKEND=aws_s3_object_lock".to_string());
+                    return Err("Invalid immutable audit configuration: refusing to start — AIGOV_S3_OBJECT_LOCK_BUCKET required when AIGOV_IMMUTABLE_BACKEND=aws_s3_object_lock".to_string());
                 }
                 if self.retention_days == 0 {
                     return Err(
@@ -302,9 +316,9 @@ mod tests {
             require_in_staging_prod: true,
         };
         let err = cfg
-            .validate_startup(GovaiEnvironment::Prod)
+            .validate_startup(AIGovEnvironment::Prod)
             .expect_err("must error");
-        assert!(err.contains("GOVAI_S3_OBJECT_LOCK_BUCKET"), "{err}");
+        assert!(err.contains("AIGOV_S3_OBJECT_LOCK_BUCKET"), "{err}");
     }
 
     #[test]
@@ -318,7 +332,7 @@ mod tests {
             object_lock_mode: "COMPLIANCE".to_string(),
             require_in_staging_prod: false,
         };
-        assert!(cfg.validate_startup(GovaiEnvironment::Dev).is_ok());
+        assert!(cfg.validate_startup(AIGovEnvironment::Dev).is_ok());
     }
 
     #[tokio::test]
@@ -342,8 +356,54 @@ mod tests {
     #[test]
     fn anchor_key_is_deterministic() {
         assert_eq!(
-            s3_anchor_key("govai/anchors/", " tenant ", " abc "),
-            "govai/anchors/tenant/abc.json"
+            s3_anchor_key("aigov/anchors/", " tenant ", " abc "),
+            "aigov/anchors/tenant/abc.json"
         );
+    }
+
+
+    #[test]
+    fn startup_wiring_refuses_configured_backend_without_adapter() {
+        let cfg = ImmutableStoreConfig {
+            kind: ImmutableBackendKind::AwsS3ObjectLock,
+            s3_bucket: Some("b".to_string()),
+            s3_prefix: "p".to_string(),
+            s3_region: Some("us-east-1".to_string()),
+            retention_days: 365,
+            object_lock_mode: "COMPLIANCE".to_string(),
+            require_in_staging_prod: false,
+        };
+        let err = cfg
+            .validate_startup_wiring(AIGovEnvironment::Prod)
+            .expect_err("configured backend must not start without the adapter");
+        assert!(err.contains("not wired"), "{err}");
+    }
+
+    #[test]
+    fn startup_wiring_refuses_required_without_backend_in_prod() {
+        let cfg = ImmutableStoreConfig {
+            kind: ImmutableBackendKind::Disabled,
+            s3_bucket: None,
+            s3_prefix: "p".to_string(),
+            s3_region: None,
+            retention_days: 365,
+            object_lock_mode: "COMPLIANCE".to_string(),
+            require_in_staging_prod: true,
+        };
+        assert!(cfg.validate_startup_wiring(AIGovEnvironment::Prod).is_err());
+    }
+
+    #[test]
+    fn startup_wiring_allows_disabled_backend_in_dev() {
+        let cfg = ImmutableStoreConfig {
+            kind: ImmutableBackendKind::Disabled,
+            s3_bucket: None,
+            s3_prefix: "p".to_string(),
+            s3_region: None,
+            retention_days: 365,
+            object_lock_mode: "COMPLIANCE".to_string(),
+            require_in_staging_prod: false,
+        };
+        assert!(cfg.validate_startup_wiring(AIGovEnvironment::Dev).is_ok());
     }
 }

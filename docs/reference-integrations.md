@@ -17,9 +17,9 @@ These examples show how real AI applications use **AIGov Core** (`aigov_audit`) 
 2. Configure tenant isolation on the server:
 
 ```bash
-export GOVAI_API_KEYS="$GOVAI_API_KEY"
-export GOVAI_API_KEYS_JSON="{\"$GOVAI_API_KEY\":\"local-dev\"}"
-export GOVAI_LEDGER_DIR="$(pwd)/.govai-ledger"
+export AIGOV_API_KEYS="$AIGOV_API_KEY"
+export AIGOV_API_KEYS_JSON="{\"$AIGOV_API_KEY\":\"local-dev\"}"
+export AIGOV_LEDGER_DIR="$(pwd)/.aigov-ledger"
 export AIGOV_POLICY_DIR="$(pwd)/rust"
 export AIGOV_ENVIRONMENT=dev
 ```
@@ -27,17 +27,17 @@ export AIGOV_ENVIRONMENT=dev
 3. Client environment:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"
-export GOVAI_API_KEY="<same secret as server allowlist>"
-export GOVAI_RUN_ID="my-run-$(date +%s)"
-export GOVAI_PROJECT="demo-project"   # metadata only
-export GOVAI_EXAMPLE_EXECUTE=1
+export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"
+export AIGOV_API_KEY="<same secret as server allowlist>"
+export AIGOV_RUN_ID="my-run-$(date +%s)"
+export AIGOV_PROJECT="demo-project"   # metadata only
+export AIGOV_EXAMPLE_EXECUTE=1
 ```
 
 ### Tenant isolation vs project label
 
-- **Tenant isolation** comes only from `GOVAI_API_KEYS` + `GOVAI_API_KEYS_JSON` (fail-closed bearer → ledger tenant).
-- **`X-GovAI-Project` / `GOVAI_PROJECT`** is optional metadata for attribution. It does **not** select or isolate tenants.
+- **Tenant isolation** comes only from `AIGOV_API_KEYS` + `AIGOV_API_KEYS_JSON` (fail-closed bearer → ledger tenant).
+- **`X-AIGov-Project` / `AIGOV_PROJECT`** is optional metadata for attribution. It does **not** select or isolate tenants.
 
 ## How to run
 
@@ -76,7 +76,7 @@ Minimal examples intentionally stop before a full promotion lifecycle so integra
 make reference-integrations-check
 ```
 
-Validates example directories, READMEs, mounted routes only, forbidden platform terms, and GovAI naming (not legacy vendor branding).
+Validates example directories, READMEs, mounted routes only, forbidden platform terms, and AIGov naming (not legacy vendor branding).
 
 ## Related docs
 

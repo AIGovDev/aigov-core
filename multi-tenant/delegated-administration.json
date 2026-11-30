@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "model_id": "govai.enterprise.delegated_administration.v1",
+  "model_id": "aigov.enterprise.delegated_administration.v1",
   "summary": "Scoped administrators, time-bound elevation, and break-glass patterns for regulated tenants.",
   "delegation_scopes": [
     {

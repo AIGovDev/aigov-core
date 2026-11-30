@@ -18,7 +18,7 @@ Sub-scores are computed by [`scripts/operational_health_score.py`](../../scripts
 1. Run `make operational-health-score` after collecting a fresh snapshot.
 2. Inspect `findings` — they enumerate the contributing factors (for example `runtime_health:error_rate_percent_above_threshold:7` or `diagnostics:failed_check:docs_links_strict`).
 3. For `high` or `critical` levels, generate the full Markdown report with `make operational-intelligence-report` and circulate it for operator review.
-4. Track remediations outside GovAI (issue tracker, runbooks). The snapshot tooling does not write back into the audit ledger.
+4. Track remediations outside AIGov (issue tracker, runbooks). The snapshot tooling does not write back into the audit ledger.
 
 ## Non-claims
 

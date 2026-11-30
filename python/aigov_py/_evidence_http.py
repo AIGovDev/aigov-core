@@ -7,7 +7,7 @@ import urllib.request
 from typing import Any, Dict
 
 
-def audit_evidence_url(env_names: tuple = ("GOVAI_AUDIT_BASE_URL", "AIGOV_AUDIT_ENDPOINT", "AIGOV_AUDIT_URL")) -> str:
+def audit_evidence_url(env_names: tuple = ("AIGOV_AUDIT_BASE_URL", "AIGOV_AUDIT_ENDPOINT", "AIGOV_AUDIT_URL")) -> str:
     """Resolve the audit service's /evidence endpoint from the first set env var in env_names."""
     endpoint = ""
     for name in env_names:
@@ -19,7 +19,7 @@ def audit_evidence_url(env_names: tuple = ("GOVAI_AUDIT_BASE_URL", "AIGOV_AUDIT_
 
 
 def post_evidence_json(url: str, payload: Dict[str, Any], *, treat_409_as_idempotent: bool = False) -> Dict[str, Any]:
-    """POST a single evidence event, authenticating with GOVAI_API_KEY/GOVAI_PROJECT if set.
+    """POST a single evidence event, authenticating with AIGOV_API_KEY/AIGOV_PROJECT if set.
 
     Shared by approve.py, promote.py, and ai_discovery_completed.py so the auth-header
     logic exists in exactly one place (a missing Authorization header here silently
@@ -29,13 +29,13 @@ def post_evidence_json(url: str, payload: Dict[str, Any], *, treat_409_as_idempo
 
     headers = {"Content-Type": "application/json"}
 
-    api_key = os.environ.get("GOVAI_API_KEY", "").strip()
+    api_key = os.environ.get("AIGOV_API_KEY", "").strip()
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
-    project = os.environ.get("GOVAI_PROJECT", "").strip()
+    project = os.environ.get("AIGOV_PROJECT", "").strip()
     if project:
-        headers["X-GovAI-Project"] = project
+        headers["X-AIGov-Project"] = project
 
     req = urllib.request.Request(
         url,

@@ -13,7 +13,7 @@ This page is the contributor-facing checklist for proposing new **policy packs**
 ## Repository expectations
 
 - **Deterministic JSON** — stable key ordering, no trailing noise, UTF-8 without BOM.
-- **Synthetic contact data** — example maintainers should use obviously invalid addresses (for example `govai-marketplace@example.invalid`).
+- **Synthetic contact data** — example maintainers should use obviously invalid addresses (for example `aigov-marketplace@example.invalid`).
 - **No secrets** — never commit signing keys, tokens, or customer evidence.
 
 ## Legal and safety language

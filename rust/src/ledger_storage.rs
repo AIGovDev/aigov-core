@@ -4,14 +4,14 @@
 //! writing to the process working directory is unsafe because container filesystems may be
 //! ephemeral. Staging/prod therefore require an explicit, durable base directory.
 
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-pub const LEDGER_DIR_ENV: &str = "GOVAI_LEDGER_DIR";
+pub const LEDGER_DIR_ENV: &str = "AIGOV_LEDGER_DIR";
 
-/// Resolved `GOVAI_LEDGER_DIR` when non-empty after trim.
+/// Resolved `AIGOV_LEDGER_DIR` when non-empty after trim.
 pub fn configured_ledger_dir() -> Option<PathBuf> {
     env_ledger_dir_raw().map(PathBuf::from)
 }
@@ -29,7 +29,7 @@ fn probe_filename() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    format!(".govai_ledger_probe_{pid}_{nanos}.tmp")
+    format!(".aigov_ledger_probe_{pid}_{nanos}.tmp")
 }
 
 fn ensure_dir_exists(dir: &Path) -> Result<(), String> {
@@ -96,14 +96,108 @@ pub fn default_tenant_ledger_readable() -> bool {
     std::fs::File::open(p).is_ok()
 }
 
+/// Non-mutating readiness check for the ledger directory.
+///
+/// Readiness must not write to the ledger. Writability is proven once at startup by `validate_startup`,
+/// which fails closed. This check only confirms that the configured directory is still present. It never
+/// creates the directory and never writes a probe file.
+pub fn ledger_dir_present_for(configured: Option<&Path>, deployment_env: AIGovEnvironment) -> bool {
+    match configured {
+        Some(dir) => dir.is_dir(),
+        None => matches!(deployment_env, AIGovEnvironment::Dev),
+    }
+}
+
+/// Readiness form of `ledger_dir_present_for` using `AIGOV_LEDGER_DIR`.
+pub fn ledger_dir_present(deployment_env: AIGovEnvironment) -> bool {
+    let configured = env_ledger_dir_raw().map(PathBuf::from);
+    ledger_dir_present_for(configured.as_deref(), deployment_env)
+}
+
+#[cfg(test)]
+mod readiness_tests {
+    use super::*;
+
+    fn listing(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn readiness_check_does_not_write_to_a_present_ledger_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("audit_log.jsonl"), "{}\n").unwrap();
+        let before = listing(dir.path());
+        for _ in 0..5 {
+            assert!(ledger_dir_present_for(
+                Some(dir.path()),
+                AIGovEnvironment::Staging
+            ));
+        }
+        assert_eq!(
+            listing(dir.path()),
+            before,
+            "readiness must not create or delete files"
+        );
+    }
+
+    #[test]
+    fn readiness_does_not_depend_on_write_permission() {
+        // The write probe at startup needs write access. Readiness must only read, so a directory that
+        // is present but not writable (for example a read-only volume after startup) stays ready.
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+        let ready = ledger_dir_present_for(Some(dir.path()), AIGovEnvironment::Staging);
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(ready, "readiness must not require write access");
+    }
+
+    #[test]
+    fn readiness_check_never_creates_a_missing_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let missing = root.path().join("not-yet");
+        assert!(!ledger_dir_present_for(
+            Some(&missing),
+            AIGovEnvironment::Staging
+        ));
+        assert!(
+            !missing.exists(),
+            "readiness must not create the ledger directory"
+        );
+    }
+
+    #[test]
+    fn a_file_in_place_of_the_directory_is_not_ready() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("ledger");
+        std::fs::write(&file, "x").unwrap();
+        assert!(!ledger_dir_present_for(
+            Some(&file),
+            AIGovEnvironment::Staging
+        ));
+    }
+
+    #[test]
+    fn unset_directory_is_ready_only_in_dev() {
+        assert!(ledger_dir_present_for(None, AIGovEnvironment::Dev));
+        assert!(!ledger_dir_present_for(None, AIGovEnvironment::Staging));
+        assert!(!ledger_dir_present_for(None, AIGovEnvironment::Prod));
+    }
+}
+
 /// Startup validation:
-/// - **staging/prod**: `GOVAI_LEDGER_DIR` is required and must be a writable directory
-/// - **dev**: missing `GOVAI_LEDGER_DIR` is allowed but warns about ephemeral storage risk
-pub fn validate_startup(deployment_env: GovaiEnvironment) -> Result<Option<PathBuf>, String> {
+/// - **staging/prod**: `AIGOV_LEDGER_DIR` is required and must be a writable directory
+/// - **dev**: missing `AIGOV_LEDGER_DIR` is allowed but warns about ephemeral storage risk
+pub fn validate_startup(deployment_env: AIGovEnvironment) -> Result<Option<PathBuf>, String> {
     let configured = env_ledger_dir_raw().map(PathBuf::from);
 
     match deployment_env {
-        GovaiEnvironment::Dev => {
+        AIGovEnvironment::Dev => {
             if let Some(ref dir) = configured {
                 validate_ledger_dir(dir)?;
                 Ok(Some(dir.clone()))
@@ -114,10 +208,10 @@ pub fn validate_startup(deployment_env: GovaiEnvironment) -> Result<Option<PathB
                 Ok(None)
             }
         }
-        GovaiEnvironment::Staging | GovaiEnvironment::Prod => {
+        AIGovEnvironment::Staging | AIGovEnvironment::Prod => {
             let Some(dir) = configured else {
                 return Err(format!(
-                    "{LEDGER_DIR_ENV} is required in staging/prod. Ledger storage must be mounted on persistent storage (durable volume/disk). Example: {LEDGER_DIR_ENV}=/var/lib/govai/ledger"
+                    "{LEDGER_DIR_ENV} is required in staging/prod. Ledger storage must be mounted on persistent storage (durable volume/disk). Example: {LEDGER_DIR_ENV}=/var/lib/aigov/ledger"
                 ));
             };
             validate_ledger_dir(&dir)?;
@@ -141,7 +235,7 @@ mod tests {
     fn dev_allows_missing_dir_but_warns() {
         let _g = ENV_LOCK.lock().unwrap();
         clear_env();
-        let r = validate_startup(GovaiEnvironment::Dev).unwrap();
+        let r = validate_startup(AIGovEnvironment::Dev).unwrap();
         assert!(r.is_none());
         clear_env();
     }
@@ -150,8 +244,8 @@ mod tests {
     fn staging_requires_env_var() {
         let _g = ENV_LOCK.lock().unwrap();
         clear_env();
-        let err = validate_startup(GovaiEnvironment::Staging).unwrap_err();
-        assert!(err.contains("GOVAI_LEDGER_DIR is required in staging/prod"));
+        let err = validate_startup(AIGovEnvironment::Staging).unwrap_err();
+        assert!(err.contains("AIGOV_LEDGER_DIR is required in staging/prod"));
         clear_env();
     }
 
@@ -163,7 +257,7 @@ mod tests {
         let sub = dir.path().join("ledger");
         std::env::set_var(LEDGER_DIR_ENV, sub.to_string_lossy().to_string());
 
-        let out = validate_startup(GovaiEnvironment::Staging).unwrap();
+        let out = validate_startup(AIGovEnvironment::Staging).unwrap();
         assert_eq!(out.as_deref(), Some(sub.as_path()));
         assert!(sub.exists());
         assert!(sub.is_dir());
@@ -207,7 +301,7 @@ mod tests {
         std::fs::set_permissions(&ledger, perms).unwrap();
         std::env::set_var(LEDGER_DIR_ENV, ledger.to_string_lossy().to_string());
 
-        let err = validate_startup(GovaiEnvironment::Prod).unwrap_err();
+        let err = validate_startup(AIGovEnvironment::Prod).unwrap_err();
         assert!(err.contains("not writable"));
         clear_env();
     }

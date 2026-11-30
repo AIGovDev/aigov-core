@@ -1,8 +1,8 @@
 # HTTP API reference
 
-This page summarizes the **public audit HTTP surface** implemented by the Rust `aigov_audit` binary. **Normative request/response shapes**, stability tags (`x-govai-surface`), and schemas live in [`api/govai-http-v1.openapi.yaml`](../api/govai-http-v1.openapi.yaml). [`ARCHITECTURE.md`](../ARCHITECTURE.md) lists routes alongside repository pointers.
+This page summarizes the **public audit HTTP surface** implemented by the Rust `aigov_audit` binary. **Normative request/response shapes**, stability tags (`x-aigov-surface`), and schemas live in [`api/aigov-http-v1.openapi.yaml`](../api/aigov-http-v1.openapi.yaml). [`ARCHITECTURE.md`](../ARCHITECTURE.md) lists routes alongside repository pointers.
 
-**Hosted audit origin:** Operators configure a public HTTPS base URL (for example `https://audit.govbase.dev`) as `GOVAI_AUDIT_BASE_URL` / `GOVAI_BASE_URL`. That origin is the **live audit API**, not a documentation site.
+**Hosted audit origin:** Operators configure a public HTTPS base URL (for example `https://audit.govbase.dev`) as `AIGOV_AUDIT_BASE_URL` / `AIGOV_BASE_URL`. That origin is the **live audit API**, not a documentation site.
 
 ```docs
 preset: api-routes
@@ -12,11 +12,11 @@ preset: api-routes
 method: GET
 path: /compliance-summary
 title: Compliance summary (authoritative)
-purpose: Returns VALID, INVALID, or BLOCKED for a run_id — same source as govai check.
-auth: Bearer API key when GOVAI_API_KEYS* is set
+purpose: Returns VALID, INVALID, or BLOCKED for a run_id — same source as aigov check.
+auth: Bearer API key when AIGOV_API_KEYS* is set
 curl: |
-  curl -sS "$GOVAI_AUDIT_BASE_URL/compliance-summary?run_id=$GOVAI_RUN_ID" \
-    -H "Authorization: Bearer $GOVAI_API_KEY"
+  curl -sS "$AIGOV_AUDIT_BASE_URL/compliance-summary?run_id=$AIGOV_RUN_ID" \
+    -H "Authorization: Bearer $AIGOV_API_KEY"
 response: |
   {"verdict":"VALID","missing_evidence":[],"blocked_reasons":[]}
 ```
@@ -24,10 +24,10 @@ response: |
 ```try-api
 title: Try compliance summary
 method: GET
-path: /compliance-summary?run_id=$GOVAI_RUN_ID
+path: /compliance-summary?run_id=$AIGOV_RUN_ID
 curl: |
-  curl -sS "$GOVAI_AUDIT_BASE_URL/compliance-summary?run_id=$GOVAI_RUN_ID" \
-    -H "Authorization: Bearer $GOVAI_API_KEY"
+  curl -sS "$AIGOV_AUDIT_BASE_URL/compliance-summary?run_id=$AIGOV_RUN_ID" \
+    -H "Authorization: Bearer $AIGOV_API_KEY"
 auth: Bearer API key
 purpose: Authoritative promotion verdict for CI gates.
 ```
@@ -42,9 +42,9 @@ When API keys are enabled, gated ledger routes expect:
 Authorization: Bearer <api_key>
 ```
 
-- **Hosted / multi-tenant:** configure `GOVAI_API_KEYS_JSON` so each secret maps to a **tenant id** (ledger isolation).
-- **Dev / simple:** `GOVAI_API_KEYS` (comma-separated) may be used for local setups.
-- **Optional metadata:** `X-GovAI-Project` is an **optional** usage/billing label. It **does not** select the ledger tenant (see OpenAPI description and [`docs/trust-model.md`](trust-model.md)).
+- **Hosted / multi-tenant:** configure `AIGOV_API_KEYS_JSON` so each secret maps to a **tenant id** (ledger isolation).
+- **Dev / simple:** `AIGOV_API_KEYS` (comma-separated) may be used for local setups.
+- **Optional metadata:** `X-AIGov-Project` is an **optional** usage/billing label. It **does not** select the ledger tenant (see OpenAPI description and [`docs/trust-model.md`](trust-model.md)).
 
 ### Enterprise JWT (dashboard / assessments)
 
@@ -54,7 +54,7 @@ Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workfl
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/` | Service banner: `ok`, `service` (`govai`), `version`. **Internal** diagnostic; not required for integrations (OpenAPI). |
+| GET | `/` | Service banner: `ok`, `service` (`aigov`), `version`. **Internal** diagnostic; not required for integrations (OpenAPI). |
 | GET | `/health` | **Liveness:** returns minimal JSON such as `{"ok": true}`. Does **not** query Postgres; use `/ready` for dependency health. |
 | GET | `/status` | **Stable:** `policy_version`, `environment`, optional `base_url`, runtime governance diagnostics. Not a substitute for `/ready`. |
 | GET | `/pricing` | **Stable:** plans and usage units (no payment capture on this route). |
@@ -76,8 +76,8 @@ Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workfl
 | GET | `/verify-log` | Compact chain check: `{"ok": true}` or `{"ok": false, "error": …}`. |
 | GET | `/bundle?run_id=…` | Bundle document (`schema_version` `aigov.bundle.v1`). |
 | GET | `/bundle-hash?run_id=…` | Canonical bundle hash material including **`events_content_sha256`** for CI digest gates. |
-| GET | `/compliance-summary?run_id=…` | **Authoritative verdict** projection for the run (`VALID` / `INVALID` / `BLOCKED`). **Required** query param `run_id`. Same semantic source as `govai check`. |
-| GET | `/api/export/:run_id` | Machine-readable audit export (`aigov.audit_export.v1`). Used by `govai verify-evidence-pack` optional cross-check. |
+| GET | `/compliance-summary?run_id=…` | **Authoritative verdict** projection for the run (`VALID` / `INVALID` / `BLOCKED`). **Required** query param `run_id`. Same semantic source as `aigov check`. |
+| GET | `/api/export/:run_id` | Machine-readable audit export (`aigov.audit_export.v1`). Used by `aigov verify-evidence-pack` optional cross-check. |
 
 **Caching:** Do not cache `GET /compliance-summary` behind generic shared HTTP caches unless you fully understand verdict evolution as new evidence appends.
 
@@ -94,7 +94,7 @@ Implemented routes (Bearer API key; tenant from key mapping). Shapes are in Open
 | GET | `/billing/invoices` | List recent invoices. |
 | GET | `/billing/reconciliation` | Usage reconciliation (`from`, `to` query params). |
 
-The server also exposes **`GET /billing/usage-summary`** (usage summary aggregation); see `rust/src/govai_api.rs` and operator docs in [`billing.md`](billing.md) / [`hosted-backend-deployment.md`](hosted-backend-deployment.md).
+The server also exposes **`GET /billing/usage-summary`** (usage summary aggregation); see `rust/src/aigov_api.rs` and operator docs in [`billing.md`](billing.md) / [`hosted-backend-deployment.md`](hosted-backend-deployment.md).
 
 | Method | Path | Purpose |
 |--------|------|---------|

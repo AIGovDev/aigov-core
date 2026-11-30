@@ -1,6 +1,6 @@
 # ČVUT-style teaching page (minimal)
 
-This page is a teaching-friendly entry point for academic courses and student startups using GovAI as a verifiable CI gate and evidence ledger.
+This page is a teaching-friendly entry point for academic courses and student startups using AIGov Core as a verifiable CI gate and evidence ledger.
 
 It focuses on **what can be checked mechanically** and what remains out of scope.
 
@@ -36,7 +36,7 @@ Deliverable: the final `compliance-summary` JSON (saved as a file) and a sentenc
 ### Task B — export a stable audit artifact
 
 1. Export the run using:
-   - `GET /api/export/<run_id>` (or `govai export-run`)
+   - `GET /api/export/<run_id>` (or `aigov export-run`)
 2. Identify:
    - the verdict
    - the policy metadata (`policy_version`, environment)

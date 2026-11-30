@@ -22,12 +22,12 @@ cp "$EXPORT" "$SIGNED"
 
 echo "== sign the bundle (offline) =="
 (cd rust && cargo run --quiet --bin sign_audit_export_once --locked -- \
-  "../$SIGNED" "$GOVAI_DEMO_ISSUER_ID" "monika (talk demo)" "$GOVAI_DEMO_SIGNING_SEED_HEX")
+  "../$SIGNED" "$AIGOV_DEMO_ISSUER_ID" "monika (talk demo)" "$AIGOV_DEMO_SIGNING_SEED_HEX")
 echo ""
 
 echo "== verify the signature (offline) =="
 (cd rust && cargo run --quiet --bin verify_audit_export_signature_once --locked -- \
-  "../$SIGNED" "$GOVAI_DEMO_ISSUER_ID" "$GOVAI_DEMO_SIGNING_PUBKEY_B64")
+  "../$SIGNED" "$AIGOV_DEMO_ISSUER_ID" "$AIGOV_DEMO_SIGNING_PUBKEY_B64")
 echo ""
 
 TAMPERED="examples/talk-demo/.exports/export.signed.content-tampered.json"
@@ -48,7 +48,7 @@ echo ""
 echo "== verify the signature on the content-tampered copy — should fail =="
 set +e
 (cd rust && cargo run --quiet --bin verify_audit_export_signature_once --locked -- \
-  "../$TAMPERED" "$GOVAI_DEMO_ISSUER_ID" "$GOVAI_DEMO_SIGNING_PUBKEY_B64")
+  "../$TAMPERED" "$AIGOV_DEMO_ISSUER_ID" "$AIGOV_DEMO_SIGNING_PUBKEY_B64")
 STATUS=$?
 set -e
 echo "verify exit code: $STATUS (non-zero = caught)"

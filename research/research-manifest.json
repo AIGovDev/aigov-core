@@ -15,8 +15,8 @@
     "examples/research/sample-experimental-plan.json"
   ],
   "issued_at": "2026-05-13T00:00:00Z",
-  "manifest_artifact_id": "govai-research-manifest",
-  "package_id": "govai-research-academic-publication",
+  "manifest_artifact_id": "aigov-research-manifest",
+  "package_id": "aigov-research-academic-publication",
   "package_version": "1.0.0",
   "research_artifacts": {
     "benchmark_methodology": "research/benchmark-methodology.json",
@@ -27,5 +27,5 @@
   },
   "research_readme_path": "research/README.md",
   "schema_version": 1,
-  "stable_package_urn": "urn:govai:research:package:1"
+  "stable_package_urn": "urn:aigov:research:package:1"
 }

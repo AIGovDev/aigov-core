@@ -1,6 +1,6 @@
 # Runtime policy patterns
 
-Hosted GovAI policy decides which **`event_type`** values and **`payload`** shapes are acceptable at **`POST /evidence`**. Application teams usually maintain a **parallel checklist** (lint rules, code review, and CI) so runtime instrumentation lines up with what the ledger expects.
+Hosted AIGov policy decides which **`event_type`** values and **`payload`** shapes are acceptable at **`POST /evidence`**. Application teams usually maintain a **parallel checklist** (lint rules, code review, and CI) so runtime instrumentation lines up with what the ledger expects.
 
 ## Sample checklist file
 

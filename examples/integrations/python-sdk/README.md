@@ -15,15 +15,15 @@ python -m pip install -e ".[dev]"
 ## Sample snippet
 
 ```python
-from govai.client import GovAIClient
+from aigov.client import AIGovClient
 import os
 
-client = GovAIClient(
-    os.environ["GOVAI_AUDIT_BASE_URL"],
-    api_key=os.environ.get("GOVAI_API_KEY"),
-    default_project=os.environ.get("GOVAI_PROJECT"),
+client = AIGovClient(
+    os.environ["AIGOV_AUDIT_BASE_URL"],
+    api_key=os.environ.get("AIGOV_API_KEY"),
+    default_project=os.environ.get("AIGOV_PROJECT"),
 )
-summary = client.request_json("GET", "/compliance-summary", params={"run_id": os.environ["GOVAI_RUN_ID"]})
+summary = client.request_json("GET", "/compliance-summary", params={"run_id": os.environ["AIGOV_RUN_ID"]})
 print(summary)
 ```
 

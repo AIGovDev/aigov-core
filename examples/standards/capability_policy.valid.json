@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.capability_policy.v1",
+  "schema_version": "aigov.standards.capability_policy.v1",
   "policy_id": "pol.demo",
   "tenant_scope": "tenant.demo",
   "capabilities": [

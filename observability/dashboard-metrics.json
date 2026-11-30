@@ -1,10 +1,10 @@
 {
-  "description": "Dashboard-ready GovAI runtime observability metrics. These definitions are local examples and do not require external telemetry services.",
+  "description": "Dashboard-ready AIGov runtime observability metrics. These definitions are local examples and do not require external telemetry services.",
   "metrics": [
     {
       "description": "Total runtime governance evaluations observed over the dashboard window.",
       "event_names": [
-        "govai.runtime.evaluation.completed"
+        "aigov.runtime.evaluation.completed"
       ],
       "id": "runtime_evaluations_total",
       "recommended_dimensions": [
@@ -17,7 +17,7 @@
     {
       "description": "Percentage of runtime governance evaluations with observed BLOCKED verdicts.",
       "event_names": [
-        "govai.runtime.evaluation.completed"
+        "aigov.runtime.evaluation.completed"
       ],
       "id": "runtime_blocked_verdict_rate",
       "recommended_dimensions": [
@@ -29,7 +29,7 @@
     {
       "description": "Runtime governance evaluation latency percentile for operator dashboards.",
       "event_names": [
-        "govai.runtime.evaluation.completed"
+        "aigov.runtime.evaluation.completed"
       ],
       "id": "runtime_evaluation_latency_p95_ms",
       "recommended_dimensions": [
@@ -42,9 +42,9 @@
     {
       "description": "Count of runtime events that include an audit_trace_id and can be joined to audit evidence.",
       "event_names": [
-        "govai.runtime.audit_trace.linked",
-        "govai.runtime.evaluation.completed",
-        "govai.runtime.incident.detected"
+        "aigov.runtime.audit_trace.linked",
+        "aigov.runtime.evaluation.completed",
+        "aigov.runtime.incident.detected"
       ],
       "id": "audit_trace_correlated_events_total",
       "recommended_dimensions": [
@@ -57,7 +57,7 @@
     {
       "description": "Governance incidents grouped by incident class and severity.",
       "event_names": [
-        "govai.runtime.incident.detected"
+        "aigov.runtime.incident.detected"
       ],
       "id": "governance_incidents_total",
       "recommended_dimensions": [

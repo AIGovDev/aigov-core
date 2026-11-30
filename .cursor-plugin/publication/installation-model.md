@@ -4,9 +4,9 @@
 
 ## Audit conclusion
 
-A **Marketplace-style install that ships only `.cursor-plugin/`** is **not sufficient** for MCP-backed AIGov tools. Rules and skills can load from the plugin subtree, but `govai-local` requires repository-root paths to:
+A **Marketplace-style install that ships only `.cursor-plugin/`** is **not sufficient** for MCP-backed AIGov tools. Rules and skills can load from the plugin subtree, but `aigov-local` requires repository-root paths to:
 
-- `mcp/govai_mcp_server.py`
+- `mcp/aigov_mcp_server.py`
 - `python/` (pytest and `aigov_py` standards CLI)
 - `scripts/gate_reports.py` and Makefile targets
 - `examples/standards/governance_evidence_pack.valid.json`
@@ -23,14 +23,14 @@ Machine-readable definition: [`../installation-model.json`](../installation-mode
 ## Verify locally
 
 ```bash
-python3 mcp/govai_mcp_server.py installation-check
+python3 mcp/aigov_mcp_server.py installation-check
 ```
 
 Expect `"installation_mode": "full_repository"` and `"mcp_tools_available": true` when the workspace root is this repository.
 
 ## Marketplace copy requirement
 
-`submission-copy.md` must keep the statement that MCP tools require opening the **full AIGov repository** as the Cursor workspace root. Do not imply a plugin-only install runs `govai-local`.
+`submission-copy.md` must keep the statement that MCP tools require opening the **full AIGov repository** as the Cursor workspace root. Do not imply a plugin-only install runs `aigov-local`.
 
 ## Future self-contained packaging
 

@@ -1,15 +1,15 @@
-# npm publishing — GovAI TypeScript SDK
+# npm publishing — AIGov TypeScript SDK
 
-Manual release guide for **`@govai/functions-sdk`** (`typescript-sdk/`). This document does **not** publish anything automatically; maintainers run commands locally or in a guarded release workflow after explicit approval.
+Manual release guide for **`@aigov/functions-sdk`** (`typescript-sdk/`). This document does **not** publish anything automatically; maintainers run commands locally or in a guarded release workflow after explicit approval.
 
 ## Registry verification (current)
 
 | Field | Value |
 | --- | --- |
-| Package | `@govai/functions-sdk` |
+| Package | `@aigov/functions-sdk` |
 | Published version | `0.1.0` (2026-05-18) |
-| Consumer install | `npm install @govai/functions-sdk` |
-| Verify | `npm view @govai/functions-sdk` |
+| Consumer install | `npm install @aigov/functions-sdk` |
+| Verify | `npm view @aigov/functions-sdk` |
 
 Integrators should pin a semver range in `package.json` (for example `^0.1.0`) per `docs/releases/compatibility-policy.md`.
 
@@ -17,7 +17,7 @@ Integrators should pin a semver range in `package.json` (for example `^0.1.0`) p
 
 | Field | Value |
 |-------|--------|
-| npm package name | `@govai/functions-sdk` |
+| npm package name | `@aigov/functions-sdk` |
 | Package directory | `typescript-sdk/` |
 | Manifest | `docs/releases/npm-typescript-publishing-manifest.json` |
 | Readiness validator | `make npm-typescript-publishing-check` |
@@ -26,7 +26,7 @@ Integrators should pin a semver range in `package.json` (for example `^0.1.0`) p
 
 1. **Human approval** — a maintainer has signed off on version, changelog notes, and consumer impact (see `docs/reports/npm-typescript-publishing-readiness-audit.md`).
 2. **Automated gate green** — `make npm-typescript-publishing-check` and `pytest python/tests/test_npm_typescript_publishing_check.py` pass on the release commit.
-3. **npm account** — publisher is a member of the `@govai` org (or agreed scope) with permission to publish this package.
+3. **npm account** — publisher is a member of the `@aigov` org (or agreed scope) with permission to publish this package.
 4. **2FA** — npm account uses **two-factor authentication**; org policy should require **2FA for publish** (recommended: `auth-and-writes` or stricter).
 5. **No secrets in git** — tokens live only in CI secrets or local `~/.npmrc`, never committed.
 
@@ -70,8 +70,8 @@ Optional stricter dry run (creates a local `.tgz` without uploading):
 ```bash
 cd typescript-sdk
 npm pack
-tar -tzf govai-functions-sdk-*.tgz | head
-rm govai-functions-sdk-*.tgz
+tar -tzf aigov-functions-sdk-*.tgz | head
+rm aigov-functions-sdk-*.tgz
 ```
 
 ## Publish dry run (registry metadata only)
@@ -86,8 +86,8 @@ npm does not offer a true “publish dry run” that hits the registry without s
 
 ## Required npm permissions
 
-- **Publish**: `npm publish` for `@govai/functions-sdk` (scoped package; `publishConfig.access` is `public`).
-- **Org**: maintainers need **publish** rights on the `@govai` scope or package-level collaborators.
+- **Publish**: `npm publish` for `@aigov/functions-sdk` (scoped package; `publishConfig.access` is `public`).
+- **Org**: maintainers need **publish** rights on the `@aigov` scope or package-level collaborators.
 - **CI** (if used later): restricted automation token with **minimal** publish scope, stored as a GitHub Actions secret — never committed to the repo.
 
 ## Two-factor authentication policy
@@ -108,7 +108,7 @@ Follow `docs/releases/versioning-policy.md` and `docs/releases/compatibility-pol
 
 | Situation | Action |
 |-----------|--------|
-| Bad version just published | **Deprecate** immediately: `npm deprecate @govai/functions-sdk@<version> "reason"` |
+| Bad version just published | **Deprecate** immediately: `npm deprecate @aigov/functions-sdk@<version> "reason"` |
 | Must stop all installs | Deprecate with message pointing to a fixed version; do not unpublish if consumers may already depend on the tarball |
 | Security issue | Follow `docs/releases/security-release-process.md`; deprecate affected versions and publish a patch |
 

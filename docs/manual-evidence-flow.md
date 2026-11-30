@@ -1,22 +1,22 @@
 # Manual evidence flow (advanced)
 
-This document shows how to manually submit GovAI evidence events without using the deterministic demo.
+This document shows how to manually submit AIGov Core evidence events without using the deterministic demo.
 
 ## Prereqs
 
 Set the same env vars used everywhere else:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="https://api.example.com"
-export GOVAI_API_KEY="YOUR_API_KEY"
-export GOVAI_RUN_ID="YOUR_RUN_ID"
+export AIGOV_AUDIT_BASE_URL="https://api.example.com"
+export AIGOV_API_KEY="YOUR_API_KEY"
+export AIGOV_RUN_ID="YOUR_RUN_ID"
 ```
 
-GovAI expects **one** `GOVAI_RUN_ID` to be used end-to-end: evidence submission → `govai check` → `govai export-run`.
+AIGov Core expects **one** `AIGOV_RUN_ID` to be used end-to-end: evidence submission → `aigov check` → `aigov export-run`.
 
 ## Event sequence (what each event means)
 
-Submit these events **for the same** `GOVAI_RUN_ID`, in order:
+Submit these events **for the same** `AIGOV_RUN_ID`, in order:
 
 ### 1) `data_registered`
 
@@ -52,7 +52,7 @@ Records promotion intent; policies typically accept this only after prerequisite
 
 ## Human Approval Gate (`human_approved`)
 
-Human approval is a **critical compliance gate** in GovAI. Many policies require explicit human sign-off before a model can be promoted to production.
+Human approval is a **critical compliance gate** in AIGov Core. Many policies require explicit human sign-off before a model can be promoted to production.
 
 ### Why Human Approval Matters
 Even if all technical evidence (data registration, training, evaluation, risk review) is complete, the compliance verdict will remain **`BLOCKED`** until a proper `human_approved` event is recorded for the `model_promoted` scope.
@@ -85,7 +85,7 @@ Even if all technical evidence (data registration, training, evaluation, risk re
 
 ## Copy/paste: submit the full sequence via `POST /evidence`
 
-This script submits the full sequence above to `POST $GOVAI_AUDIT_BASE_URL/evidence`.
+This script submits the full sequence above to `POST $AIGOV_AUDIT_BASE_URL/evidence`.
 
 ```bash
 python3 - <<'PY'
@@ -95,9 +95,9 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-base = os.environ["GOVAI_AUDIT_BASE_URL"].rstrip("/")
-api_key = os.environ["GOVAI_API_KEY"]
-run_id = os.environ["GOVAI_RUN_ID"]
+base = os.environ["AIGOV_AUDIT_BASE_URL"].rstrip("/")
+api_key = os.environ["AIGOV_API_KEY"]
+run_id = os.environ["AIGOV_RUN_ID"]
 
 def utc_now_z() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")

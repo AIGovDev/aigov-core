@@ -1,4 +1,4 @@
-# GovAI deployment environment resolution
+# AIGov Core deployment environment resolution
 
 This document is the **single contract** for how `dev`, `staging`, and `prod` are chosen. The Rust audit service and Python tooling implement the same rules.
 
@@ -8,7 +8,7 @@ Variables are read in order; the **first with a non-whitespace value** wins:
 
 1. `AIGOV_ENVIRONMENT`
 2. `AIGOV_ENV`
-3. `GOVAI_ENV`
+3. `AIGOV_ENV`
 
 If none are set, or all are set only to whitespace → the effective value is empty before parsing.
 
@@ -34,7 +34,7 @@ Whitespace-only values are ignored so the next variable in the precedence list c
 
 ## Policy and policy version
 
-- **Policy version id** (for bundle hash and `/status`): `v0.5_dev`, `v0.5_staging`, `v0.5_prod` — see `rust/src/govai_environment.rs` (`policy_version_for`).
+- **Policy version id** (for bundle hash and `/status`): `v0.5_dev`, `v0.5_staging`, `v0.5_prod` — see `rust/src/aigov_environment.rs` (`policy_version_for`).
 - **Policy knobs** (`require_approval`, `block_if_missing_evidence`, `enforce_approver_allowlist`, `approver_allowlist`): loaded from `policy.<env>.json` then `policy.json` under **`AIGOV_POLICY_DIR`** if set, otherwise under the process working directory — unless **`AIGOV_POLICY_FILE`** points at a single file. See `rust/src/policy_config.rs` and the full contract in [`policy-contract.md`](policy-contract.md).
 - **`AIGOV_POLICY_STRICT`**: when set to `true` / `1` / `on` / `yes`, invalid or missing policy files **abort startup even in `dev`**. Without strict mode, **only `dev`** may fall back to compiled defaults when a file is missing or invalid; **`staging`** and **`prod`** always require a valid resolvable policy file.
 - **Repository defaults:** `rust/policy.dev.json` sets `enforce_approver_allowlist: false`; `rust/policy.json` sets it `true` for shared/staging/prod-style configs. Allowlist defaults are defined in code (`compliance_officer`, `risk_officer`) when the field is omitted.
@@ -76,8 +76,8 @@ python -m aigov_py.ingest_run <RUN_ID>
 | Concern | Location |
 |---------|----------|
 | Optional policy search root (`AIGOV_POLICY_DIR`) | `rust/src/policy_config.rs` |
-| Parse + stamp + ledger consensus | `rust/src/govai_environment.rs` |
-| HTTP ingest order | `rust/src/govai_api.rs` (`ingest`) |
+| Parse + stamp + ledger consensus | `rust/src/aigov_environment.rs` |
+| HTTP ingest order | `rust/src/aigov_api.rs` (`ingest`) |
 | Policy file loading | `rust/src/policy_config.rs` |
 | Python resolver | `python/aigov_py/env_resolution.py` |
 | DB schema | `rust/migrations/0006_run_environment.sql` |

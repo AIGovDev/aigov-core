@@ -10,7 +10,7 @@ Keep **payloads policy-safe**: include digests and ids, not raw user prompts, un
 
 ## Example
 
-See [`../../examples/runtime-governance/langchain-example.py`](../../examples/runtime-governance/langchain-example.py). By default it **dry-runs**; set `GOVAI_EXAMPLE_EXECUTE=1` to perform a real `POST /evidence` against your audit base URL.
+See [`../../examples/runtime-governance/langchain-example.py`](../../examples/runtime-governance/langchain-example.py). By default it **dry-runs**; set `AIGOV_EXAMPLE_EXECUTE=1` to perform a real `POST /evidence` against your audit base URL.
 
 ## Related
 

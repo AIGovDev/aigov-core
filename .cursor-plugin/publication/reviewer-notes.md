@@ -4,28 +4,28 @@ For Cursor marketplace reviewers and internal release owners. This plugin is **s
 
 ## Repository layout expectation
 
-Run `python3 mcp/govai_mcp_server.py installation-check` first; expect `full_repository` when this repo is the workspace root.
+Run `python3 mcp/aigov_mcp_server.py installation-check` first; expect `full_repository` when this repo is the workspace root.
 
 Reviewers should evaluate the plugin against a **full repository checkout** opened as the Cursor workspace root. The workspace must contain:
 
 - `.cursor-plugin/` — manifest, rules, skills, publication package
-- `mcp/govai_mcp_server.py` — stdio MCP bridge
+- `mcp/aigov_mcp_server.py` — stdio MCP bridge
 - `python/` — pytest and evidence validation dependencies
 - `scripts/` — gate and validation scripts invoked by MCP tools
 
-A Marketplace install that exposes **only** `.cursor-plugin/` without `mcp/` cannot run `govai-local` tools; rules and skills still apply.
+A Marketplace install that exposes **only** `.cursor-plugin/` without `mcp/` cannot run `aigov-local` tools; rules and skills still apply.
 
 ## Security and execution model
 
-- MCP runs **locally** as the developer OS user via `python3 mcp/govai_mcp_server.py mcp-stdio`.
+- MCP runs **locally** as the developer OS user via `python3 mcp/aigov_mcp_server.py mcp-stdio`.
 - Default tool paths use **explicit argv lists**, **timeouts**, and **no outbound network** in read-only diagnostics.
-- Only `govai_generate_audit_report_template` writes disk by default; **`dry_run: true`** previews without writing.
+- Only `aigov_generate_audit_report_template` writes disk by default; **`dry_run: true`** previews without writing.
 - Evidence pack paths are constrained to the repository root.
 
 ## Recommended review order
 
 1. Read `publication/status.md` — confirms not live / not approved.
-2. Skim `plugin.json` and `.cursor-plugin/mcp.json` — `govai-local` stdio definition.
+2. Skim `plugin.json` and `.cursor-plugin/mcp.json` — `aigov-local` stdio definition.
 3. Run `make cursor-plugin-check` from repository root (validate + MCP smoke).
 4. Follow `demo-flow.md` in Cursor with MCP connected.
 5. Confirm `submission-copy.md` limitations match observed behaviour.
@@ -34,11 +34,11 @@ A Marketplace install that exposes **only** `.cursor-plugin/` without `mcp/` can
 
 | Tool | Write? | Notes |
 | --- | --- | --- |
-| `govai_check` | No | Runs `python -m pytest` from `python/`. |
-| `govai_verify_evidence_pack` | No | Offline standards validation. |
-| `govai_gate_reports` | No | `scripts/gate_reports.py`. |
-| `govai_make_gate` | No | `make gate` (heavier). |
-| `govai_generate_audit_report_template` | Yes | Creates `docs/reports/<stem>.md`; supports dry-run. |
+| `aigov_check` | No | Runs `python -m pytest` from `python/`. |
+| `aigov_verify_evidence_pack` | No | Offline standards validation. |
+| `aigov_gate_reports` | No | `scripts/gate_reports.py`. |
+| `aigov_make_gate` | No | `make gate` (heavier). |
+| `aigov_generate_audit_report_template` | Yes | Creates `docs/reports/<stem>.md`; supports dry-run. |
 
 ## Known limitations for review
 

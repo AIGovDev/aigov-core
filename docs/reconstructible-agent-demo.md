@@ -42,7 +42,7 @@ The demo intentionally runs offline readiness without an archived policy artifac
 
 ## Difference from observability traces
 
-| Observability traces | GovAI reconstructible ledger |
+| Observability traces | AIGov reconstructible ledger |
 |----------------------|------------------------------|
 | Best-effort, sampled spans | Append-only, policy-checked events |
 | Verdict often inferred offline | Verdict from **ledger projection** |
@@ -84,8 +84,8 @@ make run-audit
 (cd rust && cargo build --locked --bin replay_audit_export_once --bin epistemic_readiness_once)
 
 # Terminal 2 — demo
-export GOVAI_EXAMPLE_EXECUTE=1
-export GOVAI_API_KEY=test-key
+export AIGOV_EXAMPLE_EXECUTE=1
+export AIGOV_API_KEY=test-key
 python3 examples/reconstructible-agent-demo/run_demo.py
 ```
 

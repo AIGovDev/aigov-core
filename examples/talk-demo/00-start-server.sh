@@ -5,6 +5,6 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # shellcheck disable=SC1091
 source examples/talk-demo/env.sh
 
-echo "Starting aigov_audit on $GOVAI_AUDIT_BASE_URL — leave this window open."
+echo "Starting aigov_audit on $AIGOV_AUDIT_BASE_URL — leave this window open."
 cd rust
 exec cargo run --bin aigov_audit --locked

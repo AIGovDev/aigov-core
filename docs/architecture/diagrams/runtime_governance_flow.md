@@ -1,6 +1,6 @@
-# GovAI Runtime Governance Flow
+# AIGov Runtime Governance Flow
 
-This diagram describes how GovAI supports runtime governance.
+This diagram describes how AIGov supports runtime governance.
 
 ## Flow
 

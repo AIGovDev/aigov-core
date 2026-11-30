@@ -13,7 +13,7 @@ Maintainers evaluate registry and marketplace submissions on **safety**, **clari
 ## Human criteria
 
 1. **Claims proportionality** — prose matches what validators can actually prove.
-2. **Interchange alignment** — `govai_policy_module_interchange` hints reference real [`docs/standards/registry.md`](../standards/registry.md) versions.
+2. **Interchange alignment** — `aigov_policy_module_interchange` hints reference real [`docs/standards/registry.md`](../standards/registry.md) versions.
 3. **Evidence codes** — requirement `code` and `required_evidence` entries are internally consistent and documented (even briefly) in the pack README.
 4. **Duplication** — if a pack overlaps an existing one, authors should justify why both should exist or propose consolidation.
 

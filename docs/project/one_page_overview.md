@@ -1,8 +1,8 @@
-# GovAI One-Page Overview
+# AIGov One-Page Overview
 
-## What GovAI Is
+## What AIGov Is
 
-GovAI is a decision-level AI governance platform.
+AIGov is a decision-level AI governance platform.
 
 It verifies whether deployment and governance decisions are supported by complete, verifiable, and auditable evidence.
 
@@ -14,7 +14,7 @@ This creates the auditability gap.
 
 ## Core Mechanisms
 
-GovAI enforces governance through:
+AIGov enforces governance through:
 
 - Evidence bundles
 - Digest continuity
@@ -26,8 +26,8 @@ GovAI enforces governance through:
 ## Typical Workflow
 
 1. Evidence is generated during development or deployment.
-2. Evidence is submitted to GovAI.
-3. GovAI verifies completeness and integrity.
+2. Evidence is submitted to AIGov.
+3. AIGov verifies completeness and integrity.
 4. Required approvals are checked.
 5. A compliance verdict is produced.
 6. Unsupported decisions are blocked.
@@ -48,8 +48,8 @@ GovAI enforces governance through:
 
 ## Strategic Value
 
-GovAI converts governance requirements into enforceable technical controls.
+AIGov converts governance requirements into enforceable technical controls.
 
 ## Summary
 
-GovAI helps organizations ensure that important AI decisions are backed by complete, auditable, and verifiable evidence.
+AIGov helps organizations ensure that important AI decisions are backed by complete, auditable, and verifiable evidence.

@@ -1,4 +1,4 @@
-# GovAI System Diagram
+# AIGov System Diagram
 
 ```docs
 preset: system-flow
@@ -10,7 +10,7 @@ preset: architecture-components
 
 Developer or Runtime System
     ->
-GovAI SDK / CLI
+AIGov SDK / CLI
     ->
 Evidence Collection
     ->
@@ -35,7 +35,7 @@ Evidence Export
     ->
 Replay Verification
 
-AI Decision Flight Recorder (GovAI Functions 2.0)
+AI Decision Flight Recorder (AIGov Functions 2.0)
     ->
 Append-only trace events in Postgres (hash chain)
     ->

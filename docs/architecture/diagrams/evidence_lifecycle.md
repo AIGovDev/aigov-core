@@ -1,14 +1,14 @@
-# GovAI Evidence Lifecycle (diagram)
+# AIGov Evidence Lifecycle (diagram)
 
 Narrative and state model: [../evidence-lifecycle.md](../evidence-lifecycle.md). Enterprise hub: [../README.md](../README.md).
 
-This diagram describes how evidence moves through GovAI from collection to replay.
+This diagram describes how evidence moves through AIGov from collection to replay.
 
 ## Flow
 
 1. A developer, CI workflow, or runtime system produces governance-relevant activity.
 
-2. GovAI collects evidence from:
+2. AIGov collects evidence from:
 - discovery outputs
 - evaluation results
 - human approvals
@@ -27,7 +27,7 @@ This diagram describes how evidence moves through GovAI from collection to repla
 
 7. The compliance gate evaluates the evidence state.
 
-8. GovAI returns one of three verdicts:
+8. AIGov returns one of three verdicts:
 - VALID
 - INVALID
 - BLOCKED
@@ -65,4 +65,4 @@ Required evidence, approval, audit context, or integrity guarantees are missing.
 
 ## Design principle
 
-GovAI treats missing governance evidence as BLOCKED, not as success.
+AIGov treats missing governance evidence as BLOCKED, not as success.
