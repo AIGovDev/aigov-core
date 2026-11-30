@@ -16,6 +16,7 @@ Both demo sequences now include an `ai_discovery_reported` evidence fixture. Its
 - `python -m pytest python/tests/test_demo_deterministic.py -q`: 4 passed.
 - `ruff check python/tests/test_demo_deterministic.py`: passed.
 - Live local Core smoke, using a local filesystem ledger and a development API key: `aigov run demo-deterministic` produced `BLOCKED` with missing `ai_discovery_completed`, then `VALID` after completing the synthetic evidence sequence, and exported the run JSON.
+- Live local Core smoke, using a local filesystem ledger and a development API key: `aigov run demo` returned `VALID` after submitting its complete synthetic evidence sequence.
 - The live smoke used the actual Rust runtime and Python CLI. It did not use PostgreSQL, a remote model, or a real discovery scan.
 
 ## Limitations
