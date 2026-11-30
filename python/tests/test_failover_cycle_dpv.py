@@ -24,6 +24,7 @@ SCHEMA_SQL = (Path(__file__).resolve().parent / "fixtures" / "fenced_target_sche
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "aigov_py"))
 import failover as fo  # noqa: E402
+from infra_fencing import LocalProcessFencer  # noqa: E402
 import fenced_target as ft  # noqa: E402
 import fencing_authority as fa  # noqa: E402
 
@@ -67,6 +68,7 @@ def test_full_failover_fence_promote_reconnect_and_rejoin(tmp_path, database, qu
         assert fo.select_promotion_candidate(candidates) == "standby"
 
         fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=new_url,
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary",
                              revoke_former=lambda: _revoke_leader(quorum), after_promote=lambda: c.hand_over(new_url))
 
         # The new Core reconnects to the new primary and acquires the authority. Then the target is attached to that epoch.

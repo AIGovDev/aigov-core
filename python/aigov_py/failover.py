@@ -81,15 +81,19 @@ def eligible_candidates(candidates: dict[str, str], acknowledged: int) -> dict[s
 
 
 def fence_and_promote(*, pg_bin: Path, candidate_dir: Path, candidate_url: str, revoke_former: callable,
-                      after_promote: callable | None = None) -> None:
+                      former_fencer, former_node: str, after_promote: callable | None = None, deadline: float = 30.0) -> None:
     """Steps 1 and 2 of the procedure. The authority is not acquired here: the Core that will serve acquires it when it starts, so the
     authority is acquired once. Steps:
     1. Fence the former primary: ``revoke_former()`` removes its authority. Nothing else may acquire the authority until this succeeds.
     2. Promote the candidate with ``pg_ctl promote``, then run ``after_promote`` (for example, clear the stale synchronous setting).
-    Each step is idempotent, so an interrupted run is resumed by running the procedure again."""
+    Each step is idempotent, so an interrupted run is resumed by running the procedure again. The order is fixed: authority revoked, former
+    primary physically fenced and confirmed, then promotion. The infrastructure fence is required; there is no way to promote without it."""
     import subprocess
 
-    revoke_former()
+    revoke_former()  # application fencing: the former holder's authority is removed
+    # Infrastructure fencing: the former primary is physically stopped and the stop is confirmed. A failure raises FencingUnconfirmed, and
+    # nothing is promoted. Application fencing is not a substitute for this: a stopped authority can still have a running database.
+    former_fencer.fence(former_node, deadline=deadline)
     if _in_recovery(candidate_url):
         subprocess.run([str(pg_bin / "pg_ctl"), "promote", "-D", str(candidate_dir), "-w"], check=True, capture_output=True, timeout=120)
     if _in_recovery(candidate_url):

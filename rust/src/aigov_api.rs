@@ -389,8 +389,15 @@ async fn get_root() -> Json<Value> {
     }))
 }
 
+/// The source revision this binary was built from. Set at compile time from `AIGOV_BUILD_REVISION` (the container build passes the commit).
+/// `unknown` means the binary was built without a revision, so it cannot be traced to a commit.
+pub const BUILD_REVISION: &str = match option_env!("AIGOV_BUILD_REVISION") {
+    Some(v) => v,
+    None => "unknown",
+};
+
 async fn get_health() -> Json<Value> {
-    Json(json!({ "ok": true }))
+    Json(json!({ "ok": true, "build_revision": BUILD_REVISION }))
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {

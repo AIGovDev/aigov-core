@@ -38,7 +38,7 @@ jobs:
       - name: Clean build of the runtime image (no cache)
         run: |
           set -euo pipefail
-          docker build --no-cache --pull=false -t aigov-core:hardened .
+          docker build --no-cache --pull=false --build-arg AIGOV_BUILD_REVISION="${GITHUB_SHA}" -t aigov-core:hardened .
           docker image inspect aigov-core:hardened --format 'image={{.Id}} user={{.Config.User}}'
 
       - name: Dockerfile syntax check

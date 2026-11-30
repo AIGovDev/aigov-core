@@ -24,6 +24,7 @@ SCHEMA_SQL = (Path(__file__).resolve().parent / "fixtures" / "fenced_target_sche
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "aigov_py"))
 import failover as fo  # noqa: E402
+from infra_fencing import LocalProcessFencer  # noqa: E402
 import fenced_target as ft  # noqa: E402
 import fencing_authority as fa  # noqa: E402
 
@@ -75,6 +76,7 @@ def test_repeated_failover_cycles_keep_one_writable_authority_each_time(tmp_path
                 cores[-1].close()
                 subprocess.check_call([str(BIN / "pg_ctl"), "stop", "-D", str(dirs[serving]), "-m", "immediate", "-w"], timeout=120)
                 fo.fence_and_promote(pg_bin=BIN, candidate_dir=dirs[standby], candidate_url=urls[standby],
+                                     former_fencer=LocalProcessFencer(BIN, dirs[serving], ports[serving]), former_node=f"node-{serving}",
                                      revoke_former=lambda: _authority(quorum).revoke_current())
                 new_core = _start_core(tmp_path, f"rep-{cycle + 2}", urls[standby], quorum, f"rep-node-{cycle + 2}")
                 cores.append(new_core)
@@ -121,11 +123,15 @@ def test_interrupted_promotion_resumes_without_a_second_authority(tmp_path, quor
         c.wait_caught_up()
         subprocess.check_call([str(BIN / "pg_ctl"), "stop", "-D", str(c.p_dir), "-m", "immediate", "-w"], timeout=120)
         # The first attempt is interrupted after promotion, before anything else.
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url, revoke_former=lambda: _authority(quorum).revoke_current())
+        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
+                             revoke_former=lambda: _authority(quorum).revoke_current(),
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary")
         cores_died = _start_core(tmp_path, "intr-dies", standby_url, quorum, "intr-first")
         cores_died.close()  # the interruption: the first serving Core is gone before it attaches the target
         # The resumed run: the procedure runs again, is idempotent, and yields one authority.
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url, revoke_former=lambda: _authority(quorum).revoke_current())
+        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
+                             revoke_former=lambda: _authority(quorum).revoke_current(),
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary")
         core = _start_core(tmp_path, "intr-resumed", standby_url, quorum, "intr-second")
         try:
             epoch = fo.attach_target_to_authority(authority=_authority(quorum), node="intr-second",
@@ -177,7 +183,9 @@ def test_coordinator_loss_during_promotion_leaves_no_writable_authority(tmp_path
         _target(c.url(c.p_port, db))
         c.wait_caught_up()
         c.kill_primary()
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url, revoke_former=lambda: _authority(quorum).revoke_current())
+        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
+                             revoke_former=lambda: _authority(quorum).revoke_current(),
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary")
         # The quorum is lost before the authority is taken. The serving Core cannot acquire it and must not serve.
         _cluster("kill", "m1")
         _cluster("kill", "m2")

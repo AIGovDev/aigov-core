@@ -12,6 +12,9 @@
 
 # base image rust:1-bookworm pinned by digest; refresh deliberately (Dependabot or manual review)
 FROM rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS builder
+# The source revision the image is built from (the commit SHA). Compiled into the binary and reported by /health as build_revision.
+ARG AIGOV_BUILD_REVISION=unknown
+ENV AIGOV_BUILD_REVISION=${AIGOV_BUILD_REVISION}
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -54,6 +57,8 @@ RUN chown root:root /app/aigov_audit && chmod 0555 /app/aigov_audit
 
 # Runtime configuration is supplied at deploy time, never baked into the image:
 #   DATABASE_URL, AIGOV_API_KEYS, AIGOV_API_KEYS_JSON, AIGOV_POLICY_TRUST_ED25519_JSON, AIGOV_POLICY_BUNDLE_FILE
+ARG AIGOV_BUILD_REVISION=unknown
+LABEL org.opencontainers.image.revision="${AIGOV_BUILD_REVISION}"
 ENV AIGOV_BIND=0.0.0.0:8088 \
     AIGOV_POLICY_DIR=/app/policies \
     AIGOV_ENVIRONMENT=prod \
