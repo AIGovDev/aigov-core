@@ -646,7 +646,8 @@ def test_formal_shared_scenario_matches_postgres_http_behavior(hosts, database):
     assert status == 200 and retry_body.get("duplicate") is True, (status, retry_body)
     assert _claims(retry_body)["authorization_id"] == _claims(first_body)["authorization_id"]
 
-    second = _consequential(scenario["second_call_event_id"], f"{tool_call}-second", approval)
+    # Preserve the approval's tool_call_id binding so policy validation reaches the single-use check.
+    second = _consequential(scenario["second_call_event_id"], tool_call, approval)
     status, second_body = b.post(second)
     assert status == 400 and "approval_already_consumed" in json.dumps(second_body), (status, second_body)
     assert not _authorization(second_body)
