@@ -21,6 +21,7 @@ from test_fencing_core_dpv import (  # noqa: F401
 )
 from test_pg_multihost_http import ADMIN_URL, database  # noqa: F401
 
+SCHEMA_SQL = (Path(__file__).resolve().parent / "fixtures" / "fenced_target_schema.sql").read_text()
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "aigov_py"))
 import fenced_target as ft
@@ -32,7 +33,7 @@ pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="needs AIGOV_TEST_PG_ADMIN
 @pytest.fixture()
 def target(database):  # noqa: F811
     t = ft.FencedTarget(database)
-    t.install()
+    t.install(SCHEMA_SQL)
     return t
 
 

@@ -20,6 +20,7 @@ from test_fencing_etcd_dpv import _cluster, _members_alive, _wait_quorum
 from test_pg_failover_dpv import Cluster
 from test_pg_multihost_http import Core, database  # noqa: F401
 
+SCHEMA_SQL = (Path(__file__).resolve().parent / "fixtures" / "fenced_target_schema.sql").read_text()
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "aigov_py"))
 import failover as fo  # noqa: E402
@@ -54,7 +55,7 @@ def test_repeated_failover_cycles_keep_one_writable_authority_each_time(tmp_path
     try:
         db = c.create_db("rep")
         urls = {"p": c.url(c.p_port, db), "s": c.url(c.s_port, db)}
-        _target(urls["p"]).install()  # the target schema replicates to the standby
+        _target(urls["p"])  # the target schema replicates to the standby
         dirs = {"p": c.p_dir, "s": c.s_dir}
         ports = {"p": c.p_port, "s": c.s_port}
         serving, standby = "p", "s"
@@ -116,7 +117,7 @@ def test_interrupted_promotion_resumes_without_a_second_authority(tmp_path, quor
         standby_url = c.url(c.s_port, db)
         primary_url = c.url(c.p_port, db)
         Core(tmp_path, "intr-schema", db_url=primary_url, migrate=True).close()  # the schema is replicated to the standby
-        _target(primary_url).install()
+        _target(primary_url)
         c.wait_caught_up()
         subprocess.check_call([str(BIN / "pg_ctl"), "stop", "-D", str(c.p_dir), "-m", "immediate", "-w"], timeout=120)
         # The first attempt is interrupted after promotion, before anything else.
@@ -173,7 +174,7 @@ def test_coordinator_loss_during_promotion_leaves_no_writable_authority(tmp_path
         db = c.create_db("coord")
         standby_url = c.url(c.s_port, db)
         Core(tmp_path, "coord-schema", db_url=c.url(c.p_port, db), migrate=True).close()
-        _target(c.url(c.p_port, db)).install()
+        _target(c.url(c.p_port, db))
         c.wait_caught_up()
         c.kill_primary()
         fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url, revoke_former=lambda: _authority(quorum).revoke_current())

@@ -36,28 +36,8 @@ class TargetUnavailable(RuntimeError):
     authorization id, which is idempotent (see ``apply_mutation``)."""
 
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS fenced_resource_epochs (
-    resource text PRIMARY KEY,
-    max_epoch bigint NOT NULL CHECK (max_epoch >= 0)
-);
-CREATE TABLE IF NOT EXISTS fenced_mutations (
-    authorization_id text PRIMARY KEY,
-    resource text NOT NULL,
-    epoch bigint NOT NULL,
-    payload_sha256 text NOT NULL,
-    request_sha256 text,
-    outcome jsonb NOT NULL
-);
-ALTER TABLE fenced_mutations ADD COLUMN IF NOT EXISTS request_sha256 text;
-CREATE TABLE IF NOT EXISTS fenced_resource_state (
-    resource text NOT NULL,
-    key text NOT NULL,
-    value text NOT NULL,
-    epoch bigint NOT NULL,
-    PRIMARY KEY (resource, key)
-);
-"""
+# The target's schema is not part of the shipped package (see tests/test_runtime_ddl_boundary.py). A deployment applies its own migration;
+# the reference schema for tests is tests/fixtures/fenced_target_schema.sql.
 
 
 @dataclass(frozen=True)
@@ -81,9 +61,10 @@ class FencedTarget:
 
         return psycopg.connect(self.dsn, autocommit=False)
 
-    def install(self) -> None:
+    def install(self, schema_sql: str) -> None:
+        """Apply the target's schema. The caller supplies it; the package carries no DDL."""
         with self._connect() as conn:
-            conn.execute(SCHEMA)
+            conn.execute(schema_sql)
             conn.commit()
 
     def advance_epoch(self, resource: str, epoch: int) -> int:

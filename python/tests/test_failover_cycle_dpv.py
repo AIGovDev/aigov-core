@@ -20,6 +20,7 @@ from test_fencing_etcd_dpv import _cluster, _members_alive  # noqa: F401
 from test_pg_failover_dpv import Cluster
 from test_pg_multihost_http import database  # noqa: F401
 
+SCHEMA_SQL = (Path(__file__).resolve().parent / "fixtures" / "fenced_target_schema.sql").read_text()
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "aigov_py"))
 import failover as fo  # noqa: E402
@@ -32,7 +33,7 @@ pytestmark = pytest.mark.skipif(not (BIN / "pg_rewind").exists(), reason="set DP
 
 def _target(dsn: str) -> ft.FencedTarget:
     t = ft.FencedTarget(dsn)
-    t.install()
+    t.install(SCHEMA_SQL)
     return t
 
 
