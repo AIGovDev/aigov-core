@@ -23,3 +23,11 @@ Updated only `rust/Cargo.lock` with Cargo to resolve `curve25519-dalek 5.1.0`. N
 ## Limitations
 
 This change updates the checked-in lockfile for the Rust runtime. It does not claim that all dependencies are free of maintenance risk; the existing `chrono` warning remains open and no fixed upgrade was reported by RustSec at validation time.
+
+## Evaluation gate
+
+**Result: passed locally; awaiting final pull request CI.** The lockfile resolves the transitive dependency to the patched release. The locked Rust library test suite passed (327 tests), and `cargo audit` reported no vulnerabilities. The complete CI result on the final pull request head remains authoritative.
+
+## Human approval gate
+
+This change is submitted as an open pull request for review. It has not been merged or deployed. No production service, secret, audit record, or user data was accessed or changed. A maintainer must review and approve the pull request before merging.
