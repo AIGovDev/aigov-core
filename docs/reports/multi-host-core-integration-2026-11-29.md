@@ -511,3 +511,26 @@ Statuses are binary. **HOTOVO** means the stated acceptance criterion has eviden
 - These are internal automated validations. They do not constitute an independent security audit or physical multi-host/managed-PostgreSQL validation.
 
 **Current decision: NO-GO for multi-node production.** Checklist items 2, 5, and 6 are **NEHOTOVO**. Keep the Kubernetes one-replica guard. The deployed staging source revision is unconfirmed; no independent external audit is claimed. PR #553 remains open; green CI is not production approval.
+
+## Seventh pass (2026-11-30): infrastructure fencing, build revision, staging provenance, canonical checklist
+
+The canonical 81-item checklist is `docs/release/production-readiness-checklist.md`. This section records what changed; the checklist records status per requirement.
+
+- **Infrastructure fencing** (`python/aigov_py/infra_fencing.py`): a provider-independent interface (fence, confirm) with a local-process reference that
+  stops the former primary and confirms both that the process is gone and that its port refuses connections. The promotion procedure requires a
+  confirmed fence after the authority is revoked and before promotion. Application fencing is not treated as physical fencing. Eight tests on real
+  processes, including provider faults injected in the confirmation path: a failed command, a partitioned control channel, a delayed confirmation
+  (accepted within the deadline, refused beyond it), an ineffective fence, a restarted former primary (fenced again), and an interrupted promotion.
+  A provider integration is not built.
+- **Build revision reporting**: `/health` now reports `build_revision`, compiled from `AIGOV_BUILD_REVISION` (default `unknown`). Both Dockerfiles
+  take the revision as a build argument and record it as an OCI image label; the container CI passes the commit SHA. Verified: a binary built with a
+  known revision reports it on `/health`.
+- **Staging provenance** (read-only): the 2026-11-24 deployment has no recorded source commit. The image digest matches the build log. A staging
+  commit (`dee31373`) is 22 seconds before the deployment, which is a timing candidate only, since a local upload can include uncommitted changes.
+  Recorded as **provenance unverified**. Missing evidence: the uploaded commit or archive hash, or a build revision stamp in the image.
+- **Docker**: unchanged. Zero running containers. Two stopped containers (`aigov-dgo2027-postgres`, `aigov-restore`), 77 volumes. Restart still
+  needs owner approval. Preserved: images, volumes, container definitions.
+- **Regression at code head `31c74014`** (includes the work above): cargo 516 passed, 0 failed. Python 1467 passed, 0 failed, 121 skipped, 2 errors
+  (Docker-blocked container tests).
+
+Merge and release decision: **NO-GO**, unchanged. PR #553 stays open; issue #501 stays open.
