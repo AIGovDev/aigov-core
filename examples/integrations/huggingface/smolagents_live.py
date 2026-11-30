@@ -116,7 +116,14 @@ def main():
             # Capture issued authorizations in host-owned demo state only. The
             # adapter never places these values in model-controlled arguments.
             signed_authorizations = []
+            original_read = integration.agent.read
             original_submit_write = integration.agent.submit_write
+
+            def capture_read_authorization(tool, arguments, call_id):
+                decision = original_read(tool, arguments, call_id)
+                if decision.authorization:
+                    signed_authorizations.append(decision.authorization)
+                return decision
 
             def capture_authorization(tool, arguments, call_id, approval_event_id):
                 decision = original_submit_write(
@@ -126,6 +133,7 @@ def main():
                     signed_authorizations.append(decision.authorization)
                 return decision
 
+            integration.agent.read = capture_read_authorization
             integration.agent.submit_write = capture_authorization
             inputs = {"order_id": {"type": "string", "description": "Order identifier"}}
             read = make_smolagents_tool(
@@ -200,7 +208,7 @@ def main():
                 approval_event_id=approval.event_id,
             )
             assert allowed["executed"] and allowed["receipt_recorded"]
-            assert len(signed_authorizations) == 1
+            assert len(signed_authorizations) == 2
             print("Exact approved arguments: ALLOW; execution receipt recorded.")
             replay = invoke_registered_tool(
                 integration.agent,
