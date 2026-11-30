@@ -56,3 +56,162 @@ def is_divergent(former_primary_dir: Path, promoted_timeline: int, pg_bin: Path)
     """True when the former primary is on an older timeline than the promoted server. Such a data directory has writes the promoted
     server does not have, so it must be rebuilt before it can rejoin. It must never serve writes as it is."""
     return timeline_from_control(former_primary_dir, pg_bin) < promoted_timeline
+
+
+# --- The executable procedure ----------------------------------------------------------------------------------------------------------
+
+class ProcedureRefused(RuntimeError):
+    """A step of the failover or rejoin procedure refused to continue. The system is left unwritable, not guessed at."""
+
+
+def acknowledged_lsn(primary_url: str) -> int:
+    """The primary's flushed WAL position: every commit it has acknowledged is at or below this position."""
+    import psycopg
+
+    with psycopg.connect(primary_url, autocommit=True) as c:
+        lsn = c.execute("select pg_current_wal_flush_lsn()::text").fetchone()[0]
+    hi, lo = lsn.split("/")
+    return (int(hi, 16) << 32) + int(lo, 16)
+
+
+def eligible_candidates(candidates: dict[str, str], acknowledged: int) -> dict[str, str]:
+    """Candidates that have received every WAL position the primary acknowledged. A candidate that has not is never promoted, because
+    promoting it would lose an acknowledged commit."""
+    return {name: url for name, url in candidates.items() if received_lsn(url) >= acknowledged}
+
+
+def fence_and_promote(*, pg_bin: Path, candidate_dir: Path, candidate_url: str, revoke_former: callable,
+                      after_promote: callable | None = None) -> None:
+    """Steps 1 and 2 of the procedure. The authority is not acquired here: the Core that will serve acquires it when it starts, so the
+    authority is acquired once. Steps:
+    1. Fence the former primary: ``revoke_former()`` removes its authority. Nothing else may acquire the authority until this succeeds.
+    2. Promote the candidate with ``pg_ctl promote``, then run ``after_promote`` (for example, clear the stale synchronous setting).
+    Each step is idempotent, so an interrupted run is resumed by running the procedure again."""
+    import subprocess
+
+    revoke_former()
+    if _in_recovery(candidate_url):
+        subprocess.run([str(pg_bin / "pg_ctl"), "promote", "-D", str(candidate_dir), "-w"], check=True, capture_output=True, timeout=120)
+    if _in_recovery(candidate_url):
+        raise ProcedureRefused("the candidate is still in recovery after promotion")
+    promoted_timeline(candidate_url)  # records the new timeline in the control file before anything else runs
+    if after_promote is not None:
+        after_promote()
+
+
+def attach_target_to_authority(*, authority, node: str, target, resource: str) -> int:
+    """Step 3, after the serving Core has acquired the authority: read the current epoch from the quorum, check that it is held by this node,
+    and advance the target to it. Until this runs, the target only accepts epochs at or above its own accepted epoch. Raises when the quorum
+    cannot answer, or when the holder is another node."""
+    current = authority.current()
+    if current is None:
+        raise ProcedureRefused("no authority is held; the serving Core must acquire it first")
+    epoch, holder = current
+    if holder != node:
+        raise ProcedureRefused(f"the authority is held by {holder!r}, not by {node!r}")
+    target.advance_epoch(resource, epoch)
+    return epoch
+
+
+def received_timeline(url: str) -> int | None:
+    """The timeline a running standby is streaming. This is the live value; the control file lags until the standby checkpoints."""
+    import psycopg
+
+    with psycopg.connect(url, autocommit=True) as c:
+        row = c.execute("select received_tli from pg_stat_wal_receiver where status = 'streaming'").fetchone()
+    return row[0] if row else None
+
+
+def promoted_timeline(url: str) -> int:
+    """The timeline a promoted server is writing on. Promotion starts a new timeline at once, but the control file records it only at
+    the end-of-recovery checkpoint. A checkpoint is forced, and the timeline is read from both the control data and the current WAL file,
+    which must agree. Reading the control data alone returns the old timeline and would make a divergent former primary look current."""
+    import psycopg
+
+    with psycopg.connect(url, autocommit=True) as c:
+        if c.execute("select pg_is_in_recovery()").fetchone()[0]:
+            raise ProcedureRefused("the server is still in recovery; it has no timeline of its own yet")
+        c.execute("checkpoint")
+        control = c.execute("select timeline_id from pg_control_checkpoint()").fetchone()[0]
+        wal_file = c.execute("select pg_walfile_name(pg_current_wal_lsn())").fetchone()[0]
+    wal_tli = int(wal_file[:8], 16)
+    if control != wal_tli:
+        raise ProcedureRefused(f"timeline disagreement after checkpoint: control={control} wal={wal_tli}")
+    return control
+
+
+def _in_recovery(url: str) -> bool:
+    import psycopg
+
+    with psycopg.connect(url, autocommit=True) as c:
+        return bool(c.execute("select pg_is_in_recovery()").fetchone()[0])
+
+
+def _ensure_clean_shutdown(pg_bin: Path, data_dir: Path) -> None:
+    """pg_rewind needs a cleanly shut down target. A crash-stopped former primary is first given its crash recovery on a random port, read-only
+    by default, so no client can write while it replays. Then it is shut down cleanly."""
+    import subprocess
+
+    out = subprocess.run([str(pg_bin / "pg_controldata"), str(data_dir)], capture_output=True, text=True, check=True).stdout
+    state = next((line.split(":", 1)[1].strip() for line in out.splitlines() if line.startswith("Database cluster state:")), "")
+    if state == "shut down":
+        return
+    import socket
+
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]  # an unused port: no client is expected on it
+    probe.close()
+    # Crash recovery only: a random port, and read-only by default, so nothing can write while the server replays its WAL.
+    subprocess.run([str(pg_bin / "pg_ctl"), "start", "-D", str(data_dir), "-l", str(data_dir.parent / "recovery.log"), "-w",
+                    "-o", f"-c listen_addresses=127.0.0.1 -c port={port} -c default_transaction_read_only=on"],
+                   check=True, capture_output=True, timeout=300)
+    subprocess.run([str(pg_bin / "pg_ctl"), "stop", "-D", str(data_dir), "-m", "fast", "-w"], check=True, capture_output=True, timeout=300)
+
+
+def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_primary_url: str, new_primary_port: int,
+                      promoted_timeline: int, user: str = "dpvadmin") -> None:
+    """Return the former primary as a standby of the promoted server.
+
+    The former primary is rewound with pg_rewind when its timeline is older than the promoted server's (a divergent history). A rewind
+    needs the former primary to have been initialised with wal_log_hints or checksums, and it must be stopped. If the rewind fails, this
+    refuses and leaves the data directory unstarted: the former primary never serves writes again without a successful rebuild."""
+    import subprocess
+
+    if is_divergent(former_dir, promoted_timeline, pg_bin):
+        _ensure_clean_shutdown(pg_bin, former_dir)
+        source = f"host=127.0.0.1 port={new_primary_port} user={user} dbname=postgres"
+        done = subprocess.run([str(pg_bin / "pg_rewind"), "--target-pgdata", str(former_dir), "--source-server", source],
+                              capture_output=True, text=True, timeout=600)
+        if done.returncode != 0:
+            raise ProcedureRefused(f"pg_rewind failed; the former primary stays stopped: {done.stderr.strip()[-400:]}")
+    (former_dir / "standby.signal").touch()
+    # pg_rewind copies the source's configuration, including its port. The former primary must listen on its own port and replicate from
+    # the new primary. Settings appended last take precedence, so these lines are written after whatever was copied.
+    with open(former_dir / "postgresql.auto.conf", "a") as f:
+        f.write(f"port = '{former_port}'\n")
+        f.write(f"primary_conninfo = 'host=127.0.0.1 port={new_primary_port} user={user} application_name=former_primary'\n")
+    subprocess.run([str(pg_bin / "pg_ctl"), "start", "-D", str(former_dir), "-l", str(former_dir.parent / "former.log"), "-w"],
+                   check=True, capture_output=True, timeout=120)
+    import time
+
+    former_url = f"postgresql://{user}@127.0.0.1:{former_port}/postgres"
+    deadline = time.time() + 60
+    received = None
+    while time.time() < deadline:
+        try:
+            import psycopg
+
+            with psycopg.connect(former_url, autocommit=True) as c:
+                if not c.execute("select pg_is_in_recovery()").fetchone()[0]:
+                    raise ProcedureRefused("the rejoined former primary came up as a writable server")
+                row = c.execute("select received_tli from pg_stat_wal_receiver where status = 'streaming'").fetchone()
+                received = row[0] if row else None
+        except ProcedureRefused:
+            raise
+        except Exception:
+            received = None
+        if received == promoted_timeline:
+            return
+        time.sleep(0.5)
+    raise ProcedureRefused(f"the rejoined former primary is not streaming the promoted timeline {promoted_timeline} (received {received})")

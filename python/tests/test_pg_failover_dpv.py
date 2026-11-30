@@ -60,7 +60,7 @@ def _bin(name: str) -> str:
 class Cluster:
     """A session-owned primary and standby. sync=True makes the standby the synchronous one."""
 
-    def __init__(self, root: Path, *, sync: bool) -> None:
+    def __init__(self, root: Path, *, sync: bool, hints: bool = False) -> None:
         self.root = root
         self.p_dir = root / "primary"
         self.s_dir = root / "standby"
@@ -73,7 +73,7 @@ class Cluster:
             f.write(
                 f"port = {self.p_port}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\n"
                 "wal_level = replica\nmax_wal_senders = 10\nmax_replication_slots = 10\nhot_standby = on\n"
-                "synchronous_commit = on\nfsync = on\n"
+                "synchronous_commit = on\nfsync = on\n" + ("wal_log_hints = on\nwal_keep_size = 256MB\n" if hints else "")
             )
             if sync:
                 f.write(f"synchronous_standby_names = 'FIRST 1 ({self.standby_name})'\n")

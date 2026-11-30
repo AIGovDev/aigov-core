@@ -125,6 +125,19 @@ class Authority:
     def release(self, lease: Lease) -> None:
         self._post("/v3/lease/revoke", {"ID": lease.lease_id})
 
+    def revoke_current(self) -> bool:
+        """Fence the current holder: revoke its lease, so the key is removed and no node holds the authority. Idempotent: returns False
+        when there is nothing to fence. Raises AuthorityUnavailable when the quorum cannot answer."""
+        r = self._post("/v3/kv/range", {"key": _b64(self.key)})
+        kvs = r.get("kvs") or []
+        if not kvs:
+            return False
+        lease_id = str(int(kvs[0].get("lease", "0") or 0))
+        if lease_id == "0":
+            return False
+        self._post("/v3/lease/revoke", {"ID": lease_id})
+        return True
+
 
 def executor_accepts(authority: Authority, authorization_epoch: int) -> bool:
     """The trusted executor's rule: accept only an authorization issued in the current epoch. Raises AuthorityUnavailable when the
