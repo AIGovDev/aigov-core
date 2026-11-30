@@ -574,7 +574,15 @@ Statuses and counts are in `docs/release/production-readiness-checklist.md`. Cou
 
 ### Regression and CI
 
-See the "Exact HEAD" section of the checklist for the commit the regression ran on and the CI result. Items not run in this pass are listed
-there and are not reported as passing.
+- Code head for the regression: `c6c80177`. Python: 1495 passed, 121 skipped, 2 errors (Docker container pulls blocked, not test failures).
+  Rust `cargo test --locked`: 516 passed, 0 failed, 40 ignored.
+- A defect was found by the regression, not by review: `test_one_coordinator_member_down_keeps_authority_and_epoch` failed in about half of
+  isolated runs. The cause was the fencing retry budget of TTL/2 (1.5 s at TTL 3 s) against an etcd leader election measured at 1.1 to 1.6 s
+  after a leader kill. Issuance was refused, which is fail-closed, but the availability claim was false. The budget is now 2/3 of TTL
+  (`rust/src/fencing.rs`). The test passed 6 of 6 isolated runs after the change, and the full fencing file passed 7 of 7. This is a
+  small sample and not a reliability guarantee.
+- The formal-invariants workflow now also checks the fencing procedure model, its negative control, and both mutants (commit `c6c80177`).
+- A formal-scenario test failure seen before rebasing was fixed upstream by `1a9f8c34`; it passes on the rebased tree.
+- CI on the pushed head: see the final report message. It is not claimed as passing until it has been read.
 
 Merge and release decision: **NO-GO**, unchanged. PR #553 stays open; PR #537 is not merged by this work; issue #501 stays open.
