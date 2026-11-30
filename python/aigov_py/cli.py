@@ -220,6 +220,31 @@ def _demo_event_id(kind: str, run_id: str) -> str:
     return f"demo_{kind}_{run_id}"
 
 
+def _demo_discovery_event(run_id: str, actor: str, system: str) -> dict[str, Any]:
+    """Return an explicitly synthetic discovery fixture for the lifecycle demo.
+
+    The demo demonstrates ledger projection and gate behavior; it does not scan
+    installed packages, model artifacts, or an agent runtime.
+    """
+    return {
+        "event_id": _demo_event_id("ai_discovery_reported", run_id),
+        "event_type": "ai_discovery_reported",
+        "ts_utc": _utc_now_z(),
+        "actor": actor,
+        "system": system,
+        "run_id": run_id,
+        "payload": {
+            "status": "synthetic_fixture",
+            "openai": False,
+            "transformers": False,
+            "model_artifacts": False,
+            "source": "aigov_cli_demo_fixture",
+            "scan_performed": False,
+            "notes": "Deterministic lifecycle demo fixture; no local discovery scan was performed.",
+        },
+    }
+
+
 def _require_env_nonempty(name: str) -> str | None:
     raw = (os.environ.get(name) or "").strip()
     return raw if raw else None
@@ -1006,6 +1031,7 @@ def run_demo_deterministic(*, timeout_sec: float) -> int:
     reviewer = (os.environ.get("AIGOV_RISK_REVIEWER") or "risk_officer").strip() or "risk_officer"
 
     complete_seq: list[dict[str, Any]] = [
+        _demo_discovery_event(run_id, actor, system),
         {
             "event_id": _demo_event_id("evaluation_reported", run_id),
             "event_type": "evaluation_reported",
@@ -1231,6 +1257,7 @@ def run_demo(audit_url: str, api_key: str | None) -> int:
 
     # Policy requires risk_recorded → risk_mitigated → risk_reviewed before human_approved / model_promoted.
     seq: list[dict[str, Any]] = [
+        _demo_discovery_event(run_id, actor, system),
         {
             "event_id": _demo_event_id("data_registered", run_id),
             "event_type": "data_registered",
