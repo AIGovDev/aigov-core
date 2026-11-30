@@ -39,6 +39,22 @@ class HuggingFaceStaticSpaceTests(unittest.TestCase):
         for unsafe_sink in ("innerhtml", "outerhtml", "insertadjacenthtml"):
             self.assertNotIn(unsafe_sink, lowered)
 
+    def test_live_mcp_demo_is_read_only_and_fixed_to_synthetic_sample(self):
+        app_source = (
+            ROOT / "spaces/aigov-core-evidence-viewer/app.py"
+        ).read_text(encoding="utf-8")
+        viewer_source = (
+            ROOT / "examples/reconstructible-agent-demo/viewer/index.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("govai_verify_evidence_pack", app_source)
+        self.assertIn("installation_check", app_source)
+        self.assertIn("path=SAMPLE_PATH", app_source)
+        self.assertIn("examples/standards/governance_evidence_pack.valid.json", app_source)
+        self.assertNotIn("govai_generate_audit_report_template", app_source)
+        self.assertIn("/api/mcp/verify-sample", viewer_source)
+        self.assertIn("credentials: \"omit\"", viewer_source)
+        self.assertIn("selected JSON file stays in this browser tab", viewer_source)
+
     def test_bundled_sample_is_reproducible_and_synthetic(self):
         import json
 
