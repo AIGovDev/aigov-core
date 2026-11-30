@@ -1,0 +1,117 @@
+name: Independent reproducible builds
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'Cargo.lock'
+      - 'rust/**'
+      - 'python/**'
+      - 'scripts/repack_sdist_deterministic.py'
+      - '.github/workflows/independent-reproducible-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  independent-build:
+    name: Clean builder ${{ matrix.builder }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        builder: [one, two]
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      RUSTFLAGS: -C target-cpu=x86-64
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      - name: Record build environment and fixed source timestamp
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reproducible"
+          git show -s --format=%ct "$GITHUB_SHA" > "$RUNNER_TEMP/source-date-epoch"
+          {
+            rustc --version --verbose
+            cargo --version
+            python --version
+            python -m pip --version
+            lsb_release -ds
+            uname -m
+          } > "$RUNNER_TEMP/reproducible/environment.txt"
+          cat "$RUNNER_TEMP/reproducible/environment.txt"
+
+      - name: Build Rust release binary
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml --bin aigov_audit
+
+      - name: Build deterministic Python artifacts
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'build==1.3.0' 'setuptools==84.2.1' 'wheel==0.45.1'
+          {
+            python -c 'import build, setuptools, wheel; print(f"build {build.__version__}"); print(f"setuptools {setuptools.__version__}"); print(f"wheel {wheel.__version__}")'
+          } >> "$RUNNER_TEMP/reproducible/environment.txt"
+          python -m build --no-isolation --wheel --sdist --outdir "$RUNNER_TEMP/reproducible/dist" python
+          export SOURCE_DATE_EPOCH="$(cat "$RUNNER_TEMP/source-date-epoch")"
+          python scripts/repack_sdist_deterministic.py "$RUNNER_TEMP"/reproducible/dist/*.tar.gz
+
+      - name: Assemble and hash artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reproducible/artifacts"
+          cp rust/target/release/aigov_audit "$RUNNER_TEMP/reproducible/artifacts/"
+          cp "$RUNNER_TEMP/reproducible/dist"/* "$RUNNER_TEMP/reproducible/artifacts/"
+          cp "$RUNNER_TEMP/reproducible/environment.txt" "$RUNNER_TEMP/reproducible/artifacts/"
+          (
+            cd "$RUNNER_TEMP/reproducible/artifacts"
+            sha256sum aigov_audit *.whl *.tar.gz > SHA256SUMS
+          )
+
+      - name: Upload builder artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reproducible-${{ matrix.builder }}
+          path: ${{ runner.temp }}/reproducible/artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  compare:
+    name: Compare clean builds
+    needs: independent-build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download builder one
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reproducible-one
+          path: builder-one
+
+      - name: Download builder two
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reproducible-two
+          path: builder-two
+
+      - name: Require matching environments and byte-identical artifacts
+        run: |
+          set -euo pipefail
+          diff -u builder-one/environment.txt builder-two/environment.txt
+          diff -u builder-one/SHA256SUMS builder-two/SHA256SUMS
+          for file in builder-one/aigov_audit builder-one/*.whl builder-one/*.tar.gz; do
+            cmp "$file" "builder-two/${file#builder-one/}"
+          done
+          (
+            cd builder-one
+            sha256sum --check SHA256SUMS
+          )
