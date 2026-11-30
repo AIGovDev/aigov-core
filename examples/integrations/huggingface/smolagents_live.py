@@ -234,6 +234,11 @@ def main():
                     "schema_version": "aigov.smolagents.demo.v1",
                     "model": "deterministic local ScriptedModel; no LLM inference",
                     "run_id": integration.run_id,
+                    "authorization_bundle": {
+                        "public_key": state["authorization_public_key"],
+                        "audience": config.executor_identity,
+                        "authorizations": signed_authorizations,
+                    },
                     "steps": [
                         {
                             "name": "registered_read",
