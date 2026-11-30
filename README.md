@@ -24,7 +24,7 @@ This is a self-hostable runtime, not a hosted observability backend. It is diffe
 
 ## Try it
 
-The repository’s current local runtime quickstart takes about five minutes and requires Docker Compose v2, Python 3.10+, and a clone. It is not yet a one-command or sub-minute install: the project does not publish a crates.io package or prebuilt release binary.
+The maintained local runtime quickstart is labelled **≤5 minutes** and requires a Rust toolchain, Python 3.10+, and a clone. PostgreSQL is optional for its basic local flow. A one-command or sub-minute install is not yet available: the project does not publish a crates.io package or prebuilt release binary.
 
 Start with the maintained walkthrough:
 
