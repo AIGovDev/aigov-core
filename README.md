@@ -4,7 +4,7 @@ An open-source runtime for recording and verifying governance decisions made by 
 
 AIGov Core accepts structured evidence, evaluates configured governance rules, derives a `VALID`, `INVALID`, or `BLOCKED` result from the recorded evidence, and exposes an audit export whose hash chain can be checked. It is for engineering teams that need a reviewable decision record alongside their agent, model, or CI workflow.
 
-[Quickstart](docs/quickstart-5min.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Interactive evidence viewer source](examples/reconstructible-agent-demo/viewer/index.html)
+[Quickstart](docs/quickstart-5min.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer)
 
 > **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. Runtime governance enforcement is opt-in and tenant-scoped; its default mode is `off`.
 
@@ -36,6 +36,8 @@ The shortest service-backed example starts the local runtime, submits one discov
 
 The repository also contains a [reconstructible agent demo](examples/reconstructible-agent-demo/README.md). It sends events to a live local audit service and runs offline replay. Its model invocation and tool result are **mocked**; it is an evidence-pipeline demo, not a live LLM integration or proof that an external tool call was blocked.
 
+The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. This demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
+
 ## How the pieces fit
 
 ```mermaid
@@ -66,7 +68,7 @@ These interfaces do not automatically intercept every agent action. To block a r
 
 A valid hash-chain check means the supplied records are internally consistent with the chain head being checked. It does not, by itself, prove who created the records, that a real-world action occurred, or that the chain head came from a trusted party.
 
-For offline signed-bundle verification, configure the trusted public key and follow the [signed export verifier guide](docs/signed-audit-export-verifier.md). The static [evidence viewer source](examples/reconstructible-agent-demo/viewer/index.html) runs in the browser and checks record-chain consistency; it is not a production verifier and does not establish signer identity. Use synthetic or public examples in hosted viewers.
+For offline signed-bundle verification, configure the trusted public key and follow the [signed export verifier guide](docs/signed-audit-export-verifier.md). The static evidence viewer runs in the browser and checks record-chain consistency; it is not a production verifier and does not establish signer identity. Use synthetic or public examples in hosted viewers.
 
 ## Benchmarks
 
