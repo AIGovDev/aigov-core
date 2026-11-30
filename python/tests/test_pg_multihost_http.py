@@ -626,3 +626,28 @@ def test_an_unknown_ledger_backend_refuses_to_start(tmp_path):
     proc = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, timeout=30)
     assert proc.returncode != 0
     assert "AIGOV_LEDGER_BACKEND" in (proc.stdout + proc.stderr)
+
+
+def test_formal_shared_scenario_matches_postgres_http_behavior(hosts, database):
+    """Exercise the same bounded request/retry/consumption case that TLC checks."""
+    scenario = json.loads((REPO / "formal" / "approval-ledger-scenario.json").read_text(encoding="utf-8"))
+    assert scenario["schema_version"] == 2
+    a, b, _ = hosts
+    approval = scenario["approval_event_id"]
+    tool_call = scenario["tool_call_id"]
+    _inject_approval(database, approval, tool_call)
+
+    first = _consequential(scenario["first_call_event_id"], tool_call, approval)
+    status, first_body = a.post(first)
+    assert status == 200 and _authorization(first_body), (status, first_body)
+
+    retry = _consequential(scenario["retry_event_id"], tool_call, approval)
+    status, retry_body = b.post(retry)
+    assert status == 200 and retry_body.get("duplicate") is True, (status, retry_body)
+    assert _claims(retry_body)["authorization_id"] == _claims(first_body)["authorization_id"]
+
+    second = _consequential(scenario["second_call_event_id"], f"{tool_call}-second", approval)
+    status, second_body = b.post(second)
+    assert status == 400 and "approval_already_consumed" in json.dumps(second_body), (status, second_body)
+    assert not _authorization(second_body)
+    assert _chain_from_database(database, TENANT) == scenario["expected"]["committed_events"]
