@@ -1,6 +1,6 @@
 # smolagents + AIGov Core MCP
 
-AIGov Core exposes a local stdio MCP server. Hugging Face smolagents can connect to stdio MCP servers with its optional `mcp` extra. This example connects to the repository's server and lists the tools exposed in the current checkout; it does not start an agent model or send data to a hosted service.
+AIGov Core exposes a local stdio MCP server. Hugging Face smolagents can connect to stdio MCP servers with its optional `mcp` extra. The included script connects to the repository's server, lists the advertised tools, and invokes the read-only `installation_check` tool. It does not start an agent model or send data to a hosted service.
 
 ## Requirements
 
@@ -18,18 +18,8 @@ python -m pip install "smolagents[mcp]"
 
 Save this as `examples/smolagents/list_aigov_tools.py` in the repository root and run it from that root:
 
-```python
-from mcp import StdioServerParameters
-from smolagents import MCPClient
-
-server = StdioServerParameters(
-    command="python3",
-    args=["mcp/aigov_mcp_server.py", "mcp-stdio"],
-)
-
-with MCPClient(server, structured_output=True) as tools:
-    for tool in tools:
-        print(f"{tool.name}: {tool.description}")
+```bash
+python examples/smolagents/list_aigov_tools.py
 ```
 
 The stdio process runs locally. Keep the current working directory at the AIGov Core repository root because the server resolves its files relative to the checkout.
