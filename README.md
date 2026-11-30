@@ -56,13 +56,13 @@ For the mounted routes, authentication, data model, and trust boundaries, see th
 | Interface | Status | What it does |
 | --- | --- | --- |
 | HTTP API and OpenAPI contract | Implemented | Submit evidence, read summaries and exports, verify ledger state. |
-| Python SDK and `govai` CLI | Implemented | Call runtime routes and validate portable standards artefacts. |
+| Python SDK and `aigov` CLI | Implemented | Call runtime routes and validate portable standards artefacts. |
 | GitHub Action patterns | Examples available | Use evidence checks in CI; see [the GitHub Action guide](docs/github-action.md). |
 | Cursor plugin with stdio MCP bridge | Bundled reference integration | Exposes local repository checks to Cursor; see [its quickstart](.cursor-plugin/quickstart.md). |
 | LangChain-style tool hook | Example available | Demonstrates a runtime call; dry-run by default. See [the example](examples/python-runtime-client/langchain_tool_hook.py). |
-| smolagents, LangGraph, OpenAI Agents SDK, PydanticAI, CrewAI, AutoGen | Not yet verified as supported adapters | No official framework integration or endorsement is claimed. |
+| smolagents trusted-execution adapter (`smolagents==1.26.0`) | Implemented reference integration; Core-backed scenarios run in CI | Routes registered tools through Core authorization and a separate executor. Write calls require distinct human approval; see [trust and limitations](docs/integrations/smolagents-trusted-execution.md). |\n| LangGraph, OpenAI Agents SDK, PydanticAI, CrewAI, AutoGen | No verified enforcement adapter | No supported adapter or official endorsement is claimed. |
 
-These interfaces do not automatically intercept every agent action. To block a runtime decision, operators must explicitly configure `GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT=enforced` and an operator-managed tenant allowlist. The default is `off`; `shadow` records summaries without changing the top-level verdict. Read the [enforcement guide](docs/governance/runtime_enforcement_gate.md) before enabling enforcement.
+The smolagents adapter governs only calls routed through its registered wrappers; arbitrary Python, shell, `CodeAgent`, or other unwrapped tools can bypass it. Its executor verifies Core's signed authorization before invoking the registered performer. Separately, the runtime governance overlay defaults to `off`; `shadow` does not change the top-level runtime verdict, while `enforced` requires an operator-managed tenant allowlist. The general `/v1/runtime/evaluate` endpoint does not intercept every agent action. Read the [enforcement guide](docs/governance/runtime_enforcement_gate.md) and [smolagents trust assumptions](docs/integrations/smolagents-trusted-execution.md).
 
 ## Verification and trust assumptions
 
