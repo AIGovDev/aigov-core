@@ -29,7 +29,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | D07 | Tenant-scoped event IDs | Locally verified | migration `0009_tenant_scoped_event_ids.sql` | 431ebf95 | `test_event_id_cross_tenant_dpv.py` (4) | Migration 0007's global index is removed by 0009, not edited |
 | D08 | Filesystem-to-PostgreSQL migration | Locally verified | `rust/src/ledger_migration.rs`, `migrate_ledger_to_postgres` | 431ebf95 | `test_pg_migration.py` | Not run against a production-size ledger |
 | D09 | Unsafe rollback prevention | Locally verified | retirement in `pg_ledger.rs`; `test_pg_rollback.py` | 431ebf95 | `test_pg_rollback.py` | Rollback after database writes is refused, recovery is restore (see D10) |
-| D10 | Backup and restore | Locally verified | `test_pg_restore.py` | 431ebf95 | `test_pg_restore.py` (**error: Docker blocked, T10**) | The restore test does not run until T09 is resolved |
+| D10 | Backup and restore | Blocked | `python/tests/test_pg_restore.py`; restore procedure in `docs/operations/multi-host-migration.md` | — | `test_pg_restore.py`: **error, Docker storage fault (T09)** | Not verified in this pass. The earlier 'locally verified' status was wrong: the restore test has not passed since the Docker fault |
 
 ## Durability and HA
 
@@ -56,8 +56,8 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | F07 | End-to-end replay protection | Locally verified | `python/aigov_py/fenced_target.py` (single-use record, epoch check) | 431ebf95 | `test_fenced_target_dpv.py` (11), end-to-end test | Only for targets the system controls (G16) |
 | F08 | Automated safe failover | Locally verified | `python/aigov_py/failover.py` (`fence_and_promote`, `attach_target_to_authority`) | 21a2c805 | `test_failover_cycle_dpv.py`, `test_failover_scenarios_dpv.py` (6) | No single command; the steps are functions run in order by the operator or a test |
 | F09 | Safe former-primary rejoin | Locally verified | `failover.py` (`rejoin_as_standby`, `_ensure_clean_shutdown`) | 21a2c805 | full cycle (real `pg_rewind`), repeated cycles, failed rejoin | Requires `wal_log_hints` or checksums; a failed rewind leaves the node stopped |
-| F10 | End-to-end asymmetric partition testing | Incomplete | partition tests exist for the control channel (`test_infra_fencing_dpv.py`) and for the standby (`test_standby_partition_blocks_commit...`) | 21a2c805 | partial | No one-way partition between the authority and the Core in a multi-host network |
-| F11 | Infrastructure fencing / STONITH | Implemented (reference) | `python/aigov_py/infra_fencing.py` | 21a2c805 | `test_infra_fencing_dpv.py` (8): confirmed stop; failed command; partitioned channel; delayed confirmation; never-confirmed; ineffective fence; restarted primary; interrupted promotion | Reference is local-process only. A provider integration is not built (see scope note) |
+| F10 | End-to-end asymmetric partition testing | Locally verified | `python/tests/test_asymmetric_partition_dpv.py` (directional TCP proxies in front of etcd members) | b2930fc2 | Three tests: reply blackhole, minority of cut links, upstream blackhole | Local proxies on one host. Not a multi-host network |
+| F11 | Infrastructure fencing / STONITH | Implemented (reference adapter) | `python/aigov_py/infra_fencing.py` (contract) and `LocalProcessFencer` (adapter) | 21a2c805 | 8 tests in `test_infra_fencing_dpv.py` | Local-process adapter only. A remote provider adapter needs owner approval to provision provider infrastructure |
 
 ## Governance and security
 
@@ -65,17 +65,17 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 |---|---|---|---|---|---|---|
 | G01 | Ed25519 signed policy bundles | Locally verified | `aigov_py/policy_bundle_signing.py`, `rust/src/policy_*` | 431ebf95 | governance tests | Signing keys are test keys in the suite |
 | G02 | Policy anti-rollback | Locally verified | `policy_anchor.rs`, watermark | 431ebf95 | `test_governance_http.py` (rollback refusal) | Depends on G03 |
-| G03 | Independent trust root | Incomplete | trust store configured per deployment | — | none independent | No external trust root is provisioned |
+| G03 | Independent trust root | Incomplete | Trust store configured per deployment (`rust/src/policy_*`). PR #537 trust-root evidence not reconciled in this pass | — | Governance signature tests use test keys | No independent trust root is provisioned. Reconciliation with PR #537 evidence is not done |
 | G04 | Key rotation and revocation | Locally verified | `key_registry.rs`, governance tests | 431ebf95 | `test_key_rotation_during_issuance...`, `test_key_revocation...` | Registry is local |
-| G05 | OIDC authentication | Incomplete | `rust/src/oidc.rs` exists | — | not exercised in the distributed suite | Not tested end to end here |
+| G05 | OIDC authentication | Locally verified (gate only) | `rust/src/oidc.rs`, `rust/tests/oidc_gate_http.rs` | b2930fc2 | `oidc_gate_http` (1 passed) | Not tested in the distributed multi-host configuration; no identity-provider integration |
 | G06 | Role-based authorization | Locally verified | principals configuration, `aigov_api.rs` | 431ebf95 | `test_pg_multihost_http.py` (role checks) | Roles are configured, not managed |
 | G07 | Human approval enforcement | Locally verified | `execution_authorization::approval_refusal` | 431ebf95 | approval tests across the multi-host suite | Approval content is not verified beyond its recorded event |
-| G08 | Trusted Execution SDK | Implemented | `python/aigov_py/fencing_authority.py`, `fenced_target.py` | 431ebf95 | executor and target tests | Reference only; no packaged SDK release |
+| G08 | Trusted Execution SDK | Locally verified | `python/aigov_py/fencing_authority.py`, `fenced_target.py`, `infra_fencing.py`, `failover.py`, in the `aigov-py` wheel | b2930fc2 | Wheel built and the four modules imported in a fresh Python 3.12 environment; executor and target tests | Compatibility checked on Python 3.12 only |
 | G09 | Executor crash recovery | Locally verified | `test_fenced_target_dpv.py` (unknown outcome and retry) | 431ebf95 | retry-after-unknown tests | Executor is the Python reference |
 | G10 | Policy activation crash testing | Locally verified | `test_policy_activation_crash_dpv.py` (4 boundaries) | 431ebf95 | 4 boundaries, with recovery and refusal checks | Kill before the anchor is covered by the fault points; no hardware failure |
 | G11 | Release binary fault-injection exclusion | Locally verified | `scripts/check_no_fault_injection.py`, `test_release_rejects_test_switches.py` | 431ebf95 | 4 refusal tests; artifact check | Staging exception exists only in the fault build |
 | G12 | Tenant isolation | Locally verified | tenant checks in `aigov_api.rs`, cross-tenant tests | 431ebf95 | `test_pg_multihost_http.py` (tenant tests), `test_event_id_cross_tenant_dpv.py` | Single database for all tenants |
-| G13 | Final adversarial security review | Incomplete | partial review listed in the report (sixth pass) | — | — | Not complete; see the report's list of unreviewed paths |
+| G13 | Final adversarial security review | Incomplete | `docs/audit/adversarial-review-2026-11-30.md`: paths P1 to P6; findings A1 to A5 fixed; residuals R-1 to R-5 | b2930fc2 | Tests for A1 to A5 | Internal and single-author. Residual paths not reviewed (R-4). Not a final review |
 | G14 | Approval revocation and exact action binding | Locally verified | `APPROVAL_REVOKED` path, `args_binding_hash` | 431ebf95 | `test_a_revoked_approval_refuses_the_retry...` | Binding covers the args hash the caller supplies |
 | G15 | Independent external security audit | Blocked | — | — | — | Not commissioned; needs owner decision |
 | G16 | Atomic target-side fencing and TOCTOU protection for supported targets | Locally verified (controlled targets only) | `fenced_target.py`; strict mode refuses unsupported targets | 431ebf95 | `test_fenced_target_dpv.py` (11) | Arbitrary third-party APIs are not fenced; strict mode refuses them |
@@ -90,7 +90,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | T04 | Concurrent database cleanup isolation | Locally verified | `pg_guard.claim_owner` (file lock), `conftest.py` | 431ebf95 | `test_test_owner_isolation.py` (two processes, same inherited owner) | Locks are per host |
 | T05 | Branding CI check | Locally verified; CI-wired | `python/tests/test_branding_namespace.py`, `.github/workflows/python-aigov.yml` | 431ebf95 | passes on the working tree | — |
 | T06 | Local staging simulation | Locally verified | `scripts/staging_policy_verify.py` (local mode) | 431ebf95 | 66 checks (local) | Live mode blocked (T14) |
-| T07 | Customer pilot tests | Incomplete | `examples/customer-pilot/` | — | not re-run in this pass | Re-run needed on the final head |
+| T07 | Customer pilot tests | Locally verified (binary mode) | `examples/customer-pilot/pilot.py run --binary` | b2930fc2 | 'all checks passed' against the release binary on a session-owned PostgreSQL database (dropped afterwards) | Docker mode not run (Docker blocked) |
 | T08 | Helm installation validation | Incomplete | `deployments/` | — | not run | Requires a cluster; not available here |
 | T09 | Docker I/O recovery | Blocked | containerd metadata store returns `input/output error` | — | — | Needs approval for a Docker Desktop restart; plan in `docs/reports/multi-host-core-integration-2026-11-29.md` |
 | T10 | Remaining container-backed Python tests | Blocked | `test_pg_failure_matrix.py` (restart), `test_pg_restore.py` (pg_dump) | — | 2 errors | Depends on T09 |
@@ -108,14 +108,14 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | R01 | Same-host Rust binary reproducibility | Locally verified | two clean builds, identical hash `5189b80a…` (earlier pass) | — | repeated clean builds | Same host only |
 | R02 | Python wheel reproducibility | Locally verified | two clean builds with `SOURCE_DATE_EPOCH`: identical (`127cff06…`) | — | repeated clean builds | Same host only |
 | R03 | Deterministic Python sdist | Locally verified | `scripts/repack_sdist_deterministic.py`; identical (`b1919564…`) | 794bbdef | repeated clean builds | Same host only; repack step is required |
-| R04 | SBOM | Incomplete | — | — | — | Not generated |
-| R05 | TLA+ model checking | Incomplete | invariants in prose: `docs/architecture/fencing-invariants.md` | — | — | No machine-checked model |
-| R06 | Shared Rust/TLA+ scenarios | Incomplete | — | — | — | Depends on R05 |
+| R04 | SBOM | Locally verified | `docs/release/sbom/` (`rust-core.cdx.json`, `python-aigov.cdx.json`), from `scripts/sbom/generate_sbom.py`, checked by `validate_sbom.py` | b2930fc2 | Rust components checked against `Cargo.lock` exactly (323); CycloneDX structure | Not signed. The Python list is the uv-installed environment, not a hashed lock |
+| R05 | TLA+ model checking | Locally verified (bounded) | `formal/FencedAuthority.tla` (new) and `formal/ApprovalLedger.tla` (PR #537, reused); logs in `docs/evidence/formal/2026-11-30/` | b2930fc2 | TLC v1.7.4: procedure model no error (11 states); negative control violates `AtMostOneWritablePrimary`; ApprovalLedger no error (4 states) | Bounded constants (2 nodes, 2 authorizations, 2 epochs). No proof for unbounded instances |
+| R06 | Shared Rust/TLA+ scenarios | Incomplete | `formal/approval-ledger-scenario.json` (PR #537) is the shared scenario for ApprovalLedger. FencedAuthority constants are separate | — | — | No scenario file links the Rust tests to FencedAuthority. Mapping is by invariant name only |
 | R07 | Persistent raw benchmark evidence | Locally verified | `docs/evidence/multi-host/` (repetitions, negative controls, validation outcomes) | 72ddc17d | evidence files | Benchmarks were run on one host |
 | R08 | Container reproducibility | Blocked | Dockerfile carries `AIGOV_BUILD_REVISION` label | — | — | Needs Docker (T09) |
 | R09 | Independent-machine reproducibility | Blocked | — | — | — | Needs a second machine |
-| R10 | Formal implementation correspondence | Incomplete | invariant-to-test mapping in `fencing-invariants.md` | — | — | Mapping only; no proof |
-| R11 | Signed release provenance | Incomplete | build revision reporting exists (see Railway section) | 21a2c805 | health endpoint check | Artifacts are not signed |
+| R10 | Formal implementation correspondence | Incomplete | Invariant-to-test mapping in `docs/architecture/fencing-invariants.md`; invariant names in `formal/FencedAuthority.tla` | — | — | Mapping only. The model abstracts the Core, the executor, and the database |
+| R11 | Signed release provenance | Implemented (tests with ephemeral keys) | `scripts/release/release_signing.py` (sign, verify, provenance); `python/tests/test_release_signing_dpv.py` (7) | b2930fc2 | Tampered artifact, forged SHA256SUMS, wrong signer, unlisted artifact, production-key refusal | Tooling only. No release artifact has been signed |
 
 ## Release management
 
@@ -129,7 +129,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | L06 | Final enterprise acceptance | Incomplete | — | — | — | Depends on the blocked items |
 | L07 | Owner-approved closure of issue #501 | Not started (issue stays open) | — | — | — | Owner decision |
 | L08 | Release candidate 0.4.0-rc.1 | Not started | — | — | — | Depends on L01 to L06 |
-| L09 | Signed release artifacts | Incomplete | — | — | — | Depends on R11 |
+| L09 | Signed release artifacts | Blocked | — | — | — | Needs an approved production signing key. None has been created or used |
 | L10 | Production deployment | Not started (not authorized) | — | — | — | Not to be deployed |
 
 ## Staging provenance (T14, R11)
@@ -208,6 +208,27 @@ stamp to exist; it needs owner approval and is not performed here.
 | 41 | External audit | G15 |
 | 42 | Automated failover orchestration | F08 |
 | 43 | Release decision | L02, L10 (NO-GO) |
+
+## Corrections in this revision
+
+- **D10** was marked "Locally verified" while its restore test has an error caused by the Docker storage fault. It is now **Blocked**.
+- **G05, G08, F10, T07, R04, R05, R11** were previously incomplete or unstated. They are now listed with the evidence that exists.
+- **R05** was previously "not done". It is now locally verified for two bounded models.
+- No item previously marked implemented has been reclassified as absent. No item is marked independently verified.
+
+## Status counts (computed from the table above)
+
+| Status | Count |
+|---|---|
+| Locally verified (includes "bounded" and "binary mode" qualifiers) | 54 |
+| Implemented (not verified end to end) | 2 |
+| Blocked | 10 |
+| Incomplete | 7 |
+| Pending (CI on the final head) | 1 |
+| Not started | 7 |
+| **Total** | **81** |
+
+Independently verified: **0**. Each "locally verified" item states its own qualifier in the Status column.
 
 ## Exact HEAD
 
