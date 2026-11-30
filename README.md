@@ -1,13 +1,15 @@
 # AIGov Core
 
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/MonikaDvorackova/aigov-core/govai-ci.yml)](https://github.com/AIGovDev/aigov-core/actions/workflows/govai-ci.yml) [![GitHub License](https://img.shields.io/github/license/MonikaDvorackova/aigov-core)](https://github.com/AIGovDev/aigov-core/blob/main/LICENSE) [![Crates.io](https://img.shields.io/badge/crates.io-not%20published-lightgrey)]() [![PyPI Version](https://img.shields.io/pypi/v/aigov-py)](https://pypi.org/project/aigov-py/) [![Documentation](https://img.shields.io/badge/docs-GitHub-blue)](https://github.com/AIGovDev/aigov-core/tree/main/docs)
+[![CI](https://img.shields.io/github/actions/workflow/status/AIGovDev/aigov-core/govai-ci.yml?label=CI)](https://github.com/AIGovDev/aigov-core/actions/workflows/govai-ci.yml) [![License](https://img.shields.io/github/license/AIGovDev/aigov-core)](https://github.com/AIGovDev/aigov-core/blob/main/LICENSE) [![PyPI](https://img.shields.io/pypi/v/aigov-py)](https://pypi.org/project/aigov-py/) [![Docs](https://img.shields.io/badge/docs-quickstart-blue)](docs/quickstart-runtime.md)
 
-AIGov Core is the **open-source**, ledger-authoritative audit runtime for reconstructible AI governance. The `aigov_audit` service appends evidence to tenant-scoped ledgers, enforces policy at ingest, derives **VALID / INVALID / BLOCKED** from ledger projection (`GET /compliance-summary`), exports `aigov.audit_export.v1`, and verifies hash chains.
+AIGov Core is open-source governance infrastructure for AI agents and ML pipelines. Its audit runtime accepts evidence, applies configured policy at ingest, derives `VALID`, `INVALID`, or `BLOCKED` from the ledger projection, and exposes export and verification routes.
 
-**Quickstart:** [`docs/quickstart-runtime.md`](docs/quickstart-runtime.md) · **Architecture and data flow:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · **Mounted API contract:** [`docs/runtime-api-contract.md`](docs/runtime-api-contract.md) · **Repository scope:** [`OPEN_SOURCE_SCOPE.md`](OPEN_SOURCE_SCOPE.md) · **Verification and release checks:** [`docs/releases/release-checklist.md`](docs/releases/release-checklist.md) · **Test scope and limits:** [`docs/test-scope.md`](docs/test-scope.md)
+**Try it:** [5-minute runtime quickstart](docs/quickstart-runtime.md) · [2-minute golden path](docs/golden-path.md) · [local fail-closed demo](examples/blocked_deployment.sh)  
+**Understand it:** [architecture](ARCHITECTURE.md) · [runtime API contract](docs/runtime-api-contract.md) · [open-source scope](OPEN_SOURCE_SCOPE.md)
+
+The repository provides a runtime, CLI, Python SDK, examples, and CI integration patterns. It does **not** certify legal or regulatory compliance. See [test scope and limitations](docs/test-scope.md).
 
 ## What this repository is
-
 | In scope (AIGov Core) | Out of scope (GovAI Platform — separate product) |
 |----------------------|--------------------------------------------------|
 | Append-only evidence ingest (`POST /evidence`) | Hosted SaaS operations |
