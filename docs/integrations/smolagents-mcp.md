@@ -50,8 +50,6 @@ read_only_names = {
     "installation_check",
     "govai_gate_reports",
     "govai_verify_evidence_pack",
-    "govai_check",
-    "govai_make_gate",
 }
 
 with MCPClient(server, structured_output=True) as tools:
