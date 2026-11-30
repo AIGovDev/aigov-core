@@ -1,57 +1,56 @@
 ---
 title: AIGov Core Evidence Viewer
-sdk: static
-app_file: index.html
+sdk: docker
+app_port: 7860
 license: agpl-3.0
-short_description: Inspect a synthetic AIGov audit export and check its record hash chain in your browser.
+short_description: AIGov evidence viewer with read-only MCP sample check.
 tags:
   - ai-governance
   - audit
   - evidence
+  - mcp
 ---
 
 # AIGov Core evidence viewer
 
-A browser-only viewer for AIGov Core audit-export JSON. It displays the export's recorded run metadata, verdict and gates, ordered evidence events, raw JSON, and a recomputed record hash-chain check.
+A public viewer for synthetic AIGov evidence plus one live, read-only MCP demonstration. The Docker app serves the canonical browser viewer and starts the bundled AIGov stdio MCP server when the sample-verification button is used.
 
 **Open the public Space:** https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer
 
-The public viewer was synchronized successfully from AIGov Core's `staging` branch by the repository's GitHub Actions OIDC publisher. The bundled `sample-evidence-export.json` loads in the public app and its included record hash and link verify successfully.
-
-## Try the sample
+## Try the viewer
 
 1. Open the public Space.
-2. In **Or load a JSON path from this same origin**, enter `sample-evidence-export.json`.
-3. Select **Load path** to inspect the synthetic record, recorded gates, and chain-check result.
-4. Optionally edit the event in a local copy of the JSON and load it again; changing event bytes without recomputing the record hash should fail verification.
+2. Enter `sample-evidence-export.json` in the same-origin path field and select **Load path**.
+3. Inspect the recorded `VALID` label and the browser-recomputed one-record hash chain.
+4. Select **Verify bundled sample through AIGov MCP** to start a new MCP stdio process, discover the required read-only tools, and validate the bundled governance-evidence-pack sample.
 
-The sample is deterministic synthetic data. Its recorded `VALID` label is part of that fixture; it is not a verdict produced by a live governance evaluation.
+The export label is synthetic fixture data, not a result produced by a live policy evaluation. The MCP request validates a separate bundled evidence-pack JSON using AIGov Core's actual `govai_verify_evidence_pack` tool. Its successful result means that the sample conforms to the checked-in evidence-pack validator.
 
-## Recorded trusted-execution trace
+## Privacy and execution scope
 
-The viewer can load `execution-trace.json` emitted by the [Core-backed smolagents demo](../../examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration). It displays the recorded read, approval-required write, modified-argument refusal, authorized execution, replay refusal, and verification outputs. The page does not run policy evaluation or independently re-verify those trace outputs. Run the linked example against Core to reproduce them.
+The file picker reads a user-selected export in the browser tab; that file is not sent to the server. The MCP button sends no user data: it invokes the server only on the fixed synthetic file bundled with the Space. The app does not accept a path, tool name, or arbitrary MCP arguments from the browser.
 
-The demo uses a deterministic model stub and a synthetic in-process performer. It does not call a live LLM or external business system. Use a trace and audit export from a local run or CI; do not upload private operational evidence.
+The Space starts the AIGov MCP server as a local stdio subprocess in its own container. This is a live MCP transport and tool call, not a connection to a separately hosted AIGov service, a live LLM, or a live action gateway. The MCP server advertises other repository tools, including a write-capable tool, but the web endpoint exposes only the fixed read-only sample verification path.
+
+Do not upload confidential evidence to this hosted Space. Use synthetic or public demo exports only.
 
 ## What the viewer verifies
 
-The page reads a selected file in the browser tab; it has no upload endpoint or external script. The optional JSON path only loads from the same origin. The viewer is bounded to 8 MiB and 5,000 records.
+The browser viewer recomputes each included record hash using SHA-256 over `prev_hash + newline + event_json`, checks links from `GENESIS`, and compares the final hash to the export's declared chain head. A passing result establishes internal consistency against the supplied chain head. It does **not** establish signer identity, that an AI action occurred, a trusted chain head, or legal compliance. The viewer does not verify signed export bundles and is not a production verifier.
 
-It recomputes each included record hash using SHA-256 over `prev_hash + newline + event_json`, checks the links from `GENESIS`, and compares the final record with the export's declared chain head.
+## Reproduce the MCP demo locally
 
-A passing result establishes internal consistency of the records against the supplied chain head. It does **not** establish a trusted chain head, signer identity, that an AI action occurred, or legal compliance. The viewer does not verify signed export bundles and is not a production verifier. Do not use confidential evidence in a hosted Space.
-
-## Trust and publishing
-
-The canonical viewer source is [`examples/reconstructible-agent-demo/viewer/index.html`](https://github.com/AIGovDev/aigov-core/blob/staging/examples/reconstructible-agent-demo/viewer/index.html). The Space package lives in [`spaces/aigov-core-evidence-viewer/`](https://github.com/AIGovDev/aigov-core/tree/staging/spaces/aigov-core-evidence-viewer).
-
-To validate and prepare the package from a repository checkout:
+From the repository root, install the optional client and run the existing bridge:
 
 ```bash
-python3 scripts/generate_hf_space_sample.py
-python3 scripts/prepare_hf_space.py
-python3 scripts/prepare_hf_space.py --check
-node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
+python -m pip install "smolagents[mcp]==1.26.0"
+python examples/smolagents/list_aigov_tools.py
 ```
 
-The workflow uses Hugging Face's repository-scoped GitHub Actions OIDC publisher; it does not use a long-lived `HF_TOKEN` secret. Its claims are restricted to repository `AIGovDev/aigov-core`, branch `staging`, and workflow `.github/workflows/sync-huggingface-space.yml`. See the [workflow](https://github.com/AIGovDev/aigov-core/blob/staging/.github/workflows/sync-huggingface-space.yml).
+The Space packages the repository's `mcp/aigov_mcp_server.py`, Python validation package, and one synthetic fixture. Its [Dockerfile](https://github.com/AIGovDev/aigov-core/blob/staging/spaces/aigov-core-evidence-viewer/Dockerfile) runs a smoke call during the GitHub Actions sync workflow before upload.
+
+## Source and deployment
+
+The canonical browser viewer is [`examples/reconstructible-agent-demo/viewer/index.html`](https://github.com/AIGovDev/aigov-core/blob/staging/examples/reconstructible-agent-demo/viewer/index.html). The MCP server and integration example are in [`mcp/`](https://github.com/AIGovDev/aigov-core/tree/staging/mcp) and [`examples/smolagents/`](https://github.com/AIGovDev/aigov-core/tree/staging/examples/smolagents).
+
+The GitHub Actions workflow uses a repository-scoped Hugging Face OIDC publisher, not a long-lived `HF_TOKEN` secret. Its claims are restricted to repository `AIGovDev/aigov-core`, branch `staging`, workflow `.github/workflows/sync-huggingface-space.yml`, and Space `MonikaDvorackova/aigov-core-evidence-viewer`.
