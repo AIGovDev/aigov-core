@@ -728,6 +728,77 @@ passed. The workflow has not run on GitHub, and the signer-identity check has no
 Merge and release decision: **NO-GO**, unchanged. Blockers: final-head CI on the exact head, the owner decisions above, the external items, and
 the T02 and T04 host-disk condition.
 
+## Eleventh pass (2026-12-01): isolation, storage, reproducibility and signing on CI runners; integration with PR #537
+
+Scope: the infrastructure validation request for PR #553. Nothing merged, published, deployed or closed. PR #553, PR #537 and issue #501 stay
+open. No Docker Desktop restart, no VM, no Railway, no paid audit, no production signing key. Every heavy test ran on a GitHub-hosted runner, not
+on the developer machine.
+
+### What was verified, and by which run
+
+- **Container-backed tests (D10, T10).** The multi-host job on `9bdbdf46` (run 46722028995) passed 217 tests with 0 skipped. That group includes
+  `test_pg_restore.py` (pg_dump restore), the PostgreSQL restart test in `test_pg_failure_matrix.py`, and `test_pg_containers.py`. The local Docker
+  errors do not apply on the runner.
+- **Concurrent isolation (T04, T02).** `concurrent-isolation-ci.yml` runs 24 concurrent invocations per run (3 rounds of 4, then one round of 12),
+  each with its own owner token. Measured before any test: storage and inodes on the runner. Checks per run: 27 distinct owner tokens; a sentinel
+  owned by another session survives every cleanup; no leftover PostgreSQL, etcd, or Core process; a SIGINT mid-run exits 2; a failed setup exits
+  1; a 256 MiB tmpfs refuses to start (exit 4, the storage message). Results: 7 of 8 runs passed 24 of 24 on the final code and earlier code.
+  Run 46748148386 had two invocations fail with `pg_ctl: could not start server` (the 60 s wait) at load 11 on 4 vCPUs, with 87 GB disk free.
+  This is contention, not storage and not the owner-isolation test, which passed in every run. T02 stays incomplete for that reason.
+- **Cleanup defects found and fixed.** Every fencing run reported its three etcd members as leaked, because the cluster was stopped after the
+  leak sweep, and the stop only sends SIGTERM. The sweep now stops the cluster first and waits for its members to exit. The sweep could not read
+  command lines on macOS (no `/proc`), and it reported Python's resource-tracker helper. Both fixed. Verified: the fencing suite passes with no
+  reports, and the full suite reports no leaked processes.
+- **Process-gate defect fixed.** The stress job reported success while two of its invocations had failed, because its gate checked only leaks
+  and ownership. A failed invocation now fails the job. Earlier "success" conclusions on that job did not show that every invocation passed; the
+  totals in each run's log do.
+- **CI defect fixed (Multi-host, run on `a4784dda`).** The job-wide owner token was inherited by every step's shell, so the cleanup ended the
+  step's own shell (exit 143) after the tests passed. The token is no longer set for the job, and ancestor processes are never swept.
+- **Reproducibility (R08, R09).** `reproducibility-ci.yml` builds the same commit on two separate fresh runners. The Core binary (built in the
+  digest-pinned `rust` image), the wheel and the sdist are byte-identical. The container image IDs differ. The layer comparison shows layers 2 to 4
+  differ, and the recorded build history is identical. The runtime stage's `apt-get update && apt-get upgrade` takes package versions at build
+  time. That is the likely source; it is inferred from the layer positions and is not yet proven by extracting the layer contents. The fix needs a
+  decision (pin a Debian snapshot and exact versions, or accept image non-reproducibility). The job stays red until then.
+- **Keyless signing (R11, L09).** `keyless-signing-ci.yml` attests disposable artifacts (binary, wheel, sdist, SBOMs, SHA256SUMS) with Sigstore
+  keyless identity, and verifies each one against this workflow as signer and this exact commit. Three negative controls are refused: a modified
+  file, a wrong source commit, and a wrong signer workflow. Passed on `e47b0780`, `251e11fa` and `13b84dd1`. No production artifact was attested,
+  and no production key exists.
+- **Branding.** This branch has no occurrence of the retired token. `staging` still has nine files; seven are functional (a second console entry
+  point and its test, environment variables read by a research script, MCP tool names in a document, a table name), and two describe the
+  migration. A text-only correction on `staging` would change behavior, so none was made. The owner decision (remove, allowlist, or separate
+  package) is in `docs/audit/adversarial-review-2026-12-01.md`. The branding test failed once on this branch because a new sentence named the
+  token; that sentence was rewritten, and the test passes.
+- **Residual risks.** Each of R-1 to R-10 has a classification and, for the owner items, alternatives, consequences and a recommendation (same file).
+  R-9 is only partly resolved: approval revocation is replayed with a negative control. `RotateKey`, `RevokeKey`, `ActivatePolicy` and
+  `TransferAuthority` exist in `formal/ApprovalLedger.tla` and its graph, but the replay does not yet drive them through the real key registry,
+  the policy activation API, or the Core's authority. This is not done, and no unverified trace was added.
+
+### PR #537 integration assessment (not merged, no branch changed)
+
+- PR #537: draft, 61 files, +3083/-206, base `staging`, head `feat/production-readiness-hardening` (`4e243170`).
+- Overlap with this branch: 18 files, including the PostgreSQL ledger (`rust/src/pg_ledger.rs`, `db.rs`, `aigov_api.rs`, `bundle.rs`,
+  `ledger_view.rs`), `formal/ApprovalLedger.{tla,cfg}`, `formal/approval-ledger-scenario.json`, the Helm deployment template, the Dockerfile, and
+  `.github/workflows/formal-invariants.yml`.
+- Migrations: this branch adds `0006` to `0009`. PR #537 adds none, so there is no number collision now.
+- Trial merge (in a throwaway clone; no branch changed): 9 files conflict, 32 hunks: `pg_ledger.rs` 11, `pg_ledger_pg.rs` 10,
+  `formal-invariants.yml` 3, `approval-ledger-scenario.json` 2, `render_approval_ledger_tlc.py` 2, `ApprovalLedger.tla` 1,
+  `ApprovalLedger.cfg` 1, `deployment.yaml` 1, and a modify/delete on the generated `SOURCES.txt`. The conflicts are in the PostgreSQL ledger and
+  the approval model, which are the invariants both PRs check.
+- Recommendation: integrate after #553 is decided, in one branch, with one owner resolving the ledger conflicts. Re-run the formal and PostgreSQL
+  suites on the merge result before any merge. This was not prepared as a branch, to avoid a second branch to maintain.
+
+### Verification on the code head `49137636`
+
+- Python (local, this machine): 1631 passed, 116 skipped, 0 failed, 2 errors (Docker on this machine; the same tests pass on the CI runner).
+- Rust: `cargo test --locked` 517 passed, 0 failed, 40 ignored.
+- CI on `251e11fa`: keyless signing success; multi-host success; concurrent isolation success (two runs); reproducibility failure (image digests);
+  CLA Assistant skipped.
+
+### Status
+
+- Merge and release decision: **NO-GO**, unchanged. Blockers: the image reproducibility decision (R08), the T02 contention decision, R-9's remaining
+  actions, the owner decisions in the adversarial review, the retired-token decision on `staging`, and PR #537's integration.
+
 ## Related evidence included in this PR
 
 This PR also carries two supporting engineering changes. Their detailed records are preserved outside the compliance-report directory so this PR has one canonical evidence report, as required by the compliance workflow:

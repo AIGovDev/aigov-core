@@ -29,7 +29,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | D07 | Tenant-scoped event IDs | Locally verified | migration `0009_tenant_scoped_event_ids.sql` | e97397fd | `test_event_id_cross_tenant_dpv.py` (4) | Migration 0007's global index is removed by 0009, not edited |
 | D08 | Filesystem-to-PostgreSQL migration | Locally verified | `rust/src/ledger_migration.rs`, `migrate_ledger_to_postgres` | e97397fd | `test_pg_migration.py` | Not run against a production-size ledger |
 | D09 | Unsafe rollback prevention | Locally verified | retirement in `pg_ledger.rs`; `test_pg_rollback.py` | e97397fd | `test_pg_rollback.py` | Rollback after database writes is refused, recovery is restore (see D10) |
-| D10 | Backup and restore | Blocked | `python/tests/test_pg_restore.py`; restore procedure in `docs/operations/multi-host-migration.md` | — | `test_pg_restore.py`: **error, Docker storage fault (T09)** | Not verified in this pass. The earlier 'locally verified' status was wrong: the restore test has not passed since the Docker fault |
+| D10 | Backup and restore | Locally verified; CI-verified | `python/tests/test_pg_restore.py`; restore procedure in `docs/operations/multi-host-migration.md` | 9bdbdf46 | Multi-host PostgreSQL job on 9bdbdf46 (GitHub runner, Docker available): 217 passed, 0 skipped, including `test_pg_restore.py` (pg_dump restore, same chain and consumption state) | The local Docker Desktop fault no longer applies: the test runs on the CI runner, not on this machine |
 
 ## Durability and HA
 
@@ -85,20 +85,20 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | ID | Requirement | Status | Evidence path | Verified commit | Test coverage | Remaining limitations |
 |---|---|---|---|---|---|---|
 | T01 | Rust regression suite | Locally verified | `rust/tests/`, `cargo test --locked` | a0971eeb | cargo test --locked: 517 passed, 0 failed, 40 ignored. The Rust tree is unchanged since a0971eeb | — |
-| T02 | Python regression suite | Incomplete | `python/tests/` | e97397fd | full Python regression on e97397fd: 1629 passed, 116 skipped, 0 failed, 2 errors (Docker container pulls, T10). Before this pass's fixes the same suite failed intermittently under concurrent etcd runs | Reclassified (per the pass request): under concurrent heavy invocations of the etcd-based suites, the etcd quorum sometimes did not form on this host (macOS APFS volume at 98 percent use; etcd logs 'no space left' while writing its WAL; the Core then refuses with 'no quorum answer'). In a 12-invocation stress, 2 invocations failed this way. Single full runs pass. Not resolved in code: the condition is the host's disk, outside this repository |
+| T02 | Python regression suite | Incomplete | `python/tests/` | 251e11fa | Full Python regression on 9bdbdf46: 217 passed in the multi-host group with 0 skipped; full local suite on e97397fd: 1629 passed, 116 skipped, 0 failed, 2 errors (Docker, T10). Concurrent stress: 7 of 8 runs passed all 24 invocations | Not closed: 1 of 8 stress runs failed two invocations with `pg_ctl: could not start server` (the 60 s wait was exceeded) at load 11 on a 4-vCPU runner. Storage was not exhausted (87 GB free). Fix options: bound concurrency to the runner's CPU count, or give the server start a longer wait; the owner decides |
 | T03 | Test database isolation | Locally verified | `python/tests/pg_guard.py`, `test_pg_guard.py` | e97397fd | guard tests | — |
-| T04 | Concurrent database cleanup isolation | Incomplete | `pg_guard.claim_owner` (file lock), `conftest.py` | e97397fd | `test_test_owner_isolation.py`: the child's full output, exit status and pid are reported on failure; concurrent stress: 18 of 18 invocations passed; full runs 5 and 7 passed; sweep and reservation tested (failed setup, interrupt, concurrent sessions) | Root cause of the original failure reproduced: the child's first write (CREATE DATABASE) failed with 'No space left on device' on a full disk, so the child exited before printing its owner. Passed runs now remove their temporary directories, and a session refuses to start under 8 GiB free. The host's disk condition is outside the repository, so the guarantee is not complete (see T02) |
+| T04 | Concurrent database cleanup isolation | Locally verified; CI-verified (8 stress runs on GitHub runners) | `pg_guard.claim_owner` (file lock), `conftest.py` | 251e11fa | `concurrent-isolation-ci.yml` on GitHub runners: 24 concurrent invocations per run, each with its own owner token; sentinel owned by another session survived every cleanup; SIGINT mid-run (exit 2) and a failed setup (exit 1) left no processes; a 256 MiB tmpfs was refused (exit 4); the owner-isolation test passed in every run | Remaining intermittent failure is not in this test: 1 of 8 stress runs had two shared-trace invocations time out waiting for PostgreSQL to start under 12-way load (load 11 on 4 vCPUs). See T02 |
 | T05 | Branding CI check | Locally verified; CI-wired | `python/tests/test_branding_namespace.py`, `.github/workflows/python-aigov.yml` | e97397fd | test_branding_namespace.py passes on e97397fd (the branch no longer carries the retired token) | The check passes on 6bb1732f. The retired token was removed from this branch by commit bf6dc51a. `staging` still carries it (commit 4064c7be), so a merge of this branch into staging will bring it back until staging is fixed |
 | T06 | Local staging simulation | Locally verified | `scripts/staging_policy_verify.py` (local mode) | e97397fd | 66 checks (local) | Live mode blocked (T14) |
 | T07 | Customer pilot tests | Locally verified (binary mode) | `examples/customer-pilot/pilot.py run --binary` | e97397fd | 'all checks passed' against the release binary on a session-owned PostgreSQL database (dropped afterwards) | Docker mode not run (Docker blocked) |
 | T08 | Helm installation validation | Locally verified (render and refusal checks here; kind rollout and in-cluster refusals in CI) | `deployments/helm/aigov-core/` (required principals and key mapping; allowlist derived from the key map; replica, environment, revision refusals; revision annotation); `scripts/helm/validate_chart.sh` (12 render checks); `scripts/helm/write_ci_values.py`; `.github/workflows/helm-kind.yml` | e97397fd | Local: `helm lint`; 12 render checks (positive shapes, and refusals with their messages for replica count, environment, revision, missing principals, missing key mapping, and a principal whose key is not listed). CI on b35fe7cf: kind v0.33.0, node image v1.36.4 pinned by digest; install with per-run generated principals and keys; rollout; `/health` build_revision equals the commit; readiness; unauthenticated refusal; in-cluster replica and environment refusal; uninstall to zero resources. The job passed | kind runs on a hosted runner, not a cluster of the owner's. The job does not exercise a second replica or PostgreSQL |
 | T09 | Docker I/O recovery | Blocked | containerd metadata store returns `input/output error` | — | — | Needs approval for a Docker Desktop restart; plan in `docs/reports/multi-host-core-integration-2026-11-29.md` |
-| T10 | Remaining container-backed Python tests | Blocked | `test_pg_failure_matrix.py` (restart), `test_pg_restore.py` (pg_dump) | — | 2 errors | Depends on T09 |
+| T10 | Remaining container-backed Python tests | Locally verified; CI-verified | `test_pg_failure_matrix.py` (restart), `test_pg_restore.py` (pg_dump) | 9bdbdf46 | Same job: `test_pg_failure_matrix.py` (PostgreSQL restart during issuance) and `test_pg_containers.py` (independent container) passed on the CI runner, with 0 skipped | Local runs on this machine still error (Docker daemon), and are not relied on |
 | T11 | Resolution of critical strict xfails | Locally verified | converted tests listed under F04, H03, F08 and the promoted-standby procedure test | 431ebf95 | no `xfail` marker remains in `python/tests` (checked) | None remaining. Earlier critical violations are now passing regression tests |
 | T12 | Independent Linux VM validation | Blocked | — | — | — | Deferred: disk headroom and download approval |
 | T13 | Multi-machine validation | Blocked | — | — | — | Needs separate machines; not available |
 | T14 | Live staging revision validation | Blocked (provenance unverified) | read-only Railway evidence (below) | — | — | See "Staging provenance" |
-| T15 | Final exact-HEAD CI | Pending | `.github/workflows/` | see "Exact HEAD" | — | Not green. On 6bb1732f: multi-host PostgreSQL job passed, python-aigov passed, kind job passed on b35fe7cf (last chart change). `compliance` fails: the PR diff against staging changes three docs/reports files (this pass's report, and two report files changed by bf6dc51a), and the gate requires exactly one |
+| T15 | Final exact-HEAD CI | Incomplete | `.github/workflows/` | 251e11fa | Final head 251e11fa: 17 workflows; keyless signing, multi-host PostgreSQL, and both stress runs succeeded; reproducibility failed on the image digest (R08); CLA Assistant skipped | Not green: reproducibility (R08) is a true finding and stays red until the image is reproducible or the owner accepts it |
 | T16 | Concurrent etcd test isolation | Locally verified | `conftest.py` (`_isolate_etcd`), `scripts/fencing/etcd_cluster.sh` | e97397fd | `test_fencing_isolation_dpv.py` (2) | Ports are chosen by probing, not reserved |
 
 ## Reproducibility and formal verification
@@ -112,10 +112,10 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | R05 | TLA+ model checking | Locally verified (bounded) | `formal/FencedAuthority.tla`, `formal/ApprovalLedger.tla`, `formal/WalAck.tla`; raw TLC output `docs/evidence/formal/2026-12-01/invariants-*.txt`; complete graphs `docs/evidence/formal/2026-12-01/*-graph.json.gz`; procedure reachability `docs/evidence/formal/2026-11-30/reachability/` | a0971eeb | Invariants hold for the faithful models: fencing (Ids a, b, c: 11,055 states), approval ledger (15,680 states), WAL acknowledgement (12 states). Each mutant violates its intended invariant: M1 MonotoneApply, M2 AtMostOneWritablePrimary, approval reuse SingleUse (224,576 states), WAL release-without-flush NoAckWithoutFlush. Reachability is checked per step by the trace generators | Bounded constants. No proof for unbounded instances. The PgAuthorizationTransaction model (other session) is not replayed here |
 | R06 | Shared Rust/TLA+ scenarios | Locally verified (sampled traces; not a refinement proof) | `formal/traces/*.json` (fencing, approval, WAL, mutants); `scripts/formal/*.py`; replays `python/tests/test_shared_traces_fencing_dpv.py`, `test_shared_traces_approval_dpv.py`, `test_shared_traces_wal_dpv.py`; `python/tests/shared_trace_replay.py`; `test_shared_traces_consistency_dpv.py` | e97397fd | Fencing: 6 traces on a real three-member etcd quorum, a PostgreSQL pair, and real Core processes (acquisition and transfer; stale primary refused while running; target-side fencing of a stale epoch; duplicate not applied twice; interrupted promotion; former primary recovers as standby). Approval ledger: 2 traces through the Core (consumption; duplicate; different binding refused; consumed approval refused). WAL: 3 traces on a synchronous pair (acknowledged after flush; refused while frozen; held until resumed). Every step compared on outcome and state. Mutants detected at the exact step | Samples of walks through the graphs, not all states. Not replayed: ledger policy activation, key rotation, key and approval revocation, leader transfer. WAL model is one commit. The Acquire fence guard is procedural (R-10). See docs/architecture/formal-correspondence.md |
 | R07 | Persistent raw benchmark evidence | Locally verified | `docs/evidence/multi-host/` (repetitions, negative controls, validation outcomes) | 72ddc17d | evidence files | Benchmarks were run on one host |
-| R08 | Container reproducibility | Blocked | Dockerfile carries `AIGOV_BUILD_REVISION` label | — | — | Needs Docker (T09) |
-| R09 | Independent-machine reproducibility | Blocked | — | — | — | Needs a second machine |
+| R08 | Container reproducibility | Incomplete | Dockerfile carries `AIGOV_BUILD_REVISION` label | e97397fd | Two independent GitHub runners (runs 46741583640, 46745337847, 46748162850, 46754904018): Core binary built in the digest-pinned rust image is byte-identical (`377b2797…`); wheel and sdist identical. Container image IDs differ. Layers 2 to 4 differ; the recorded build history is identical | Not yet reproducible: the image. The likely source is the runtime stage's `apt-get update && apt-get upgrade`, which takes package versions at build time. Inferred from the layer position, not yet proven by extracting the layer contents. Fixing it needs a decision: pin a Debian snapshot and exact package versions, or accept image non-reproducibility |
+| R09 | Independent-machine reproducibility | Incomplete | — | e97397fd | Two separate fresh runners built the same commit: Core binary, wheel and sdist identical; the image differs (see R08). Each comparison and each mismatch is reported in the job summary | This is reproducibility between two runners of this repository. It is not an independent third-party audit (G15 remains blocked) |
 | R10 | Formal implementation correspondence | Locally verified (correspondence stated; no refinement proof) | `docs/architecture/formal-correspondence.md`; `docs/evidence/formal/2026-12-01/` (raw TLC outputs); `formal/traces/` | a0971eeb | Each claim names its file. The document separates what TLC checked, what is replayed on real components, the mutation controls and where each is detected, the defects the replays found, and what is not claimed | Not a refinement proof. Claims are limited to the sampled traces and the stated constants |
-| R11 | Signed release provenance | Implemented (offline pipeline run; keyless signing and identity check not run on GitHub) | `.github/workflows/release-provenance.yml` (manual dispatch; every action pinned to a commit SHA; least-privilege jobs; attestation in its own job); `scripts/release/verify_release_provenance.py`; `python/tests/test_release_provenance_verifier_dpv.py` (18); `scripts/sbom/generate_sbom.py` (SBOM records the source revision); `docs/release/keyless-provenance.md` | a0971eeb | Ephemeral-key sign and verify tests (tamper, forged sums, wrong signer, unlisted artifact, production-key refusal); verifier negative controls (18); offline pipeline run in a clean clone of 89c067ba (323 Rust, 39 Python SBOM components, verifier ok); actionlint clean for release-provenance.yml | Not run on GitHub. The signer-identity check (`gh attestation verify`) runs only inside the workflow and has not run. No attestation exists. No production signing key exists and none was created |
+| R11 | Signed release provenance | Locally verified (mechanism); CI-verified on disposable artifacts | `.github/workflows/release-provenance.yml` (manual dispatch; every action pinned to a commit SHA; least-privilege jobs; attestation in its own job); `scripts/release/verify_release_provenance.py`; `python/tests/test_release_provenance_verifier_dpv.py` (18); `scripts/sbom/generate_sbom.py` (SBOM records the source revision); `docs/release/keyless-provenance.md` | 251e11fa | `keyless-signing-ci.yml` on GitHub: Sigstore keyless attestation of a disposable binary, wheel, sdist, SBOMs and SHA256SUMS; each verified with `gh attestation verify` against this workflow as signer and this exact source commit (success on 251e11fa, e47b0780 and 13b84dd1). Three negative controls must fail: a modified file, a wrong source commit, a wrong signer workflow; all three were refused | No production artifact was attested or released. The workflow `release-provenance.yml` (manual dispatch on the default branch) has not run |
 
 ## Release management
 
@@ -129,7 +129,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | L06 | Final enterprise acceptance | Incomplete | — | — | — | Depends on the blocked items |
 | L07 | Owner-approved closure of issue #501 | Not started (issue stays open) | — | — | — | Owner decision |
 | L08 | Release candidate 0.4.0-rc.1 | Not started | — | — | — | Depends on L01 to L06 |
-| L09 | Signed release artifacts | Blocked | — | — | — | Needs an approved production signing key. None has been created or used |
+| L09 | Signed release artifacts | Blocked | — | — | Keyless signing of disposable CI artifacts is verified (R11). A signed production release needs an approved production signing key, which does not exist and was not created | Blocked by the owner's key decision |
 | L10 | Production deployment | Not started (not authorized) | — | — | — | Not to be deployed |
 
 ## Staging provenance (T14, R11)
@@ -220,15 +220,15 @@ stamp to exist; it needs owner approval and is not performed here.
 
 | Status | Count |
 |---|---|
-| Locally verified (includes "bounded", "binary mode", "simulated" and "controlled" qualifiers) | 58 |
-| Implemented (not verified end to end) | 1 |
-| Blocked | 10 |
-| Incomplete | 4 |
-| Pending (CI on the final head) | 1 |
+| Locally verified (includes "CI-verified", "bounded", "simulated" and "controlled" qualifiers) | 62 |
+| Implemented (not verified end to end) | 0 |
+| Blocked | 6 |
+| Incomplete | 6 |
+| Pending | 0 |
 | Not started | 7 |
 | **Total** | **81** |
 
-Independently verified: **0**. Each "locally verified" item states its own qualifier in the Status column.
+Each "locally verified" item states its own qualifier in the Status column. "CI-verified" means a GitHub Actions run on a clean runner passed for that exact commit; it is not an independent audit.
 
 ## Pass 9 (2026-12-01): what is newly complete, what improved, what is still open
 
@@ -260,19 +260,31 @@ metadata was removed (`python/*.egg-info/` is ignored).
 
 Still open: T15 (the final-head CI is not green, see Exact HEAD), T02 and T04 (host disk condition), and the blocked and not-started items.
 
+## Pass 11 (2026-12-01): isolation, storage, reproducibility, keyless signing on CI runners
+
+Moved to GitHub runners (no local Docker, no local disk pressure):
+- **Concurrent isolation** (`concurrent-isolation-ci.yml`, 8 stress runs on the final code): 7 runs passed 24 of 24 invocations. One run had two
+  invocations fail with PostgreSQL not starting within `pg_ctl`'s 60 s wait, at load 11 on 4 vCPUs. Storage was not the cause (87 GB free). Checks in
+  each run: unique owner token per invocation (27), sentinel owned by another session survived, no leftover processes, interruption and failed
+  setup both exit non-zero, storage refusal on a 256 MiB tmpfs (exit 4).
+- **Cleanup ordering was wrong** and is fixed: each fencing run reported its own three etcd members as leaked, because the cluster was stopped
+  after the sweep. The sweep also could not read process command lines on macOS. Both fixed; verified locally (fencing suite passes, no reports).
+- **Container-backed tests** (D10, T10): ran on the CI runner in the multi-host job: 217 passed, 0 skipped.
+- **Reproducibility** (R08, R09): the Core binary, wheel and sdist are identical across two runners. The container image differs in layers 2 to 4.
+  Investigation is not complete (see R08).
+- **Keyless signing** (R11, L09): attestation and signer verification of disposable CI artifacts pass, with three negative controls refused. No
+  production artifact and no production key. L09 stays blocked until the owner decides on a production key.
+- **Residual risks**: owner decisions with alternatives and a recommendation are in `docs/audit/adversarial-review-2026-12-01.md`. R-9 is partly
+  resolved; key rotation, policy activation and leader transfer are not yet replayed.
+
+Changes of status in this pass: D10 and T10 to locally verified (CI-verified); R11 to locally verified (CI-verified, disposable artifacts);
+T04 to locally verified (CI-verified); R08, R09 and T15 to incomplete; T02 stays incomplete.
+
 ## Exact HEAD
 
-Code head for the verification in this checklist: `e97397fd`. The full Python regression ran on the code as committed in `e97397fd`
-(full run 7: 1629 passed, 116 skipped, 0 failed, 2 errors). The Rust tree is unchanged since `a0971eeb`; `cargo test --locked` gives 517 passed,
-0 failed, 40 ignored.
+Code head for the verification in this checklist: `49137636`. Its tree equals the tree the full Python regression ran on.
 
-- Python: 1629 passed, 116 skipped, 0 failed, 2 errors. The two errors are Docker container pulls (`postgres:16-alpine`) that the Docker
-  daemon refuses (T10). They are environment failures.
-- Concurrency stress, the same code: 12 invocations of the owner-isolation, etcd, and shared-trace suites in 3 rounds of 4 parallel: 10 passed,
-  2 failed on etcd quorum formation (T02). Leftover processes after each round: none.
-- Rust (`cargo test --locked`): 517 passed, 0 failed, 40 ignored.
-
-Commits after `e97397fd` change the checklist and report text only.
-
-CI on the previous head `a4784dda`: 16 of 17 workflows passed. Multi-host PostgreSQL authorization failed: the owner-token cleanup ended the step's own shell (exit 143) after the tests passed. Fixed in `e97397fd` (no job-wide owner; ancestors never swept). CI on the final head is recorded in the report.
+- Python (local, this machine): 1631 passed, 116 skipped, 0 failed, 2 errors. The 2 errors are Docker container pulls on this machine (T10); the same tests pass on the CI runner (multi-host job: 217 passed, 0 skipped, on `9bdbdf46`). Every skip is a named environment gate.
+- Rust (`cargo test --locked`): 517 passed, 0 failed, 40 ignored (unchanged since `a0971eeb`).
+- CI runs on `251e11fa` (the commit before the two fixes that are in `49137636`): keyless signing success, multi-host PostgreSQL success, concurrent isolation success (two runs, 24 of 24 each), reproducibility failure (image digests, R08), CLA Assistant skipped. The `49137636` fixes touch only `conftest.py` and a document, so the multi-host and stress workflows run on that commit; their conclusions are recorded in the PR description.
 
