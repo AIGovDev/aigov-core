@@ -19,7 +19,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from _registry_world import World, settle_anchor, write_secret_file
+from concurrent.futures import ProcessPoolExecutor
+
+from _registry_world import World, settle_anchor, write_secret_file, _verify_worker
 from _sqlite_anchor import SqliteAnchor
 from aigov_py.trusted import keys as K
 from aigov_py.trusted.authorization import verify_authorization_with_registry
@@ -263,3 +265,25 @@ def test_concurrent_verification_during_rotation_never_raises_an_unexpected_erro
     assert unexpected == [], unexpected[:3]
     assert verdicts, "no reader completed a verification"
     assert set(verdicts) == {"exec-1"}, set(verdicts)
+
+
+def test_separate_processes_verify_during_rotation_and_agree(tmp_path):
+    """Four separate processes open the same registry and anchor and verify an authorization while the supplier writes under the
+    rotated root. Each process's verdict is the accepted verdict or a transient anchor refusal. No process may accept a verdict that
+    differs from another's accepted verdict, and none may raise an unexpected error."""
+    r = Rotation(tmp_path)
+    r.rotate_root()
+    auth = _authorization(r.exec1_seed, "exec-1", datetime.now(UTC))
+    transient = {"anchor_log_behind", "anchor_log_ahead", "anchor_head_mismatch"}
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        futures = []
+        for _ in range(4):
+            futures.append(pool.submit(_verify_worker, (str(r.world.root), r.registry_id, auth)))
+        for i in range(4):
+            r.root_op_as("root-b", r.root_b_seed, "operator_install", identity=f"keyadmin-p{i}", public_key_b64=_new_pub(), roles=["keyadmin"])
+        results = [f.result(timeout=120) for f in futures]
+    accepted = {v for v in results if v == "exec-1"}
+    unexpected = [v for v in results if v != "exec-1" and v not in transient]
+    assert unexpected == [], results
+    assert accepted, results
+    assert set(results) <= {"exec-1"} | transient, results
