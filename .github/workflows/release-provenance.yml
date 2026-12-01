@@ -35,6 +35,7 @@ jobs:
       - name: Collect the binary
         run: |
           mkdir -p dist
+          rm -f dist/.gitignore   # uv writes this into its output directory; it is not a release file
           cp rust/target/release/aigov_audit dist/
       - name: Generate and validate SBOMs bound to the source revision
         env:

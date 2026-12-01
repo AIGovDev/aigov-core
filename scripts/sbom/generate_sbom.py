@@ -67,8 +67,9 @@ def main(argv: list[str]) -> int:
     out = Path(argv[0])
     out.mkdir(parents=True, exist_ok=True)
     rust = rust_sbom()
-    # Resolve the interpreter first: uv runs from another directory, so a relative path would name a different file.
-    python = python_sbom(str(Path(argv[1]).resolve()))
+    # Make the interpreter path absolute, without following symlinks: a venv's python is a symlink, and following it reaches the
+    # base interpreter, which does not have the venv's packages. uv runs from another directory, so the path must be absolute.
+    python = python_sbom(os.path.abspath(argv[1]))
     (out / "rust-core.cdx.json").write_text(json.dumps(rust, indent=2, sort_keys=True) + "\n")
     (out / "python-aigov.cdx.json").write_text(json.dumps(python, indent=2, sort_keys=True) + "\n")
     print(f"rust components: {len(rust['components'])}; python components: {len(python['components'])}")
