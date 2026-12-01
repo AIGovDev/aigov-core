@@ -41,8 +41,10 @@ class HuggingFaceStaticSpaceTests(unittest.TestCase):
 
     def test_space_is_static_and_does_not_expose_a_hosted_mcp_endpoint(self):
         readme = (
-            ROOT / "spaces/aigov-core-evidence-viewer/README.md"
-        ).read_text(encoding="utf-8").lower()
+            (ROOT / "spaces/aigov-core-evidence-viewer/README.md")
+            .read_text(encoding="utf-8")
+            .lower()
+        )
         viewer_source = (
             ROOT / "examples/reconstructible-agent-demo/viewer/index.html"
         ).read_text(encoding="utf-8")
