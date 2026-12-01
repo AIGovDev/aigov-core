@@ -1,8 +1,9 @@
-"""Sync and validate the Hugging Face viewer and bundled MCP Space package."""
+"""Sync and validate the free static Hugging Face evidence viewer package."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -11,15 +12,20 @@ SOURCE = ROOT / "examples/reconstructible-agent-demo/viewer/index.html"
 SPACE = ROOT / "spaces/aigov-core-evidence-viewer"
 TARGET = SPACE / "index.html"
 README = SPACE / "README.md"
-APP = SPACE / "app.py"
-DOCKERFILE = SPACE / "Dockerfile"
-REQUIREMENTS = SPACE / "requirements.txt"
 SAMPLE = SPACE / "sample-evidence-export.json"
-FORBIDDEN = ("innerhtml", "outerhtml", "xmlhttprequest", "<script src=")
+FORBIDDEN = (
+    "innerhtml",
+    "outerhtml",
+    "xmlhttprequest",
+    "insertadjacenthtml",
+    "<script src=",
+    "/api/mcp/",
+    "verifymcpsample",
+)
 
 
 def check() -> list[str]:
-    errors = []
+    errors: list[str] = []
     source = SOURCE.read_text(encoding="utf-8")
     if not TARGET.is_file() or TARGET.read_text(encoding="utf-8") != source:
         errors.append("Space index.html is not synchronized with the canonical viewer")
@@ -27,8 +33,8 @@ def check() -> list[str]:
     for pattern in FORBIDDEN:
         if pattern in lowered:
             errors.append(
-                "Canonical viewer contains a disallowed HTML sink or external request: "
-                f"{pattern}"
+                "Canonical viewer contains a disallowed HTML sink, external request, "
+                "or server endpoint: " + pattern
             )
     for required in (
         "crypto.subtle.digest",
@@ -42,44 +48,18 @@ def check() -> list[str]:
         if required not in source:
             errors.append(f"Canonical viewer is missing expected behavior: {required}")
     readme = README.read_text(encoding="utf-8")
-    for required in ("sdk: docker", "app_port: 7860"):
-        if required not in readme:
-            errors.append(f"Space README is missing configuration: {required}")
-    for path, label in (
-        (APP, "app.py"),
-        (DOCKERFILE, "Dockerfile"),
-        (REQUIREMENTS, "requirements.txt"),
-    ):
-        if not path.is_file():
-            errors.append(f"Space runtime file is missing: {label}")
-    if APP.is_file():
-        app_source = APP.read_text(encoding="utf-8")
-        for required in (
-            "mcp-stdio",
-            "tools/list",
-            "tools/call",
-            "installation_check",
-            "aigov_verify_evidence_pack",
-        ):
-            if required not in app_source:
-                errors.append(
-                    f"Space MCP runtime is missing expected behavior: {required}"
-                )
-        if "govai_generate_audit_report_template" in app_source:
-            errors.append("Space HTTP app must not expose the write-capable MCP tool")
-    if REQUIREMENTS.is_file():
-        requirements = REQUIREMENTS.read_text(encoding="utf-8")
-        for required in ("smolagents[mcp]==1.26.0", "fastapi==", "uvicorn[standard]=="):
-            if required not in requirements:
-                errors.append(
-                    f"Space requirements are missing a pinned dependency: {required}"
-                )
+    if "sdk: static" not in readme:
+        errors.append("Space README must declare the static SDK")
+    for forbidden in ("sdk: docker", "app_port:", "verify bundled sample through aigov mcp"):
+        if forbidden in readme.lower():
+            errors.append(f"Static Space README contains compute configuration: {forbidden}")
+    for path in (SPACE / "app.py", SPACE / "Dockerfile", SPACE / "requirements.txt"):
+        if path.exists():
+            errors.append(f"Static Space package must not include compute runtime file: {path.name}")
     if not SAMPLE.is_file():
         errors.append("Space sample evidence export is missing")
     else:
         try:
-            import json
-
             sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
             if not isinstance(sample, dict) or not sample.get("evidence_events"):
                 errors.append("Space sample export must contain evidence_events")
@@ -95,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="fail if the package is stale or unsafe",
+        help="fail if the static package is stale or unsafe",
     )
     args = parser.parse_args(argv)
     if not args.check:
@@ -106,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print(error, file=sys.stderr)
         return 1
-    print("Hugging Face viewer and read-only MCP Space package passed safety checks.")
+    print("Hugging Face static viewer package passed safety checks.")
     return 0
 
 
