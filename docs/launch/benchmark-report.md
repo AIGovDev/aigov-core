@@ -12,7 +12,7 @@ The two false positives are particularly important: one cross-tenant scenario an
 - Not measured: a live external agent, production customer workload, HTTP or PostgreSQL throughput, user adoption, regulatory outcomes, or comparative performance against other products.
 - The report real-agent evaluation was blocked because no Anthropic API key was configured. The benchmark is not evidence of an OpenAI or Anthropic partnership.
 - Scenario design and verifier implementation were by the same project engineer. The report calls for an independent red-team dataset and at least 100 scenarios for stronger precision.
-- The distinct Rust long-ledger timing benchmark was prepared, but no timing workflow has produced a published result yet. Do not quote performance figures until a run artifact is available with hardware, toolchain, sizes and commit SHA.
+- A Rust long-ledger timing result is now available at [the 2026-11-30 benchmark report](../evidence/benchmarks/ledger-verification-report-2026-11-30.md), with the [raw JSON](../evidence/benchmarks/ledger-verification-run-2026-11-30.json). It is one successful GitHub-hosted run, with no exact CPU model captured; quote it only with its synthetic workload, toolchain, runner limits, and scope limitations. It is not a production capacity or comparative claim.
 
 Full report and harness: docs/reports/aigov-independent-benchmark-2026-11-19.md, benchmarks/agent-verification/independent_benchmark.py, and python/tests/test_independent_benchmark.py.
 

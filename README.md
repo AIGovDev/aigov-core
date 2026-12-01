@@ -6,6 +6,10 @@ AIGov Core accepts structured evidence, evaluates configured governance rules, d
 
 [Quickstart](docs/quickstart-5min.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer)
 
+![Recorded Core-backed smolagents trusted-execution demonstration](docs/demo/smolagents-trusted-execution.gif)
+
+[Watch the 32-second MP4](docs/demo/smolagents-trusted-execution.mp4) · [Reproduce the run and verify its signed evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
+
 > **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. Runtime governance enforcement is opt-in and tenant-scoped; its default mode is `off`.
 
 ## Why use it?
@@ -24,19 +28,23 @@ This is a self-hostable runtime, not a hosted observability backend. It is diffe
 
 ## Try it
 
-The maintained local runtime quickstart is labelled **≤5 minutes** and requires a Rust toolchain, Python 3.10+, and a clone. PostgreSQL is optional for its basic local flow. A one-command or sub-minute install is not yet available: the project does not publish a crates.io package or prebuilt release binary.
+The maintained [local runtime walkthrough](docs/quickstart-5min.md) is labelled **≤5 minutes**. Its basic HTTP flow needs Rust, Python 3.10+, a source checkout, and a writable ledger directory; PostgreSQL is optional. The project does not publish a crates.io package or prebuilt release binary, so this is not a one-command cold install.
 
-Start with the maintained walkthrough:
+For the first actual policy-controlled agent scenario, use the [Core-backed smolagents demo](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration). After its documented prerequisites are ready (Rust, Python 3.10+, Docker Compose/PostgreSQL, source checkout, release binary built, and adapter dependencies installed), run the complete scenario with one command:
 
-- [5-minute local quickstart](docs/quickstart-5min.md)
+```bash
+python examples/integrations/huggingface/smolagents_live.py --binary ./rust/target/release/aigov_audit --database-url "${AIGOV_DEMO_DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:5432/aigov}" --output-dir /tmp/aigov-smolagents-demo
+```
+
+This exercises the actual Core authorization and separate executor: read allowed, unapproved write blocked, altered arguments denied, exact approved action allowed, and replay denied. It writes a trace and audit export that the documented offline verifier checks. The model is deterministic test code and the action callback is synthetic; it does not call a live LLM or an external business system. CI runs this same path. This is one-command execution after setup; installation/build time is separate, and a sub-60-second end-to-end target has not been measured.
+
+Other starting points:
+
+- [5-minute local runtime quickstart](docs/quickstart-5min.md)
 - [Runtime quickstart and route sequence](docs/quickstart-runtime.md)
 - [Docker-based BLOCKED example](examples/local-demo/README.md)
 
-The shortest service-backed example starts the local runtime, submits one discovery event, and reads the resulting summary, export, and verification response. A single discovery event normally returns `BLOCKED` because the lifecycle evidence is incomplete. That is the expected fail-closed result.
-
-The repository also contains a [reconstructible agent demo](examples/reconstructible-agent-demo/README.md). It sends events to a live local audit service and runs offline replay. Its model invocation and tool result are **mocked**; it is an evidence-pipeline demo, not a live LLM integration or proof that an external tool call was blocked.
-
-The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. This demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
+The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. It demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
 
 ## How the pieces fit
 
@@ -60,7 +68,8 @@ For the mounted routes, authentication, data model, and trust boundaries, see th
 | GitHub Action patterns | Examples available | Use evidence checks in CI; see [the GitHub Action guide](docs/github-action.md). |
 | Cursor plugin with stdio MCP bridge | Bundled reference integration | Exposes local repository checks to Cursor; see [its quickstart](.cursor-plugin/quickstart.md). |
 | LangChain-style tool hook | Example available | Demonstrates a runtime call; dry-run by default. See [the example](examples/python-runtime-client/langchain_tool_hook.py). |
-| smolagents trusted-execution adapter (`smolagents==1.26.0`) | Implemented reference integration; Core-backed scenarios run in CI | Routes registered tools through Core authorization and a separate executor. Write calls require distinct human approval; see [trust and limitations](docs/integrations/smolagents-trusted-execution.md). |\n| LangGraph, OpenAI Agents SDK, PydanticAI, CrewAI, AutoGen | No verified enforcement adapter | No supported adapter or official endorsement is claimed. |
+| smolagents trusted-execution adapter (`smolagents==1.26.0`) | Implemented reference integration; Core-backed scenarios run in CI | Routes registered tools through Core authorization and a separate executor. Write calls require distinct human approval; see [trust and limitations](docs/integrations/smolagents-trusted-execution.md) and the [reproducible demo](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration). |
+| LangGraph, OpenAI Agents SDK, PydanticAI, CrewAI, AutoGen | No verified enforcement adapter | No supported adapter or official endorsement is claimed. |
 
 The smolagents adapter governs only calls routed through its registered wrappers; arbitrary Python, shell, `CodeAgent`, or other unwrapped tools can bypass it. Its executor verifies Core's signed authorization before invoking the registered performer. Separately, the runtime governance overlay defaults to `off`; `shadow` does not change the top-level runtime verdict, while `enforced` requires an operator-managed tenant allowlist. The general `/v1/runtime/evaluate` endpoint does not intercept every agent action. Read the [enforcement guide](docs/governance/runtime_enforcement_gate.md) and [smolagents trust assumptions](docs/integrations/smolagents-trusted-execution.md).
 
@@ -72,7 +81,13 @@ For offline signed-bundle verification, configure the trusted public key and fol
 
 ## Benchmarks
 
-The checked-in [auditability failure catalogue](benchmarks/auditability-failures/README.md) is a deterministic teaching and regression suite. It does **not** benchmark runtime latency, throughput, or production capacity. We do not publish a performance comparison or capacity claim from it.
+The [auditability failure catalogue](benchmarks/auditability-failures/README.md) is a deterministic regression suite, not a performance benchmark. A separate [Rust file-backed ledger verification run](docs/evidence/benchmarks/ledger-verification-report-2026-11-30.md) measured the production verifier on synthetic 1k/10k/100k-record ledgers; the [raw output](docs/evidence/benchmarks/ledger-verification-run-2026-11-30.json) and command are published with environment and limitations. On one GitHub-hosted Linux x86_64 run, 100k intact records had a 165.3 ms median and 174.7 ms nearest-rank p95 (five repetitions). This excludes HTTP, PostgreSQL, concurrency, and durability; it is not a capacity guarantee or product comparison.
+
+## Technical articles
+
+- [Enforcing governance policies in an AI agent workflow](docs/articles/enforcing-agent-workflow-policies.md)
+- [Building independently verifiable AI decision records](docs/articles/independently-verifiable-decision-records.md)
+- [Integrating governance controls into an existing agent framework](docs/articles/integrating-governance-into-agent-frameworks.md)
 
 ## Documentation
 

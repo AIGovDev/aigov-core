@@ -68,11 +68,12 @@
 <body>
   <header>
     <h1>AIGov Core evidence viewer</h1>
-    <p class="sub">Inspect an audit export locally in your browser.</p>
+    <p class="sub">Inspect a Core audit export or a recorded trusted-execution trace locally in your browser.</p>
+    <p><a href="https://github.com/AIGovDev/aigov-core">GitHub</a> · <a href="https://github.com/AIGovDev/aigov-core/tree/staging/docs">Documentation</a> · <a href="https://github.com/AIGovDev/aigov-core/tree/staging/examples/integrations/huggingface">Run the smolagents demo locally</a></p>
   </header>
   <main>
     <section class="notice" aria-label="Privacy and verification limits">
-      <p><strong>Local-only demo.</strong> The selected JSON file is read in this browser tab; the viewer has no upload endpoint or external script.</p>
+      <p><strong>Browser-local files.</strong> The selected JSON file stays in this browser tab and is not sent to the server. Separate MCP verification runs only on the bundled synthetic sample.</p>
       <p>This viewer recomputes SHA-256 record hashes and checks chain links in the supplied export. A passing chain does not prove who created it, that an action occurred, or that the included chain head is independently trusted. It does not verify export signatures or legal compliance.</p>
     </section>
     <section class="loader" aria-label="Load audit export">
@@ -83,6 +84,27 @@
       <button type="button" id="loadUrl">Load path</button>
       <button type="button" id="clear">Clear</button>
       <div id="status" role="status" aria-live="polite">No file loaded.</div>
+    </section>
+    <section class="card" aria-label="Live AIGov MCP sample verification">
+      <h2>Live AIGov MCP verification</h2>
+      <p class="meta">This button starts the bundled stdio MCP server and validates one fixed synthetic evidence pack. It does not send the file selected above.</p>
+      <button type="button" id="verifyMcpSample">Verify bundled sample through AIGov MCP</button>
+      <p id="mcpStatus" role="status" aria-live="polite">MCP verification has not been run.</p>
+      <details><summary>Show MCP tool result</summary><pre id="mcpResult">No MCP result yet.</pre></details>
+    </section>
+    <section class="card" aria-label="Inspect a recorded trusted-execution trace">
+      <h2>Inspect a recorded agent action trace</h2>
+      <p class="meta">Load `execution-trace.json` emitted by the Core-backed smolagents demonstration. This page displays recorded decisions; it does not execute tools or evaluate policy.</p>
+      <label for="traceFile">Choose a trusted-execution trace JSON (maximum 8 MiB)</label>
+      <input type="file" id="traceFile" accept="application/json,.json" />
+      <div id="traceStatus" role="status" aria-live="polite">No execution trace loaded.</div>
+      <div id="traceContent" hidden>
+        <p id="traceMeta" class="meta"></p>
+        <ol id="traceSteps" class="timeline"></ol>
+        <h3>Recorded verification checks</h3>
+        <ul id="traceChecks" class="timeline"></ul>
+        <details><summary>Trust assumptions recorded with this run</summary><ul id="traceTrust"></ul></details>
+      </div>
     </section>
     <section id="content" hidden>
       <div class="grid">
@@ -107,6 +129,9 @@
     const urlInput = document.getElementById("url");
     const content = document.getElementById("content");
     const status = document.getElementById("status");
+    const traceFileInput = document.getElementById("traceFile");
+    const traceStatus = document.getElementById("traceStatus");
+    const traceContent = document.getElementById("traceContent");
 
     function setStatus(message, kind = "info") {
       status.textContent = message;
@@ -314,7 +339,100 @@
       }
     }
 
+    const traceLabels = {
+      registered_read: "Agent proposes registered read",
+      write_proposal: "Agent proposes write; approval required",
+      modified_arguments: "Approved call with changed arguments",
+      approved_exact_arguments: "Approved call with exact arguments",
+      replay: "Replay of the approved call",
+    };
+
+    function renderTrace(trace) {
+      if (!trace || trace.schema_version !== "aigov.smolagents.demo.v1") {
+        throw new Error("Unsupported execution trace schema.");
+      }
+      if (!Array.isArray(trace.steps) || trace.steps.length > 30) {
+        throw new Error("Trace must contain at most 30 execution steps.");
+      }
+      const steps = document.getElementById("traceSteps");
+      const checks = document.getElementById("traceChecks");
+      const trust = document.getElementById("traceTrust");
+      steps.replaceChildren();
+      checks.replaceChildren();
+      trust.replaceChildren();
+      document.getElementById("traceMeta").textContent =
+        `Run ${trace.run_id || "—"} · Model: ${trace.model || "unspecified"}`;
+
+      for (const step of trace.steps) {
+        const item = document.createElement("li");
+        const label = traceLabels[step.name] || step.name || "Recorded step";
+        addText(item, "strong", "", label);
+        addText(item, "p", "meta", `Decision: ${step.decision || "—"} · Executed: ${String(Boolean(step.executed))}`);
+        if (step.receipt_recorded !== undefined) {
+          addText(item, "p", "meta", `Execution receipt: ${String(Boolean(step.receipt_recorded))}`);
+        }
+        steps.appendChild(item);
+      }
+      for (const check of Array.isArray(trace.verification) ? trace.verification : []) {
+        const item = document.createElement("li");
+        addText(item, "span", `result ${check.ok ? "ok" : "fail"}`, check.ok ? "PASS" : "FAIL");
+        item.appendChild(document.createTextNode(` ${check.name || "verification"}: ${check.detail || ""}`));
+        checks.appendChild(item);
+      }
+      for (const note of Array.isArray(trace.trust_assumptions) ? trace.trust_assumptions : []) {
+        addText(trust, "li", "meta", note);
+      }
+      traceContent.hidden = false;
+      traceStatus.textContent = "Recorded trace loaded locally. Verification labels are outputs from the run, not a new verification performed by this viewer.";
+      traceStatus.dataset.kind = "success";
+    }
+
+    traceFileInput.addEventListener("change", async () => {
+      traceContent.hidden = true;
+      const file = traceFileInput.files && traceFileInput.files[0];
+      if (!file) return;
+      if (file.size > MAX_FILE_BYTES) {
+        traceStatus.textContent = "Trace exceeds the 8 MiB demo limit.";
+        traceStatus.dataset.kind = "error";
+        return;
+      }
+      try {
+        renderTrace(JSON.parse(await file.text()));
+      } catch (error) {
+        traceContent.hidden = true;
+        traceStatus.textContent = error instanceof Error ? error.message : "Could not read this trace.";
+        traceStatus.dataset.kind = "error";
+      }
+    });
+
     document.getElementById("loadUrl").addEventListener("click", loadSameOriginPath);
+    document.getElementById("verifyMcpSample").addEventListener("click", async () => {
+      const mcpStatus = document.getElementById("mcpStatus");
+      const mcpResult = document.getElementById("mcpResult");
+      mcpStatus.textContent = "Starting AIGov MCP and verifying the bundled sample…";
+      mcpStatus.dataset.kind = "info";
+      mcpResult.textContent = "Waiting for the read-only MCP tool result.";
+      try {
+        const response = await fetch("/api/mcp/verify-sample", {
+          method: "POST",
+          mode: "same-origin",
+          credentials: "omit",
+          redirect: "error",
+          headers: { "Accept": "application/json" },
+          referrerPolicy: "no-referrer",
+        });
+        const result = await response.json();
+        mcpResult.textContent = JSON.stringify(result, null, 2);
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.detail || result.error || `HTTP ${response.status}`);
+        }
+        mcpStatus.textContent = "AIGov MCP returned a successful read-only evidence-pack validation.";
+        mcpStatus.dataset.kind = "success";
+      } catch (error) {
+        mcpStatus.textContent = error instanceof Error ? error.message : "MCP verification failed.";
+        mcpStatus.dataset.kind = "error";
+      }
+    });
     const exportPath = new URLSearchParams(location.search).get("export");
     if (exportPath) {
       urlInput.value = exportPath;

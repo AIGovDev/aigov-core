@@ -22,12 +22,13 @@ with `AIGOV_LEDGER_BENCHMARK_OUT`. The JSON includes a dataset SHA-256, revision
 Rust compiler, operating system, architecture, raw samples, median, and
 nearest-rank p95.
 
-To retain a shareable result, run the repository's manual **Rust ledger
-verification benchmark** workflow. Its inputs select the record counts and
-iterations, and it uploads the JSON as a workflow artifact. The first run is a
-candidate reference, not a universal baseline: compare later runs only when
-runner, toolchain, sizes, and iteration count are comparable. No prior timing
-numbers are committed or claimed.
+A first raw result is now committed at
+[docs/evidence/benchmarks/ledger-verification-run-2026-11-30.json](../../docs/evidence/benchmarks/ledger-verification-run-2026-11-30.json),
+with the [summary and provenance](../../docs/evidence/benchmarks/ledger-verification-report-2026-11-30.md).
+It comes from successful GitHub Actions run 70 (PR #537), with 1,000, 10,000,
+and 100,000 records, five iterations, and the same benchmark source currently
+in this branch. Treat it as a single hosted-runner reference snapshot, not a
+universal baseline. The manual workflow remains available for repeat runs.
 
 Scenarios verify an intact chain and detect a hash alteration at the first,
 middle, or last record. The regular Rust integration test separately checks a
