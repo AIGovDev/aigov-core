@@ -87,6 +87,8 @@ jobs:
             --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
             -t "aigov-core:repro-${{ matrix.run }}" .
           docker image inspect "aigov-core:repro-${{ matrix.run }}" --format '{{.Id}}' > "$RUNNER_TEMP/out-${{ matrix.run }}/image-id.txt"
+          docker image inspect "aigov-core:repro-${{ matrix.run }}" --format '{{range .RootFS.Layers}}{{println .}}{{end}}' > "$RUNNER_TEMP/out-${{ matrix.run }}/layers.txt"
+          docker history --no-trunc --format '{{.CreatedBy}}' "aigov-core:repro-${{ matrix.run }}" > "$RUNNER_TEMP/out-${{ matrix.run }}/history.txt"
           cat "$RUNNER_TEMP/out-${{ matrix.run }}/image-id.txt"
 
       - name: Upload this run's outputs
@@ -144,6 +146,13 @@ jobs:
               esac
             fi
           done
+          # Investigate the image: compare the layer digests and the build history of the two images.
+          if [ -f a/layers.txt ] && [ -f b/layers.txt ] && ! cmp -s a/layers.txt b/layers.txt; then
+            echo "--- layer digests differ (first difference by position):"
+            diff a/layers.txt b/layers.txt | head -20 || true
+            echo "--- build history that differs (a vs b):"
+            diff a/history.txt b/history.txt | head -40 || true
+          fi
           # Image digests are the ones recorded above; print them for the record.
           echo "image a: $(cat a/image-id.txt 2>/dev/null)"
           echo "image b: $(cat b/image-id.txt 2>/dev/null)"

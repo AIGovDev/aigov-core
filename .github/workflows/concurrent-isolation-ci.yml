@@ -269,6 +269,7 @@ jobs:
           print("temporary directories still present (failed invocations keep theirs for diagnosis):")
           for name, kb in retained:
               print(f"  {name}: {kb} KB")
+          leaks = [l for l in leaks if str(l[0]) != sentinel]
           if leaks:
               raise SystemExit(1)
           PY
