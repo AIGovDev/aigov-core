@@ -61,6 +61,9 @@ pub struct OidcRule {
     pub kind: IdentityKind,
     /// Human: the token's `sub`. Workload: the client id (`client_id`, else `azp`), which must also equal `sub`.
     pub match_value: String,
+    /// Optional. A human rule with a client set accepts only tokens issued to that client (`client_id`, else `azp`).
+    /// Without it, a human token from any client of the issuer maps to the principal (the issuer decides who signs in).
+    pub client: Option<String>,
     pub principal: Principal,
 }
 
@@ -87,6 +90,8 @@ struct RuleDoc {
     kind: String,
     #[serde(rename = "match")]
     match_value: String,
+    #[serde(default)]
+    client: Option<String>,
     principal: String,
     identity: String,
     role: String,
@@ -187,10 +192,15 @@ impl OidcConfig {
             if principal_id.is_empty() || identity.is_empty() || tenant.is_empty() || match_value.is_empty() {
                 return Err("every OIDC rule needs match, principal, identity, and tenant".to_string());
             }
+            let client = match d.client.map(|c| c.trim().to_string()) {
+                Some(c) if c.is_empty() => return Err("an OIDC rule's client must not be empty".to_string()),
+                other => other,
+            };
             rules.push(OidcRule {
                 issuer: d.issuer.trim().to_string(),
                 kind,
                 match_value,
+                client,
                 principal: Principal {
                     principal_id,
                     identity,
@@ -492,7 +502,10 @@ impl OidcVerifier {
             .iter()
             .filter(|r| match r.kind {
                 IdentityKind::Human => {
-                    r.match_value == subject && !issued_to_workload && client != Some(subject.as_str())
+                    r.match_value == subject
+                        && !issued_to_workload
+                        && client != Some(subject.as_str())
+                        && r.client.as_deref().is_none_or(|required| client == Some(required))
                 }
                 IdentityKind::Workload => r.match_value == subject && client == Some(subject.as_str()),
             })
@@ -628,6 +641,7 @@ mod tests {
                     issuer: ISSUER.into(),
                     kind: IdentityKind::Human,
                     match_value: "alice".into(),
+                    client: None,
                     principal: Principal {
                         principal_id: "alice-approver".into(),
                         identity: "alice@example.test".into(),
@@ -639,6 +653,7 @@ mod tests {
                     issuer: ISSUER.into(),
                     kind: IdentityKind::Workload,
                     match_value: "svc-executor".into(),
+                    client: None,
                     principal: Principal {
                         principal_id: "svc-executor".into(),
                         identity: "svc-executor".into(),
@@ -718,6 +733,24 @@ mod tests {
         c["azp"] = "some-frontend-client".into();
         let v = verifier().verify_at(&rs256("k1", c), now()).await.unwrap();
         assert_eq!(v.kind, IdentityKind::Human);
+    }
+
+    #[tokio::test]
+    async fn a_human_rule_with_a_client_accepts_only_that_client() {
+        // Without a client, a delegated token from any client maps to the human rule (the test above). With a client set, a token
+        // from another client is refused, and the same subject from the configured client is accepted.
+        let mut other = base_claims("alice");
+        other["azp"] = "some-frontend-client".into();
+        let mut restricted = cfg();
+        restricted.rules[0].client = Some("portal-client".into());
+        let mut keys = HashMap::new();
+        keys.insert("k1".to_string(), DecodingKey::from_rsa_pem(test_public_pem().as_bytes()).unwrap());
+        let v = OidcVerifier::with_fixed_keys(restricted, keys);
+        assert!(matches!(v.verify_at(&rs256("k1", other), now()).await, Err(OidcError::UnmappedIdentity)));
+        let mut own = base_claims("alice");
+        own["azp"] = "portal-client".into();
+        let ok = v.verify_at(&rs256("k1", own), now()).await.unwrap();
+        assert_eq!(ok.kind, IdentityKind::Human);
     }
 
     #[tokio::test]
@@ -943,6 +976,7 @@ mod tests {
             issuer: ISSUER.into(),
             kind: IdentityKind::Workload,
             match_value: "svc-approver".into(),
+            client: None,
             principal: Principal {
                 principal_id: "svc-approver".into(),
                 identity: "svc-approver".into(),

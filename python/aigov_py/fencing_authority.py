@@ -185,7 +185,8 @@ def authorization_accepted(authority: Authority, signed: dict, pinned_public_key
     except (BadSignatureError, ValueError):
         return False
     epoch = payload.get("fencing_epoch")
-    if not isinstance(epoch, int):
+    # A plain integer epoch. bool is a subclass of int in Python (True == 1), and epochs start at 1 (the Core issues from 1).
+    if type(epoch) is not int or epoch < 1:
         return False
     current = authority.current()  # raises AuthorityUnavailable when the quorum cannot answer
     return current is not None and current[0] == epoch
