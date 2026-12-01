@@ -28,8 +28,28 @@ refuse "replicaCount=2 on the filesystem ledger" "requires env.AIGOV_LEDGER_BACK
 refuse "replicaCount=2 with a ReadWriteOnce volume" "requires env.AIGOV_LEDGER_BACKEND=postgres" "${VALUES[@]}" --set replicaCount=2 --set env.AIGOV_LEDGER_BACKEND=postgres
 refuse "unknown environment" "must be one of dev, staging, prod" "${VALUES[@]}" --set env.AIGOV_ENVIRONMENT=production
 refuse "revision not a full SHA" "40-character commit SHA" "${VALUES[@]}" --set image.revision=ABC
-refuse "no principals (the Core cannot issue without them)" "AIGOV_PRINCIPALS_JSON is required" --set-string secrets.AIGOV_API_KEYS_JSON='{"render-only-key":"render-tenant"}' --set-string secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX=0000000000000000000000000000000000000000000000000000000000000001
-refuse "no API key tenant mapping" "AIGOV_API_KEYS_JSON is required" --set-string secrets.AIGOV_PRINCIPALS_JSON='{}' --set-string secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX=0000000000000000000000000000000000000000000000000000000000000001
+# JSON values go through a values file: a value that starts with "{" is a list under --set, even with --set-string.
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+cat > "$TMP/no-principals.yaml" <<'YAML'
+secrets:
+  AIGOV_API_KEYS_JSON: '{"render-only-key":"render-tenant"}'
+  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"
+YAML
+cat > "$TMP/no-key-mapping.yaml" <<'YAML'
+secrets:
+  AIGOV_PRINCIPALS_JSON: '{"render-only-key":{"principal":"agent:render","identity":"agent:render","role":"agent","tenant":"render-tenant"}}'
+  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"
+YAML
+cat > "$TMP/principal-key-not-listed.yaml" <<'YAML'
+secrets:
+  AIGOV_API_KEYS_JSON: '{"listed-key":"render-tenant"}'
+  AIGOV_PRINCIPALS_JSON: '{"unlisted-key":{"principal":"agent:render","identity":"agent:render","role":"agent","tenant":"render-tenant"}}'
+  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"
+YAML
+refuse "no principals (the Core cannot issue without them)" "AIGOV_PRINCIPALS_JSON is required" -f "$TMP/no-principals.yaml"
+refuse "no API key tenant mapping" "AIGOV_API_KEYS_JSON is required" -f "$TMP/no-key-mapping.yaml"
+refuse "a principal whose key is not in the allowlist" "not in secrets.AIGOV_API_KEYS_JSON" -f "$TMP/principal-key-not-listed.yaml"
 
 # Positive: the multi-replica shape that the Core supports.
 if helm template t "$CHART" "${VALUES[@]}" --set image.revision="$REV" --set replicaCount=2 --set env.AIGOV_LEDGER_BACKEND=postgres --set persistence.enabled=false >/dev/null; then
