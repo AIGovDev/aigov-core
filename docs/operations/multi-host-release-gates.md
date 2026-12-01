@@ -1,6 +1,6 @@
 # Multi-host Core: release gate status, runbooks, and claim boundaries
 
-Status date: 2026-11-30. Scope: PR #553 (`feat/multi-host-core-integration`). This document is the evidence
+Status date: 2026-12-01. Scope: PR #553 (`feat/multi-host-core-integration`). This document is the evidence
 index for the open release gates. It records what is established, what is blocked, and the exact input each
 blocked item needs. It does not claim any gate that lacks the evidence named here.
 
@@ -15,7 +15,7 @@ input), **BLOCKED** (needs access, budget, a partner, or an auditor that is not 
 | 2 | Cross-organization trusted-key exchange with an independent organization | **BLOCKED** | No partner organization has been contacted or has agreed. Protocol and test package: section 2. Internal two-registry tests do not satisfy this gate. |
 | 3 | Formal refinement from the model to Rust/PostgreSQL | **NEHOTOVO** | Bounded TLC results exist for both models. No machine-checked or tool-supported implementation-to-model link exists. Claim boundary: section 3. |
 | 4a | Independent security audit | **BLOCKED** | No authorized auditor or agreed scope. Internal scans (`cargo-audit`, `pip-audit`, `secret-scan`, `security-scan`) are not an independent audit. |
-| 4b | Staging source revision and image provenance | **BLOCKED** | Staging answers `/health` with `{"ok":true}` and exposes no build revision. Deployment metadata does not expose the commit or image digest (`docs/operations/remote-staging-runbook.md`, section 1). The `live-staging` job did not run (`AIGOV_STAGING_BASE_URL` unset). Section 4. |
+| 4b | Staging source revision and image provenance | **BLOCKED** | The Core `/health` response now includes `build_revision`; the staging image build passes the requested SHA, and the live verifier compares it with an expected full SHA. No authorized staging deployment or live verification was performed; required staging URL/key/revision configuration is absent. Section 4. |
 | 4c | Final-head CI | see the PR checks | Checked against the actual head SHA, not counts from an earlier head. |
 
 Nothing in this document marks a gate HOTOVO that the table does not support.
@@ -136,15 +136,27 @@ mutant. Until then, the gate remains NEHOTOVO.
 
 ### Staging provenance
 
-Checked read-only, without credentials:
+The Core health handler returns `build_revision`, compiled from `AIGOV_BUILD_REVISION`. The staging build and publish
+steps now pass the requested commit SHA to that build argument. The live verification harness compares the reported
+revision with an explicit expected 40-character SHA (`--expected-build-revision` or
+`AIGOV_STAGING_EXPECTED_REVISION`) and fails on a mismatch or `unknown`.
 
-- `https://audit-staging-96c34140.up.railway.app/health` returns HTTP 200 with `{"ok":true}`.
-- No response header or body exposes a build revision or image digest.
-- The `live-staging` job in `staging-policy-verify.yml` is gated by the `AIGOV_STAGING_BASE_URL` variable. The
-  variable is not set, so the job did not run, and no staging result is claimed.
-- The Railway CLI in this environment is linked to a production project. Per
-  `docs/operations/remote-staging-runbook.md`, no command was run from this repository against it. The production
-  environment was not read or changed.
+The live deployment remains unverified:
+
+- The prior read-only probe recorded on 2026-11-24 observed the older staging instance returning `{"ok":true}`.
+  It did not establish the running commit or image digest.
+- No staging deployment was run from this work, and no existing deployment was modified.
+- The protected live-staging workflow did not run because `AIGOV_STAGING_BASE_URL` and its deployment credentials
+  are not configured. The staging-deploy workflow remains fail-closed and is not authorized to change a provider.
+- The user has ruled out Railway for staging. The Railway-specific historical runbook is not an approved deployment path.
+
+### Required input to unblock
+
+1. An authorized non-Railway staging endpoint and its API key, configured in the protected GitHub staging environment.
+2. The exact full commit SHA expected to be deployed, set as `AIGOV_STAGING_EXPECTED_REVISION`.
+3. A read-only deployment record exposing the image digest, or an approved deployment path that records the digest.
+
+The live check must report the expected source revision and correlate it with the deployed image digest before gate 4b can be HOTOVO.
 
 ### Required input to unblock
 
