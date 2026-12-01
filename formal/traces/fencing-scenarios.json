@@ -1,0 +1,219 @@
+{
+  "model": "FencedAuthority",
+  "constants": {
+    "Nodes": [
+      "n1",
+      "n2"
+    ],
+    "Ids": [
+      "a",
+      "b",
+      "c"
+    ],
+    "MaxEpoch": 2,
+    "RequireFence": true
+  },
+  "scenarios": [
+    {
+      "name": "authority_transfer_and_stale_refusal",
+      "purpose": "Acquisition, fencing, promotion, transfer to a second holder, and refusal of the former holder's issuance and of a stale mutation",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "probe": "Issue(n1,c)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "probe": "Issue(n1,c)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Advance(2)"
+        },
+        {
+          "do": "Issue(n2,b)"
+        },
+        {
+          "do": "Apply(b,2)"
+        },
+        {
+          "probe": "Apply(a,1)"
+        }
+      ]
+    },
+    {
+      "name": "stale_mutation_refused_at_the_target",
+      "purpose": "Target-side atomic fencing: after the accepted epoch moves to 2, a mutation carrying epoch 1 is refused",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Issue(n1,b)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Advance(2)"
+        },
+        {
+          "probe": "Apply(b,1)"
+        },
+        {
+          "do": "Issue(n2,c)"
+        },
+        {
+          "do": "Apply(c,2)"
+        }
+      ]
+    },
+    {
+      "name": "duplicate_authorization_is_applied_once",
+      "purpose": "A duplicate mutation for an applied authorization, and a re-advance to the same epoch, are refused",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "probe": "Apply(a,1)"
+        },
+        {
+          "probe": "Advance(1)"
+        }
+      ]
+    },
+    {
+      "name": "interrupted_promotion_resumes_without_two_writers",
+      "purpose": "Promotion is refused before the former primary is fenced; an interruption after the fence and before the promotion changes nothing; the resumed promotion completes",
+      "steps": [
+        {
+          "probe": "Promote(n2)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "crash": "after the former primary is fenced, before promotion"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Issue(n2,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        }
+      ]
+    },
+    {
+      "name": "former_primary_recovers_as_standby",
+      "purpose": "A fenced former primary rejoins only while another node is writable; a second rejoin of the same node is refused",
+      "steps": [
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "probe": "Rejoin(n2)"
+        },
+        {
+          "do": "Rejoin(n1)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Issue(n2,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "probe": "Rejoin(n1)"
+        }
+      ]
+    },
+    {
+      "name": "stale_primary_refused_after_revocation_without_fencing",
+      "purpose": "The former holder's Core is still running after its authority is revoked. It must refuse to issue on its own, before any fencing",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "probe": "Issue(n1,b)"
+        },
+        {
+          "probe": "Apply(a,1)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Issue(n2,b)"
+        },
+        {
+          "do": "Apply(b,2)"
+        }
+      ]
+    }
+  ]
+}

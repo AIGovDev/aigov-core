@@ -1,0 +1,243 @@
+{
+ "constants": {
+  "Approvals": [
+   "approval-1"
+  ],
+  "Bindings": [
+   "binding-a",
+   "binding-b"
+  ],
+  "Keys": [
+   "key-a",
+   "key-b"
+  ],
+  "MaxEpoch": 3,
+  "NoLeader": "__no_leader__",
+  "Nodes": [
+   "core-a",
+   "core-b"
+  ],
+  "PolicyRevisions": [
+   "policy-1",
+   "policy-2"
+  ],
+  "RequestIds": [
+   "call-1",
+   "call-2"
+  ],
+  "Tenants": [
+   "tenant-a"
+  ]
+ },
+ "model": "ApprovalLedger",
+ "traces": [
+  {
+   "ends_at_divergence": false,
+   "name": "single_consumption_then_retries",
+   "purpose": "An approval is consumed once. A retry of the same request returns the recorded authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "duplicate",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "RejectDifferentRetry(call-1,binding-b)",
+     "expect": "refused",
+     "index": 3,
+     "kind": "probe",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-2,approval-1,binding-b)",
+     "expect": "refused",
+     "index": 4,
+     "kind": "probe",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "different_binding_refused_before_the_authorization_is_recorded_twice",
+   "purpose": "A first authorization for one binding; a retry naming another binding is refused, and the recorded authorization is unchanged",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-b)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-b"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "RejectDifferentRetry(call-1,binding-a)",
+     "expect": "refused",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-b"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-b)",
+     "expect": "duplicate",
+     "index": 3,
+     "kind": "probe",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-b"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

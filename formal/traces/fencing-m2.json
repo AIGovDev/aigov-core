@@ -1,0 +1,1584 @@
+{
+ "constants": {
+  "Ids": [
+   "a",
+   "b",
+   "c"
+  ],
+  "MaxEpoch": 2,
+  "Nodes": [
+   "n1",
+   "n2"
+  ],
+  "RequireFence": true
+ },
+ "graph": "FencedAuthority-abc-m2.json.gz",
+ "graph_states": 20559,
+ "model": "FencedAuthority",
+ "traces": [
+  {
+   "ends_at_divergence": true,
+   "name": "authority_transfer_and_stale_refusal",
+   "purpose": "Acquisition, fencing, promotion, transfer to a second holder, and refusal of the former holder's issuance and of a stale mutation",
+   "steps": [
+    {
+     "action": "Acquire(n1)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,a)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Fence(n1)",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,c)",
+     "expect": "accepted",
+     "index": 4,
+     "kind": "probe",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "c",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "stale_mutation_refused_at_the_target",
+   "purpose": "Target-side atomic fencing: after the accepted epoch moves to 2, a mutation carrying epoch 1 is refused",
+   "steps": [
+    {
+     "action": "Acquire(n1)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,a)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,b)",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Fence(n1)",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Revoke",
+     "expect": "accepted",
+     "index": 4,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Promote(n2)",
+     "expect": "accepted",
+     "index": 5,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Acquire(n2)",
+     "expect": "accepted",
+     "index": 6,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    },
+    {
+     "action": "Advance(2)",
+     "expect": "accepted",
+     "index": 7,
+     "kind": "do",
+     "post": {
+      "accepted": 2,
+      "applied": [],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    },
+    {
+     "action": "Apply(b,1)",
+     "expect": "refused",
+     "index": 8,
+     "kind": "probe",
+     "post": {
+      "accepted": 2,
+      "applied": [],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    },
+    {
+     "action": "Issue(n2,c)",
+     "expect": "accepted",
+     "index": 9,
+     "kind": "do",
+     "post": {
+      "accepted": 2,
+      "applied": [],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ],
+       [
+        "c",
+        2
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    },
+    {
+     "action": "Apply(c,2)",
+     "expect": "accepted",
+     "index": 10,
+     "kind": "do",
+     "post": {
+      "accepted": 2,
+      "applied": [
+       "c"
+      ],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        1
+       ],
+       [
+        "c",
+        2
+       ]
+      ],
+      "log": [
+       2
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "duplicate_authorization_is_applied_once",
+   "purpose": "A duplicate mutation for an applied authorization, and a re-advance to the same epoch, are refused",
+   "steps": [
+    {
+     "action": "Acquire(n1)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,a)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "refused",
+     "index": 3,
+     "kind": "probe",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Advance(1)",
+     "expect": "refused",
+     "index": 4,
+     "kind": "probe",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "interrupted_promotion_resumes_without_two_writers",
+   "purpose": "Promotion is refused before the former primary is fenced; an interruption after the fence and before the promotion changes nothing; the resumed promotion completes",
+   "steps": [
+    {
+     "action": "Promote(n2)",
+     "expect": "refused",
+     "index": 0,
+     "kind": "probe",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Fence(n1)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "after the former primary is fenced, before promotion",
+     "expect": "unchanged",
+     "index": 2,
+     "kind": "crash",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Promote(n2)",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Acquire(n2)",
+     "expect": "accepted",
+     "index": 4,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    },
+    {
+     "action": "Issue(n2,a)",
+     "expect": "accepted",
+     "index": 5,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "accepted",
+     "index": 6,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "former_primary_recovers_as_standby",
+   "purpose": "A fenced former primary rejoins only while another node is writable; a second rejoin of the same node is refused",
+   "steps": [
+    {
+     "action": "Fence(n1)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Promote(n2)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Rejoin(n2)",
+     "expect": "refused",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Rejoin(n1)",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 0,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": false,
+       "n2": true
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Acquire(n2)",
+     "expect": "accepted",
+     "index": 4,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": false,
+       "n2": true
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    },
+    {
+     "action": "Issue(n2,a)",
+     "expect": "accepted",
+     "index": 5,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": false,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "accepted",
+     "index": 6,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": false,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    },
+    {
+     "action": "Rejoin(n1)",
+     "expect": "refused",
+     "index": 7,
+     "kind": "probe",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": false,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 0,
+       "n2": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "stale_primary_refused_after_revocation_without_fencing",
+   "purpose": "The former holder's Core is still running after its authority is revoked. It must refuse to issue on its own, before any fencing",
+   "steps": [
+    {
+     "action": "Acquire(n1)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,a)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "accepted": 0,
+      "applied": [],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "n1",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Revoke",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Issue(n1,b)",
+     "expect": "refused",
+     "index": 4,
+     "kind": "probe",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Apply(a,1)",
+     "expect": "refused",
+     "index": 5,
+     "kind": "probe",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": false,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Fence(n1)",
+     "expect": "accepted",
+     "index": 6,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": false
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Promote(n2)",
+     "expect": "accepted",
+     "index": 7,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 1,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "none",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 0
+      }
+     }
+    },
+    {
+     "action": "Acquire(n2)",
+     "expect": "accepted",
+     "index": 8,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    },
+    {
+     "action": "Issue(n2,b)",
+     "expect": "accepted",
+     "index": 9,
+     "kind": "do",
+     "post": {
+      "accepted": 1,
+      "applied": [
+       "a"
+      ],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        2
+       ]
+      ],
+      "log": [
+       1
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    },
+    {
+     "action": "Apply(b,2)",
+     "expect": "accepted",
+     "index": 10,
+     "kind": "do",
+     "post": {
+      "accepted": 2,
+      "applied": [
+       "a",
+       "b"
+      ],
+      "authEpoch": 2,
+      "fenced": {
+       "n1": true,
+       "n2": false
+      },
+      "holder": "n2",
+      "isPrimary": {
+       "n1": true,
+       "n2": true
+      },
+      "issued": [
+       [
+        "a",
+        1
+       ],
+       [
+        "b",
+        2
+       ]
+      ],
+      "log": [
+       1,
+       2
+      ],
+      "nodeEpoch": {
+       "n1": 1,
+       "n2": 2
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "variant": "m2"
+}
