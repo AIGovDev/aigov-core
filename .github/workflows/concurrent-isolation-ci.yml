@@ -213,6 +213,8 @@ jobs:
               print(f"| {name} | {rc} | {cls} |")
           print()
           print(f"Totals: {ok} passed, {failed} failed ({resource} storage exhaustion, {defect} other).")
+          # A failed invocation fails the job. Earlier runs reported success while two invocations had failed.
+          sys.exit(1 if failed else 0)
           PY
 
       - name: Check ownership and cleanup

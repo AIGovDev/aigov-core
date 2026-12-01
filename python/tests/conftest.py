@@ -59,6 +59,42 @@ def _require_disk_headroom() -> None:
         )
 
 
+def _command_line(pid: int) -> str:
+    """The command line of a process: /proc on Linux, ps elsewhere (macOS has no /proc)."""
+    import subprocess
+
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as fh:
+            return fh.read().replace(b"\0", b" ").decode(errors="replace")[:160]
+    except OSError:
+        pass
+    out = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return out[:160] if out else "(exited before its command line was read)"
+
+
+def _stop_invocation_etcd() -> None:
+    """Stop the etcd cluster of this invocation (its own data directory and port range), if it has one."""
+    import os
+    import subprocess
+    from pathlib import Path
+
+    fdir = os.environ.get("FENCING_DIR", "")
+    if not fdir or not Path(fdir).name.startswith("aigov-fencing-"):
+        return
+    script = Path(__file__).resolve().parents[2] / "scripts" / "fencing" / "etcd_cluster.sh"
+    if script.exists():
+        subprocess.run([str(script), "stop"], env=os.environ.copy(), capture_output=True, timeout=60)
+    # The script sends SIGTERM and returns at once. Wait for this cluster's members to exit, so that the sweep reports only processes
+    # that really did not stop. A member still shutting down is not a leak.
+    import time
+
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        if subprocess.run(["pgrep", "-f", "--", fdir], capture_output=True).returncode != 0:
+            return
+        time.sleep(0.2)
+
+
 def pytest_sessionfinish(session, exitstatus) -> None:
     """Drop the databases this run created, after success or failure. Other databases on the server are never touched.
 
@@ -68,15 +104,12 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     import os
 
     owner = os.environ.get("AIGOV_TEST_OWNER_ID", "")
+    # This invocation's own etcd cluster is stopped first, so the sweep below reports only what is really left over. It was
+    # previously stopped in pytest_unconfigure, which runs after the sweep, so every fencing run reported its three members as leaks.
+    _stop_invocation_etcd()
     if owner:
         # Read each command line before the processes are stopped, so a leak can be traced to the fixture that started it.
-        commands = {}
-        for pid in _invocation_processes(owner):
-            try:
-                with open(f"/proc/{pid}/cmdline", "rb") as fh:
-                    commands[pid] = fh.read().replace(b"\0", b" ").decode(errors="replace")[:160]
-            except OSError:
-                commands[pid] = "(exited before its command line was read)"
+        commands = {pid: _command_line(pid) for pid in _invocation_processes(owner)}
         leaked = _reap_invocation_processes(owner)
         if leaked:
             names = [f"{pid}: {commands.get(pid, '(started after the sweep began)')}" for pid in leaked]
