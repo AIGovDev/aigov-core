@@ -46,7 +46,7 @@ class HuggingFaceStaticSpaceTests(unittest.TestCase):
         viewer_source = (
             ROOT / "examples/reconstructible-agent-demo/viewer/index.html"
         ).read_text(encoding="utf-8")
-        self.assertIn("govai_verify_evidence_pack", app_source)
+        self.assertIn("aigov_verify_evidence_pack", app_source)
         self.assertIn("installation_check", app_source)
         self.assertIn("path=SAMPLE_PATH", app_source)
         self.assertIn(

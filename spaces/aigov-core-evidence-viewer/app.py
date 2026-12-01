@@ -39,16 +39,16 @@ def _call_fixed_sample() -> dict[str, Any]:
         allowlisted = {
             tool.name: tool
             for tool in tools
-            if tool.name in {"installation_check", "govai_verify_evidence_pack"}
+            if tool.name in {"installation_check", "aigov_verify_evidence_pack"}
         }
-        if set(allowlisted) != {"installation_check", "govai_verify_evidence_pack"}:
+        if set(allowlisted) != {"installation_check", "aigov_verify_evidence_pack"}:
             raise RuntimeError("The expected read-only AIGov MCP tools were not advertised.")
 
         installation = allowlisted["installation_check"]()
         if not isinstance(installation, dict) or installation.get("ok") is not True:
             raise RuntimeError("AIGov MCP installation_check did not report a full repository.")
 
-        verification = allowlisted["govai_verify_evidence_pack"](path=SAMPLE_PATH)
+        verification = allowlisted["aigov_verify_evidence_pack"](path=SAMPLE_PATH)
 
     if not isinstance(verification, dict):
         raise RuntimeError("AIGov MCP returned an unexpected evidence-pack result.")
@@ -82,7 +82,7 @@ def mcp_health() -> dict[str, Any]:
             server = StdioServerParameters(command="python3", args=SERVER_ARGS)
             with MCPClient(server, structured_output=True) as tools:
                 names = sorted(tool.name for tool in tools)
-                required = {"installation_check", "govai_verify_evidence_pack"}
+                required = {"installation_check", "aigov_verify_evidence_pack"}
                 return {
                     "ok": required.issubset(names),
                     "transport": "stdio",
