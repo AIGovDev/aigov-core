@@ -41,7 +41,6 @@ jobs:
       DPV_PG_BIN: /usr/lib/postgresql/16/bin
       ETCD_BIN: /usr/local/bin/etcd
       ETCDCTL_BIN: /usr/local/bin/etcdctl
-      STRESS: ${{ runner.temp }}/stress
 
     steps:
       - name: Checkout
@@ -50,7 +49,8 @@ jobs:
       - name: Measure storage before any test
         run: |
           set -euo pipefail
-          mkdir -p "$STRESS"
+          echo "STRESS=$RUNNER_TEMP/stress" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/stress"
           {
             echo "## Storage before tests"
             echo '```'
@@ -126,7 +126,7 @@ jobs:
         working-directory: python
         run: |
           set -uo pipefail
-          SUITES="tests/test_test_owner_isolation.py tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py tests/test_shared_traces_approval_dpv.py"
+          SUITES=(tests/test_test_owner_isolation.py tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py tests/test_shared_traces_approval_dpv.py)
           run_round() {
             local round=$1 width=$2
             local pids=() owners=()
@@ -135,7 +135,7 @@ jobs:
               owners+=("$owner")
               (
                 export AIGOV_TEST_OWNER_ID="$owner"
-                python -m pytest $SUITES -q -p no:cacheprovider -rfEs --timeout=900 \
+                python -m pytest "${SUITES[@]}" -q -p no:cacheprovider -rfEs --timeout=900 \
                   --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1
                 echo $? > "$STRESS/r${round}-k${k}.rc"
               ) &
@@ -148,7 +148,7 @@ jobs:
           run_round 2 4
           run_round 3 4
           run_round 4 12
-          ls "$STRESS"/*.rc | wc -l > "$STRESS/invocations.count"
+          find "$STRESS" -maxdepth 1 -name '*.rc' | wc -l > "$STRESS/invocations.count"
 
       - name: Interrupted execution (SIGINT mid-run must leave nothing running)
         working-directory: python
