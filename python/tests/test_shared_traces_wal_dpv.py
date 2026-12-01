@@ -231,6 +231,12 @@ def wal_env(tmp_path):
 
     yield make
     for cluster, core, *_ in made:
+        # A frozen process cannot act on a shutdown signal, so resume the standby tree before stopping the cluster.
+        for pid in _process_tree(cluster.standby_pid()) if (cluster.s_dir / "postmaster.pid").exists() else []:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except ProcessLookupError:
+                pass
         core.close()
         cluster.stop()
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import uuid
@@ -134,6 +135,21 @@ class Replay:
         self.migrated = False
         self._db_cache = (0, [])
         ft.FencedTarget(self.url("n1")).install(SCHEMA_SQL)
+
+    def close(self) -> None:
+        """Release every process the replay started: the Cores, and the PostgreSQL pair (frozen processes are resumed first)."""
+        for core in list(self.cores.values()):
+            try:
+                core.close()
+            except Exception:  # noqa: BLE001
+                pass
+        self.cores.clear()
+        for pid in _process_tree(self.pg.standby_pid()) if (self.pg.s_dir / "postmaster.pid").exists() else []:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except ProcessLookupError:
+                pass
+        self.pg.stop()
 
     # --- helpers ----------------------------------------------------------------------------------------------------
 
@@ -361,6 +377,12 @@ class Replay:
         except RuntimeError:
             pass
         return "unchanged", before
+
+
+def _process_tree(pid: int) -> list[int]:
+    from test_pg_failover_dpv import _process_tree as tree  # noqa: PLC0415
+
+    return tree(pid)
 
 
 def _dir_fingerprint(path: Path) -> tuple:

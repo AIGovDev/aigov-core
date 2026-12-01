@@ -1,58 +1,84 @@
-# Formal implementation correspondence (R06, R10)
+# Formal correspondence: what is checked, what is replayed, what is not claimed (R06, R10)
 
-This document states precisely what is machine-checked, what is tested, and what is unproven. It does not claim a refinement proof between
-the models and the implementation. Read it before citing any formal result as evidence of correctness.
+This document states the evidence for the link between the TLA+ models and the implementation. It does not claim a refinement proof.
+Every item below names the file that backs it. Model results are bounded, and they are for the constants stated.
 
-## Models
+## 1. Models and machine checks (TLC v1.7.4, tool SHA-256 936a2620…e050e88)
 
-| Model | File | Abstracts | Checked configuration |
-|---|---|---|---|
-| Approval ledger (from PR #537) | `formal/ApprovalLedger.tla`, `formal/approval-ledger-scenario.json` | PostgreSQL consumption, authorization records, ledger, retries, revocation | 2 cores, 1 tenant, 1 approval, 2 requests, 2 bindings, 2 policies, 2 keys, epoch bound 3. 15,680 distinct states, no error |
-| Fencing and promotion (new) | `formal/FencedAuthority.tla` | Authority epochs, fencing of a node, promotion, rejoin, issuance, target apply, accepted epoch | 2 nodes, 2 authorization ids, epoch bound 2. 2,783 distinct states to depth 21, no error |
-
-Both are run with TLC v1.7.4 (`docs/evidence/formal/2026-11-30/TOOL.txt`). The approval-ledger run uses the repository's renderer
-(`scripts/render_approval_ledger_tlc.py`), the same as CI.
-
-## Machine-checked (TLC, bounded)
-
-- **Procedure model:** `AtMostOneWritablePrimary`, `MonotoneApply`, `IssuedNotFromTheFuture` hold for the bounded configuration.
-- **Approval ledger:** `TypeOK`, `SingleUse`, `AtomicConsumption`, `AuthorizationLedgerAgreement`, `BoundApprovalAndPolicy`,
-  `RetryCannotRewrite` hold for the bounded configuration.
-- **Mutation evidence** (the checks can fail):
-  - Negative control: promotion without the fence precondition violates `AtMostOneWritablePrimary`.
-  - M1: removing the epoch guard on target writes violates `MonotoneApply`.
-  - M2: ignoring fencing in `Writable` violates `AtMostOneWritablePrimary`.
-- **Reachability evidence** (the models are not vacuous): each procedure step is reachable (issuance, second acquisition, epoch-2
-  issuance, promotion), and approval consumption is reachable in the ledger model. A defect of this kind was found and fixed during this pass;
-  see `docs/evidence/formal/2026-11-30/CORRECTION.md`.
-
-## Tested (Rust Core, Python executor, real processes)
-
-| Invariant (model name) | Implementation | Test that exercises it |
+| Model | Constants | Result (raw output in `docs/evidence/formal/2026-12-01/`) |
 |---|---|---|
-| Single consumption of an approval (`SingleUse`) | `rust/src/pg_ledger.rs` (`approval_consumptions`), multi-host HTTP | `test_concurrent_consumption_across_hosts_authorizes_exactly_one` |
-| Atomic consumption and record (`AtomicConsumption`) | `pg_ledger.rs` append transaction | `test_a_host_killed_mid_consumption_cannot_leave_a_second_authorization` |
-| Retry cannot rewrite (`RetryCannotRewrite`) | `duplicate_response` | `test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing` |
-| Epoch in the signed payload (`BoundApprovalAndPolicy`, epoch binding) | `execution_authorization.rs` (`fencing_epoch`) | `test_issued_authorization_carries_the_current_epoch...` |
-| Stale epoch never accepted (`IssuedNotFromTheFuture`, current-epoch rule) | `fencing_authority.py` (`authorization_accepted`), `fencing.rs` | `test_authority_transfer_makes_the_old_epoch_stale...` |
-| Monotone apply at the target (`MonotoneApply`) | `python/aigov_py/fenced_target.py` (`apply_mutation`) | `test_fenced_target_dpv.py` (11 tests), including concurrent writers |
-| Single writable primary (`AtMostOneWritablePrimary`) | `python/aigov_py/failover.py`, `infra_fencing.py` | `test_failover_cycle_dpv.py`, `test_failover_scenarios_dpv.py`, `test_infra_fencing_dpv.py` |
+| `FencedAuthority.tla` (faithful), Ids {a,b,c}, MaxEpoch 2 | 2 nodes | Invariants hold: `AtMostOneWritablePrimary`, `MonotoneApply`, `IssuedNotFromTheFuture`. 11,055 distinct states (`invariants-FencedAuthority-abc-faithful.txt`) |
+| `FencedAuthority` mutant M1 (epoch guard removed on target writes) | as above | `MonotoneApply` violated (`invariants-FencedAuthority-abc-M1.txt`) |
+| `FencedAuthority` mutant M2 (fencing ignored in `Writable`) | as above | `AtMostOneWritablePrimary` violated (`invariants-FencedAuthority-abc-M2.txt`) |
+| `FencedAuthority` procedure, Ids {a,b} (earlier configuration) | as above | No error; 2,783 states, depth 21 (`docs/evidence/formal/2026-11-30/`) |
+| `ApprovalLedger.tla` (faithful), the shared scenario constants | 2 cores, 2 requests, 2 bindings, 2 policies, 2 keys | Invariants hold: `SingleUse`, `AtomicConsumption`, `AuthorizationLedgerAgreement`, `RetryCannotRewrite`. 15,680 states (`invariants-ApprovalLedger-faithful.txt`) |
+| `ApprovalLedger` mutant (approval may be consumed again) | as above | `SingleUse` violated; 224,576 states (`invariants-ApprovalLedger-reuse-mutant.txt`) |
+| `WalAck.tla` (new), the acknowledgement barrier | MaxLsn 1 | Invariants hold: `TypeOK`, `NoAckWithoutFlush`, `NotBoth`. 12 states (`invariants-WalAck-faithful.txt`) |
+| `WalAck` mutant (release without the standby flush) | as above | `NoAckWithoutFlush` violated; 14 states (`invariants-WalAck-mutant.txt`) |
+| `PgAuthorizationTransaction.tla` (other session, PR #553 branch) | per its cfg | Its own refinement check between two TLA+ modules. Not replayed by this work |
 
-## Not covered by any machine check
+## 2. Reachability
 
-- **Refinement.** Nothing shows that the Rust Core or the Python executor implements the model's transitions. The shared scenario JSON and
-  the HTTP test give a concrete conformance example for the approval ledger only.
-- **Shared traces.** A trace produced by TLC is not replayed through the Rust Core or the Python executor. This is not built. The status of
-  R06 is therefore **incomplete**.
-- **Unbounded instances.** Every result above is for the stated constants. Larger instances are not checked.
-- **Environment assumptions.** etcd linearizability, PostgreSQL durability and replication semantics, the operating system clock, and the
-  signature scheme are assumed, not modelled.
-- **Interrupted promotion and stale-primary recovery in the model.** The model has promotion and rejoin, but not the interleaving of a crash
-  inside `pg_ctl promote`, nor the timeline check. Those are tested on real processes (`test_failover_scenarios_dpv.py`), not model-checked.
-- **Acknowledged WAL.** The model does not model replication lag or the acknowledgement barrier. The barrier is tested
-  (`test_pg_durability_dpv.py`) and is not model-checked.
+Every step of every trace is an edge that TLC explored, or a probe that the graph disables. The generators (`scripts/formal/generate_traces.py`,
+`generate_ledger_traces.py`, `generate_wal_traces.py`) refuse a "do" step that is not an edge, and refuse an ambiguous edge (one with no unique
+label). Each trace file is regenerated from its committed graph and compared with the committed file (`test_shared_traces_consistency_dpv.py`).
+The procedure-level reachability probes for `FencedAuthority` (every step reachable; corrected after a vacuous first run) are in
+`docs/evidence/formal/2026-11-30/reachability/`.
 
-## Summary
+Edge labels are inferred from the state change of each edge, so the labels are not hand-written. The fencing graph has 38,854 labelled
+transitions with no ambiguity; the ledger graph has labelled transitions for every state-changing action; the WAL graph is labelled the same way.
 
-Machine-checked: the bounded safety invariants listed above, with mutation and reachability evidence. Tested: the same invariants in the
-implementation, on real processes, with named tests. Unproven: refinement, unbounded instances, environment assumptions, trace replay.
+## 3. Replays: the same traces, on real components
+
+Each model step is executed through the implementation's own entry point. After each step the outcome (accepted, refused, duplicate) and the
+observable state are read back from the real system and compared with the model's post-state. A mismatch is a divergence.
+
+| Traces | Model actions | Real components | Result |
+|---|---|---|---|
+| `fencing-faithful` (6 scenarios) | Acquire, Revoke, Fence, Promote, Rejoin, Issue, Apply, Advance, probes | etcd quorum (3 members), PostgreSQL primary and synchronous standby, one Core per node, fenced target tables | All 6 reproduced step by step (`test_shared_traces_fencing_dpv.py`) |
+| `approval-faithful` (2 scenarios) | Acquire, Authorize, RetrySame (duplicate), RejectDifferentRetry, consumed-approval probes | one Core over HTTP, PostgreSQL ledger (`approval_consumptions`, `issued_authorizations`) | Both reproduced step by step (`test_shared_traces_approval_dpv.py`) |
+| `wal-faithful` (3 scenarios) | Commit, Freeze, Resume, StandbyFlush, Release, Timeout, probes | synchronous PostgreSQL pair (standby frozen with SIGSTOP), one Core in Sync mode | All 3 reproduced (`test_shared_traces_wal_dpv.py`) |
+
+What the replay compares, and what it cannot compare:
+- Outcomes and states are compared exactly, except the fields the flush and the answer make inseparable at a running standby (documented in
+  `test_shared_traces_wal_dpv.py`): standbyFlush at a running Commit or Resume, and released/refused at a running Commit, Resume, or StandbyFlush.
+  Frozen steps are compared in full.
+- Probes with predicate semantics (the retry actions of the ledger, which leave the state unchanged) expect the duplicate or the refusal
+  only when the model enables them. Otherwise nothing is sent.
+- The fencing model's epochs are the numbers 1, 2, ... in acquisition order. The authority's epochs are etcd revisions, mapped by acquisition.
+
+## 4. Mutation controls
+
+Each control must be detected at the exact step where the faithful model refuses what the mutant allows.
+
+| Mutant | Trace | Detected at | Test |
+|---|---|---|---|
+| M1 (no epoch guard on target writes) | `stale_mutation_refused_at_the_target`, step `Apply(b,1)` | the implementation refuses the stale mutation (epoch 1 after epoch 2 was accepted); the mutant had predicted acceptance | `test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m1-…]` |
+| M2 (fencing ignored in `Writable`) | `authority_transfer_and_stale_refusal`, step `Issue(n1,c)` | the fenced Core is not running, the implementation refuses | `…[m2-…]` |
+| Ledger reuse mutant | `single_consumption_then_retries`, step `Authorize(call-2, approval-1)` | the Core refuses an approval that is already consumed | `test_a_reused_approval_mutant_is_detected…` |
+| WAL release-without-flush mutant | `refused_while_the_standby_is_frozen`, step `Release` | the Core holds the answer while the standby is frozen | `test_a_release_without_flush_mutant_is_detected…` |
+
+## 5. Defects the replays found (and what they changed)
+
+1. **The fencing procedure model was vacuous at first** (corrected earlier; `docs/evidence/formal/2026-11-30/CORRECTION.md`). Reachability probes
+   are now part of the procedure.
+2. **Rejoin wrote into a running primary's data directory (A11).** A refused rejoin changed `postgresql.auto.conf` and `standby.signal` before
+   failing to start the server. Fixed: the procedure refuses before any write. Regression test: fails on the previous code.
+3. **A consequential write could wait without a timeout (A12).** The synchronous commit waited inside PostgreSQL, and `statement_timeout`
+   did not interrupt it. The barrier timeout never ran. Fixed: the commit is local and the bounded barrier is the only standby wait; nothing is
+   disclosed before the standby has the commit's WAL position. Measured: DURABILITY_NOT_CONFIRMED at the configured timeout. Regression: the
+   frozen-standby trace fails on the previous code.
+
+## 6. Not claimed
+
+- **No refinement proof.** The replays show that sampled traces of the models are reproduced by the implementation. They do not show that every
+  behavior of the implementation is a behavior of the model, or the reverse.
+- **Bounded instances.** Every model result is for the constants in section 1. The traces are walks through those graphs, not all of them.
+- **Actions not replayed.** Ledger policy activation, key rotation, key and approval revocation, and leader transfer. The fencing model's
+  `Acquire` guard (`RequireFence`) is a property of the procedure's order (revoke, fence, promote), not of the authority: a lease revoked
+  without fencing, followed by a Core started on a writable standby, is not refused by the authority (residual R-10 in the adversarial review).
+- **The WAL model is one commit.** `MaxLsn = 1`. Multiple commits, and a commit whose standby is lost after the flush, are not modelled.
+- **Environment.** The replays ran on macOS with PostgreSQL 16 (Homebrew) and etcd 3.7.4. The multi-host job in CI runs the same suites on the
+  runner's PostgreSQL and etcd 3.4 (`multi-host-postgres-ci.yml`); its result is reported with the checklist, not here.
+- **Probe timing.** The WAL probes that check "no answer yet" use a 1.5 s observation window. A slow machine can make such a probe disagree,
+  which would appear as a divergence and not as a pass.

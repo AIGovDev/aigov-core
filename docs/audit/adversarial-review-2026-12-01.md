@@ -14,7 +14,7 @@ that asserts the refusal the design requires; run the test; fix any confirmed de
 | P1 | Consequential `POST /evidence`, fresh issuance | `rust/src/aigov_api.rs`, `pg_ledger.rs` | first-pass tests; `python/tests/test_adversarial_http_dpv.py` (agent without credential refused, nothing written) |
 | P2 | Duplicate `POST /evidence` | `duplicate_response` | first-pass tests (retry with other principal or tenant discloses nothing) |
 | P3 | Execution status `GET .../status` | `get_execution_authorization_status` | first-pass stale-epoch test; HTTP suite (no credential refused) |
-| P4 | Executor acceptance | `python/aigov_py/fencing_authority.py` `authorization_accepted` | `python/tests/test_adversarial_review_dpv.py` (11 tests); **defect A9 found and fixed** |
+| P4 | Executor acceptance | `python/aigov_py/fencing_authority.py` `authorization_accepted` | `python/tests/test_adversarial_review_dpv.py` (executor and registry cases); **defect A9 found and fixed** |
 | P5 | Target mutation | `python/aigov_py/fenced_target.py` | first-pass tests (`test_fenced_target_dpv.py`) |
 | P6 | Read endpoints: bundle, bundle hash, compliance summary, export, verify | `aigov_api.rs` | `test_adversarial_http_dpv.py`: 6 endpoints refused without credentials, 2 refused with an unknown credential, cross-tenant read refused |
 | P7 | OIDC verification (Core) | `rust/src/oidc.rs` | 31 unit tests (`cargo test --lib oidc`), including the new client restriction test; `test_oidc_distributed_dpv.py` (6) |
@@ -23,10 +23,12 @@ that asserts the refusal the design requires; run the test; fix any confirmed de
 | P10 | Trust file (pinned roots) | `keys.py` `TrustConfig` | `test_adversarial_review_dpv.py`: world-readable file refused; no current root refused; `test_trust_root_rotation_dpv.py` (10) |
 | P11 | Public diagnostics: `/health`, `/status`, `/ready`, `/`, `/metrics` | `runtime_diagnostics.rs` | `test_adversarial_http_dpv.py`: no seed, no API key, no database password in any public response |
 | P12 | Fencing authority (etcd) client | `rust/src/fencing.rs` | `test_fencing_core_dpv.py` (7); **availability defect A10 found and fixed** (see below) |
-| P13 | Failover: promotion and rejoin | `python/aigov_py/failover.py` | `test_failover_*_dpv.py`, `test_infra_fencing_dpv.py`, `test_asymmetric_partition_dpv.py` (first pass) |
+| P13 | Failover: promotion and rejoin | `python/aigov_py/failover.py` | `test_failover_*_dpv.py`, `test_infra_fencing_dpv.py`, `test_asymmetric_partition_dpv.py` (first pass); **defect A11 found by the trace replay and fixed** (`test_a_rejoin_of_a_running_primary_is_refused_and_changes_nothing`) |
 | P14 | Infrastructure fencing | `infra_fencing.py`, `fencing_gcp.py` | `test_infra_fencing_dpv.py`, `test_fencing_gcp_adapter_dpv.py` (see R6 below) |
 | P15 | Release signing | `scripts/release/release_signing.py` | `test_release_signing_dpv.py` (first pass); production-key path refused by file name |
 | P16 | SDK installed wheel | `scripts/sdk/downstream_check.py` | G08 evidence (three Python versions) |
+| P17 | Acknowledgement barrier on a consequential write (H01 to H03) | `rust/src/pg_ledger.rs` (`append_stamped`, `confirm_standby_flush`) | `test_shared_traces_wal_dpv.py` (three faithful scenarios and a release-without-flush mutant); **defect A12 found by the replay and fixed** |
+| P18 | Model-driven traces through the Core and the fenced target | `python/tests/shared_trace_replay.py`, `test_shared_traces_*` | Each trace step's real outcome and real state are compared with the model. Mutant detection is required at the exact step |
 
 ## Defects found in this pass
 
@@ -42,6 +44,21 @@ Found by the full regression, not by reading. The budget was TTL/2. After a lead
 unsafe authorization was issued, but the claim that one member down keeps authority was false. Fixed: budget is 2/3 of TTL. The member-down
 test then passed in six of six isolated runs. The sample is small.
 
+**A11. The rejoin procedure wrote into a running primary's data directory before refusing. Severity: high (a latent role change), fixed.**
+`rejoin_as_standby` appended the replication settings to `postgresql.auto.conf` and created `standby.signal` before `pg_ctl start`, which
+then failed on the running server. A refused rejoin must not change the data directory: after the next restart the live primary would start
+as a standby. Found by the shared-trace replay (`Rejoin(n2)` on a primary the model says is not fenced). Fixed: the procedure refuses before
+any write when the former primary's postmaster is alive (`_postmaster_alive`). Negative control: the regression test fails on the previous
+code (`pg_ctl start` is attempted on the running server, after the write).
+
+**A12. The synchronous commit of a consequential write had no timeout. Severity: high (liveness of a consequential path), fixed.**
+With the standby frozen, the append transaction's commit waited inside PostgreSQL. `statement_timeout` did not interrupt that wait (measured:
+still blocked after 40 s). The barrier's timeout, `AIGOV_DB_CONFIRM_TIMEOUT_MS`, runs after the commit, so it never ran. The request stayed
+open until the standby resumed (measured: 200 after 20 s). Safety was not affected: nothing was disclosed before the flush. The model's
+refusal (`Timeout`) could not happen. Fixed: in Sync mode the append transaction commits with `synchronous_commit = local`; the bounded
+barrier is the only standby wait, and the disclosure rule is unchanged. Measured after the fix: DURABILITY_NOT_CONFIRMED at 8.0 s, with no
+disclosure. Negative control: the WAL trace "refused while the standby is frozen" fails on the previous code (HTTP 408, not the barrier's refusal).
+
 ## Ambiguities decided and recorded
 
 **A8. A human rule accepts a token issued to any client of the issuer.** The rule matches `sub` and excludes tokens issued to a configured
@@ -56,14 +73,21 @@ restriction; it is covered by the unit test only.
 - **R-1 (first pass).** External side effects outside a fenced target: the epoch check and the side effect are two steps. Not closed.
 - **R-2 (first pass).** The executor is a Python reference, not a deployed, hardened service.
 - **R-3 (first pass).** Physical fencing is local for the reference fencer. The GCP adapter is verified against a simulated client only.
-- **R-4 (first pass, partly closed).** OIDC is now covered beyond the single gate test (distributed suite and unit tests). The Helm and
-  container configuration are not reviewed in this pass.
+- **R-4 (first pass, partly closed).** OIDC is now covered beyond the single gate test (distributed suite and unit tests). The Helm chart
+  refuses unsupported configurations at render time, and the kind job checks the running release (CI). The container image's runtime
+  configuration is not reviewed in this pass.
 - **R-5 (first pass).** Single author. Every finding in both passes was found by the author.
-- **R6 (new).** The issuer is trusted by configuration. A compromised issuer that signs for an approver's subject is accepted. No control in
+- **R-6 (new).** The issuer is trusted by configuration. A compromised issuer that signs for an approver's subject is accepted. No control in
   this code detects that. The mitigation is the rule's `client` restriction plus issuer governance, outside this repository.
-- **R7 (new).** The trust file's contents are trusted. Lowering or raising a retirement cutoff in that file is a deployment action; the
+- **R-7 (new).** The trust file's contents are trusted. Lowering or raising a retirement cutoff in that file is a deployment action; the
   registry cannot detect it. The file's permissions are checked (`0600`), not its provenance.
-- **R8 (new).** Historical signatures from a retired root remain valid for history up to the cutoff. This is intended and tested.
+- **R-8 (new).** Historical signatures from a retired root remain valid for history up to the cutoff. This is intended and tested.
+- **R-9 (new).** The approval-ledger and fencing traces replay one Core and one standby pair. Policy activation, key rotation, key and
+  approval revocation, and leader transfer in the ledger model are not replayed (see `docs/architecture/formal-correspondence.md`).
+- **R-10 (new).** `Acquire` in the implementation does not itself require the former holder to be physically fenced. The model's guard
+  (`RequireFence`) is enforced by the procedure's order (revoke, fence, promote), not by the authority. An operator who revokes the lease
+  without fencing, and then starts a Core on a writable standby, is not refused by the authority. Recorded as a procedural guard, not
+  a mechanical one.
 
 ## Evidence
 

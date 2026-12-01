@@ -40,6 +40,11 @@ class Replay:
         self.records: dict[str, dict] = {}  # model request -> {"approval", "binding", "authorization_id", "tool"}
         self.migrated = False
 
+    def close(self) -> None:
+        if self.core is not None:
+            self.core.close()
+            self.core = None
+
     def name(self, model: str, kind: str) -> str:
         return f"{model}-{self.run}" if kind else model
 
@@ -161,7 +166,10 @@ SCENARIOS = sorted(_traces("approval-faithful"))
 def test_faithful_approval_trace_is_reproduced_step_by_step(tmp_path, database, quorum, scenario):  # noqa: F811
     trace = _traces("approval-faithful")[scenario]
     replay = Replay(tmp_path, database, quorum)
-    problems = _run(replay, trace)
+    try:
+        problems = _run(replay, trace)
+    finally:
+        replay.close()
     assert problems == [], problems
 
 
@@ -171,7 +179,11 @@ def test_a_reused_approval_mutant_is_detected_where_the_faithful_model_refuses(t
     trace = _traces("approval-m-reuse")["single_consumption_then_retries"]
     probe = [s["index"] for s in trace["steps"] if s["expect"] == "accepted" and s["kind"] == "probe"]
     assert len(probe) == 1, probe
-    problems = _run(Replay(tmp_path, database, quorum), trace)
+    replay = Replay(tmp_path, database, quorum)
+    try:
+        problems = _run(replay, trace)
+    finally:
+        replay.close()
     assert problems, "the replay did not detect the reused-approval mutant"
     step, kind, detail = problems[0]
     assert kind == "outcome" and step == probe[0], problems[0]

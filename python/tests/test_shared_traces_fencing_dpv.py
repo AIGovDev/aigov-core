@@ -33,7 +33,10 @@ def _traces(variant: str) -> dict:
 def _replay(tmp_path, quorum_name: str, trace: dict, tag: str) -> R.Result:
     replay = R.Replay(tmp_path, quorum_name, lambda root: Cluster(root, sync=True, hints=True), None, _authorize,
                       _revoke_leader, tag)
-    return R.run_trace(replay, trace)
+    try:
+        return R.run_trace(replay, trace)
+    finally:
+        replay.close()
 
 
 FAITHFUL = sorted(_traces("faithful"))
