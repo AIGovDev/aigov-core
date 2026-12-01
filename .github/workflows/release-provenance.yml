@@ -1,5 +1,6 @@
-# Keyless release provenance. PREPARED, NOT RUN: manual dispatch only; it publishes nothing and creates no signing key.
-# Before first use the owner must approve it and pin every action to a full commit SHA (repository convention for release workflows).
+# Keyless release provenance. PREPARED, NOT RUN: manual dispatch only. It publishes nothing and creates no signing key.
+# Every action is pinned to a commit SHA. Permissions are least-privilege: the default is read-only, and only the attestation step
+# needs id-token and attestations write. The artifact upload is for review and is never a release.
 name: Release provenance (keyless, prepared)
 on:
   workflow_dispatch:
@@ -11,8 +12,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      id-token: write      # Sigstore keyless identity for the attestation
-      attestations: write  # store the attestation for this repository
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
@@ -32,29 +31,61 @@ jobs:
         run: |
           pip install uv
           uv build --out-dir ../dist .
-          python ../scripts/repack_sdist_deterministic.py ../dist/*.tar.gz
-      - name: Copy the binary and write digests
+          python3 ../scripts/repack_sdist_deterministic.py ../dist/*.tar.gz
+      - name: Collect the binary
         run: |
           mkdir -p dist
           cp rust/target/release/aigov_audit dist/
-          (cd dist && sha256sum * > SHA256SUMS)
-          cat dist/SHA256SUMS
-      - name: Generate SBOMs
+      - name: Generate and validate SBOMs bound to the source revision
+        env:
+          SOURCE_REVISION: ${{ env.SOURCE_REVISION }}
         run: |
           python3 -m venv .sbom-venv
           .sbom-venv/bin/pip install -q -e python
           .sbom-venv/bin/python scripts/sbom/generate_sbom.py dist/sbom .sbom-venv/bin/python
           .sbom-venv/bin/python scripts/sbom/validate_sbom.py dist/sbom
-      - name: Attest build provenance (keyless)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2
-        with:
-          subject-path: |
-            dist/aigov_audit
-            dist/*.whl
-            dist/*.tar.gz
-      - name: Upload the artifacts for review (not a release)
+      - name: Write digests over every release file
+        run: |
+          (cd dist && find . -type f ! -name SHA256SUMS -print | sed 's|^\./||' | sort | xargs sha256sum > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - name: Verify digests, binary revision, SBOM binding (offline)
+        run: python3 scripts/release/verify_release_provenance.py --dist dist --revision "$SOURCE_REVISION"
+        env:
+          SOURCE_REVISION: ${{ env.SOURCE_REVISION }}
+      - name: Upload the candidate for review (not a release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: release-provenance-candidate
           path: dist/
           retention-days: 14
+
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write      # Sigstore keyless identity for the attestation
+      attestations: write  # store the attestation for this repository
+    steps:
+      - name: Download the candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: release-provenance-candidate
+          path: dist
+      - name: Attest build provenance for every release file (keyless)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2.4.0
+        with:
+          subject-path: |
+            dist/aigov_audit
+            dist/*.whl
+            dist/*.tar.gz
+            dist/sbom/*.json
+            dist/SHA256SUMS
+      - name: Verify the signing identity and the workflow run (online)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in dist/aigov_audit dist/*.whl dist/*.tar.gz dist/sbom/rust-core.cdx.json dist/sbom/python-aigov.cdx.json dist/SHA256SUMS; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-provenance.yml"
+          done
