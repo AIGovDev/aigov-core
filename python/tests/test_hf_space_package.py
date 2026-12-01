@@ -52,7 +52,9 @@ class HuggingFaceStaticSpaceTests(unittest.TestCase):
         self.assertIn("sdk: static", readme)
         self.assertNotIn("sdk: docker", readme)
         self.assertNotIn("app_port:", readme)
-        self.assertIn("selected json file stays in this browser tab", viewer_source.lower())
+        self.assertIn(
+            "selected json file stays in this browser tab", viewer_source.lower()
+        )
         self.assertNotIn("/api/mcp/", viewer_source.lower())
         self.assertNotIn("verifymcpsample", viewer_source.lower())
         for runtime_file in ("app.py", "Dockerfile", "requirements.txt"):
