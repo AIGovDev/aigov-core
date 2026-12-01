@@ -138,7 +138,7 @@ jobs:
             echo "verified: $f"
           done
 
-      - name: Negative control 1: a modified copy must not verify
+      - name: "Negative control 1: a modified copy must not verify"
         run: |
           set -uo pipefail
           cp dist/SHA256SUMS /tmp/tampered-SHA256SUMS
@@ -148,7 +148,7 @@ jobs:
           fi
           echo "a modified file was refused"
 
-      - name: Negative control 2: a different source commit must not verify
+      - name: "Negative control 2: a different source commit must not verify"
         run: |
           set -uo pipefail
           if gh attestation verify dist/aigov_audit --repo "$GITHUB_REPOSITORY" --signer-workflow "$SIGNER" --source-digest "0000000000000000000000000000000000000000" >/dev/null 2>&1; then
@@ -156,7 +156,7 @@ jobs:
           fi
           echo "the wrong source commit was refused"
 
-      - name: Negative control 3: a different signer workflow must not verify
+      - name: "Negative control 3: a different signer workflow must not verify"
         run: |
           set -uo pipefail
           if gh attestation verify dist/aigov_audit --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-provenance.yml" --source-digest "$GITHUB_SHA" >/dev/null 2>&1; then
@@ -164,5 +164,5 @@ jobs:
           fi
           echo "another signer workflow was refused"
 
-      - name: Offline checks: binary revision, SBOM binding, digest list
+      - name: "Offline checks: binary revision, SBOM binding, digest list"
         run: python3 scripts/release/verify_release_provenance.py --dist dist --revision "$GITHUB_SHA"

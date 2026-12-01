@@ -90,7 +90,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/etcd.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcd" /usr/local/bin/etcd
           sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/etcdctl
-          etcd --version | head -1
+          etcd --version
 
       - name: Build the Core and migration binaries
         run: |
