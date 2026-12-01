@@ -40,12 +40,18 @@ MIN_FREE_BYTES = 8 * 1024**3  # a full run peaks near 6 GB (PostgreSQL clusters,
 
 
 def _require_disk_headroom() -> None:
+    import os
     import shutil
     import tempfile
 
     import pytest
 
+    # A nested invocation (a test that starts its own pytest) inherits a parent that has already checked the disk.
+    if os.environ.get("AIGOV_TEST_DISK_CHECKED") == "1":
+        return
     free = shutil.disk_usage(tempfile.gettempdir()).free
+    if free >= MIN_FREE_BYTES:
+        os.environ["AIGOV_TEST_DISK_CHECKED"] = "1"
     if free < MIN_FREE_BYTES:
         raise pytest.UsageError(
             f"only {free // 1024**2} MiB free in {tempfile.gettempdir()}; the test suite needs {MIN_FREE_BYTES // 1024**2} MiB. "

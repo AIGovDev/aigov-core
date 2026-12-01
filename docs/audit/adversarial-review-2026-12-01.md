@@ -89,6 +89,24 @@ restriction; it is covered by the unit test only.
   without fencing, and then starts a Core on a writable standby, is not refused by the authority. Recorded as a procedural guard, not
   a mechanical one.
 
+## Classification of the residual risks (pass 10, 2026-12-01)
+
+Each residual is classified by what is needed to close it. "Resolved locally" means a test or code change in this repository closes it.
+Nothing here claims production-grade STONITH or a full refinement proof.
+
+| ID | Residual | Classification | Status and evidence |
+|---|---|---|---|
+| R-1 | External side effects outside a fenced target can happen between the epoch check and the effect | External infrastructure | Strict mode refuses targets without atomic epoch enforcement. Closing it needs the external system to enforce epochs. Not closable here |
+| R-2 | The executor is a Python reference, not a deployed, hardened service | Owner decision | The deployment architecture is a decision. Its reference behavior is tested (executor acceptance, fenced target, downstream check on three Python versions) |
+| R-3 | Physical fencing is local; a provider integration is not validated | External infrastructure | The GCP adapter is fail-closed and tested against a simulated client (16 tests). Live validation needs an approved project, instance and service account. Not run |
+| R-4 | OIDC, Helm and container configuration not reviewed | Resolved locally (OIDC, chart); external (image provenance) | OIDC: distributed suite, unit tests and the client restriction. Chart: render refusals and a kind rollout (CI, `b35fe7cf`). Container image provenance depends on R-11 (keyless attestation, not run) |
+| R-5 | Single author; no independent review | External (G15) | An independent audit is a paid engagement the owner has not authorized. Not commissioned |
+| R-6 | The issuer is trusted by configuration | Owner decision | A compromised issuer that signs for an approver is accepted. The mitigation is the optional per-rule client restriction (tested) plus issuer governance outside this repository |
+| R-7 | The trust file's contents are trusted; a cutoff changed out of band is not detected | Owner decision | Changing a cutoff is a deployment act. Detecting it needs an operator-approved trust-file digest in the anchor. Recommended, not implemented |
+| R-8 | Historical signatures of a retired root remain valid up to its cutoff | Accepted by design | Tested: history accepted, later signatures refused |
+| R-9 | Some ledger model actions are not replayed (policy activation, key rotation, leader transfer) | Partially resolved locally; remainder not done in this pass | Approval revocation is now replayed with a negative control. Key rotation, policy activation and leader transfer remain unreplayed. They are locally executable and are recorded as remaining work |
+| R-10 | `Acquire` does not itself require the former holder to be physically fenced | Owner decision (design) | The fence order is a procedure guarantee. A mechanical guarantee needs the authority to receive a fence confirmation, which is a design change. Not implemented |
+
 ## Evidence
 
 Tests named above, in `python/tests/` and `rust/src/oidc.rs`. Regression results for the head of this pass are in the consolidated report

@@ -78,3 +78,7 @@ exclude = ["artifacts*", "tests*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# Keep the temporary directories of failed tests for diagnosis, and remove those of passed tests when the session ends. A full run
+# creates several GB of PostgreSQL clusters and etcd data; keeping them filled the shared disk.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
