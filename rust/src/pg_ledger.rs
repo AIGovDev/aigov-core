@@ -301,6 +301,14 @@ where
     let mut tx = pool.begin().await.map_err(store)?;
     let mode = durability_mode_from_env().map_err(AppendError::DurabilityUnverified)?;
     verify_durability(&mut tx, mode).await?;
+    if mode == DurabilityMode::Sync {
+        // The standby is awaited by the acknowledgement barrier after the commit, which has a timeout. A commit that waits for the
+        // standby inside PostgreSQL has no timeout: with a frozen standby it never returns, and the request never gets an answer (measured:
+        // statement_timeout does not interrupt it). The disclosure rule is unchanged: nothing is disclosed until a synchronous standby has
+        // flushed the WAL position of this commit. A commit that is not yet on the standby is not disclosed, so a failover before the
+        // standby has it leaves no disclosed authorization behind.
+        sqlx::query("SET LOCAL synchronous_commit = local").execute(&mut *tx).await.map_err(store)?;
+    }
 
     sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
         .bind(req.tenant)
