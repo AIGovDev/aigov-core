@@ -33,6 +33,27 @@ approval reservation, event and head writes, signing, commit, and abort. Its sta
 concrete step to leave the database views unchanged or to match one abstract append (TLC accepts only action-level
 properties in this position, so the usual `Spec => AbstractSpec` form was not used).
 
-`scripts/check_pg_ledger_refinement.py` is a source-order guard: it fails if the named Rust transaction milestones
-are removed or reordered. It is not a proof of Rust semantics, SQLx behavior, or PostgreSQL isolation/rollback.
-The mapping remains manually reviewed, and the model serializes one transaction at a time around the tenant-head lock. The workspace is a model of uncommitted writes; it does not execute SQL or encode PostgreSQL MVCC, isolation anomalies, constraints, process crashes, or SQLx error paths. A machine-checked proof that the concrete Rust/SQLx/PostgreSQL behavior refines this machine is still required; this change does **not** close the original Rust-refinement criterion.
+## Operation-level map (checked)
+
+`formal/refinement/append_stamped.map.json` lists, in order, every transaction operation of
+`append_stamped`: each SQL statement (its normalized text), each transaction begin/commit/rollback, the policy check,
+the signing call, and the durability barrier. Each operation is either mapped to a model action, or marked
+`unmodeled` with a registered gap, or marked `test_only` (fault-injection points).
+
+- `scripts/check_pg_refinement_map.py` extracts the sequence from `rust/src/pg_ledger.rs` and requires it to equal the
+  reviewed map exactly. Any added, removed, reordered, or edited statement fails until the map is reviewed. It also
+  checks that every mapped model action is defined in `PgAuthorizationTransaction.tla`, and that every path action of the
+  model is covered or has a written justification (`Abort` is implicit: it is the error path that drops the transaction).
+- `python/tests/test_pg_refinement_map.py` applies deliberate mutants (commit before signing, approval reservation
+  removed, policy check moved, lock downgraded, unmapped statement, head update removed, stale action names). Every mutant
+  must be rejected.
+- `scripts/check_pg_schema_invariants.py` applies the shipped migrations to a real PostgreSQL database and checks the
+  primary and unique keys and the append-only triggers listed in `formal/refinement/schema_invariants.json`. A missing key
+  or trigger fails. Without `AIGOV_TEST_PG_ADMIN_URL` the check is not run and is reported as such.
+
+Assumptions (A-*) and open gaps (G-*) are registered in the map file. The map is a reviewed correspondence, not a proof:
+it checks the operation sequence, not that Rust, SQLx, and PostgreSQL behave as the model describes. The workspace is a model of uncommitted writes; it does not execute SQL or encode PostgreSQL MVCC, isolation anomalies, constraints, process crashes, or SQLx error paths. A machine-checked proof that the concrete Rust/SQLx/PostgreSQL behavior refines this machine is still required; this change does **not** close the original Rust-refinement criterion. The crash-consistency
+and integration tests exercise the assumptions; they do not prove them. The original Rust-refinement criterion remains open.
+
+Open gaps (not in the model): G1 retirement check; G2 idempotent duplicate path; G3 durability barrier before disclosure;
+G4 recorded-approval existence check. Assumptions: A-ROLLBACK, A-LOCK, A-DURABILITY, A-CLOCK, A-UNIQUE.

@@ -96,7 +96,10 @@ No partner organization has been contacted. Nothing in this section has been sen
 | The step-simulation refinement holds over that configuration | TLC, same run | bounded model checking |
 | `ApprovalLedger.tla` safety over its scenario | TLC 1.7.4, 15,680 distinct states | bounded model checking |
 | The mutant that writes `issued` early in `AppendEventAndHead` is caught | local TLC run, invariant `AuthorizationLedgerAgreement` violated | sanity check of the property |
-| Rust milestone order in `append_stamped` matches the listed 12 milestones | `scripts/check_pg_ledger_refinement.py` | textual guard only |
+| The operation sequence of `append_stamped` (SQL statements and control operations, in order) equals the reviewed map, and every model action on the path is covered or justified | `scripts/check_pg_refinement_map.py`, `formal/refinement/append_stamped.map.json`, 28 operations | checked by the operation-level map (sequence equality, not a proof) |
+| The map checker rejects deliberate mutants (commit before signing, reservation removed, policy check moved, lock downgraded, unmapped statement, head update removed, stale action names) | `python/tests/test_pg_refinement_map.py`, 11 tests, run in `formal-invariants` | mutation evidence for the checker |
+| The migrations enforce the keys and triggers the model relies on, on a real PostgreSQL | `scripts/check_pg_schema_invariants.py`, `formal/refinement/schema_invariants.json`; negative controls in `python/tests/test_pg_schema_invariants.py` | checked against PostgreSQL 16 locally; CI run in `multi-host-postgres-ci` |
+| The append path behaves as the map says on a real PostgreSQL (commit, rollback, single-use, duplicates, anchors) | `rust/tests/pg_ledger_pg.rs`, 16 tests with `--ignored`, `AIGOV_DB_DURABILITY=single_node` | implementation tests, PostgreSQL 16 locally; the `sync` mode needs a standby and is not verified here |
 | The Rust HTTP lifecycle works on real processes and PostgreSQL in one runner | Rust/Python integration tests | implementation test, one host |
 
 ### What is not established
@@ -120,6 +123,15 @@ No partner organization has been contacted. Nothing in this section has been sen
      model it, so the two models do not cover the same property.
 5. **Crash behavior is modeled as `Abort`.** A process crash at `pg_before_commit` is assumed to behave as
    rollback. This is an assumption about PostgreSQL, not a tested result of the model.
+
+### Open model gaps (registered in the map, not modeled)
+
+- G1 retirement check (`tenant_cutover_log`).
+- G2 idempotent duplicate path (returns the stored record or authorization).
+- G3 durability barrier before disclosure (`confirm_standby_flush`).
+- G4 recorded-approval existence check (`human_approved` lookup).
+
+Assumptions A-ROLLBACK, A-LOCK, A-DURABILITY, A-CLOCK and A-UNIQUE are listed in the map and are not proven.
 
 ### What would close the gate
 

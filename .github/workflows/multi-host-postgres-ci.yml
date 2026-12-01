@@ -93,6 +93,11 @@ jobs:
       - name: Build Core container for independent-container test
         run: docker build -t aigov-core:multi-host-ci .
 
+      - name: Check ledger schema invariants on the disposable PostgreSQL server
+        run: |
+          set -euo pipefail
+          python3 scripts/check_pg_schema_invariants.py
+
       - name: Run real-process PostgreSQL authorization and failure tests
         working-directory: python
         run: |
