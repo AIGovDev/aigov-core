@@ -107,6 +107,36 @@ Nothing here claims production-grade STONITH or a full refinement proof.
 | R-9 | Some ledger model actions are not replayed (policy activation, key rotation, leader transfer) | Partially resolved locally; remainder not done in this pass | Approval revocation is now replayed with a negative control. Key rotation, policy activation and leader transfer remain unreplayed. They are locally executable and are recorded as remaining work |
 | R-10 | `Acquire` does not itself require the former holder to be physically fenced | Owner decision (design) | The fence order is a procedure guarantee. A mechanical guarantee needs the authority to receive a fence confirmation, which is a design change. Not implemented |
 
+## Owner decisions (pass 11): alternatives, consequences, recommendation
+
+These items need a decision by the owner. The code does not decide them, and no option here has been implemented.
+
+**R-6 (the issuer is trusted by configuration).**
+- A. Keep trusting the issuer, and require the per-rule `client` restriction for every human rule. Consequence: operators must name the client IDs; a token from an unlisted front end is refused. Supported today, tested in unit tests.
+- B. Also require an authentication-strength claim (MFA) in approver tokens. Consequence: depends on the identity provider emitting that claim; not verified against any real provider.
+- **Recommended:** A now, as a deployment requirement; B when the production identity provider is chosen.
+
+**R-7 (the trust file's contents are trusted; an out-of-band cutoff change is not detected).**
+- A. Pin a digest of the trust file in the signed anchor, and verify it on load. Consequence: an authorized file change requires re-anchoring, which makes out-of-band edits visible. Small change, follows the existing anchor pattern.
+- B. Keep the file permission check and change review as the only control. Consequence: nothing in code detects a change.
+- **Recommended:** A. It is local and testable; it needs no external system.
+
+**R-10 (`Acquire` does not itself require the former holder to be fenced).**
+- A. Keep the procedural order (revoke, fence, promote). Consequence: correctness depends on operators following the runbook.
+- B. Make the authority refuse `Acquire` until a fence record for the previous epoch exists. Consequence: a design change in `rust/src/fencing.rs` and the fencer; it makes the implementation match the `RequireFence` guard that `FencedAuthority.tla` already checks. The model must be re-run after the change.
+- **Recommended:** B before any production use. A is acceptable for the reference deployment only.
+
+**R-2 (the executor is a Python reference, not a deployed service).**
+- A. Keep the reference executor, labelled as reference in the release notes. Consequence: no production executor exists.
+- B. Build and harden a separate executor service. Consequence: new architecture, out of scope for this PR.
+- **Recommended:** A for this PR; B is a separate project.
+
+**Retired namespace in `staging` (cross-cutting, not an adversarial residual).** The branch has no occurrence of the token. `staging` still has nine files, and seven are functional rather than descriptive: the `govai` console entry point in `python/pyproject.toml`, the test that asserts it, `GOVAI_*` environment variables read by `research/lesswrong-control`, the `govai_*` MCP tool names in `docs/integrations/smolagents-mcp.md`, and the `govai_issued_api_keys` table name in `docs/architecture/multi-host-core.md`. Two more are reports that describe the migration.
+- A. Remove the alias on `staging` as this branch did. Consequence: users of the published `govai` command break unless a deprecation window is given. `docs/cli-migration.md` describes that alias as supported.
+- B. Keep the alias under a narrow allowlist in the branding test (one entry-point line and the compatibility documents). Consequence: the token remains in the repository in those lines.
+- C. Publish the alias from a separate compatibility package outside this repository. Consequence: a second package to maintain.
+- **Recommended:** B now, and A after the owner has set a deprecation date. A minimal text-only correction on `staging` is not safe to make without this decision, because each functional occurrence changes behavior.
+
 ## Evidence
 
 Tests named above, in `python/tests/` and `rust/src/oidc.rs`. Regression results for the head of this pass are in the consolidated report
