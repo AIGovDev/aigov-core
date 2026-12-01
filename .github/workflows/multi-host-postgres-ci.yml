@@ -109,4 +109,17 @@ jobs:
             tests/test_fencing_core_dpv.py \
             tests/test_failover_procedure_dpv.py \
             tests/test_test_owner_isolation.py \
-            tests/test_release_rejects_test_switches.py
+            tests/test_release_rejects_test_switches.py \
+            tests/test_failover_cycle_dpv.py \
+            tests/test_failover_scenarios_dpv.py \
+            tests/test_infra_fencing_dpv.py \
+            tests/test_asymmetric_partition_dpv.py \
+            tests/test_oidc_distributed_dpv.py \
+            tests/test_adversarial_http_dpv.py \
+            tests/test_trust_root_rotation_dpv.py \
+            tests/test_adversarial_review_dpv.py \
+            tests/test_fencing_gcp_adapter_dpv.py \
+            tests/test_shared_traces_consistency_dpv.py \
+            tests/test_shared_traces_fencing_dpv.py \
+            tests/test_shared_traces_approval_dpv.py \
+            tests/test_shared_traces_wal_dpv.py
