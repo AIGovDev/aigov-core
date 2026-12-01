@@ -11,6 +11,8 @@ Promotion procedure (reference; see docs/operations/failover-procedure.md):
 
 from __future__ import annotations
 
+import os
+
 import subprocess
 from pathlib import Path
 
@@ -173,6 +175,24 @@ def _ensure_clean_shutdown(pg_bin: Path, data_dir: Path) -> None:
     subprocess.run([str(pg_bin / "pg_ctl"), "stop", "-D", str(data_dir), "-m", "fast", "-w"], check=True, capture_output=True, timeout=300)
 
 
+def _postmaster_alive(data_dir: Path) -> bool:
+    """True when the data directory's postmaster.pid names a live process."""
+    pid_file = data_dir / "postmaster.pid"
+    if not pid_file.exists():
+        return False
+    try:
+        pid = int(pid_file.read_text().splitlines()[0])
+    except (ValueError, IndexError, OSError):
+        return True  # an unreadable pid file is treated as live: refuse rather than guess
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_primary_url: str, new_primary_port: int,
                       promoted_timeline: int, user: str = "dpvadmin") -> None:
     """Return the former primary as a standby of the promoted server.
@@ -182,6 +202,10 @@ def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_p
     refuses and leaves the data directory unstarted: the former primary never serves writes again without a successful rebuild."""
     import subprocess
 
+    # Refuse before anything is written. A live postmaster means the former primary was not fenced: writing standby.signal or the
+    # replication settings into its data directory would make it a standby the next time it starts, which is a silent role change.
+    if _postmaster_alive(former_dir):
+        raise ProcedureRefused("the former primary is still running; it must be fenced and stopped before it can rejoin")
     if is_divergent(former_dir, promoted_timeline, pg_bin):
         _ensure_clean_shutdown(pg_bin, former_dir)
         source = f"host=127.0.0.1 port={new_primary_port} user={user} dbname=postgres"
