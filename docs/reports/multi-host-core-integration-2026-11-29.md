@@ -641,9 +641,13 @@ the VM, Railway, and the paid audit were not touched. PR #553 and PR #537 stay o
 - **Helm chart on kind.** The kind action defaulted to kindest/node v1.18.2, which does not start kubelet on the current runner. Pinned kind
   v0.33.0 and node v1.36.4 by digest. The first cluster start then passed. The Core refused to start because the chart did not supply
   `AIGOV_PRINCIPALS_JSON` and did not map its API keys to a tenant. Both are now required values, and the render fails with the reason.
-  The job's latest result is in the checklist (T08).
+  The Core also needs its allowlist (`AIGOV_API_KEYS`); the chart now derives it from the key map. The kind job then passed on
+  `b35fe7cf`: rollout, `/health` build_revision, readiness, and the in-cluster refusals.
 - **Multi-host PostgreSQL authorization.** The etcd package install failed: the runner's package mirror served it at 19 kB/s, then 503. The
-  job now downloads etcd 3.4.30 from the upstream release, verified against the published SHA-256, and runs the new suites.
+  job now downloads etcd 3.4.30 from the upstream release, verified against the published SHA-256. Its test run then failed for two
+  reasons: `cryptography` was not installed (the OIDC suite imports it), and the quorum tests counted etcd members from a `ps` listing
+  that the runner truncated. Both fixed. The job passed on `a105cb52`, with the new suites included.
+
 - **python-aigov (branding check).** Fails on the pull-request merge with `staging`, not on this branch. `staging` at `4064c7be` (PR #561)
   carries the retired brand token in eleven files, including `python/pyproject.toml`. This branch has no occurrence. The owner of that change
   must remove the token. Nothing on `staging` was edited from this branch.
@@ -655,6 +659,7 @@ the VM, Railway, and the paid audit were not touched. PR #553 and PR #537 stay o
 - Trace consistency: each committed trace file regenerates identically from its committed graph.
 - Background leak: an earlier full run left PostgreSQL servers running, and the disk filled. Those servers were stopped, the fixture teardowns
   were fixed, and a later full run ended with no processes left.
-- CI: see the checklist's "Exact HEAD" and T15. CI results are not claimed as passing until they have been read on the head.
+- CI on the code head: the multi-host job passed (`a105cb52`); the kind job passed (`b35fe7cf`, the last commit that changed the chart);
+  `python-aigov` failed on the merge with `staging`. Final-head CI is therefore not green (T15).
 
 Merge and release decision: **NO-GO**, unchanged.
