@@ -65,7 +65,7 @@ def check() -> list[str]:
                 errors.append(
                     f"Space MCP runtime is missing expected behavior: {required}"
                 )
-        if "govai_generate_audit_report_template" in app_source:
+        if "aigov_generate_audit_report_template" in app_source:
             errors.append("Space HTTP app must not expose the write-capable MCP tool")
     if REQUIREMENTS.is_file():
         requirements = REQUIREMENTS.read_text(encoding="utf-8")

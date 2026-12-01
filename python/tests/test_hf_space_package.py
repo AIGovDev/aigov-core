@@ -52,7 +52,7 @@ class HuggingFaceStaticSpaceTests(unittest.TestCase):
         self.assertIn(
             "examples/standards/governance_evidence_pack.valid.json", app_source
         )
-        self.assertNotIn("govai_generate_audit_report_template", app_source)
+        self.assertNotIn("aigov_generate_audit_report_template", app_source)
         self.assertIn("/api/mcp/verify-sample", viewer_source)
         self.assertIn('credentials: "omit"', viewer_source)
         self.assertIn("selected JSON file stays in this browser tab", viewer_source)
