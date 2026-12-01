@@ -654,15 +654,18 @@ the VM, Railway, and the paid audit were not touched. PR #553 and PR #537 stay o
 
 ### Verification
 
-- Python regression on the final head `a0971eeb`: 1604 passed, 113 skipped, 1 failed, 2 errors. The failure is the branding check: this
-  branch's history includes `staging` (merge `4cfd265c`), which carries the retired token in eleven files. The two errors are Docker container
-  pulls (T10).
+- Python regression on the final head `6bb1732f`: 1604 passed, 113 skipped, 1 failed, 2 errors. The failure is
+  `test_two_concurrent_runs_with_the_same_inherited_owner_do_not_delete_each_other`: it passed alone twice and failed in the full run, not
+  diagnosed. The two errors are Docker container pulls (T10). The branding check passes on this head: the owner's commit `bf6dc51a` removed
+  the retired token from this branch, and `staging` still carries it.
 - `cargo test --locked`: 517 passed, 0 failed, 40 ignored.
 - Trace consistency: each committed trace file regenerates identically from its committed graph.
 - Background leak: an earlier full run left PostgreSQL servers running, and the disk filled. Those servers were stopped, the fixture teardowns
   were fixed, and a later full run ended with no processes left.
-- CI on the code head: the multi-host job passed (`a105cb52`); the kind job passed (`b35fe7cf`, the last commit that changed the chart);
-  `python-aigov` failed on the merge with `staging`. Final-head CI is therefore not green (T15).
+- CI on the final head `6bb1732f`: multi-host PostgreSQL passed; python-aigov passed; `compliance` failed. The gate requires exactly one
+  docs/reports change per PR, and the PR diff against `staging` changes three (this pass's report, and two reports changed by `bf6dc51a`).
+  The kind job passed on `b35fe7cf`, the last chart change. Final-head CI is not green (T15).
+- The owner's commit `bf6dc51a` also committed the generated file `python/aigov_py.egg-info/SOURCES.txt`.
 
 Merge and release decision: **NO-GO**, unchanged.
 

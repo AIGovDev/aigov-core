@@ -87,8 +87,8 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | T01 | Rust regression suite | Locally verified | `rust/tests/`, `cargo test --locked` | a0971eeb | cargo test --locked: 517 passed, 0 failed, 40 ignored (regression of this pass) | — |
 | T02 | Python regression suite | Locally verified | `python/tests/` | a0971eeb | python tests on a0971eeb: 1604 passed, 113 skipped, 1 failed (the branding check, T05), 2 errors (Docker container pulls, T10) | Skips need Docker, a fault build, or environment variables |
 | T03 | Test database isolation | Locally verified | `python/tests/pg_guard.py`, `test_pg_guard.py` | a0971eeb | guard tests | — |
-| T04 | Concurrent database cleanup isolation | Locally verified | `pg_guard.claim_owner` (file lock), `conftest.py` | a0971eeb | `test_test_owner_isolation.py` (two processes, same inherited owner) | Locks are per host |
-| T05 | Branding CI check | Locally verified; CI-wired | `python/tests/test_branding_namespace.py`, `.github/workflows/python-aigov.yml` | a0971eeb | passes on the working tree | The check passes on this branch. The python-aigov CI job runs on the merge with `staging`, and `staging` (commit 4064c7be, PR #561) carries the retired token in 11 files, so that job fails on the merge. Not caused by this branch; the owner of that change must remove the token |
+| T04 | Concurrent database cleanup isolation | Locally verified | `pg_guard.claim_owner` (file lock), `conftest.py` | a0971eeb | `test_test_owner_isolation.py` (two processes, same inherited owner) | Intermittent: `test_two_concurrent_runs_with_the_same_inherited_owner_do_not_delete_each_other` failed once in the final full run on 6bb1732f and passed alone twice; its child process traceback was not captured. Not fixed; not diagnosed |
+| T05 | Branding CI check | Locally verified; CI-wired | `python/tests/test_branding_namespace.py`, `.github/workflows/python-aigov.yml` | a0971eeb | passes on the working tree | The check passes on 6bb1732f. The retired token was removed from this branch by commit bf6dc51a. `staging` still carries it (commit 4064c7be), so a merge of this branch into staging will bring it back until staging is fixed |
 | T06 | Local staging simulation | Locally verified | `scripts/staging_policy_verify.py` (local mode) | a0971eeb | 66 checks (local) | Live mode blocked (T14) |
 | T07 | Customer pilot tests | Locally verified (binary mode) | `examples/customer-pilot/pilot.py run --binary` | b2930fc2 | 'all checks passed' against the release binary on a session-owned PostgreSQL database (dropped afterwards) | Docker mode not run (Docker blocked) |
 | T08 | Helm installation validation | Locally verified (render and refusal checks here; kind rollout and in-cluster refusals in CI) | `deployments/helm/aigov-core/` (required principals and key mapping; allowlist derived from the key map; replica, environment, revision refusals; revision annotation); `scripts/helm/validate_chart.sh` (12 render checks); `scripts/helm/write_ci_values.py`; `.github/workflows/helm-kind.yml` | a0971eeb | Local: `helm lint`; 12 render checks (positive shapes, and refusals with their messages for replica count, environment, revision, missing principals, missing key mapping, and a principal whose key is not listed). CI on b35fe7cf: kind v0.33.0, node image v1.36.4 pinned by digest; install with per-run generated principals and keys; rollout; `/health` build_revision equals the commit; readiness; unauthenticated refusal; in-cluster replica and environment refusal; uninstall to zero resources. The job passed | kind runs on a hosted runner, not a cluster of the owner's. The job does not exercise a second replica or PostgreSQL |
@@ -98,7 +98,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | T12 | Independent Linux VM validation | Blocked | — | — | — | Deferred: disk headroom and download approval |
 | T13 | Multi-machine validation | Blocked | — | — | — | Needs separate machines; not available |
 | T14 | Live staging revision validation | Blocked (provenance unverified) | read-only Railway evidence (below) | — | — | See "Staging provenance" |
-| T15 | Final exact-HEAD CI | Pending | `.github/workflows/` | see "Exact HEAD" | — | Green on the head of the pass: not yet. `python-aigov` fails on the merge with `staging` (not this branch; see T05). The multi-host job and the kind job passed on the code head |
+| T15 | Final exact-HEAD CI | Pending | `.github/workflows/` | see "Exact HEAD" | — | Not green. On 6bb1732f: multi-host PostgreSQL job passed, python-aigov passed, kind job passed on b35fe7cf (last chart change). `compliance` fails: the PR diff against staging changes three docs/reports files (this pass's report, and two report files changed by bf6dc51a), and the gate requires exactly one |
 | T16 | Concurrent etcd test isolation | Locally verified | `conftest.py` (`_isolate_etcd`), `scripts/fencing/etcd_cluster.sh` | a0971eeb | `test_fencing_isolation_dpv.py` (2) | Ports are chosen by probing, not reserved |
 
 ## Reproducibility and formal verification
@@ -247,15 +247,16 @@ the Railway deployment, the paid audit, PR #553 and PR #537 merges, and the issu
 
 ## Exact HEAD
 
-Code head for the verification in this checklist: `a0971eeb`. The full Python regression (`python/tests`, PostgreSQL 16, etcd 3.7.4,
-a disposable registry database) and `cargo test --locked` both ran on the tree at this commit. Commits after `a0971eeb` change only the
-checklist and the consolidated report text (`git diff --stat a0971eeb HEAD`).
+Code head for the verification in this checklist: `6bb1732f`. The full Python regression (`python/tests`, PostgreSQL 16, etcd 3.7.4, a
+disposable registry database) ran on this exact commit, and `cargo test --locked` ran on the Rust tree, which is unchanged since
+`a0971eeb`. The only change between `a0971eeb` and `6bb1732f` is the owner's commit `bf6dc51a` (retired token removed from six files; it also
+committed a generated `python/aigov_py.egg-info/SOURCES.txt`) and the checklist and report text.
 
 - Python: 1604 passed, 113 skipped, 1 failed, 2 errors.
-  - The failure is `test_repository_contains_no_retired_brand_token`. It is red because this branch's history now contains `staging`
-    (merge `4cfd265c`), and `staging` carries the retired token in eleven files (T05). It is not a test defect.
-  - The two errors are Docker container pulls (`postgres:16-alpine`) that the Docker daemon refuses (T10). They are environment failures.
+  - The failure is `test_two_concurrent_runs_with_the_same_inherited_owner_do_not_delete_each_other`. It passed alone twice and failed in the full
+    run; the child's traceback was not captured. It is intermittent and not diagnosed (T04).
+  - The two errors are Docker container pulls (`postgres:16-alpine`) that the Docker daemon refuses (T10).
 - Rust (`cargo test --locked`): 517 passed, 0 failed, 40 ignored.
 
-CI on the code head: the multi-host PostgreSQL job passed on `a105cb52`, and the kind job passed on `b35fe7cf`, the last commit that
-changed the chart (its path filter does not rerun it). `python-aigov` fails on the merge with `staging`. Final-head CI is therefore not green.
+CI on `6bb1732f`: multi-host PostgreSQL authorization passed; python-aigov passed; `compliance` failed (see T15). The kind job passed on
+`b35fe7cf`, the last commit that changed the chart (its path filter does not rerun it). Final-head CI is therefore not green.
