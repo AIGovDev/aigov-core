@@ -39,23 +39,22 @@ class HuggingFaceStaticSpaceTests(unittest.TestCase):
         for unsafe_sink in ("innerhtml", "outerhtml", "insertadjacenthtml"):
             self.assertNotIn(unsafe_sink, lowered)
 
-    def test_live_mcp_demo_is_read_only_and_fixed_to_synthetic_sample(self):
-        app_source = (ROOT / "spaces/aigov-core-evidence-viewer/app.py").read_text(
-            encoding="utf-8"
-        )
+    def test_space_is_static_and_does_not_expose_a_hosted_mcp_endpoint(self):
+        readme = (
+            ROOT / "spaces/aigov-core-evidence-viewer/README.md"
+        ).read_text(encoding="utf-8").lower()
         viewer_source = (
             ROOT / "examples/reconstructible-agent-demo/viewer/index.html"
         ).read_text(encoding="utf-8")
-        self.assertIn("aigov_verify_evidence_pack", app_source)
-        self.assertIn('"installation_check"', app_source)
-        self.assertIn('"aigov_verify_evidence_pack"', app_source)
-        self.assertIn(
-            "examples/standards/governance_evidence_pack.valid.json", app_source
-        )
-        self.assertNotIn("govai_generate_audit_report_template", app_source)
-        self.assertIn("/api/mcp/verify-sample", viewer_source)
-        self.assertIn('credentials: "omit"', viewer_source)
-        self.assertIn("selected JSON file stays in this browser tab", viewer_source)
+        package_dir = ROOT / "spaces/aigov-core-evidence-viewer"
+        self.assertIn("sdk: static", readme)
+        self.assertNotIn("sdk: docker", readme)
+        self.assertNotIn("app_port:", readme)
+        self.assertIn("selected json file stays in this browser tab", viewer_source.lower())
+        self.assertNotIn("/api/mcp/", viewer_source.lower())
+        self.assertNotIn("verifymcpsample", viewer_source.lower())
+        for runtime_file in ("app.py", "Dockerfile", "requirements.txt"):
+            self.assertFalse((package_dir / runtime_file).exists(), runtime_file)
 
     def test_bundled_sample_is_reproducible_and_synthetic(self):
         import json
