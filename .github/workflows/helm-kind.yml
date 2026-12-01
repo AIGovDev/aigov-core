@@ -35,6 +35,9 @@ jobs:
       - name: Create an isolated kind cluster
         uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72  # v1.0.0
         with:
+          version: v0.33.0
+          # Pinned by digest. The action's default node image (v1.18.2) is too old for current runner kernels and does not start kubelet.
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
           cluster_name: aigov-chart
           wait: 120s
 

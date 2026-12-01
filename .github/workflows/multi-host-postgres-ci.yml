@@ -63,7 +63,9 @@ jobs:
       - name: Install etcd for the fencing authority (three local members)
         run: |
           set -euo pipefail
-          sudo apt-get install -y etcd-server etcd-client
+          # The runner's package mirror can refuse a connection for a moment. Retry the index and the install, then fail if it still fails.
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y etcd-server etcd-client
           etcd --version
           etcdctl version
           mkdir -p "$RUNNER_TEMP/fencing"
