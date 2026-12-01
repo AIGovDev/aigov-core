@@ -44,7 +44,16 @@ def _wait_quorum(timeout: float = 30.0) -> None:
             return
         except fa.AuthorityUnavailable:
             time.sleep(0.5)
-    raise RuntimeError("etcd quorum did not form")
+    # Show what the members logged and which of them are alive, so the failure explains itself. The directory is this invocation's own.
+    detail = []
+    for m in ("m1", "m2", "m3"):
+        log = Path(DIR) / m / "etcd.log"
+        tail = log.read_text(errors="replace").splitlines()[-6:] if log.exists() else ["<no log>"]
+        detail.append(f"{m}: {tail}")
+    raise RuntimeError(
+        f"etcd quorum did not form on ports {BASE}-{BASE + 12} within {timeout}s; members alive={_members_alive()}; "
+        + " | ".join(detail)
+    )
 
 
 @pytest.fixture()

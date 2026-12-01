@@ -18,12 +18,54 @@ def pytest_configure(config) -> None:
     import pg_guard
 
     pg_guard.claim_owner()
+    _require_disk_headroom()
     _isolate_etcd(config)
+    # A session that ends with an interrupt may not reach pytest_sessionfinish. Normal interpreter exit still runs atexit.
+    import atexit
+
+    atexit.register(_reap_at_exit)
+
+
+def _reap_at_exit() -> None:
+    import os
+
+    owner = os.environ.get("AIGOV_TEST_OWNER_ID", "")
+    if owner:
+        _reap_invocation_processes(owner)
+
+
+# A fencing cluster preallocates 64 MB of WAL per member, and PostgreSQL clusters and Core ledgers write alongside. When the disk is
+# nearly full, etcd dies with "no space left on device" in the middle of a test. Refuse at the start instead, with the reason.
+MIN_FREE_BYTES = 8 * 1024**3  # a full run peaks near 6 GB (PostgreSQL clusters, retained WAL, etcd preallocation)
+
+
+def _require_disk_headroom() -> None:
+    import shutil
+    import tempfile
+
+    import pytest
+
+    free = shutil.disk_usage(tempfile.gettempdir()).free
+    if free < MIN_FREE_BYTES:
+        raise pytest.UsageError(
+            f"only {free // 1024**2} MiB free in {tempfile.gettempdir()}; the test suite needs {MIN_FREE_BYTES // 1024**2} MiB. "
+            "Free disk space, then rerun."
+        )
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:
-    """Drop the databases this run created, after success or failure. Other databases on the server are never touched."""
+    """Drop the databases this run created, after success or failure. Other databases on the server are never touched.
+
+    First, stop every process this invocation started and left running (a test that failed before its own cleanup, or a subprocess that
+    no fixture tracked). A leak is reported, not silently hidden.
+    """
     import os
+
+    owner = os.environ.get("AIGOV_TEST_OWNER_ID", "")
+    if owner:
+        leaked = _reap_invocation_processes(owner)
+        if leaked:
+            print(f"test cleanup: {len(leaked)} process(es) of this run were still running and had to be killed: {leaked}")
 
     admin = os.environ.get("AIGOV_TEST_PG_ADMIN_URL", "")
     if not admin:
@@ -39,25 +81,48 @@ def pytest_sessionfinish(session, exitstatus) -> None:
         print(f"test cleanup: dropped {len(dropped)} database(s) owned by this run")
 
 
+_ETCD_PORT_LOCKS: list = []
+
+
 def _free_etcd_port_base(attempts: int = 200) -> int:
-    """A base port with six free ports: client base+0..2 and peer base+10..12 on 127.0.0.1."""
+    """Reserve a base port with six free ports: client base+0..2 and peer base+10..12 on 127.0.0.1.
+
+    The range is reserved by an exclusive lock on a per-range file, held until this invocation ends. A check that only binds the
+    ports and then releases them is racy: a second invocation can take the same range before this one starts its members. The lock
+    makes the reservation exclusive between invocations; the bind check still confirms that nothing else listens on the ports.
+    """
+    import fcntl
     import random
     import socket
+    import tempfile
+    from pathlib import Path
 
+    lock_dir = Path(tempfile.gettempdir())
     for _ in range(attempts):
         base = random.randrange(20000, 56000, 100)
+        lock_path = lock_dir / f"aigov-etcd-ports-{base}.lock"
+        handle = open(lock_path, "w")  # noqa: SIM115 - held for the invocation's lifetime
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            continue
         socks = []
         try:
             for offset in (0, 1, 2, 10, 11, 12):
-                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                s.bind(("127.0.0.1", base + offset))
-                socks.append(s)
-            return base
+                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                sock.bind(("127.0.0.1", base + offset))
+                socks.append(sock)
         except OSError:
+            for sock in socks:
+                sock.close()
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            handle.close()
             continue
-        finally:
-            for s in socks:
-                s.close()
+        for sock in socks:
+            sock.close()
+        _ETCD_PORT_LOCKS.append((handle, lock_path))
+        return base
     raise RuntimeError("no free port range for the etcd test cluster")
 
 
@@ -74,6 +139,77 @@ def _isolate_etcd(config) -> None:
     os.environ["FENCING_CLUSTER_ID"] = f"aigov-{owner}"
 
 
+def _release_etcd_port_locks() -> None:
+    """Release this invocation's port reservations after its cluster is stopped."""
+    import fcntl
+
+    while _ETCD_PORT_LOCKS:
+        handle, _lock_path = _ETCD_PORT_LOCKS.pop()
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            # The lock file is kept. Unlinking it after release would let a second invocation lock a new file at the same path while a
+            # third still holds the old inode, so two invocations could own one range. The files are a few bytes each.
+            handle.close()
+
+
+def _process_environment(pid: int) -> str:
+    """The environment of one process, as text. On Linux it is read from /proc; on macOS, from ps (the all-process listing does not
+    show environments there, so each process is asked for its own)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    if sys.platform.startswith("linux"):
+        try:
+            return Path(f"/proc/{pid}/environ").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            return ""
+    out = subprocess.run(["ps", "eww", "-p", str(pid), "-o", "command="], capture_output=True, text=True)
+    return out.stdout
+
+
+def _invocation_processes(owner: str) -> list[int]:
+    """Processes whose environment names this invocation's owner. Every process this invocation starts inherits the owner, so this is
+    exactly the set of processes the invocation is responsible for. The current process is never included."""
+    import os
+    import subprocess
+
+    pids = [int(p) for p in subprocess.run(["ps", "-axo", "pid="], capture_output=True, text=True).stdout.split()]
+    needle = f"AIGOV_TEST_OWNER_ID={owner}"
+    mine = []
+    for pid in pids:
+        if pid == os.getpid():
+            continue
+        if needle in _process_environment(pid).split():
+            mine.append(pid)
+    return mine
+
+
+def _reap_invocation_processes(owner: str) -> list[int]:
+    """Terminate, then kill, the processes of this invocation that are still running. Returns every pid found running at session end."""
+    import os
+    import signal
+    import time
+
+    left = _invocation_processes(owner)
+    for pid in left:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    deadline = time.time() + 5
+    while time.time() < deadline and _invocation_processes(owner):
+        time.sleep(0.2)
+    for pid in _invocation_processes(owner):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    # Every process found running at session end is reported: a leak is a leak even when SIGTERM was enough to stop it.
+    return left
+
+
 def pytest_unconfigure(config) -> None:
     """Stop only this invocation's etcd members, and remove only this invocation's directory."""
     import os
@@ -84,6 +220,7 @@ def pytest_unconfigure(config) -> None:
 
     fdir = os.environ.get("FENCING_DIR", "")
     if not fdir or not Path(fdir).name.startswith("aigov-fencing-"):
+        _release_etcd_port_locks()
         return
     script = Path(__file__).resolve().parents[2] / "scripts" / "fencing" / "etcd_cluster.sh"
     if script.exists():
@@ -103,3 +240,4 @@ def pytest_unconfigure(config) -> None:
     for pid in mine:
         subprocess.run(["kill", "-9", pid], capture_output=True)
     shutil.rmtree(fdir, ignore_errors=True)
+    _release_etcd_port_locks()

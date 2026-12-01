@@ -69,14 +69,21 @@ def test_two_concurrent_runs_with_the_same_inherited_owner_do_not_delete_each_ot
     try:
         # Wait until the first run has created its database and claimed its owner.
         first_line = first.stdout.readline()
-        assert first_line.startswith("OWNER "), first_line
+        if not first_line.startswith("OWNER "):
+            # The child failed before it claimed an owner. Show its whole output, its exit status, and its process id, not one line.
+            first.wait(timeout=60)
+            rest = first.stdout.read()
+            raise AssertionError(
+                f"first child exited before claiming an owner: pid={first.pid} rc={first.returncode} "
+                f"inherited={inherited} env_owner={env.get('AIGOV_TEST_OWNER_ID')!r}\n{first_line}{rest}"
+            )
         first_owner = first_line.split()[1]
         first_db = first_line.split()[3]
         assert first_owner == inherited, "the first run takes the inherited owner while it is free"
 
         second = _run("0", env)
         second_out, _ = second.communicate(timeout=120)
-        assert second.returncode == 0, second_out
+        assert second.returncode == 0, f"second child rc={second.returncode} pid={second.pid}\n{second_out}"
         second_line = next(line for line in second_out.splitlines() if line.startswith("OWNER "))
         second_owner = second_line.split()[1]
         assert second_owner != first_owner, "the second run must not reuse an owner the first run holds"
