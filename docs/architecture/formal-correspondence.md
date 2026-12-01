@@ -74,7 +74,7 @@ Each control must be detected at the exact step where the faithful model refuses
 - **No refinement proof.** The replays show that sampled traces of the models are reproduced by the implementation. They do not show that every
   behavior of the implementation is a behavior of the model, or the reverse.
 - **Bounded instances.** Every model result is for the constants in section 1. The traces are walks through those graphs, not all of them.
-- **Actions not replayed.** Ledger policy activation, key rotation, key and approval revocation, and leader transfer. The fencing model's
+- **Actions not replayed.** Ledger policy activation, key rotation, and leader transfer. Approval revocation is replayed (`revoked_approval_cannot_authorize`, with a negative control). The fencing model's
   `Acquire` guard (`RequireFence`) is a property of the procedure's order (revoke, fence, promote), not of the authority: a lease revoked
   without fencing, followed by a Core started on a writable standby, is not refused by the authority (residual R-10 in the adversarial review).
 - **The WAL model is one commit.** `MaxLsn = 1`. Multiple commits, and a commit whose standby is lost after the flush, are not modelled.
