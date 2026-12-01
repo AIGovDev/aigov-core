@@ -8,13 +8,15 @@ Stages == {"idle", "locked", "pinned", "checked", "reserved", "appended", "signe
 VARIABLES
   phase, pendingTenant, pendingApproval, pendingRequest, pendingBinding,
   pendingPolicy, pendingKey, activePolicy, activeKey, revokedKeys,
-  revokedApprovals, consumed, issued, ledger, authorizations
+  revokedApprovals, consumed, issued, ledger, authorizations, heads,
+  txConsumed, txIssued, txLedger, txAuthorizations, txHeads
 
 pendingVars == <<phase, pendingTenant, pendingApproval, pendingRequest,
                  pendingBinding, pendingPolicy, pendingKey>>
-dbVars == <<consumed, issued, ledger, authorizations>>
+dbVars == <<consumed, issued, ledger, authorizations, heads>>
+workspaceVars == <<txConsumed, txIssued, txLedger, txAuthorizations, txHeads>>
 metadataVars == <<activePolicy, activeKey, revokedKeys, revokedApprovals>>
-vars == <<pendingVars, metadataVars, dbVars>>
+vars == <<pendingVars, metadataVars, dbVars, workspaceVars>>
 
 RecordType ==
   [tenant : Tenants,
@@ -23,6 +25,14 @@ RecordType ==
    binding : Bindings,
    policy : PolicyRevisions,
    key : Keys]
+
+PendingRecord ==
+  [tenant |-> pendingTenant,
+   approval |-> pendingApproval,
+   request |-> pendingRequest,
+   binding |-> pendingBinding,
+   policy |-> pendingPolicy,
+   key |-> pendingKey]
 
 Init ==
   /\ phase = "idle"
@@ -40,6 +50,12 @@ Init ==
   /\ issued = {}
   /\ ledger = {}
   /\ authorizations = {}
+  /\ heads = {}
+  /\ txConsumed = {}
+  /\ txIssued = {}
+  /\ txLedger = {}
+  /\ txAuthorizations = {}
+  /\ txHeads = {}
 
 Begin(t, a, r, b) ==
   /\ phase = "idle"
@@ -83,39 +99,37 @@ CheckPolicyAndApproval ==
 ReserveApproval ==
   /\ phase = "checked"
   /\ phase' = "reserved"
+  /\ txConsumed' = txConsumed \cup {<<pendingTenant, pendingApproval>>}
   /\ UNCHANGED <<pendingTenant, pendingApproval, pendingRequest,
                   pendingBinding, pendingPolicy, pendingKey,
-                  metadataVars, dbVars>>
+                  metadataVars, dbVars, txIssued, txLedger, txAuthorizations, txHeads>>
 
 AppendEventAndHead ==
   /\ phase = "reserved"
   /\ phase' = "appended"
+  /\ txIssued' = txIssued \cup {pendingRequest}
+  /\ txLedger' = txLedger \cup {PendingRecord}
+  /\ txHeads' = txHeads \cup {pendingTenant}
   /\ UNCHANGED <<pendingTenant, pendingApproval, pendingRequest,
                   pendingBinding, pendingPolicy, pendingKey,
-                  metadataVars, dbVars>>
+                  metadataVars, dbVars, txConsumed, txAuthorizations>>
 
 SignAuthorization ==
   /\ phase = "appended"
   /\ phase' = "signed"
+  /\ txAuthorizations' = txAuthorizations \cup {PendingRecord}
   /\ UNCHANGED <<pendingTenant, pendingApproval, pendingRequest,
                   pendingBinding, pendingPolicy, pendingKey,
-                  metadataVars, dbVars>>
+                  metadataVars, dbVars, txConsumed, txIssued, txLedger, txHeads>>
 
 Commit ==
   /\ phase = "signed"
-  /\ LET rec ==
-       [tenant |-> pendingTenant,
-        approval |-> pendingApproval,
-        request |-> pendingRequest,
-        binding |-> pendingBinding,
-        policy |-> pendingPolicy,
-        key |-> pendingKey]
-     IN
-       /\ rec \in RecordType
-       /\ consumed' = consumed \cup {<<rec.tenant, rec.approval>>}
-       /\ issued' = issued \cup {rec.request}
-       /\ ledger' = ledger \cup {rec}
-       /\ authorizations' = authorizations \cup {rec}
+  /\ PendingRecord \in RecordType
+  /\ consumed' = txConsumed
+  /\ issued' = txIssued
+  /\ ledger' = txLedger
+  /\ authorizations' = txAuthorizations
+  /\ heads' = txHeads
   /\ phase' = "idle"
   /\ pendingTenant' = NoValue
   /\ pendingApproval' = NoValue
@@ -123,7 +137,7 @@ Commit ==
   /\ pendingBinding' = NoValue
   /\ pendingPolicy' = NoValue
   /\ pendingKey' = NoValue
-  /\ UNCHANGED metadataVars
+  /\ UNCHANGED <<metadataVars, workspaceVars>>
 
 Abort ==
   /\ phase \in Stages \ {"idle"}
@@ -134,6 +148,11 @@ Abort ==
   /\ pendingBinding' = NoValue
   /\ pendingPolicy' = NoValue
   /\ pendingKey' = NoValue
+  /\ txConsumed' = consumed
+  /\ txIssued' = issued
+  /\ txLedger' = ledger
+  /\ txAuthorizations' = authorizations
+  /\ txHeads' = heads
   /\ UNCHANGED <<metadataVars, dbVars>>
 
 ActivatePolicy(p) ==
@@ -141,7 +160,7 @@ ActivatePolicy(p) ==
   /\ p \in PolicyRevisions
   /\ p # activePolicy
   /\ activePolicy' = p
-  /\ UNCHANGED <<pendingVars, activeKey, revokedKeys, revokedApprovals, dbVars>>
+  /\ UNCHANGED <<pendingVars, activeKey, revokedKeys, revokedApprovals, dbVars, workspaceVars>>
 
 RotateKey(k) ==
   /\ phase = "idle"
@@ -149,21 +168,21 @@ RotateKey(k) ==
   /\ k # activeKey
   /\ k \notin revokedKeys
   /\ activeKey' = k
-  /\ UNCHANGED <<pendingVars, activePolicy, revokedKeys, revokedApprovals, dbVars>>
+  /\ UNCHANGED <<pendingVars, activePolicy, revokedKeys, revokedApprovals, dbVars, workspaceVars>>
 
 RevokeKey(k) ==
   /\ phase = "idle"
   /\ k \in Keys
   /\ k \notin revokedKeys
   /\ revokedKeys' = revokedKeys \cup {k}
-  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedApprovals, dbVars>>
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedApprovals, dbVars, workspaceVars>>
 
 RevokeApproval(a) ==
   /\ phase = "idle"
   /\ a \in Approvals
   /\ a \notin revokedApprovals
   /\ revokedApprovals' = revokedApprovals \cup {a}
-  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, dbVars>>
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, dbVars, workspaceVars>>
 
 Next ==
   \/ \E t \in Tenants, a \in Approvals, r \in Requests, b \in Bindings:
@@ -198,6 +217,12 @@ TypeOK ==
   /\ issued \subseteq Requests
   /\ ledger \subseteq RecordType
   /\ authorizations \subseteq RecordType
+  /\ heads \subseteq Tenants
+  /\ txConsumed \subseteq (Tenants \X Approvals)
+  /\ txIssued \subseteq Requests
+  /\ txLedger \subseteq RecordType
+  /\ txAuthorizations \subseteq RecordType
+  /\ txHeads \subseteq Tenants
 
 SingleUse ==
   \A t \in Tenants, a \in Approvals :
@@ -215,6 +240,20 @@ AuthorizationLedgerAgreement ==
 NoPartialWrites ==
   [][(dbVars' # dbVars) => (phase = "signed" /\ phase' = "idle")]_vars
 
+RollbackIsInvisible ==
+  [][Abort => dbVars' = dbVars]_vars
+
+TransactionWorkspaceClearedOnAbort ==
+  [][Abort => workspaceVars' = dbVars]_vars
+
+TransactionWorkspaceMatchesWhenIdle ==
+  phase = "idle" =>
+    /\ txConsumed = consumed
+    /\ txIssued = issued
+    /\ txLedger = ledger
+    /\ txAuthorizations = authorizations
+    /\ txHeads = heads
+
 PendingClearedWhenIdle ==
   phase = "idle" =>
     /\ pendingTenant = NoValue
@@ -229,6 +268,7 @@ AbstractInit ==
   /\ issued = {}
   /\ ledger = {}
   /\ authorizations = {}
+  /\ heads = {}
 
 AbstractCommit(rec) ==
   /\ rec \in RecordType
@@ -238,6 +278,7 @@ AbstractCommit(rec) ==
   /\ issued' = issued \cup {rec.request}
   /\ ledger' = ledger \cup {rec}
   /\ authorizations' = authorizations \cup {rec}
+  /\ heads' = heads \cup {rec.tenant}
 
 AbstractNext ==
   \/ \E rec \in RecordType: AbstractCommit(rec)
@@ -245,13 +286,11 @@ AbstractNext ==
 
 AbstractSpec == AbstractInit /\ [][AbstractNext]_dbVars
 
-\* Identity refinement mapping: the abstract database state is the projection
-\* of committed PostgreSQL-visible state. Every pre-commit SQL stage stutters
-\* under this mapping; Commit performs one abstract append; Abort stutters.
-\* TLC accepts only action-level temporal properties here, so the refinement is
-\* stated as a step simulation: every concrete step either leaves dbVars
-\* unchanged or is one abstract append. Init matches AbstractInit by inspection
-\* (both empty the four database views).
+\* Projection to durable database views: each pre-commit SQL stage updates only
+\* the transaction workspace; Commit publishes all workspace views atomically;
+\* Abort discards the workspace. This checks an abstract step simulation, not
+\* correspondence to the actual Rust/SQLx/PostgreSQL implementation. Init matches
+\* AbstractInit by inspection (all durable views are empty).
 Refinement ==
   [][(dbVars' = dbVars) \/ (\E rec \in RecordType : AbstractCommit(rec))]_vars
 
