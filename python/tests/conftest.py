@@ -183,9 +183,17 @@ def _invocation_processes(owner: str) -> list[int]:
 
     pids = [int(p) for p in subprocess.run(["ps", "-axo", "pid="], capture_output=True, text=True).stdout.split()]
     needle = f"AIGOV_TEST_OWNER_ID={owner}"
+    # Ancestors are never candidates: a shell that runs this invocation can carry the same owner in its environment, and it must
+    # not be ended by the invocation's own cleanup.
+    ancestors = set()
+    ppid = os.getppid()
+    while ppid > 1 and ppid not in ancestors:
+        ancestors.add(ppid)
+        out = subprocess.run(["ps", "-o", "ppid=", "-p", str(ppid)], capture_output=True, text=True).stdout.strip()
+        ppid = int(out) if out.isdigit() else 0
     mine = []
     for pid in pids:
-        if pid == os.getpid():
+        if pid == os.getpid() or pid in ancestors:
             continue
         if needle in _process_environment(pid).split():
             mine.append(pid)
