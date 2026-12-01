@@ -712,16 +712,16 @@ No production-grade STONITH and no full refinement proof is claimed.
 
 ### Keyless provenance
 
-The offline pipeline ran in a clean clone of `c9d5e85b`: the Core binary, 323 Rust and 39 Python SBOM components, checksums, and the verifier
+The offline pipeline ran in a clean clone of `89c067ba`: the Core binary, 323 Rust and 39 Python SBOM components, checksums, and the verifier
 passed. The workflow has not run on GitHub, and the signer-identity check has not run.
 
-### Verification on the code head `914bc35d`
+### Verification on the code head `e97397fd`
 
 - Python: 1629 passed, 116 skipped, 0 failed, 2 errors. The errors are Docker container pulls (T10). Every skip is a named environment gate.
 - Rust: `cargo test --locked` 517 passed, 0 failed, 40 ignored (unchanged since `a0971eeb`).
 - Approval replay: 5 passed, including the revocation scenario and its negative control.
 - CI on `a4784dda` (the previous head): Multi-host PostgreSQL authorization failed. The cleanup sweep sent SIGTERM to the step's own shell after
-  the tests passed (exit 143). The owner token was set for the whole job and shared across the run's jobs. Fixed in `914bc35d`: no job-wide
+  the tests passed (exit 143). The owner token was set for the whole job and shared across the run's jobs. Fixed in `e97397fd`: no job-wide
   owner, and ancestor processes are never swept. The other workflows on `a4784dda` passed, and `CLA Assistant` was skipped.
 - The final head's CI result is in the pull request and the checklist.
 
