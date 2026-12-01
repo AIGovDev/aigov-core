@@ -24,7 +24,7 @@ A public viewer for synthetic AIGov evidence plus one live, read-only MCP demons
 3. Inspect the recorded `VALID` label and the browser-recomputed one-record hash chain.
 4. Select **Verify bundled sample through AIGov MCP** to start a new MCP stdio process, discover the required read-only tools, and validate the bundled governance-evidence-pack sample.
 
-The export label is synthetic fixture data, not a result produced by a live policy evaluation. The MCP request validates a separate bundled evidence-pack JSON using AIGov Core's actual `govai_verify_evidence_pack` tool. Its successful result means that the sample conforms to the checked-in evidence-pack validator.
+The export label is synthetic fixture data, not a result produced by a live policy evaluation. The MCP request validates a separate bundled evidence-pack JSON using AIGov Core's actual `aigov_verify_evidence_pack` tool. Its successful result means that the sample conforms to the checked-in evidence-pack validator.
 
 ## Privacy and execution scope
 
