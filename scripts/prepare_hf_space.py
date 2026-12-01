@@ -55,10 +55,11 @@ def check() -> list[str]:
     if APP.is_file():
         app_source = APP.read_text(encoding="utf-8")
         for required in (
-            "MCPClient",
+            "mcp-stdio",
+            "tools/list",
+            "tools/call",
             "installation_check",
             "aigov_verify_evidence_pack",
-            "path=SAMPLE_PATH",
         ):
             if required not in app_source:
                 errors.append(
