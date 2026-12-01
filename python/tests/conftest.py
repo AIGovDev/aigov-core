@@ -238,6 +238,10 @@ def _invocation_processes(owner: str) -> list[int]:
         if pid == os.getpid() or pid in ancestors:
             continue
         if needle in _process_environment(pid).split():
+            # Python's multiprocessing resource tracker is a helper of this process. It exits with its parent, is not a resource this
+            # invocation created (no database, cluster, or Core), and is not reported as a leak.
+            if "multiprocessing.resource_tracker" in _command_line(pid):
+                continue
             mine.append(pid)
     return mine
 

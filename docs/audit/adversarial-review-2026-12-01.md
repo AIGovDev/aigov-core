@@ -131,10 +131,10 @@ These items need a decision by the owner. The code does not decide them, and no 
 - B. Build and harden a separate executor service. Consequence: new architecture, out of scope for this PR.
 - **Recommended:** A for this PR; B is a separate project.
 
-**Retired namespace in `staging` (cross-cutting, not an adversarial residual).** The branch has no occurrence of the token. `staging` still has nine files, and seven are functional rather than descriptive: the `govai` console entry point in `python/pyproject.toml`, the test that asserts it, `GOVAI_*` environment variables read by `research/lesswrong-control`, the `govai_*` MCP tool names in `docs/integrations/smolagents-mcp.md`, and the `govai_issued_api_keys` table name in `docs/architecture/multi-host-core.md`. Two more are reports that describe the migration.
-- A. Remove the alias on `staging` as this branch did. Consequence: users of the published `govai` command break unless a deprecation window is given. `docs/cli-migration.md` describes that alias as supported.
-- B. Keep the alias under a narrow allowlist in the branding test (one entry-point line and the compatibility documents). Consequence: the token remains in the repository in those lines.
-- C. Publish the alias from a separate compatibility package outside this repository. Consequence: a second package to maintain.
+**Retired namespace in `staging` (cross-cutting, not an adversarial residual).** The branch has no occurrence of the retired token. `staging` still has nine files, and seven of them are functional rather than descriptive: the legacy second console entry point in `python/pyproject.toml` and the test that asserts it, legacy environment variables read by `research/lesswrong-control`, legacy MCP tool names in `docs/integrations/smolagents-mcp.md`, and a database table name in `docs/architecture/multi-host-core.md`. Two more are reports that describe the migration. The exact strings are in `staging` (`git grep -i` for the retired token).
+- A. Remove the legacy entry point on `staging`, as this branch did. Consequence: users of the published legacy command break unless a deprecation window is given. `docs/cli-migration.md` describes that command as supported.
+- B. Keep the legacy entry point under a narrow allowlist in the branding test (one entry-point line and the compatibility documents). Consequence: the token remains in the repository in those lines.
+- C. Publish the legacy entry point from a separate compatibility package outside this repository. Consequence: a second package to maintain.
 - **Recommended:** B now, and A after the owner has set a deprecation date. A minimal text-only correction on `staging` is not safe to make without this decision, because each functional occurrence changes behavior.
 
 ## Evidence
