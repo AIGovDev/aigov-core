@@ -1,4 +1,0 @@
-fastapi==0.141.1
-uvicorn[standard]==0.52.1
-smolagents[mcp]==1.26.0
-PyYAML==6.0.3

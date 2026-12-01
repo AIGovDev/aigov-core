@@ -1,4 +1,4 @@
-name: Sync evidence viewer and MCP demo to Hugging Face
+name: Sync static evidence viewer to Hugging Face
 
 on:
   push:
@@ -50,37 +50,6 @@ jobs:
       - name: Install pinned Hugging Face CLI
         run: python3 -m pip install --disable-pip-version-check "huggingface_hub==1.19.0"
 
-      - name: Bundle and smoke-test the read-only MCP runtime
-        run: |
-          set -euo pipefail
-          SPACE="spaces/aigov-core-evidence-viewer"
-          rm -rf "${SPACE}/mcp" "${SPACE}/python/aigov_py" "${SPACE}/examples" "${SPACE}/scripts" "${SPACE}/.cursor-plugin" "${SPACE}/rust"
-          mkdir -p "${SPACE}/mcp" "${SPACE}/python" "${SPACE}/examples/standards" "${SPACE}/scripts" "${SPACE}/.cursor-plugin" "${SPACE}/rust"
-          cp mcp/aigov_mcp_server.py "${SPACE}/mcp/"
-          cp -a python/aigov_py "${SPACE}/python/"
-          cp examples/standards/governance_evidence_pack.valid.json "${SPACE}/examples/standards/"
-          cp scripts/gate_reports.py "${SPACE}/scripts/"
-          cp .cursor-plugin/plugin.json "${SPACE}/.cursor-plugin/"
-          cp rust/Cargo.toml "${SPACE}/rust/"
-          python3 -m pip install --disable-pip-version-check -r "${SPACE}/requirements.txt"
-          (
-            cd "${SPACE}"
-            PYTHONPATH=python python3 - <<'PY'
-          from fastapi.testclient import TestClient
-          from app import app
-
-          client = TestClient(app)
-          health = client.get("/api/mcp/health")
-          assert health.status_code == 200 and health.json().get("ok") is True, health.text
-          result = client.post("/api/mcp/verify-sample")
-          body = result.json()
-          assert result.status_code == 200 and body.get("ok") is True, body
-          assert body.get("tool_access") == "read_only", body
-          assert body.get("validation", {}).get("ok") is True, body
-          print("Live stdio MCP handshake and fixed synthetic evidence-pack validation passed.")
-          PY
-          )
-
       - name: Validate target and publish static files
         env:
           HF_OIDC_RESOURCE: spaces/MonikaDvorackova/aigov-core-evidence-viewer
@@ -91,5 +60,39 @@ jobs:
             echo "Unexpected Space ID. Review and update this workflow before targeting another owner."
             exit 1
           fi
-          hf upload "${SPACE_ID}" spaces/aigov-core-evidence-viewer . --repo-type space --commit-message "Sync AIGov Core viewer and MCP demo from ${GITHUB_SHA::7}"
-          echo "Space URL: https://huggingface.co/spaces/${SPACE_ID}"
+          UPLOAD_DIR="$(mktemp -d)"
+          cp spaces/aigov-core-evidence-viewer/README.md "${UPLOAD_DIR}/README.md"
+          cp spaces/aigov-core-evidence-viewer/index.html "${UPLOAD_DIR}/index.html"
+          cp spaces/aigov-core-evidence-viewer/sample-evidence-export.json "${UPLOAD_DIR}/sample-evidence-export.json"
+          hf upload "${SPACE_ID}" "${UPLOAD_DIR}" . --repo-type space --commit-message "Publish static AIGov Core viewer from ${GITHUB_SHA::7}"
+          python3 - "${SPACE_ID}" <<'PY'
+          import sys
+          from huggingface_hub import HfApi
+
+          repo_id = sys.argv[1]
+          api = HfApi()
+          keep = {".gitattributes", "README.md", "index.html", "sample-evidence-export.json"}
+          root_runtime_files = {"app.py", "Dockerfile", "requirements.txt"}
+          managed_dirs = {"mcp", "python", "examples", "scripts", ".cursor-plugin", "rust"}
+          files = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
+          stale = sorted(
+              path for path in files
+              if path in root_runtime_files or path.split("/", 1)[0] in managed_dirs
+          )
+          unexpected = sorted(files - keep - set(stale))
+          if unexpected:
+              raise SystemExit(f"Refusing to delete unrecognized Space files: {unexpected}")
+          if stale:
+              api.delete_files(
+                  repo_id=repo_id,
+                  delete_patterns=stale,
+                  repo_type="space",
+                  revision="main",
+                  commit_message="Remove compute runtime from free static viewer",
+              )
+          remaining = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
+          if not remaining.issubset(keep) or not {"README.md", "index.html", "sample-evidence-export.json"}.issubset(remaining):
+              raise SystemExit(f"Unexpected files remain in static Space: {sorted(remaining)}")
+          print(f"Static Space is published without compute runtime: {repo_id}")
+          PY
+          echo "Static Space URL: https://huggingface.co/spaces/${SPACE_ID}"
