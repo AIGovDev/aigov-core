@@ -62,7 +62,7 @@ def cluster():
 
 def _members_alive() -> int:
     """Count live etcd member processes of this invocation's cluster, so a quorum-loss test can prove that the quorum really is gone."""
-    out = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ww", "-axo", "command"], capture_output=True, text=True).stdout
     return sum(1 for line in out.splitlines() if f"{ETCD} --name m" in line and f"--data-dir {DIR}/" in line)
 
 

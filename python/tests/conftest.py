@@ -95,7 +95,7 @@ def pytest_unconfigure(config) -> None:
     deadline = time.time() + 20
     mine: list[str] = []
     while time.time() < deadline:
-        out = subprocess.run(["ps", "-axo", "pid,command"], capture_output=True, text=True).stdout
+        out = subprocess.run(["ps", "-ww", "-axo", "pid,command"], capture_output=True, text=True).stdout
         mine = [line.split()[0] for line in out.splitlines() if needle in line and f"--data-dir {fdir}/" in line]
         if not mine:
             break

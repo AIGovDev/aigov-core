@@ -32,7 +32,7 @@ def _script(env: dict, *args: str) -> str:
 
 
 def _members(directory: Path) -> int:
-    out = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ww", "-axo", "command"], capture_output=True, text=True).stdout
     return sum(1 for line in out.splitlines() if f"{ETCD} --name m" in line and f"--data-dir {directory}/" in line)
 
 
