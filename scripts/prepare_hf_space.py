@@ -50,12 +50,20 @@ def check() -> list[str]:
     readme = README.read_text(encoding="utf-8")
     if "sdk: static" not in readme:
         errors.append("Space README must declare the static SDK")
-    for forbidden in ("sdk: docker", "app_port:", "verify bundled sample through aigov mcp"):
+    for forbidden in (
+        "sdk: docker",
+        "app_port:",
+        "verify bundled sample through aigov mcp",
+    ):
         if forbidden in readme.lower():
-            errors.append(f"Static Space README contains compute configuration: {forbidden}")
+            errors.append(
+                f"Static Space README contains compute configuration: {forbidden}"
+            )
     for path in (SPACE / "app.py", SPACE / "Dockerfile", SPACE / "requirements.txt"):
         if path.exists():
-            errors.append(f"Static Space package must not include compute runtime file: {path.name}")
+            errors.append(
+                f"Static Space package must not include compute runtime file: {path.name}"
+            )
     if not SAMPLE.is_file():
         errors.append("Space sample evidence export is missing")
     else:
