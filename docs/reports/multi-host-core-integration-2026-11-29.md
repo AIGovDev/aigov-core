@@ -654,7 +654,9 @@ the VM, Railway, and the paid audit were not touched. PR #553 and PR #537 stay o
 
 ### Verification
 
-- Python regression on the tree at `55435355`: 1602 passed, 113 skipped, 2 errors. The two errors are Docker container pulls (T10).
+- Python regression on the final head `a0971eeb`: 1604 passed, 113 skipped, 1 failed, 2 errors. The failure is the branding check: this
+  branch's history includes `staging` (merge `4cfd265c`), which carries the retired token in eleven files. The two errors are Docker container
+  pulls (T10).
 - `cargo test --locked`: 517 passed, 0 failed, 40 ignored.
 - Trace consistency: each committed trace file regenerates identically from its committed graph.
 - Background leak: an earlier full run left PostgreSQL servers running, and the disk filled. Those servers were stopped, the fixture teardowns
