@@ -28,20 +28,23 @@ This is a self-hostable runtime, not a hosted observability backend. It is diffe
 
 ## Try it
 
-The maintained local runtime quickstart is labelled **≤5 minutes** and requires a Rust toolchain, Python 3.10+, and a clone. PostgreSQL is optional for its basic local flow. A one-command or sub-minute install is not yet available: the project does not publish a crates.io package or prebuilt release binary.
+The maintained [local runtime walkthrough](docs/quickstart-5min.md) is labelled **≤5 minutes**. Its basic HTTP flow needs Rust, Python 3.10+, a source checkout, and a writable ledger directory; PostgreSQL is optional. The project does not publish a crates.io package or prebuilt release binary, so this is not a one-command cold install.
 
-Start with the maintained walkthrough:
+For the first actual policy-controlled agent scenario, use the [Core-backed smolagents demo](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration). After its documented prerequisites are ready (Rust, Python 3.10+, Docker Compose/PostgreSQL, source checkout, release binary built, and adapter dependencies installed), run the complete scenario with one command:
 
-- [5-minute local quickstart](docs/quickstart-5min.md)
+```bash
+python examples/integrations/huggingface/smolagents_live.py --binary ./rust/target/release/aigov_audit --database-url "${AIGOV_DEMO_DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:5432/aigov}" --output-dir /tmp/aigov-smolagents-demo
+```
+
+This exercises the actual Core authorization and separate executor: read allowed, unapproved write blocked, altered arguments denied, exact approved action allowed, and replay denied. It writes a trace and audit export that the documented offline verifier checks. The model is deterministic test code and the action callback is synthetic; it does not call a live LLM or an external business system. CI runs this same path. This is one-command execution after setup; installation/build time is separate, and a sub-60-second end-to-end target has not been measured.
+
+Other starting points:
+
+- [5-minute local runtime quickstart](docs/quickstart-5min.md)
 - [Runtime quickstart and route sequence](docs/quickstart-runtime.md)
 - [Docker-based BLOCKED example](examples/local-demo/README.md)
 
-The shortest service-backed example starts the local runtime, submits one discovery event, and reads the resulting summary, export, and verification response. A single discovery event normally returns `BLOCKED` because the lifecycle evidence is incomplete. That is the expected fail-closed result.
-
-The repository also contains a [reconstructible agent demo](examples/reconstructible-agent-demo/README.md). It sends events to a live local audit service and runs offline replay. Its model invocation and tool result are **mocked**; it is an evidence-pipeline demo, not a live LLM integration or proof that an external tool call was blocked.
-
-The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. This demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
-
+The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. It demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
 ## How the pieces fit
 
 ```mermaid
