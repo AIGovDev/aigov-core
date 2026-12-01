@@ -665,3 +665,12 @@ the VM, Railway, and the paid audit were not touched. PR #553 and PR #537 stay o
   `python-aigov` failed on the merge with `staging`. Final-head CI is therefore not green (T15).
 
 Merge and release decision: **NO-GO**, unchanged.
+
+## Related evidence included in this PR
+
+This PR also carries two supporting engineering changes. Their detailed records are preserved outside the compliance-report directory so this PR has one canonical evidence report, as required by the compliance workflow:
+
+- [Python CLI distribution and trusted-execution demo](../operations/cli-distribution-compatibility.md): canonical `aigov` entry point, migration behavior, synthetic demo scope, and test evidence. The breaking command migration is recorded in the Unreleased changelog; no package release is implied.
+- [Hugging Face Space verifier correction](../integrations/hf-space-mcp-tool-name-fix-2026-12-01.md): correction to the read-only sample verification tool name and its deployment boundary.
+
+These notes do not change the remaining release gates above or represent external audit evidence.
