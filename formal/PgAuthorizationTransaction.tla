@@ -74,14 +74,14 @@ Begin(t, a, r, b) ==
   /\ pendingBinding' = b
   /\ pendingPolicy' = activePolicy
   /\ pendingKey' = activeKey
-  /\ UNCHANGED <<metadataVars, dbVars>>
+  /\ UNCHANGED <<metadataVars, dbVars, workspaceVars>>
 
 PinAnchors ==
   /\ phase = "locked"
   /\ phase' = "pinned"
   /\ UNCHANGED <<pendingTenant, pendingApproval, pendingRequest,
                   pendingBinding, pendingPolicy, pendingKey,
-                  metadataVars, dbVars>>
+                  metadataVars, dbVars, workspaceVars>>
 
 CheckPolicyAndApproval ==
   /\ phase = "pinned"
@@ -94,7 +94,7 @@ CheckPolicyAndApproval ==
   /\ phase' = "checked"
   /\ UNCHANGED <<pendingTenant, pendingApproval, pendingRequest,
                   pendingBinding, pendingPolicy, pendingKey,
-                  metadataVars, dbVars>>
+                  metadataVars, dbVars, workspaceVars>>
 
 ReserveApproval ==
   /\ phase = "checked"
@@ -153,7 +153,7 @@ Abort ==
   /\ txLedger' = ledger
   /\ txAuthorizations' = authorizations
   /\ txHeads' = heads
-  /\ UNCHANGED <<metadataVars, dbVars>>
+  /\ UNCHANGED <<metadataVars, dbVars, workspaceVars>>
 
 ActivatePolicy(p) ==
   /\ phase = "idle"
