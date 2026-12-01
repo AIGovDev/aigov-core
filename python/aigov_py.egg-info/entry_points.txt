@@ -1,2 +1,0 @@
-[console_scripts]
-aigov = aigov_py.cli:main
