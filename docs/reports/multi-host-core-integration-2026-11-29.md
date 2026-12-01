@@ -587,3 +587,74 @@ Statuses and counts are in `docs/release/production-readiness-checklist.md`. Cou
   tests), `Formal invariants`, `python-aigov`, `container-runtime`, `security-scan` and `supply-chain-audit`. `CLA Assistant` was skipped.
 
 Merge and release decision: **NO-GO**, unchanged. PR #553 stays open; PR #537 is not merged by this work; issue #501 stays open.
+
+## Ninth pass (2026-12-01): remaining locally executable requirements
+
+Scope: G03, G13, R06, R10, R11, F11, T08, and the regressions they exposed. Nothing merged, published, deployed, or closed. Docker restart,
+the VM, Railway, and the paid audit were not touched. PR #553 and PR #537 stay open. Issue #501 stays open.
+
+### Newly completed
+
+- **G03 trust-root lifecycle.** Eleven rotation tests (history under the retired root accepted; retired-root signature after its cutoff
+  refused; lowering the cutoff, removing a root, and an unpinned key all refused; truncated last line and an unanchored event after a crash;
+  concurrent verification by threads and by separate processes). Mutation controls for the cutoff, the anchor check, and the signature check.
+  The PR #514 lineage suites ran again: 84 passed, and the seven PostgreSQL registry tests passed on a disposable database.
+- **G13 internal review, second pass.** Paths P1 to P18, each with a negative control. See `docs/audit/adversarial-review-2026-12-01.md`.
+  This is internal self-review. It is not an external audit (G15 is blocked).
+- **R06 and R10 shared traces.** The fencing, approval-ledger, and WAL-acknowledgement models were checked with TLC, with raw output saved.
+  Their complete graphs were exported. Traces are walks of those graphs, and each step is an edge or a disabled probe. They are replayed on
+  real components: an etcd quorum, a PostgreSQL pair, and real Core processes. Each step is compared on outcome and state. The correspondence
+  is documented in `docs/architecture/formal-correspondence.md`. No refinement proof is claimed.
+- **F11 GCP adapter.** Sixteen simulated-provider tests (permission denial, timeouts, delayed and failed shutdown, recreated instance,
+  unexpected restart, ambiguous statuses, stop timeout). The adapter confirms only TERMINATED for the configured instance id. No GCP call
+  was made.
+- **R11 keyless provenance.** Every action pinned to a commit SHA; least-privilege jobs; an offline pipeline run in a clean clone; a verifier
+  with a negative control per property. The signer-identity check has not run on GitHub.
+
+### Improved (already verified, changed here)
+
+- **H03.** The commit of a consequential write no longer waits inside PostgreSQL without a timeout (defect A12). With the standby frozen the
+  request gets DURABILITY_NOT_CONFIRMED at the configured timeout, with no disclosure.
+- **G05.** An optional per-rule client restriction for human rules. The default is unchanged.
+- **R05.** Invariants checked for the faithful models and every mutant; raw output saved.
+
+### Defects found and fixed in this pass
+
+- **A9.** A boolean epoch was accepted by the executor's acceptance rule. Negative control fails before the fix.
+- **A10.** The fencing retry budget (TTL/2) was shorter than an etcd leader election (measured 1.1 to 1.6 s). Found by the full regression.
+  Fixed to 2/3 of TTL.
+- **A11.** `rejoin_as_standby` wrote into a running primary's data directory before refusing. Found by a shared-trace replay. Fixed; the
+  regression test fails on the previous code.
+- **A12.** The synchronous commit of a consequential write had no timeout. Found by a shared-trace replay. Fixed: the commit is local, and
+  the bounded barrier is the only standby wait. The regression trace fails on the previous code.
+
+### Test-harness defects fixed (not product defects)
+
+- The first formal run of the fencing procedure was vacuous (the precondition blocked the first acquisition). Corrected; reachability probes
+  now guard against it.
+- Replay adapters counted a replayed authorization and a no-op advance as acceptances. Corrected to the model's meaning.
+- The WAL replay's teardown could not stop a frozen standby. The fixture now resumes it first. The fencing and approval replays now release
+  their clusters and Cores after each trace.
+
+### CI findings (this branch)
+
+- **Helm chart on kind.** The kind action defaulted to kindest/node v1.18.2, which does not start kubelet on the current runner. Pinned kind
+  v0.33.0 and node v1.36.4 by digest. The first cluster start then passed. The Core refused to start because the chart did not supply
+  `AIGOV_PRINCIPALS_JSON` and did not map its API keys to a tenant. Both are now required values, and the render fails with the reason.
+  The job's latest result is in the checklist (T08).
+- **Multi-host PostgreSQL authorization.** The etcd package install failed: the runner's package mirror served it at 19 kB/s, then 503. The
+  job now downloads etcd 3.4.30 from the upstream release, verified against the published SHA-256, and runs the new suites.
+- **python-aigov (branding check).** Fails on the pull-request merge with `staging`, not on this branch. `staging` at `4064c7be` (PR #561)
+  carries the retired brand token in eleven files, including `python/pyproject.toml`. This branch has no occurrence. The owner of that change
+  must remove the token. Nothing on `staging` was edited from this branch.
+
+### Verification
+
+- Python regression on the tree at `55435355`: 1602 passed, 113 skipped, 2 errors. The two errors are Docker container pulls (T10).
+- `cargo test --locked`: 517 passed, 0 failed, 40 ignored.
+- Trace consistency: each committed trace file regenerates identically from its committed graph.
+- Background leak: an earlier full run left PostgreSQL servers running, and the disk filled. Those servers were stopped, the fixture teardowns
+  were fixed, and a later full run ended with no processes left.
+- CI: see the checklist's "Exact HEAD" and T15. CI results are not claimed as passing until they have been read on the head.
+
+Merge and release decision: **NO-GO**, unchanged.
