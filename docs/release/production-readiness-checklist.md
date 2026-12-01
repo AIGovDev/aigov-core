@@ -91,14 +91,14 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | T05 | Branding CI check | Locally verified; CI-wired | `python/tests/test_branding_namespace.py`, `.github/workflows/python-aigov.yml` | 32954c65 | passes on the working tree | The check passes on this branch. The python-aigov CI job runs on the merge with `staging`, and `staging` (commit 4064c7be, PR #561) carries the retired token in 11 files, so that job fails on the merge. Not caused by this branch; the owner of that change must remove the token |
 | T06 | Local staging simulation | Locally verified | `scripts/staging_policy_verify.py` (local mode) | 32954c65 | 66 checks (local) | Live mode blocked (T14) |
 | T07 | Customer pilot tests | Locally verified (binary mode) | `examples/customer-pilot/pilot.py run --binary` | b2930fc2 | 'all checks passed' against the release binary on a session-owned PostgreSQL database (dropped afterwards) | Docker mode not run (Docker blocked) |
-| T08 | Helm installation validation | Incomplete (render and refusal checks pass locally; cluster run pending CI) | `deployments/helm/aigov-core/` (required principals and key mapping; replica and environment refusal; revision annotation); `scripts/helm/validate_chart.sh` (10 render checks); `.github/workflows/helm-kind.yml` | — | Local: `helm lint`, five refusals with their messages, the accepted multi-replica shape, the revision annotation. CI (pending): kind v0.33.0 with node image v1.36.4 pinned by digest; install with per-run generated principals; rollout; `/health` build_revision equals the commit; readiness; unauthenticated refusal; in-cluster replica and environment refusal; uninstall to zero resources | Not verified until the kind job passes on the head. Earlier kind runs failed (the action's default node image did not start kubelet; then the chart lacked the principals the Core requires; both fixed here) |
+| T08 | Helm installation validation | Locally verified (render and refusal checks here; kind rollout and in-cluster refusals in CI) | `deployments/helm/aigov-core/` (required principals and key mapping; allowlist derived from the key map; replica, environment, revision refusals; revision annotation); `scripts/helm/validate_chart.sh` (12 render checks); `scripts/helm/write_ci_values.py`; `.github/workflows/helm-kind.yml` | b35fe7cf | Local: `helm lint`; 12 render checks (positive shapes, and refusals with their messages for replica count, environment, revision, missing principals, missing key mapping, and a principal whose key is not listed). CI on b35fe7cf: kind v0.33.0, node image v1.36.4 pinned by digest; install with per-run generated principals and keys; rollout; `/health` build_revision equals the commit; readiness; unauthenticated refusal; in-cluster replica and environment refusal; uninstall to zero resources. The job passed | kind runs on a hosted runner, not a cluster of the owner's. The job does not exercise a second replica or PostgreSQL |
 | T09 | Docker I/O recovery | Blocked | containerd metadata store returns `input/output error` | — | — | Needs approval for a Docker Desktop restart; plan in `docs/reports/multi-host-core-integration-2026-11-29.md` |
 | T10 | Remaining container-backed Python tests | Blocked | `test_pg_failure_matrix.py` (restart), `test_pg_restore.py` (pg_dump) | — | 2 errors | Depends on T09 |
 | T11 | Resolution of critical strict xfails | Locally verified | converted tests listed under F04, H03, F08 and the promoted-standby procedure test | 431ebf95 | no `xfail` marker remains in `python/tests` (checked) | None remaining. Earlier critical violations are now passing regression tests |
 | T12 | Independent Linux VM validation | Blocked | — | — | — | Deferred: disk headroom and download approval |
 | T13 | Multi-machine validation | Blocked | — | — | — | Needs separate machines; not available |
 | T14 | Live staging revision validation | Blocked (provenance unverified) | read-only Railway evidence (below) | — | — | See "Staging provenance" |
-| T15 | Final exact-HEAD CI | Pending | `.github/workflows/` | see "Exact HEAD" | — | Re-run on the final head after this commit |
+| T15 | Final exact-HEAD CI | Pending | `.github/workflows/` | see "Exact HEAD" | — | Green on the head of the pass: not yet. `python-aigov` fails on the merge with `staging` (not this branch; see T05). The multi-host job and the kind job passed on the code head |
 | T16 | Concurrent etcd test isolation | Locally verified | `conftest.py` (`_isolate_etcd`), `scripts/fencing/etcd_cluster.sh` | 32954c65 | `test_fencing_isolation_dpv.py` (2) | Ports are chosen by probing, not reserved |
 
 ## Reproducibility and formal verification
@@ -220,10 +220,10 @@ stamp to exist; it needs owner approval and is not performed here.
 
 | Status | Count |
 |---|---|
-| Locally verified (includes "bounded", "binary mode", "simulated" and "controlled" qualifiers) | 59 |
+| Locally verified (includes "bounded", "binary mode", "simulated" and "controlled" qualifiers) | 60 |
 | Implemented (not verified end to end) | 1 |
 | Blocked | 10 |
-| Incomplete | 3 |
+| Incomplete | 2 |
 | Pending (CI on the final head) | 1 |
 | Not started | 7 |
 | **Total** | **81** |
@@ -232,7 +232,7 @@ Independently verified: **0**. Each "locally verified" item states its own quali
 
 ## Pass 9 (2026-12-01): what is newly complete, what improved, what is still open
 
-Newly completed (from Implemented or Incomplete to Locally verified, in this pass): **G03** (trust-root rotation, retirement, revocation,
+Newly completed (from Implemented or Incomplete to Locally verified, in this pass): **T08** (the kind job passed on b35fe7cf), **G03** (trust-root rotation, retirement, revocation,
 substitution, crash recovery, concurrent verification), **G13** (internal review, second pass, with defects fixed; still not independent),
 **R06** (shared traces replayed on real components; not a refinement proof), **R10** (correspondence document), **F11** (GCP adapter,
 simulated provider, fail-closed negative tests).
@@ -241,8 +241,8 @@ Improved (already verified before this pass, changed in this pass): **H03** (the
 is refused at the configured timeout), **G05** (optional per-rule client restriction), **R05** (invariants checked and raw output saved for
 the faithful models and every mutant; reachability checked per step).
 
-Still open in this pass: **R11** (signer-identity check not run on GitHub; no attestation), **T08** (kind job pending on the pinned
-versions), **T15** (final exact-HEAD CI), and the blocked items D10, G15, R08, R09, T09, T10, T12, T13, T14, L09. The Docker restart, the VM,
+Still open in this pass: **R11** (signer-identity check not run on GitHub; no attestation), **T15** (final exact-HEAD CI: not green,
+because `python-aigov` fails on the merge with `staging`), and the blocked items D10, G15, R08, R09, T09, T10, T12, T13, T14, L09. The Docker restart, the VM,
 the Railway deployment, the paid audit, PR #553 and PR #537 merges, and the issue #501 closure were not done and are not authorized.
 
 ## Exact HEAD
@@ -253,5 +253,6 @@ Code head for the verification in this checklist: `32954c65`. The full Python re
   (T10). They are environment failures, not test failures.
 - Rust (`cargo test --locked`): 517 passed, 0 failed, 40 ignored.
 
-Commits after `32954c65` change documentation or the checklist only. CI on the pushed head is recorded in the consolidated report (ninth
-pass), not here. Until CI is read, a CI result is not reported as passing.
+CI on the code head (`a105cb52`, the last commit that changed code): the multi-host PostgreSQL job passed, and the kind job passed on
+`b35fe7cf`, the last commit that changed the chart (its path filter does not rerun it for later commits). `python-aigov` failed on the
+merge with `staging` (see T05). Every other hosted check passed or was skipped.
