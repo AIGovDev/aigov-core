@@ -57,6 +57,32 @@ Nothing in this document marks a gate HOTOVO that the table does not support.
 6. Save raw logs, the ledger export, `verify_chain` output, and the topology record as run artifacts, and link
    them from the PR.
 
+### Runbook for the external-host harness (python/tests/test_distributed_external_hosts.py)
+
+Inputs (all supplied by the operator, none created by this repository):
+
+1. `AIGOV_TEST_EXTERNAL_HOSTS`: two or more base URLs of Core processes on separate hosts, sharing one managed database.
+2. `AIGOV_TEST_EXTERNAL_DB_URL`: the managed PostgreSQL URL. The database name must contain `test`; use a disposable database.
+3. `AIGOV_TEST_EXTERNAL_PAIRS`: one `approval_event_id:tool_call_id` pair per consuming test (race and retry). Each approval
+   must already be recorded as `human_approved` for the same run and AI system (`AIGOV_TEST_EXTERNAL_RUN_ID`,
+   `AIGOV_TEST_EXTERNAL_AI_SYSTEM`, `AIGOV_TEST_EXTERNAL_TOOL`).
+4. `AIGOV_TEST_EXTERNAL_AGENT_KEY`: the agent key configured on the hosts.
+
+Run: `cd python && AIGOV_TEST_EXTERNAL_HOSTS=... AIGOV_TEST_EXTERNAL_DB_URL=... AIGOV_TEST_EXTERNAL_PAIRS=... python3 -m pytest tests/test_distributed_external_hosts.py -rs -v`
+
+Expected output: three tests pass. Without the inputs all three are reported as SKIPPED and that is not evidence.
+A failure prints the HTTP status and body of every host response, so the failing host is identifiable.
+
+Safety: the harness refuses a database name that does not contain `test`, sends only one request per attempt, and writes
+nothing except the approval consumption that the hosts themselves perform. It does not start, stop, or signal any process,
+and it does not drop databases. Cleanup is the operator's responsibility (drop the disposable database after the run).
+
+Local evidence (not separate hosts): two Core processes started by the local harness against one PostgreSQL 16 database
+passed 3/3 (see the PR). This verifies the harness logic only.
+
+Not covered by this harness: host or network failure, failover and rejoin, the synchronous standby mode, and disclosure
+before durability. Those require fault injection on the separate hosts and an explicit approval of the destructive test.
+
 ## 2. Cross-organization trust exchange: protocol and test package (gate 2, BLOCKED)
 
 No partner organization has been contacted. Nothing in this section has been sent to anyone.
@@ -85,6 +111,18 @@ No partner organization has been contacted. Nothing in this section has been sen
 - Partner root fingerprint and how it was verified out of band.
 - Tested commit, exact commands, and sanitized outputs (no private keys, no secrets).
 - Date and both parties' confirmation of the exchange.
+
+### Consumer-side harness (python/tests/partner/consumer_verify.py)
+
+The second organization runs `consumer_verify.py` with only the supplier's public handoff: the trust file, the exchanged
+event log, the anchor sequence and head, an optional authorization, and the expected fingerprint. The fingerprint is the
+SHA-256 of the canonical trust file. It must be obtained out of band (by a channel other than the exchange), compared by a
+person, and recorded before the exchange is trusted. The script never reads supplier state and needs no private keys.
+
+It refuses: a fingerprint mismatch (exit 2), a tampered or truncated log, an unpinned key, a rolled-back anchor below the
+consumer's recorded anchor (exit 1). `python/tests/test_partner_consumer_verify.py` plays the supplier and runs the consumer
+in a separate process with only the handoff directory; 4 tests pass locally. This is an internal demonstration of the
+mechanics. It is not an exchange with an independent organization.
 
 ## 3. Formal refinement: claim boundary (gate 3, NEHOTOVO)
 
@@ -124,14 +162,14 @@ No partner organization has been contacted. Nothing in this section has been sen
 5. **Crash behavior is modeled as `Abort`.** A process crash at `pg_before_commit` is assumed to behave as
    rollback. This is an assumption about PostgreSQL, not a tested result of the model.
 
-### Open model gaps (registered in the map, not modeled)
+### Model gaps after this revision
 
-- G1 retirement check (`tenant_cutover_log`).
-- G2 idempotent duplicate path (returns the stored record or authorization).
-- G3 durability barrier before disclosure (`confirm_standby_flush`).
-- G4 recorded-approval existence check (`human_approved` lookup).
-
-Assumptions A-ROLLBACK, A-LOCK, A-DURABILITY, A-CLOCK and A-UNIQUE are listed in the map and are not proven.
+- G1 retirement check, G4 recorded-approval check: now modeled as guards of CheckPolicyAndApproval (TLC checks
+  ApprovalsWereRecorded and NoAppendForRetiredTenant on mutants and on the model).
+- G2 duplicate path: modeled as a write-free action (RetryIssued). The content of the stored response is not modeled.
+- G3 disclosure: modeled as Disclose (requires a durable record); the standby acknowledgement is MakeDurable. The
+  single_node mode skips the barrier by design (A-SYNC-MODE), so the ordering is claimed for the sync mode only.
+- Still unmodeled and registered: the clock reads (A-CLOCK) and the server durability configuration (A-DURABILITY).
 
 ### What would close the gate
 

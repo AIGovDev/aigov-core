@@ -21,6 +21,30 @@ In scope: the PostgreSQL-backed authorization path (`rust/src/pg_ledger.rs`, its
 Out of scope: the marketing site, the Hugging Face demo Space, third-party provider integrations, and
 production infrastructure that this repository does not control.
 
+## Assets
+
+- A1 Authorization records: the signed execution authorizations issued by Core.
+- A2 The shared ledger: append-only evidence events and their hash chain, in PostgreSQL.
+- A3 Approvals: human approval events that gate consequential calls (single use).
+- A4 Signing keys: the Core execution-authorization key and the trust roots of other organizations.
+- A5 Fencing epoch: the value that decides which host may authorize.
+- A6 Release artefacts and the staging deployment identity (commit SHA and image digest).
+
+## Threat model (summarised)
+
+| Threat | Actors | Relevant claims |
+|--------|--------|-----------------|
+| Reuse of one approval for several calls, including across hosts, retries, or concurrent requests | An agent or a host operator | S1 |
+| A host or network partition that lets a stale host keep authorizing | A failed or partitioned host | S4 |
+| Rewriting or truncating committed events; replaying an old log head | A database or storage operator, a network attacker | S5, S6 |
+| A forged or substituted trust root, or a root accepted without out-of-band pinning | A network attacker, a malicious partner | S6 |
+| Disclosing an authorization that is not yet durable (lost on failover) | A crash or failover | S2, S3 |
+| Leaking a signing key through the image, the environment, or the repository | Insider, supply chain | S7 |
+| Deploying a commit other than the reviewed one | Release process | S9 |
+
+Out of the threat model for this audit: physical access to the managed database provider, denial of service at the
+network edge, and the correctness of external model outputs.
+
 ## Security claims under audit
 
 Each claim is listed with the evidence that exists today. Existing evidence is an input to the audit, not a finding.

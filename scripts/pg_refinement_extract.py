@@ -70,6 +70,17 @@ def function_body(text: str) -> str:
     return text[start:end]
 
 
+def named_body(text: str, header: str) -> str:
+    """The text of one top-level function, from its header to the closing brace at column 0."""
+    start = text.find(header)
+    if start < 0:
+        raise SystemExit(f"could not locate function {header!r}")
+    end = text.find("\n}\n", start)
+    if end < 0:
+        raise SystemExit(f"could not find the end of {header!r}")
+    return text[start : end + 3]
+
+
 def extract(body: str) -> list[Token]:
     tokens: list[Token] = []
     # SQL statements: the literal(s) that follow sqlx::query / sqlx::query_as.

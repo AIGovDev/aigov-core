@@ -9,13 +9,15 @@ VARIABLES
   phase, pendingTenant, pendingApproval, pendingRequest, pendingBinding,
   pendingPolicy, pendingKey, activePolicy, activeKey, revokedKeys,
   revokedApprovals, consumed, issued, ledger, authorizations, heads,
-  txConsumed, txIssued, txLedger, txAuthorizations, txHeads
+  txConsumed, txIssued, txLedger, txAuthorizations, txHeads,
+  recorded, retired, durable, disclosed
 
 pendingVars == <<phase, pendingTenant, pendingApproval, pendingRequest,
                  pendingBinding, pendingPolicy, pendingKey>>
 dbVars == <<consumed, issued, ledger, authorizations, heads>>
 workspaceVars == <<txConsumed, txIssued, txLedger, txAuthorizations, txHeads>>
-metadataVars == <<activePolicy, activeKey, revokedKeys, revokedApprovals>>
+metadataVars == <<activePolicy, activeKey, revokedKeys, revokedApprovals,
+                  recorded, retired, durable, disclosed>>
 vars == <<pendingVars, metadataVars, dbVars, workspaceVars>>
 
 RecordType ==
@@ -56,6 +58,10 @@ Init ==
   /\ txLedger = {}
   /\ txAuthorizations = {}
   /\ txHeads = {}
+  /\ recorded = {}
+  /\ retired = {}
+  /\ durable = {}
+  /\ disclosed = {}
 
 Begin(t, a, r, b) ==
   /\ phase = "idle"
@@ -85,6 +91,8 @@ PinAnchors ==
 
 CheckPolicyAndApproval ==
   /\ phase = "pinned"
+  /\ pendingTenant \notin retired
+  /\ pendingApproval \in recorded
   /\ pendingPolicy = activePolicy
   /\ pendingKey = activeKey
   /\ pendingKey \notin revokedKeys
@@ -160,7 +168,7 @@ ActivatePolicy(p) ==
   /\ p \in PolicyRevisions
   /\ p # activePolicy
   /\ activePolicy' = p
-  /\ UNCHANGED <<pendingVars, activeKey, revokedKeys, revokedApprovals, dbVars, workspaceVars>>
+  /\ UNCHANGED <<pendingVars, activeKey, revokedKeys, revokedApprovals, recorded, retired, durable, disclosed, dbVars, workspaceVars>>
 
 RotateKey(k) ==
   /\ phase = "idle"
@@ -168,21 +176,58 @@ RotateKey(k) ==
   /\ k # activeKey
   /\ k \notin revokedKeys
   /\ activeKey' = k
-  /\ UNCHANGED <<pendingVars, activePolicy, revokedKeys, revokedApprovals, dbVars, workspaceVars>>
+  /\ UNCHANGED <<pendingVars, activePolicy, revokedKeys, revokedApprovals, recorded, retired, durable, disclosed, dbVars, workspaceVars>>
 
 RevokeKey(k) ==
   /\ phase = "idle"
   /\ k \in Keys
   /\ k \notin revokedKeys
   /\ revokedKeys' = revokedKeys \cup {k}
-  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedApprovals, dbVars, workspaceVars>>
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedApprovals, recorded, retired, durable, disclosed, dbVars, workspaceVars>>
 
 RevokeApproval(a) ==
   /\ phase = "idle"
   /\ a \in Approvals
   /\ a \notin revokedApprovals
   /\ revokedApprovals' = revokedApprovals \cup {a}
-  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, dbVars, workspaceVars>>
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, recorded, retired, durable, disclosed, dbVars, workspaceVars>>
+
+\* Human approvals are recorded by their own ingest transaction, outside the authorization path.
+RecordApproval(a) ==
+  /\ phase = "idle"
+  /\ a \in Approvals
+  /\ a \notin recorded
+  /\ recorded' = recorded \cup {a}
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, revokedApprovals, retired, durable, disclosed, dbVars, workspaceVars>>
+
+\* Tenant retirement takes the tenant head lock; the model serializes it with transactions (phase idle).
+RetireTenant(t) ==
+  /\ phase = "idle"
+  /\ t \in Tenants
+  /\ t \notin retired
+  /\ retired' = retired \cup {t}
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, revokedApprovals, recorded, durable, disclosed, dbVars, workspaceVars>>
+
+\* The synchronous standby acknowledges a committed record. Environmental step; it does not change the database views.
+MakeDurable(r) ==
+  /\ r \in issued
+  /\ r \notin durable
+  /\ durable' = durable \cup {r}
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, revokedApprovals, recorded, retired, disclosed, dbVars, workspaceVars>>
+
+\* An authorization is disclosed to the caller only after its commit is durable (the standby barrier).
+Disclose(r) ==
+  /\ phase = "idle"
+  /\ r \in durable
+  /\ r \notin disclosed
+  /\ disclosed' = disclosed \cup {r}
+  /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, revokedApprovals, recorded, retired, durable, dbVars, workspaceVars>>
+
+\* Duplicate request path: a request already issued is answered from the stored record and writes nothing.
+RetryIssued(r) ==
+  /\ phase = "idle"
+  /\ r \in issued
+  /\ UNCHANGED vars
 
 Next ==
   \/ \E t \in Tenants, a \in Approvals, r \in Requests, b \in Bindings:
@@ -198,6 +243,11 @@ Next ==
   \/ \E k \in Keys: RotateKey(k)
   \/ \E k \in Keys: RevokeKey(k)
   \/ \E a \in Approvals: RevokeApproval(a)
+  \/ \E a \in Approvals: RecordApproval(a)
+  \/ \E t \in Tenants: RetireTenant(t)
+  \/ \E r \in Requests: MakeDurable(r)
+  \/ \E r \in Requests: Disclose(r)
+  \/ \E r \in Requests: RetryIssued(r)
 
 Spec == Init /\ [][Next]_vars
 
@@ -223,6 +273,10 @@ TypeOK ==
   /\ txLedger \subseteq RecordType
   /\ txAuthorizations \subseteq RecordType
   /\ txHeads \subseteq Tenants
+  /\ recorded \subseteq Approvals
+  /\ retired \subseteq Tenants
+  /\ durable \subseteq Requests
+  /\ disclosed \subseteq Requests
 
 SingleUse ==
   \A t \in Tenants, a \in Approvals :
@@ -253,6 +307,19 @@ TransactionWorkspaceMatchesWhenIdle ==
     /\ txLedger = ledger
     /\ txAuthorizations = authorizations
     /\ txHeads = heads
+
+\* A consumed approval was recorded as a human approval first.
+ApprovalsWereRecorded ==
+  \A rec \in ledger : rec.approval \in recorded
+
+\* Disclosure never precedes durability, and durability never precedes commit.
+DisclosureRequiresDurability ==
+  /\ disclosed \subseteq durable
+  /\ durable \subseteq issued
+
+\* Records appended in a step belong to a tenant that is not retired.
+NoAppendForRetiredTenant ==
+  [][(ledger' # ledger) => (\A rec \in ledger' \ ledger : rec.tenant \notin retired)]_vars
 
 PendingClearedWhenIdle ==
   phase = "idle" =>

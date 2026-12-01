@@ -55,5 +55,11 @@ Assumptions (A-*) and open gaps (G-*) are registered in the map file. The map is
 it checks the operation sequence, not that Rust, SQLx, and PostgreSQL behave as the model describes. The workspace is a model of uncommitted writes; it does not execute SQL or encode PostgreSQL MVCC, isolation anomalies, constraints, process crashes, or SQLx error paths. A machine-checked proof that the concrete Rust/SQLx/PostgreSQL behavior refines this machine is still required; this change does **not** close the original Rust-refinement criterion. The crash-consistency
 and integration tests exercise the assumptions; they do not prove them. The original Rust-refinement criterion remains open.
 
-Open gaps (not in the model): G1 retirement check; G2 idempotent duplicate path; G3 durability barrier before disclosure;
-G4 recorded-approval existence check. Assumptions: A-ROLLBACK, A-LOCK, A-DURABILITY, A-CLOCK, A-UNIQUE.
+Modeled since the last revision: the recorded-approval check (guard in CheckPolicyAndApproval), the tenant retirement check
+(same guard), the duplicate path as a write-free action (RetryIssued), and the disclosure ordering (Disclose requires a
+durable record; MakeDurable is the standby acknowledgement). TLC checks ApprovalsWereRecorded,
+DisclosureRequiresDurability, and NoAppendForRetiredTenant. The response content of the duplicate path is not modeled.
+
+Unmodeled and registered: the clock reads (A-CLOCK) and the server durability configuration (A-DURABILITY, A-SYNC-MODE:
+in single_node mode the barrier is skipped by design). Assumptions A-ROLLBACK, A-LOCK, and A-UNIQUE are checked or
+tested, not proven.

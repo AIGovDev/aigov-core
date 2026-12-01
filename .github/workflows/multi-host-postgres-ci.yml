@@ -97,6 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/check_pg_schema_invariants.py
+          python -m pytest python/tests/test_pg_schema_invariants.py -q -p no:cacheprovider -rs
 
       - name: Run real-process PostgreSQL authorization and failure tests
         working-directory: python

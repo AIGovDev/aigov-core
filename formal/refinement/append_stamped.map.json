@@ -71,10 +71,10 @@
    "index": 7,
    "kind": "SQL",
    "source_key": "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G1-RETIREMENT",
-   "note": "tenant retirement check (tenant_cutover_log); not in the model"
+   "model_action": "CheckPolicyAndApproval",
+   "status": "modeled",
+   "gap": null,
+   "note": "tenant retirement check under the head lock; the model guards CheckPolicyAndApproval with pendingTenant not in retired"
   },
   {
    "index": 8,
@@ -98,46 +98,46 @@
    "index": 10,
    "kind": "SQL",
    "source_key": "SELECT tenant_id, seq, record_hash, request_digest, principal_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G2-DUPLICATE",
-   "note": "duplicate event id lookup: idempotent retry path is not modeled"
+   "model_action": "RetryIssued",
+   "status": "modeled",
+   "gap": null,
+   "note": "duplicate path: reads the stored record; the model answers with no write (RetryIssued). The content of the response is not modeled."
   },
   {
    "index": 11,
    "kind": "SQL",
    "source_key": "SELECT authorization_json, expires_at FROM issued_authorizations WHERE tenant_id = $1 AND event_id = $2",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G2-DUPLICATE",
-   "note": "duplicate path reads the stored authorization"
+   "model_action": "RetryIssued",
+   "status": "modeled",
+   "gap": null,
+   "note": "duplicate path: reads the stored record; the model answers with no write (RetryIssued). The content of the response is not modeled."
   },
   {
    "index": 12,
    "kind": "SQL",
    "source_key": "SELECT approval_event_id FROM approval_consumptions WHERE tenant_id = $1 AND consumed_by_seq = $2",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G2-DUPLICATE",
-   "note": "duplicate path reads the consuming sequence"
+   "model_action": "RetryIssued",
+   "status": "modeled",
+   "gap": null,
+   "note": "duplicate path: reads the stored record; the model answers with no write (RetryIssued). The content of the response is not modeled."
   },
   {
    "index": 13,
    "kind": "ROLLBACK_BY_DROP",
    "source_key": "ROLLBACK_BY_DROP",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G2-DUPLICATE",
-   "note": "duplicate path drops the transaction (rollback of an empty transaction)"
+   "model_action": "RetryIssued",
+   "status": "modeled",
+   "gap": null,
+   "note": "duplicate path: drops an empty transaction before the barrier; no write"
   },
   {
    "index": 14,
    "kind": "BARRIER",
    "source_key": "BARRIER",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G3-DISCLOSURE",
-   "note": "durability barrier before a stored authorization is disclosed"
+   "model_action": "Disclose",
+   "status": "modeled",
+   "gap": null,
+   "note": "standby barrier before the stored authorization is disclosed (duplicate path)"
   },
   {
    "index": 15,
@@ -170,10 +170,10 @@
    "index": 18,
    "kind": "SQL",
    "source_key": "SELECT event_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G4-APPROVAL-EXISTENCE",
-   "note": "recorded human approval lookup; the model takes approvals as given"
+   "model_action": "CheckPolicyAndApproval",
+   "status": "modeled",
+   "gap": null,
+   "note": "recorded human_approved lookup; the model guards CheckPolicyAndApproval with pendingApproval in recorded"
   },
   {
    "index": 19,
@@ -251,10 +251,10 @@
    "index": 27,
    "kind": "BARRIER",
    "source_key": "BARRIER",
-   "model_action": null,
-   "status": "unmodeled",
-   "gap": "G3-DISCLOSURE",
-   "note": "durability barrier before the new authorization is disclosed"
+   "model_action": "Disclose",
+   "status": "modeled",
+   "gap": null,
+   "note": "standby barrier before the new authorization is disclosed; the model's Disclose requires durable"
   }
  ],
  "implicit_model_actions": {
@@ -263,20 +263,89 @@
  "assumptions": {
   "A-ROLLBACK": "Dropping an uncommitted sqlx transaction, or a process exit before COMMIT, leaves no visible write (PostgreSQL MVCC). Tested by the crash-consistency tests, not proven.",
   "A-LOCK": "SELECT ... FOR UPDATE on ledger_heads serializes appends per tenant under PostgreSQL's default READ COMMITTED isolation. Assumed from the PostgreSQL documentation; the concurrency tests exercise it, they do not prove it.",
-  "A-DURABILITY": "verify_durability() refuses unless the configured synchronous standby requirement holds. Runtime refusal, outside the model.",
+  "A-DURABILITY": "verify_durability() refuses unless the configured synchronous standby requirement holds (checked on the server). The model does not represent the server configuration; the schema of durable/disclosed is an abstraction.",
   "A-CLOCK": "clock_timestamp() is monotone enough for issued_at ordering. The model has no time.",
-  "A-UNIQUE": "The primary and unique keys listed in formal/refinement/schema_invariants.json are enforced by PostgreSQL. Checked by scripts/check_pg_schema_invariants.py against a real database."
+  "A-UNIQUE": "The primary and unique keys listed in formal/refinement/schema_invariants.json are enforced by PostgreSQL. Checked by scripts/check_pg_schema_invariants.py against a real database.",
+  "A-SYNC-MODE": "The disclosure ordering is modeled for the sync durability mode. In single_node mode the barrier is skipped by design and no standby holds the record; the model's MakeDurable then stands for the local commit only."
  },
- "gaps": {
-  "G1-RETIREMENT": "Retired-tenant refusal (tenant_cutover_log) is not in the model.",
-  "G2-DUPLICATE": "Idempotent retry path (duplicate event id returns the stored record or authorization) is not modeled. The model refuses a request id that is already issued instead.",
-  "G3-DISCLOSURE": "The standby durability barrier that must complete before an authorization is disclosed is not modeled. The model's Commit is atomic and disclosure is not an action.",
-  "G4-APPROVAL-EXISTENCE": "The check that the approval is a recorded human_approved event is not modeled. The model takes approvals as given."
- },
+ "gaps": {},
  "out_of_scope_model_actions": [
   "ActivatePolicy",
   "RotateKey",
   "RevokeKey",
-  "RevokeApproval"
+  "RevokeApproval",
+  "RecordApproval",
+  "RetireTenant",
+  "MakeDurable"
+ ],
+ "helpers": {
+  "verify_durability": {
+   "header": "async fn verify_durability(",
+   "operations": [
+    {
+     "index": 0,
+     "source_key": "SELECT pg_is_in_recovery()",
+     "status": "unmodeled",
+     "gap": "A-DURABILITY",
+     "model_action": null
+    },
+    {
+     "index": 1,
+     "source_key": "SHOW synchronous_commit",
+     "status": "unmodeled",
+     "gap": "A-DURABILITY",
+     "model_action": null
+    },
+    {
+     "index": 2,
+     "source_key": "SHOW synchronous_standby_names",
+     "status": "unmodeled",
+     "gap": "A-DURABILITY",
+     "model_action": null
+    },
+    {
+     "index": 3,
+     "source_key": "SELECT count(*)::bigint FROM pg_stat_replication WHERE sync_state IN ('sync', 'quorum')",
+     "status": "unmodeled",
+     "gap": "A-DURABILITY",
+     "model_action": null
+    }
+   ],
+   "note": "Called from append_stamped. Its statements decide durability; the model does not represent them (assumption A-DURABILITY)."
+  },
+  "confirm_standby_flush": {
+   "header": "async fn confirm_standby_flush(",
+   "operations": [
+    {
+     "index": 0,
+     "source_key": "SELECT pg_current_wal_flush_lsn()::text",
+     "status": "unmodeled",
+     "gap": "A-DURABILITY",
+     "model_action": null
+    },
+    {
+     "index": 1,
+     "source_key": "SELECT count(*)::bigint FROM pg_stat_replication WHERE sync_state IN ('sync', 'quorum') AND flush_lsn >= $1::pg_lsn",
+     "status": "unmodeled",
+     "gap": "A-DURABILITY",
+     "model_action": null
+    }
+   ],
+   "note": "Called from append_stamped. Its statements decide durability; the model does not represent them (assumption A-DURABILITY)."
+  }
+ },
+ "out_of_scope_reasons": {
+  "ActivatePolicy": "Policy revision change, written by the policy activation path (anchor rows), not by an append.",
+  "RotateKey": "Signing key change, written by the key registry path.",
+  "RevokeKey": "Key revocation, written by the key registry path.",
+  "RevokeApproval": "Approval revocation, written by the revocation path.",
+  "RecordApproval": "Human approval ingest, its own transaction outside the authorization path.",
+  "RetireTenant": "Tenant cutover retirement, written by the cutover path under the same head lock.",
+  "MakeDurable": "Environmental: the synchronous standby acknowledges a committed record (assumption A-SYNC-MODE)."
+ },
+ "residual_unmodeled": [
+  "Response content of the duplicate path",
+  "Clock reads (A-CLOCK)",
+  "Server durability configuration (A-DURABILITY)"
  ]
 }
