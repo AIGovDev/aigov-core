@@ -50,7 +50,7 @@ def _mcp_exchange(requests: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
             ["python3", *SERVER_ARGS],
             cwd=APP_DIR,
             env=env,
-            input="".join(json.dumps(item) + "\\n" for item in messages),
+            input="".join(json.dumps(item) + "\n" for item in messages),
             capture_output=True,
             text=True,
             timeout=45,
