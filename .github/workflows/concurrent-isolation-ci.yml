@@ -156,10 +156,14 @@ jobs:
           set -uo pipefail
           owner="sint$(openssl rand -hex 3)"
           echo "$owner" > "$STRESS/interrupted.owner"
+          # The signal must arrive while the suites are still running. The previous version used a 120 s timeout, and the run
+          # finished in about 70 s with exit 0, so it was never interrupted. A run that exits 0 here is therefore a failure.
           set +e
-          AIGOV_TEST_OWNER_ID="$owner" timeout -s INT 120 python -m pytest tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py -q -p no:cacheprovider --basetemp="$STRESS/interrupted" > "$STRESS/interrupted.log" 2>&1
-          echo "interrupted exit: $?" | tee -a "$STRESS/interrupted.log"
+          AIGOV_TEST_OWNER_ID="$owner" timeout --preserve-status -s INT 20 python -m pytest tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py -q -p no:cacheprovider --basetemp="$STRESS/interrupted" > "$STRESS/interrupted.log" 2>&1
+          rc=$?
           set -e
+          echo "interrupted exit: $rc" | tee -a "$STRESS/interrupted.log"
+          if [ "$rc" -eq 0 ]; then echo "the run finished before the interruption; the interruption was not exercised"; exit 1; fi
           sleep 5
 
       - name: Failed setup (unreachable PostgreSQL admin server)
@@ -171,8 +175,11 @@ jobs:
           set +e
           AIGOV_TEST_OWNER_ID="$owner" AIGOV_TEST_PG_ADMIN_URL="postgresql://postgres:x@127.0.0.1:1/postgres" \
             python -m pytest tests/test_test_owner_isolation.py -q -p no:cacheprovider --basetemp="$STRESS/failed-setup" > "$STRESS/failed-setup.log" 2>&1
-          echo "failed-setup exit: $?"
+          rc=$?
           set -e
+          echo "failed-setup exit: $rc"
+          # The setup must fail; a pass here would mean the unreachable server was not used.
+          if [ "$rc" -eq 0 ]; then echo "a run with an unreachable server passed"; exit 1; fi
 
       - name: Classify every failure and check cleanup
         if: always()
