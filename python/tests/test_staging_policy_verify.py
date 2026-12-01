@@ -58,6 +58,52 @@ def _live_args(**overrides):
     return argparse.Namespace(**base)
 
 
+def test_live_build_revision_matches_expected_commit():
+    revision = "a" * 40
+    ev = svf.Evidence(mode="live")
+    svf.record_build_revision_check(
+        ev,
+        "live_staging",
+        200,
+        {"build_revision": revision},
+        revision,
+    )
+    assert ev.checks[-1]["id"] == "live.build_revision"
+    assert ev.checks[-1]["status"] == "passed"
+
+
+def test_live_build_revision_mismatch_fails():
+    ev = svf.Evidence(mode="live")
+    svf.record_build_revision_check(
+        ev,
+        "live_staging",
+        200,
+        {"build_revision": "a" * 40},
+        "b" * 40,
+    )
+    assert ev.checks[-1]["status"] == "failed"
+
+
+def test_live_build_revision_unknown_fails():
+    ev = svf.Evidence(mode="live")
+    svf.record_build_revision_check(
+        ev,
+        "live_staging",
+        200,
+        {"build_revision": "unknown"},
+        "b" * 40,
+    )
+    assert ev.checks[-1]["status"] == "failed"
+
+
+def test_live_build_revision_without_expected_sha_is_blocked():
+    ev = svf.Evidence(mode="live")
+    svf.record_build_revision_check(
+        ev, "live_staging", 200, {"build_revision": "a" * 40}, ""
+    )
+    assert ev.checks[-1]["status"] == "blocked"
+
+
 def test_live_checks_are_blocked_not_passed_without_configuration(monkeypatch):
     monkeypatch.delenv("AIGOV_STAGING_BASE_URL", raising=False)
     monkeypatch.delenv("AIGOV_STAGING_API_KEY", raising=False)
