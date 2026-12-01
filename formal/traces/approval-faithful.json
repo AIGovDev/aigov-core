@@ -238,6 +238,52 @@
      }
     }
    ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "revoked_approval_cannot_authorize",
+   "purpose": "A withdrawn human approval is not used: after RevokeApproval, an authorization that names the approval is refused",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "RevokeApproval(approval-1)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "refused",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    }
+   ]
   }
  ]
 }

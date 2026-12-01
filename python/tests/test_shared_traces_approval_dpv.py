@@ -39,6 +39,7 @@ class Replay:
         self.injected: set[str] = set()
         self.records: dict[str, dict] = {}  # model request -> {"approval", "binding", "authorization_id", "tool"}
         self.migrated = False
+        self.revoked: set[str] = set()
 
     def close(self) -> None:
         if self.core is not None:
@@ -108,6 +109,19 @@ class Replay:
             return "refused", f"HTTP {status}"
         return "accepted", "a retry with another binding was answered with an authorization"
 
+    def do_revoke_approval(self, approval: str):
+        """Withdraw a human approval through the same ledger path the Core reads. The approval is recorded first if it is not yet."""
+        from test_pg_multihost_http import _inject_event, _revocation  # noqa: PLC0415
+
+        approval_id = f"{approval}-{self.run}"
+        if approval not in self.injected:
+            # Bound to the same tool call the later authorization uses, so a refusal can only come from the revocation.
+            _inject_approval(self.db_url, approval_id, f"binding-a-{self.run}")
+            self.injected.add(approval)
+        _inject_event(self.db_url, _revocation(f"revoke-{approval}-{self.run}", approval_id))
+        self.revoked.add(approval)
+        return "accepted", None
+
     def observe(self) -> dict:
         cur = self._authority_now()
         with psycopg.connect(self.db_url, autocommit=True) as c:
@@ -142,6 +156,8 @@ def _run(replay: Replay, trace: dict) -> list[tuple]:
                 outcome, detail = replay.do_retry_same(*args)
             elif name == "RejectDifferentRetry":
                 outcome, detail = replay.do_reject_different_retry(*args)
+            elif name == "RevokeApproval":
+                outcome, detail = replay.do_revoke_approval(args[0])
             else:
                 raise ValueError(f"no implementation mapping for {action}")
             if outcome != expect:
@@ -188,3 +204,14 @@ def test_a_reused_approval_mutant_is_detected_where_the_faithful_model_refuses(t
     step, kind, detail = problems[0]
     assert kind == "outcome" and step == probe[0], problems[0]
     assert "model expects accepted, implementation refused" in detail, detail
+
+
+def test_without_the_revocation_the_same_authorization_is_accepted(tmp_path, database, quorum):  # noqa: F811
+    """Negative control for the revocation scenario: the approval bound to binding-a authorizes once when it is not revoked. The refusal in
+    revoked_approval_cannot_authorize is therefore caused by the revocation, not by the binding."""
+    replay = Replay(tmp_path, database, quorum)
+    try:
+        assert replay.do_acquire("core-a") == ("accepted", None)
+        assert replay.do_authorize("core-a", "tenant-a", "call-1", "approval-1", "binding-a") == ("accepted", None)
+    finally:
+        replay.close()

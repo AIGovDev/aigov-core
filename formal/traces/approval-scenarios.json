@@ -1,29 +1,94 @@
 {
   "model": "ApprovalLedger",
-  "constants": {"Nodes": ["core-a", "core-b"], "Tenants": ["tenant-a"], "Approvals": ["approval-1"], "RequestIds": ["call-1", "call-2"],
-                "Bindings": ["binding-a", "binding-b"], "PolicyRevisions": ["policy-1", "policy-2"], "Keys": ["key-a", "key-b"],
-                "MaxEpoch": 3, "NoLeader": "__no_leader__"},
-  "initial": {"leader": "__no_leader__", "epoch": 0, "policyRevision": "policy-1", "activeKey": "key-a"},
+  "constants": {
+    "Nodes": [
+      "core-a",
+      "core-b"
+    ],
+    "Tenants": [
+      "tenant-a"
+    ],
+    "Approvals": [
+      "approval-1"
+    ],
+    "RequestIds": [
+      "call-1",
+      "call-2"
+    ],
+    "Bindings": [
+      "binding-a",
+      "binding-b"
+    ],
+    "PolicyRevisions": [
+      "policy-1",
+      "policy-2"
+    ],
+    "Keys": [
+      "key-a",
+      "key-b"
+    ],
+    "MaxEpoch": 3,
+    "NoLeader": "__no_leader__"
+  },
+  "initial": {
+    "leader": "__no_leader__",
+    "epoch": 0,
+    "policyRevision": "policy-1",
+    "activeKey": "key-a"
+  },
   "scenarios": [
     {
       "name": "single_consumption_then_retries",
       "purpose": "An approval is consumed once. A retry of the same request returns the recorded authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
       "steps": [
-        {"do": "Acquire(core-a)"},
-        {"do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"},
-        {"probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)"},
-        {"probe": "RejectDifferentRetry(call-1,binding-b)"},
-        {"probe": "Authorize(core-a,tenant-a,call-2,approval-1,binding-b)"}
+        {
+          "do": "Acquire(core-a)"
+        },
+        {
+          "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+        },
+        {
+          "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)"
+        },
+        {
+          "probe": "RejectDifferentRetry(call-1,binding-b)"
+        },
+        {
+          "probe": "Authorize(core-a,tenant-a,call-2,approval-1,binding-b)"
+        }
       ]
     },
     {
       "name": "different_binding_refused_before_the_authorization_is_recorded_twice",
       "purpose": "A first authorization for one binding; a retry naming another binding is refused, and the recorded authorization is unchanged",
       "steps": [
-        {"do": "Acquire(core-a)"},
-        {"do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-b)"},
-        {"probe": "RejectDifferentRetry(call-1,binding-a)"},
-        {"probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-b)"}
+        {
+          "do": "Acquire(core-a)"
+        },
+        {
+          "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-b)"
+        },
+        {
+          "probe": "RejectDifferentRetry(call-1,binding-a)"
+        },
+        {
+          "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-b)"
+        }
+      ]
+    },
+    {
+      "name": "revoked_approval_cannot_authorize",
+      "purpose": "A withdrawn human approval is not used: after RevokeApproval, an authorization that names the approval is refused",
+      "steps": [
+        {
+          "do": "Acquire(core-a)"
+        },
+        {
+          "do": "RevokeApproval(approval-1)"
+        },
+        {
+          "probe": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+        }
       ]
     }
   ]
