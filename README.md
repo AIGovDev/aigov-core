@@ -45,6 +45,7 @@ Other starting points:
 - [Docker-based BLOCKED example](examples/local-demo/README.md)
 
 The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. It demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
+
 ## How the pieces fit
 
 ```mermaid
