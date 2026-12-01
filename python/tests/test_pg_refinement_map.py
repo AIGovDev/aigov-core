@@ -129,6 +129,26 @@ def test_map_naming_a_nonexistent_model_action_is_rejected():
     )
 
 
+def test_existing_but_wrong_model_action_mapping_is_rejected():
+    bad = copy.deepcopy(MAP)
+    for op in bad["operations"]:
+        if op["source_key"].startswith("INSERT INTO ledger_events"):
+            op["model_action"] = "Begin"
+            break
+    assert _errors(None, bad), (
+        "a syntactically valid but semantically wrong action mapping must fail the reviewed classification"
+    )
+
+
+def test_helper_cannot_be_reclassified_as_modeled():
+    bad = copy.deepcopy(MAP)
+    first = bad["helpers"]["verify_durability"]["operations"][0]
+    first["status"] = "modeled"
+    first["model_action"] = "Begin"
+    first["gap"] = None
+    assert _errors(None, bad), "durability helper operations remain explicit assumptions"
+
+
 def test_missing_implicit_abort_justification_is_rejected():
     bad = copy.deepcopy(MAP)
     bad["implicit_model_actions"] = {}

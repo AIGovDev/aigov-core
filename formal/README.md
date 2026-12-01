@@ -45,8 +45,9 @@ the signing call, and the durability barrier. Each operation is either mapped to
   checks that every mapped model action is defined in `PgAuthorizationTransaction.tla`, and that every path action of the
   model is covered or has a written justification (`Abort` is implicit: it is the error path that drops the transaction).
 - `python/tests/test_pg_refinement_map.py` applies deliberate mutants (commit before signing, approval reservation
-  removed, policy check moved, lock downgraded, unmapped statement, head update removed, stale action names). Every mutant
-  must be rejected.
+  removed, policy check moved, lock downgraded, unmapped statement, head update removed, stale action names, and a valid
+  existing action mapped to the wrong SQL operation). The checker now requires each source operation to match an explicit
+  reviewed `(kind, status, model_action, assumption)` classification; helper SQL stays classified under `A-DURABILITY`.
 - `scripts/check_pg_schema_invariants.py` applies the shipped migrations to a real PostgreSQL database and checks the
   primary and unique keys and the append-only triggers listed in `formal/refinement/schema_invariants.json`. A missing key
   or trigger fails. Without `AIGOV_TEST_PG_ADMIN_URL` the check is not run and is reported as such.
@@ -55,7 +56,7 @@ Assumptions (A-*) and open gaps (G-*) are registered in the map file. The map is
 it checks the operation sequence, not that Rust, SQLx, and PostgreSQL behave as the model describes. The workspace is a model of uncommitted writes; it does not execute SQL or encode PostgreSQL MVCC, isolation anomalies, constraints, process crashes, or SQLx error paths. A machine-checked proof that the concrete Rust/SQLx/PostgreSQL behavior refines this machine is still required; this change does **not** close the original Rust-refinement criterion. The crash-consistency
 and integration tests exercise the assumptions; they do not prove them. The original Rust-refinement criterion remains open.
 
-Modeled since the last revision: the recorded-approval check (guard in CheckPolicyAndApproval), the tenant retirement check
+Recorded approvals are modeled as tenant/approval pairs, matching the tenant-scoped SQL lookup; the event-type predicate is abstracted by the `RecordApproval` transition. Modeled since the last revision: the recorded-approval check (guard in CheckPolicyAndApproval), the tenant retirement check
 (same guard), the duplicate path as a write-free action (RetryIssued), and the disclosure ordering (Disclose requires a
 durable record; MakeDurable is the standby acknowledgement). TLC checks ApprovalsWereRecorded,
 DisclosureRequiresDurability, and NoAppendForRetiredTenant. The response content of the duplicate path is not modeled.

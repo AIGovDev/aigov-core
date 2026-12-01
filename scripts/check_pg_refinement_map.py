@@ -42,6 +42,41 @@ MODEL_PATH_ACTIONS = {
 }
 STATUSES = {"modeled", "unmodeled", "test_only"}
 
+# Reviewed source-operation classification. Sequence equality alone is insufficient:
+# without this contract an operation could be silently mapped to any existing TLA action.
+# This guards the stated correspondence, but it does not prove that the action semantics
+# implement the Rust/SQLx/PostgreSQL operation.
+EXPECTED_CLASSIFICATION = {
+    "BEGIN": ("BEGIN", "modeled", "Begin", None),
+    "DURABILITY_CHECK": ("DURABILITY_CHECK", "unmodeled", None, "A-DURABILITY"),
+    "SET LOCAL synchronous_commit = local": ("SQL", "unmodeled", None, "A-DURABILITY"),
+    "INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING": ("SQL", "modeled", "Begin", None),
+    "SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE": ("SQL", "modeled", "Begin", None),
+    "SELECT clock_timestamp()": ("SQL", "unmodeled", None, "A-CLOCK"),
+    "CRASH_POINT:pg_after_lock": ("CRASH_POINT", "test_only", None, None),
+    "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1": ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    "SELECT revision, digest_sha256 FROM policy_revision_anchor WHERE policy_id = $1 FOR SHARE": ("SQL", "modeled", "PinAnchors", None),
+    "SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE": ("SQL", "modeled", "PinAnchors", None),
+    "SELECT tenant_id, seq, record_hash, request_digest, principal_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2": ("SQL", "modeled", "RetryIssued", None),
+    "SELECT authorization_json, expires_at FROM issued_authorizations WHERE tenant_id = $1 AND event_id = $2": ("SQL", "modeled", "RetryIssued", None),
+    "SELECT approval_event_id FROM approval_consumptions WHERE tenant_id = $1 AND consumed_by_seq = $2": ("SQL", "modeled", "RetryIssued", None),
+    "ROLLBACK_BY_DROP": ("ROLLBACK_BY_DROP", "modeled", "RetryIssued", None),
+    "BARRIER": ("BARRIER", "modeled", "Disclose", None),
+    "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq": ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    "POLICY_CHECK": ("POLICY_CHECK", "modeled", "CheckPolicyAndApproval", None),
+    "STAMP": ("STAMP", "unmodeled", None, "A-CLOCK"),
+    "SELECT event_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'": ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    "INSERT INTO approval_consumptions (tenant_id, approval_event_id, consumed_by_seq) VALUES ($1, $2, $3)": ("SQL", "modeled", "ReserveApproval", None),
+    "INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type, run_id, request_digest, principal_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)": ("SQL", "modeled", "AppendEventAndHead", None),
+    "UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1": ("SQL", "modeled", "AppendEventAndHead", None),
+    "SIGN": ("SIGN", "modeled", "SignAuthorization", None),
+    "INSERT INTO issued_authorizations (tenant_id, event_id, authorization_json, issued_at, expires_at, principal_id) VALUES ($1, $2, $3, $4, $5, $6)": ("SQL", "modeled", "SignAuthorization", None),
+    "CRASH_POINT:pg_before_commit": ("CRASH_POINT", "test_only", None, None),
+    "COMMIT": ("COMMIT", "modeled", "Commit", None),
+    "CRASH_POINT:pg_after_commit": ("CRASH_POINT", "test_only", None, None),
+}
+
+
 
 def model_defines(text: str, name: str) -> bool:
     return re.search(rf"^{re.escape(name)}(\([^)]*\))?\s*==", text, re.MULTILINE) is not None
@@ -84,6 +119,17 @@ def check(map_doc: dict, source_text: str, model_text: str) -> list[str]:
 
     covered: set[str] = set()
     for op in ops:
+        source_key = op.get("source_key")
+        expected = EXPECTED_CLASSIFICATION.get(source_key)
+        if expected is None:
+            errors.append(f"operation {op.get('index')}: no reviewed classification for {source_key!r}")
+        else:
+            actual = (op.get("kind"), op.get("status"), op.get("model_action"), op.get("gap"))
+            if actual != expected:
+                errors.append(
+                    f"operation {op.get('index')}: classification for {source_key!r} "
+                    f"is {actual!r}, expected reviewed classification {expected!r}"
+                )
         status = op.get("status")
         action = op.get("model_action")
         if status not in STATUSES:
@@ -134,6 +180,18 @@ def check(map_doc: dict, source_text: str, model_text: str) -> list[str]:
             [t.key() for t in ex.extract(helper_body)],
             [o["source_key"] for o in spec["operations"]],
         )
+        for operation in spec["operations"]:
+            expected = ("unmodeled", None, "A-DURABILITY")
+            actual = (
+                operation.get("status"),
+                operation.get("model_action"),
+                operation.get("gap"),
+            )
+            if actual != expected:
+                errors.append(
+                    f"helper {name}: classification for {operation.get('source_key')!r} "
+                    f"is {actual!r}, expected {expected!r}"
+                )
 
     next_text = next_relation(model_text)
     if next_text is None:

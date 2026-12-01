@@ -173,7 +173,7 @@
    "model_action": "CheckPolicyAndApproval",
    "status": "modeled",
    "gap": null,
-   "note": "recorded human_approved lookup; the model guards CheckPolicyAndApproval with pendingApproval in recorded"
+   "note": "recorded human_approved lookup is tenant-scoped; the model guards CheckPolicyAndApproval with <<pendingTenant, pendingApproval>> in recorded. The model abstracts the event type because only RecordApproval populates this relation."
   },
   {
    "index": 19,

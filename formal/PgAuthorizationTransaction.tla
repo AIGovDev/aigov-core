@@ -92,7 +92,7 @@ PinAnchors ==
 CheckPolicyAndApproval ==
   /\ phase = "pinned"
   /\ pendingTenant \notin retired
-  /\ pendingApproval \in recorded
+  /\ <<pendingTenant, pendingApproval>> \in recorded
   /\ pendingPolicy = activePolicy
   /\ pendingKey = activeKey
   /\ pendingKey \notin revokedKeys
@@ -193,11 +193,12 @@ RevokeApproval(a) ==
   /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, recorded, retired, durable, disclosed, dbVars, workspaceVars>>
 
 \* Human approvals are recorded by their own ingest transaction, outside the authorization path.
-RecordApproval(a) ==
+RecordApproval(t, a) ==
   /\ phase = "idle"
+  /\ t \in Tenants
   /\ a \in Approvals
-  /\ a \notin recorded
-  /\ recorded' = recorded \cup {a}
+  /\ <<t, a>> \notin recorded
+  /\ recorded' = recorded \cup {<<t, a>>}
   /\ UNCHANGED <<pendingVars, activePolicy, activeKey, revokedKeys, revokedApprovals, retired, durable, disclosed, dbVars, workspaceVars>>
 
 \* Tenant retirement takes the tenant head lock; the model serializes it with transactions (phase idle).
@@ -243,7 +244,7 @@ Next ==
   \/ \E k \in Keys: RotateKey(k)
   \/ \E k \in Keys: RevokeKey(k)
   \/ \E a \in Approvals: RevokeApproval(a)
-  \/ \E a \in Approvals: RecordApproval(a)
+  \/ \E t \in Tenants, a \in Approvals: RecordApproval(t, a)
   \/ \E t \in Tenants: RetireTenant(t)
   \/ \E r \in Requests: MakeDurable(r)
   \/ \E r \in Requests: Disclose(r)
@@ -273,7 +274,7 @@ TypeOK ==
   /\ txLedger \subseteq RecordType
   /\ txAuthorizations \subseteq RecordType
   /\ txHeads \subseteq Tenants
-  /\ recorded \subseteq Approvals
+  /\ recorded \subseteq (Tenants \X Approvals)
   /\ retired \subseteq Tenants
   /\ durable \subseteq Requests
   /\ disclosed \subseteq Requests
@@ -310,7 +311,7 @@ TransactionWorkspaceMatchesWhenIdle ==
 
 \* A consumed approval was recorded as a human approval first.
 ApprovalsWereRecorded ==
-  \A rec \in ledger : rec.approval \in recorded
+  \A rec \in ledger : <<rec.tenant, rec.approval>> \in recorded
 
 \* Disclosure never precedes durability, and durability never precedes commit.
 DisclosureRequiresDurability ==

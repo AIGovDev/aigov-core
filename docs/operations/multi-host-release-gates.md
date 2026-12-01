@@ -24,10 +24,8 @@ Nothing in this document marks a gate HOTOVO that the table does not support.
 
 ### What the existing evidence covers
 
-- Real Core processes, disposable PostgreSQL, etcd, and one container on a single hosted runner
-  (`Separate Core processes, failure recovery, and failover`, 110 tests on the earlier head).
-- Concurrent authorization, single-use approvals, idempotent retry, promotion/rejoin, fencing, and `pg_rewind`
-  on one host.
+- Separate Core processes, disposable PostgreSQL and etcd on one hosted CI runner. This exercises process-level concurrency and failure scenarios on a single machine; it is not evidence from separate physical hosts or a managed PostgreSQL provider.
+- The current `Multi-host PostgreSQL authorization` run on the PR head is the source of truth for test counts and outcome; do not carry counts forward from an earlier commit.
 
 ### What it does not cover
 
@@ -73,9 +71,10 @@ Run: `cd python && AIGOV_TEST_EXTERNAL_HOSTS=... AIGOV_TEST_EXTERNAL_DB_URL=... 
 Expected output: three tests pass. Without the inputs all three are reported as SKIPPED and that is not evidence.
 A failure prints the HTTP status and body of every host response, so the failing host is identifiable.
 
-Safety: the harness refuses a database name that does not contain `test`, sends only one request per attempt, and writes
-nothing except the approval consumption that the hosts themselves perform. It does not start, stop, or signal any process,
-and it does not drop databases. Cleanup is the operator's responsibility (drop the disposable database after the run).
+Safety: the harness uses a database name containing `test` as a weak guard; this is not proof that the database is disposable.
+It sends POST requests that write test ledger events and may create issued authorizations and approval-consumption rows. It also
+reads counts from the configured database. It does not create or drop databases and does not start, stop, or signal processes.
+Use only an isolated disposable database with test-only credentials; inspect and remove it after the run.
 
 Local evidence (not separate hosts): two Core processes started by the local harness against one PostgreSQL 16 database
 passed 3/3 (see the PR). This verifies the harness logic only.
@@ -126,57 +125,40 @@ mechanics. It is not an exchange with an independent organization.
 
 ## 3. Formal refinement: claim boundary (gate 3, NEHOTOVO)
 
-### What is established, and by what
+### Evidence available in the repository
 
-| Claim | Basis | Strength |
-|-------|-------|----------|
-| `PgAuthorizationTransaction.tla` has no reachable violation of `SingleUse`, `AtomicConsumption`, `AuthorizationLedgerAgreement`, `PendingClearedWhenIdle`, or `NoPartialWrites` over the finite configuration | TLC 1.7.4, 91,712 distinct states, CI run on `b8891bf` | bounded model checking |
-| The step-simulation refinement holds over that configuration | TLC, same run | bounded model checking |
-| `ApprovalLedger.tla` safety over its scenario | TLC 1.7.4, 15,680 distinct states | bounded model checking |
-| The mutant that writes `issued` early in `AppendEventAndHead` is caught | local TLC run, invariant `AuthorizationLedgerAgreement` violated | sanity check of the property |
-| The operation sequence of `append_stamped` (SQL statements and control operations, in order) equals the reviewed map, and every model action on the path is covered or justified | `scripts/check_pg_refinement_map.py`, `formal/refinement/append_stamped.map.json`, 28 operations | checked by the operation-level map (sequence equality, not a proof) |
-| The map checker rejects deliberate mutants (commit before signing, reservation removed, policy check moved, lock downgraded, unmapped statement, head update removed, stale action names) | `python/tests/test_pg_refinement_map.py`, 11 tests, run in `formal-invariants` | mutation evidence for the checker |
-| The migrations enforce the keys and triggers the model relies on, on a real PostgreSQL | `scripts/check_pg_schema_invariants.py`, `formal/refinement/schema_invariants.json`; negative controls in `python/tests/test_pg_schema_invariants.py` | checked against PostgreSQL 16 locally; CI run in `multi-host-postgres-ci` |
-| The append path behaves as the map says on a real PostgreSQL (commit, rollback, single-use, duplicates, anchors) | `rust/tests/pg_ledger_pg.rs`, 16 tests with `--ignored`, `AIGOV_DB_DURABILITY=single_node` | implementation tests, PostgreSQL 16 locally; the `sync` mode needs a standby and is not verified here |
-| The Rust HTTP lifecycle works on real processes and PostgreSQL in one runner | Rust/Python integration tests | implementation test, one host |
+- PgAuthorizationTransaction.tla is a finite abstraction of the authorization transaction. It separates transaction-local writes
+  from durable views and models commit, abort, approval consumption, tenant retirement, duplicate retry, durability and disclosure.
+- The recorded-approval relation is tenant-scoped as <<tenant, approval_id>>, matching the SQL lookup's tenant predicate.
+  The event-type predicate is abstracted: only the model's RecordApproval transition populates that relation.
+- append_stamped.map.json records the source-operation sequence and a reviewed action/assumption classification for each operation.
+  The checker rejects an operation remapped to an unrelated but otherwise valid model action, as well as added, removed, reordered or
+  changed operations. It also checks helper SQL classification.
+- TLC checks finite-state invariants and action properties. Its successful run is bounded model checking of this abstraction, not a
+  theorem about arbitrary states or about the concrete Rust program.
 
-### What is not established
+### What remains unproved
 
-1. **No proof links the Rust code to the model.** The refinement is a manually reviewed correspondence. The
-   guard checks text order, not semantics.
-2. **PostgreSQL semantics are assumed, not proven.** The model assumes that uncommitted writes are invisible,
-   that `SELECT ... FOR UPDATE` on `ledger_heads` serializes a tenant's appends, that `FOR SHARE` on the anchor
-   tables makes a concurrent anchor move wait, that a rollback on error or crash discards every staged write, and
-   that a unique index on `(tenant_id, approval_event_id)` enforces single use. None of these is machine-checked
-   here.
-3. **Isolation level is not modeled.** The model serializes one transaction per tenant head. Behavior under
-   READ COMMITTED with concurrent readers outside the lock is covered only by the integration tests.
-4. **Model/implementation gaps found while writing this section** (not yet resolved):
-   - `PgAuthorizationTransaction.tla` has no duplicate-retry path. The Rust code returns the stored result on a
-     duplicate `event_id` (`pg_ledger.rs` step 3). The model's `Begin` requires `r \notin issued`, so a retry is
-     not represented.
-   - The model does not represent the tenant-retirement check (`tenant_cutover_log`), the post-commit standby
-     flush barrier (`confirm_standby_flush`), or the database clock (`clock_timestamp`).
-   - `ApprovalLedger.tla` states idempotent retry preservation, but `PgAuthorizationTransaction.tla` does not
-     model it, so the two models do not cover the same property.
-5. **Crash behavior is modeled as `Abort`.** A process crash at `pg_before_commit` is assumed to behave as
-   rollback. This is an assumption about PostgreSQL, not a tested result of the model.
+1. **No machine-checked refinement proof connects Rust/SQLx/PostgreSQL to TLA+.** The source map is manually reviewed. Its guard checks
+   extracted operations and their classification; it does not derive Rust semantics or prove that SQL statements implement the model
+   actions.
+2. **Transaction and database semantics remain assumptions.** The TLA workspace abstracts MVCC visibility, SELECT ... FOR UPDATE
+   behavior, unique-index enforcement, rollback on SQLx errors/process crashes, commit acknowledgment, server durability configuration,
+   and WAL flush acknowledgment. PostgreSQL integration and crash tests exercise these cases but do not prove them.
+3. **Concurrency is abstracted.** The TLA transaction has one globally active transaction. It does not model overlapping transactions,
+   PostgreSQL isolation anomalies, lock queues, or the interaction between multiple tenants.
+4. **Some source details are intentionally abstracted or assumed.** Duplicate retry outcome content is not modeled; database clock reads
+   remain under A-CLOCK; server durability configuration and sync-mode behavior remain under A-DURABILITY/A-SYNC-MODE.
+5. **Current-head CI must be checked after every change.** Historical TLC counts or test results from an earlier SHA are not evidence for
+   the final PR head.
 
-### Model gaps after this revision
+### Work required to close this gate
 
-- G1 retirement check, G4 recorded-approval check: now modeled as guards of CheckPolicyAndApproval (TLC checks
-  ApprovalsWereRecorded and NoAppendForRetiredTenant on mutants and on the model).
-- G2 duplicate path: modeled as a write-free action (RetryIssued). The content of the stored response is not modeled.
-- G3 disclosure: modeled as Disclose (requires a durable record); the standby acknowledgement is MakeDurable. The
-  single_node mode skips the barrier by design (A-SYNC-MODE), so the ordering is claimed for the sync mode only.
-- Still unmodeled and registered: the clock reads (A-CLOCK) and the server durability configuration (A-DURABILITY).
-
-### What would close the gate
-
-A sound verification approach for the concrete code: either a verified Rust state machine with a proof
-obligation per transition, or an explicit extraction of the transaction's operations into a model checked against
-the SQL statements, plus a stated and tested list of PostgreSQL assumptions (item 2 above), each with a failing
-mutant. Until then, the gate remains NEHOTOVO.
+Provide a reproducible, machine-checked refinement argument for the concrete transaction implementation. It must state the abstraction
+relation, cover every relevant Rust/SQLx branch and transaction boundary (including commit, rollback and error/crash paths), model or
+justify concurrency and PostgreSQL assumptions, and fail under negative controls that alter those semantics. Acceptable evidence could
+come from a verified Rust implementation or a sound extraction/proof pipeline with validated PostgreSQL assumptions. The current map,
+tests and TLC model are useful evidence inputs, but they do not yet meet this acceptance criterion. Gate 3 remains NEHOTOVO.
 
 ## 4. Release gates: audit and staging provenance (gate 4, BLOCKED)
 
