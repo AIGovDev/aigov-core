@@ -57,7 +57,7 @@ def check() -> list[str]:
         for required in (
             "MCPClient",
             "installation_check",
-            "govai_verify_evidence_pack",
+            "aigov_verify_evidence_pack",
             "path=SAMPLE_PATH",
         ):
             if required not in app_source:
