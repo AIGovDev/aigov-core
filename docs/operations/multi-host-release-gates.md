@@ -158,16 +158,6 @@ The live deployment remains unverified:
 
 The live check must report the expected source revision and correlate it with the deployed image digest before gate 4b can be HOTOVO.
 
-### Required input to unblock
-
-1. A staging revision endpoint or build-info file that reports the commit SHA and image digest, or an
-   authorized, read-only deployment record for the staging project that shows them.
-2. The staging deploy workflow bound to a protected environment (its deploy step currently fails closed, per the
-   runbook threat model).
-3. Setting `AIGOV_STAGING_BASE_URL` so that the `live-staging` job runs and produces evidence.
-
-Provenance remains unverified until one of these produces the commit SHA and the image digest.
-
 ## 5. Kubernetes guard
 
 The one-replica `Recreate` guard stays in place. Removing it requires the gate 1 evidence above.
