@@ -143,6 +143,7 @@ jobs:
             done
             for p in "${pids[@]}"; do wait "$p" || true; done
             printf '%s\n' "${owners[@]}" > "$STRESS/round${round}.owners"
+            { echo "round $round width $width"; cat /proc/loadavg; free -m | head -2; df -h "$RUNNER_TEMP" | tail -1; } >> "$STRESS/load.txt"
           }
           run_round 1 4
           run_round 2 4
@@ -292,6 +293,10 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: concurrent-isolation-evidence
-          path: ${{ runner.temp }}/stress/*.log
+          path: |
+            ${{ runner.temp }}/stress/**/*.log
+            ${{ runner.temp }}/stress/**/*.rc
+            ${{ runner.temp }}/stress/*.owners
+            ${{ runner.temp }}/stress/load.txt
           if-no-files-found: ignore
           retention-days: 14

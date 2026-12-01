@@ -69,9 +69,18 @@ def pytest_sessionfinish(session, exitstatus) -> None:
 
     owner = os.environ.get("AIGOV_TEST_OWNER_ID", "")
     if owner:
+        # Read each command line before the processes are stopped, so a leak can be traced to the fixture that started it.
+        commands = {}
+        for pid in _invocation_processes(owner):
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as fh:
+                    commands[pid] = fh.read().replace(b"\0", b" ").decode(errors="replace")[:160]
+            except OSError:
+                commands[pid] = "(exited before its command line was read)"
         leaked = _reap_invocation_processes(owner)
         if leaked:
-            print(f"test cleanup: {len(leaked)} process(es) of this run were still running and had to be killed: {leaked}")
+            names = [f"{pid}: {commands.get(pid, '(started after the sweep began)')}" for pid in leaked]
+            print(f"test cleanup: {len(leaked)} process(es) of this run were still running and had to be killed:\n  " + "\n  ".join(names))
 
     admin = os.environ.get("AIGOV_TEST_PG_ADMIN_URL", "")
     if not admin:
