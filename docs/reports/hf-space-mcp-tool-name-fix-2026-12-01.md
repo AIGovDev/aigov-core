@@ -10,7 +10,7 @@ The HTTP handler accepts no tool name, file path, or arbitrary MCP arguments. Th
 
 ## Evaluation gate
 
-The first post-merge deployment workflow (run 46582445049) correctly failed before upload because the app expected the nonexistent name `govai_verify_evidence_pack`. This change aligns the app, packaging checker, test, and instructions to the MCP server’s actual advertised `aigov_verify_evidence_pack` name. The corrected CI and deployment results remain pending.
+The first post-merge deployment workflow (run 46582445049) correctly failed before upload because the app expected a tool name with the retired prefix (`<retired>_verify_evidence_pack`, which does not exist). This change aligns the app, packaging checker, test, and instructions to the MCP server’s actual advertised `aigov_verify_evidence_pack` name. The corrected CI and deployment results remain pending.
 
 ## Human approval gate
 

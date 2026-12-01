@@ -34,8 +34,6 @@ Changelog = "https://github.com/AIGovDev/aigov-core/blob/main/CHANGELOG.md"
 
 [project.scripts]
 aigov = "aigov_py.cli:main"
-# Backward-compatible alias retained for users of the published govai command.
-govai = "aigov_py.cli:main"
 
 [project.optional-dependencies]
 server = [

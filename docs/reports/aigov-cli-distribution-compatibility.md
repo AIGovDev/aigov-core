@@ -7,16 +7,16 @@ Scope: Python CLI compatibility and deterministic quickstart behavior, plus evid
 
 ### Finding
 
-A clean virtual environment installed the public `aigov-py==0.2.1` wheel. That published wheel exposes `govai`, while the repository source metadata exposes `aigov`. The current PyPI artifact therefore does not match the source quickstart command.
+A clean virtual environment installed the public `aigov-py==0.2.1` wheel. That published wheel exposes the previous command name, while the repository source metadata exposes `aigov`. The current PyPI artifact therefore does not match the source quickstart command.
 
 ### Change
 
-The Python project metadata keeps `aigov` as the primary command and provides `govai` as a compatibility alias to the same entry point. The migration note identifies the published-wheel mismatch and explains that new source changes reach PyPI only after an authorized package release. A metadata test guards both commands.
+The Python project metadata exposes only `aigov`; the previous command name was removed (no alias). The migration note identifies the published-wheel mismatch, the breaking change for scripts that used the previous name, and explains that new source changes reach PyPI only after an authorized package release. A metadata test guards the single entry point.
 
 ### Validation and limitations
 
-- The earlier clean-wheel reproduction installed `aigov-py==0.2.1`; `aigov --version` was absent while `govai` was present.
-- In this run, a new empty virtual environment installed the repository package with `pip install -e ./python`; both `aigov --version` and `govai --version` returned `0.2.1`.
+- The earlier clean-wheel reproduction installed `aigov-py==0.2.1`; `aigov --version` was absent while the previous command name was present.
+- In this run, a new empty virtual environment installed the repository package with `pip install -e ./python`; both `aigov --version` and the previous command name returned `0.2.1`.
 - The source metadata test is included. CI remains authoritative for the PR.
 - No package was uploaded, and no release was created. The source change cannot alter the already published PyPI artifact retroactively.
 

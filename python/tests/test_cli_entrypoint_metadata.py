@@ -1,7 +1,7 @@
 from pathlib import Path
 
 
-def test_aigov_cli_is_primary_and_govai_remains_compatible():
+def test_aigov_is_the_only_console_entry_point():
     pyproject = Path(__file__).parents[1] / "pyproject.toml"
     source = pyproject.read_text(encoding="utf-8")
     scripts_section = source.split("[project.scripts]", 1)[1].split("\n[", 1)[0]
@@ -11,5 +11,4 @@ def test_aigov_cli_is_primary_and_govai_remains_compatible():
         if "=" in line and not line.lstrip().startswith("#")
     }
 
-    assert scripts["aigov"] == "aigov_py.cli:main"
-    assert scripts["govai"] == scripts["aigov"]
+    assert scripts == {"aigov": "aigov_py.cli:main"}
