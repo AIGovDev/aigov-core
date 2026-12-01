@@ -1,0 +1,155 @@
+{
+ "constants": {
+  "MaxLsn": 1
+ },
+ "model": "WalAck",
+ "traces": [
+  {
+   "ends_at_divergence": false,
+   "name": "acknowledged_after_standby_flush",
+   "purpose": "The client is answered only after the standby has flushed the commit position",
+   "steps": [
+    {
+     "action": "Commit",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": false,
+      "standbyFlush": 0,
+      "standbyUp": true
+     }
+    },
+    {
+     "action": "StandbyFlush",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": false,
+      "standbyFlush": 1,
+      "standbyUp": true
+     }
+    },
+    {
+     "action": "Release",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": true,
+      "standbyFlush": 1,
+      "standbyUp": true
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": true,
+   "name": "refused_while_the_standby_is_frozen",
+   "purpose": "A frozen standby flushes nothing: no acknowledgement is released, and the barrier refuses at its timeout",
+   "steps": [
+    {
+     "action": "Freeze",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "commitLsn": 0,
+      "primaryLsn": 0,
+      "refused": false,
+      "released": false,
+      "standbyFlush": 0,
+      "standbyUp": false
+     }
+    },
+    {
+     "action": "Commit",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": false,
+      "standbyFlush": 0,
+      "standbyUp": false
+     }
+    },
+    {
+     "action": "Release",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": true,
+      "standbyFlush": 0,
+      "standbyUp": false
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": true,
+   "name": "held_until_the_standby_resumes",
+   "purpose": "While the standby is frozen the commit is held and not acknowledged; when it resumes and flushes, the acknowledgement is released",
+   "steps": [
+    {
+     "action": "Freeze",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "commitLsn": 0,
+      "primaryLsn": 0,
+      "refused": false,
+      "released": false,
+      "standbyFlush": 0,
+      "standbyUp": false
+     }
+    },
+    {
+     "action": "Commit",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": false,
+      "standbyFlush": 0,
+      "standbyUp": false
+     }
+    },
+    {
+     "action": "Release",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "commitLsn": 1,
+      "primaryLsn": 1,
+      "refused": false,
+      "released": true,
+      "standbyFlush": 0,
+      "standbyUp": false
+     }
+    }
+   ]
+  }
+ ]
+}
