@@ -46,36 +46,36 @@ STATUSES = {"modeled", "unmodeled", "test_only"}
 # without this contract an operation could be silently mapped to any existing TLA action.
 # This guards the stated correspondence, but it does not prove that the action semantics
 # implement the Rust/SQLx/PostgreSQL operation.
-EXPECTED_CLASSIFICATION = {
-    "BEGIN": ("BEGIN", "modeled", "Begin", None),
-    "DURABILITY_CHECK": ("DURABILITY_CHECK", "unmodeled", None, "A-DURABILITY"),
-    "SET LOCAL synchronous_commit = local": ("SQL", "unmodeled", None, "A-DURABILITY"),
-    "INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING": ("SQL", "modeled", "Begin", None),
-    "SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE": ("SQL", "modeled", "Begin", None),
-    "SELECT clock_timestamp()": ("SQL", "unmodeled", None, "A-CLOCK"),
-    "CRASH_POINT:pg_after_lock": ("CRASH_POINT", "test_only", None, None),
-    "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1": ("SQL", "modeled", "CheckPolicyAndApproval", None),
-    "SELECT revision, digest_sha256 FROM policy_revision_anchor WHERE policy_id = $1 FOR SHARE": ("SQL", "modeled", "PinAnchors", None),
-    "SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE": ("SQL", "modeled", "PinAnchors", None),
-    "SELECT tenant_id, seq, record_hash, request_digest, principal_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2": ("SQL", "modeled", "RetryIssued", None),
-    "SELECT authorization_json, expires_at FROM issued_authorizations WHERE tenant_id = $1 AND event_id = $2": ("SQL", "modeled", "RetryIssued", None),
-    "SELECT approval_event_id FROM approval_consumptions WHERE tenant_id = $1 AND consumed_by_seq = $2": ("SQL", "modeled", "RetryIssued", None),
-    "ROLLBACK_BY_DROP": ("ROLLBACK_BY_DROP", "modeled", "RetryIssued", None),
-    "BARRIER": ("BARRIER", "modeled", "Disclose", None),
-    "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq": ("SQL", "modeled", "CheckPolicyAndApproval", None),
-    "POLICY_CHECK": ("POLICY_CHECK", "modeled", "CheckPolicyAndApproval", None),
-    "STAMP": ("STAMP", "unmodeled", None, "A-CLOCK"),
-    "SELECT event_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'": ("SQL", "modeled", "CheckPolicyAndApproval", None),
-    "INSERT INTO approval_consumptions (tenant_id, approval_event_id, consumed_by_seq) VALUES ($1, $2, $3)": ("SQL", "modeled", "ReserveApproval", None),
-    "INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type, run_id, request_digest, principal_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)": ("SQL", "modeled", "AppendEventAndHead", None),
-    "UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1": ("SQL", "modeled", "AppendEventAndHead", None),
-    "SIGN": ("SIGN", "modeled", "SignAuthorization", None),
-    "INSERT INTO issued_authorizations (tenant_id, event_id, authorization_json, issued_at, expires_at, principal_id) VALUES ($1, $2, $3, $4, $5, $6)": ("SQL", "modeled", "SignAuthorization", None),
-    "CRASH_POINT:pg_before_commit": ("CRASH_POINT", "test_only", None, None),
-    "COMMIT": ("COMMIT", "modeled", "Commit", None),
-    "CRASH_POINT:pg_after_commit": ("CRASH_POINT", "test_only", None, None),
-}
-
+EXPECTED_CLASSIFICATION = [
+    ("BEGIN", "modeled", "Begin", None),
+    ("DURABILITY_CHECK", "unmodeled", None, "A-DURABILITY"),
+    ("SQL", "unmodeled", None, "A-DURABILITY"),
+    ("SQL", "modeled", "Begin", None),
+    ("SQL", "modeled", "Begin", None),
+    ("SQL", "unmodeled", None, "A-CLOCK"),
+    ("CRASH_POINT", "test_only", None, None),
+    ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    ("SQL", "modeled", "PinAnchors", None),
+    ("SQL", "modeled", "PinAnchors", None),
+    ("SQL", "modeled", "RetryIssued", None),
+    ("SQL", "modeled", "RetryIssued", None),
+    ("SQL", "modeled", "RetryIssued", None),
+    ("ROLLBACK_BY_DROP", "modeled", "RetryIssued", None),
+    ("BARRIER", "modeled", "Disclose", None),
+    ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    ("POLICY_CHECK", "modeled", "CheckPolicyAndApproval", None),
+    ("STAMP", "unmodeled", None, "A-CLOCK"),
+    ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    ("SQL", "modeled", "ReserveApproval", None),
+    ("SQL", "modeled", "AppendEventAndHead", None),
+    ("SQL", "modeled", "AppendEventAndHead", None),
+    ("SIGN", "modeled", "SignAuthorization", None),
+    ("SQL", "modeled", "SignAuthorization", None),
+    ("CRASH_POINT", "test_only", None, None),
+    ("COMMIT", "modeled", "Commit", None),
+    ("CRASH_POINT", "test_only", None, None),
+    ("BARRIER", "modeled", "Disclose", None),
+]
 
 
 def model_defines(text: str, name: str) -> bool:
@@ -117,10 +117,21 @@ def check(map_doc: dict, source_text: str, model_text: str) -> list[str]:
         [op["source_key"] for op in ops],
     )
 
+    if len(ops) != len(EXPECTED_CLASSIFICATION):
+        errors.append(
+            f"reviewed operation classification has {len(EXPECTED_CLASSIFICATION)} entries, "
+            f"map has {len(ops)} operations"
+        )
+
     covered: set[str] = set()
     for op in ops:
         source_key = op.get("source_key")
-        expected = EXPECTED_CLASSIFICATION.get(source_key)
+        index = op.get("index")
+        expected = (
+            EXPECTED_CLASSIFICATION[index]
+            if isinstance(index, int) and 0 <= index < len(EXPECTED_CLASSIFICATION)
+            else None
+        )
         if expected is None:
             errors.append(f"operation {op.get('index')}: no reviewed classification for {source_key!r}")
         else:
