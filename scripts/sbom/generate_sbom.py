@@ -67,7 +67,8 @@ def main(argv: list[str]) -> int:
     out = Path(argv[0])
     out.mkdir(parents=True, exist_ok=True)
     rust = rust_sbom()
-    python = python_sbom(argv[1])
+    # Resolve the interpreter first: uv runs from another directory, so a relative path would name a different file.
+    python = python_sbom(str(Path(argv[1]).resolve()))
     (out / "rust-core.cdx.json").write_text(json.dumps(rust, indent=2, sort_keys=True) + "\n")
     (out / "python-aigov.cdx.json").write_text(json.dumps(python, indent=2, sort_keys=True) + "\n")
     print(f"rust components: {len(rust['components'])}; python components: {len(python['components'])}")

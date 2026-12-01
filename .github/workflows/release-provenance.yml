@@ -40,8 +40,8 @@ jobs:
         env:
           SOURCE_REVISION: ${{ env.SOURCE_REVISION }}
         run: |
-          python3 -m venv .sbom-venv
-          .sbom-venv/bin/pip install -q -e python
+          uv venv --python 3.12 .sbom-venv
+          uv pip install --python .sbom-venv/bin/python -q -e python
           .sbom-venv/bin/python scripts/sbom/generate_sbom.py dist/sbom .sbom-venv/bin/python
           .sbom-venv/bin/python scripts/sbom/validate_sbom.py dist/sbom
       - name: Write digests over every release file
