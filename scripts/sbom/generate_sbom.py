@@ -10,6 +10,7 @@ Usage: generate_sbom.py <output-dir> <python-interpreter>
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import uuid
@@ -50,7 +51,11 @@ def _bom(name: str, version: str, purl: str, components: list[dict]) -> dict:
         "specVersion": "1.5",
         "serialNumber": f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, purl + version)}",
         "version": 1,
-        "metadata": {"component": {"type": "application", "name": name, "version": version, "purl": purl}},
+        "metadata": {
+            "component": {"type": "application", "name": name, "version": version, "purl": purl},
+            # Binds the SBOM to the source it was generated from. The release verifier requires this to equal the release commit.
+            "properties": [{"name": "aigov:source-revision", "value": os.environ.get("SOURCE_REVISION", "")}],
+        },
         "components": sorted(components, key=lambda c: c["purl"]),
     }
 
