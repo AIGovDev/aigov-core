@@ -77,7 +77,7 @@ For offline signed-bundle verification, configure the trusted public key and fol
 
 ## Benchmarks
 
-The checked-in [auditability failure catalogue](benchmarks/auditability-failures/README.md) is a deterministic teaching and regression suite. It does **not** benchmark runtime latency, throughput, or production capacity. We do not publish a performance comparison or capacity claim from it.
+The [auditability failure catalogue](benchmarks/auditability-failures/README.md) is a deterministic regression suite, not a performance benchmark. A separate [Rust file-backed ledger verification run](docs/evidence/benchmarks/ledger-verification-report-2026-11-30.md) measured the production verifier on synthetic 1k/10k/100k-record ledgers; the [raw output](docs/evidence/benchmarks/ledger-verification-run-2026-11-30.json) and command are published with environment and limitations. On one GitHub-hosted Linux x86_64 run, 100k intact records had a 165.3 ms median and 174.7 ms nearest-rank p95 (five repetitions). This excludes HTTP, PostgreSQL, concurrency, and durability; it is not a capacity guarantee or product comparison.
 
 ## Documentation
 
