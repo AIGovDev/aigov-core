@@ -42,7 +42,10 @@ env:
 secrets:
   DATABASE_URL: ""
   AIGOV_API_KEYS: ""
+  # Required. Maps each allowlisted API key to its tenant. The Core refuses to start when a key has no tenant.
   AIGOV_API_KEYS_JSON: ""
+  # Required. Separate agent, approver, and executor principals (the Core refuses to issue without them). JSON, keyed by API key.
+  AIGOV_PRINCIPALS_JSON: ""
   # Execution-authorization signing seed (64 hex characters). Never commit a production seed. Required by the Core to issue.
   AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: ""
 

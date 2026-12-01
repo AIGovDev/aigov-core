@@ -56,10 +56,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- if or .Values.secrets.DATABASE_URL .Values.secrets.AIGOV_API_KEYS .Values.secrets.AIGOV_API_KEYS_JSON .Values.secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX }}
             - secretRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- end }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp

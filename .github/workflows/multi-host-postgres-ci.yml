@@ -36,8 +36,8 @@ jobs:
       AIGOV_TEST_MIGRATE_FAULT_BIN: ${{ github.workspace }}/target-fault/release/migrate_ledger_to_postgres
       AIGOV_TEST_CORE_IMAGE: aigov-core:multi-host-ci
       DPV_PG_BIN: /usr/lib/postgresql/16/bin
-      ETCD_BIN: /usr/bin/etcd
-      ETCDCTL_BIN: /usr/bin/etcdctl
+      ETCD_BIN: /usr/local/bin/etcd
+      ETCDCTL_BIN: /usr/local/bin/etcdctl
 
     steps:
       - name: Checkout
@@ -63,9 +63,16 @@ jobs:
       - name: Install etcd for the fencing authority (three local members)
         run: |
           set -euo pipefail
-          # The runner's package mirror can refuse a connection for a moment. Retry the index and the install, then fail if it still fails.
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y etcd-server etcd-client
+          # etcd 3.4.30 from the upstream release, verified against its published SHA-256 before anything runs. The package mirror
+          # served this package at 19 kB/s and then 503, so the package is not used.
+          ETCD_VERSION=v3.4.30
+          ETCD_SHA256=4149d0eadc74da8b4fda5384ea4498763f24d31631c966ca2d6446cc1ba9c1c5
+          curl --fail --location --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/etcd.tar.gz" \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz"
+          echo "${ETCD_SHA256}  $RUNNER_TEMP/etcd.tar.gz" | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/etcd.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcd" /usr/local/bin/etcd
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/etcdctl
           etcd --version
           etcdctl version
           mkdir -p "$RUNNER_TEMP/fencing"

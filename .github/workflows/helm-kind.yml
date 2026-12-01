@@ -47,11 +47,12 @@ jobs:
       - name: Generate per-run secrets (never stored)
         run: |
           seed="$(openssl rand -hex 32)"
-          key="$(openssl rand -hex 24)"
-          echo "::add-mask::$seed"
-          echo "::add-mask::$key"
+          agent="$(openssl rand -hex 24)"
+          approver="$(openssl rand -hex 24)"
+          executor="$(openssl rand -hex 24)"
+          for v in "$seed" "$agent" "$approver" "$executor"; do echo "::add-mask::$v"; done
+          python3 scripts/helm/write_ci_values.py "$RUNNER_TEMP" "$agent" "$approver" "$executor"
           echo "CI_SEED=$seed" >> "$GITHUB_ENV"
-          echo "CI_KEY=$key" >> "$GITHUB_ENV"
 
       - name: Install the chart
         run: |
@@ -61,7 +62,8 @@ jobs:
             --set env.AIGOV_ENVIRONMENT=dev \
             --set env.AIGOV_EXECUTION_AUTH_KEY_ID=ci-ephemeral-1 \
             --set-string secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX="$CI_SEED" \
-            --set-string secrets.AIGOV_API_KEYS="$CI_KEY" \
+            --set-file secrets.AIGOV_API_KEYS_JSON="$RUNNER_TEMP/api-keys.json" \
+            --set-file secrets.AIGOV_PRINCIPALS_JSON="$RUNNER_TEMP/principals.json" \
             --wait --timeout 4m
 
       - name: Rollout and readiness
