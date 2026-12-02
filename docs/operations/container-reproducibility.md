@@ -1,6 +1,6 @@
 # Container image reproducibility
 
-Status: **the procedure is in place; reproducibility is verified only by the CI comparison** (`.github/workflows/reproducibility-ci.yml`).
+Status: **verified on GitHub-hosted runners** (`.github/workflows/reproducibility-ci.yml`). On commit `1eea1e23`, run `46883826265` passed its comparison on two runners, and its second attempt (a rerun of the same commit, on two more runners) produced the same image manifest and the same binary, wheel and sdist digests.
 The comparison runs two independent GitHub-hosted runners on the same commit. It is reproducibility between two runners of this
 repository. It is not an independent third-party audit.
 
@@ -11,8 +11,10 @@ repository. It is not an independent third-party audit.
    (a date). Every build installs the same package versions.
 3. **Install-time logs and caches removed in the same layer.** `/var/log/apt`, `/var/log/dpkg.log`, `/var/log/alternatives.log`
    and the ldconfig cache record the time of the run. They are removed in the layer that creates them.
-4. **Timestamps normalized at export.** The image is exported as an OCI layout with `rewrite-timestamp=true` from a
-   docker-container builder. The docker driver did not apply the rewrite (observed: layer file times differed by about 12 s).
+4. **Timestamps normalized.** The image is exported as an OCI layout with `rewrite-timestamp=true` from a docker-container builder.
+   The rewrite did not cover every entry (directories and files created by `RUN` kept the build's wall-clock time, observed between
+   two runs of one commit). The final `RUN` of the runtime stage therefore sets every entry newer than `SOURCE_DATE_EPOCH` to that date.
+   It skips the read-only runtime mounts (`/etc/hosts`, `/etc/resolv.conf`, `/sys`, `/proc`, `/dev`).
 5. **Locked build inputs.** The Rust build uses `cargo build --locked` inside the digest-pinned builder image, with a remapped
    source path. The wheel and sdist use a pinned build frontend (`build==1.2.2.post1`) and a deterministic sdist repack.
 
@@ -40,8 +42,17 @@ Security fixes reach the image only when the snapshot date moves. The update is 
 
 The vulnerability scan is not weakened by the pin: `container-runtime.yml` builds from the same Dockerfile and scans the result.
 
+## Root cause of the first differences (for the record)
+
+The first comparison (run `46873386513`, `11ba416c`-era image) showed layer 2 (the runtime package install) with identical file
+contents, but four entries differed: `/var/log/apt/history.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log` and the ldconfig aux-cache.
+These record the time of the run. Removing them in the same layer fixed the layer. A second cause was the timestamp rewrite (above).
+A third finding: the first snapshot date was older than security fixes, and the container scan failed on 38 HIGH findings; the snapshot
+is now `20261202`, where the fixed package versions are available.
+
 ## Not yet pinned
 
 - The BuildKit image of the docker-container builder is the one the runner's buildx selects. Its version is recorded per run
-  (`buildx-version.txt`); pinning it to a digest needs the digest of the chosen `moby/buildkit` image, which is a separate reviewed change.
+  (`buildx-version.txt`). Pinning it to a digest needs the digest of a chosen `moby/buildkit` image, a separate reviewed change. Until then
+  the comparison is between two runners that select the same builder, which is what the job checks.
 - The builder stage's own apt packages (`build-essential`-class tools) are not snapshot-pinned in this change. They do not reach the runtime image.
