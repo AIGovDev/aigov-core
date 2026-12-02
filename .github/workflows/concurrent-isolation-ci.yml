@@ -217,6 +217,27 @@ jobs:
           sys.exit(1 if failed else 0)
           PY
 
+      - name: PostgreSQL startup readiness (duration, load, deadline)
+        if: always()
+        run: |
+          set -uo pipefail
+          python3 - "$STRESS" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, statistics, sys
+          path = os.path.join(sys.argv[1], "startup.jsonl")
+          print("## PostgreSQL startup readiness")
+          if not os.path.exists(path):
+              print("no startups recorded")
+              raise SystemExit(0)
+          rows = [json.loads(l) for l in open(path) if l.strip()]
+          secs = sorted(r["seconds"] for r in rows)
+          def pct(p):
+              return secs[min(len(secs) - 1, int(round(p * (len(secs) - 1))))]
+          print(f"starts: {len(secs)}, median {statistics.median(secs):.2f} s, p95 {pct(0.95):.2f} s, max {secs[-1]:.2f} s, "
+                f"deadline {rows[0]['deadline_seconds']:.0f} s")
+          print(f"load average before starts: max {max(r['load_before'] for r in rows):.2f}; after: max {max(r['load_after'] for r in rows):.2f}")
+          print("Startups that took longer than 60 s (the previous fixed wait):", sum(1 for x in secs if x > 60))
+          PY
+
       - name: Check ownership and cleanup
         if: always()
         run: |
