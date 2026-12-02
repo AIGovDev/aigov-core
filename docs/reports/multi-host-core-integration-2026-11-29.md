@@ -989,6 +989,34 @@ Code head: `0c38660` (on top of `0735100`, which carries the T02 fixes above, an
   `no space left on device` source is not determined. Previously open: CI on `0c38660` (dispatched manually for the relevant workflows, since no push-triggered runs registered for it).
   T02 closes only after ten consecutive stress runs on CI on this head. T15 stays incomplete until the exact-HEAD CI is green.
 
+## Completion report (2026-12-02): PR #553 scope
+
+Code head: `c89f7773`. Everything after it changes documentation only (verified with `git diff --name-only`, see the checklist's Exact HEAD).
+
+### Results
+
+- **Security scan (`security-scan`).** The earlier failure of run 46911451598 was Trivy failing to download its vulnerability database. The rerun
+  (attempt 2) completed with success.
+- **Python regression.** Full local run on `c89f7773`: 1690 passed, 107 skipped, 0 failed, 0 errors, exit 0, no cleanup reports. Every skip
+  is an environment gate, and the reason is printed: Docker not available (the container tests run in CI, where Docker is available), the
+  Core image not built, external hosts, or a Sigstore identity. The earlier local errors came from an unbounded `docker info` probe that
+  blocked the run when Docker is installed but not running; the probe is now bounded (test-side change).
+- **T02 (concurrent isolation).** Ten consecutive stress runs on `c89f7773` (46963194954 to 46963258504): each 24 of 24 accounted and passed.
+  The row's closure rule (ten consecutive CI stress runs on the final code) is met. Three earlier runs on `aa29c1e2` (46937803137,
+  46937815988, 46937827882) were also 24 of 24. The historical failure of invocation `r4-k1` in run 46886481260 (commit `3e535795`) is
+  documented, not resolved: its member logs were not captured. It does not block the row, as instructed; the event log and member logs are
+  kept for any new failure.
+- **R-2 (executor).** Decided: the reference executor stays, with its limitations stated in the adversarial review. Production targets must
+  enforce the fencing epoch atomically in the same write as the mutation. `fenced_target.execute` refuses a non-atomic target in strict mode
+  (test `test_an_unsupported_target_is_refused_in_strict_mode`). No executor service was introduced.
+- **Verification of the code head.** Multi-host PostgreSQL 234 passed (46960044240); python-aigov success (46960050385).
+
+### Remaining (not internal work)
+
+L01 and L06 remain Incomplete, for these items only: G15 (independent audit, not commissioned), T09 (Docker recovery, not authorized), T12 and
+T13 (VM and multi-machine validation, not authorized), T14 (live staging provenance; Railway is not to be touched), L09 (production signing key,
+an owner decision). Merge decision: **NO-GO**, unchanged. PR #537 and issue #501 are untouched and remain open.
+
 ## Related evidence included in this PR
 
 This PR also carries two supporting engineering changes. Their detailed records are preserved outside the compliance-report directory so this PR has one canonical evidence report, as required by the compliance workflow:

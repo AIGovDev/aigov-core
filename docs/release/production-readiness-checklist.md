@@ -98,7 +98,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | T12 | Independent Linux VM validation | Blocked | — | — | — | Deferred: disk headroom and download approval |
 | T13 | Multi-machine validation | Blocked | — | — | — | Needs separate machines; not available |
 | T14 | Live staging revision validation | Blocked (provenance unverified) | read-only Railway evidence (below) | — | — | See "Staging provenance" |
-| T15 | Final exact-HEAD CI | CI-verified on `c89f777` (code); the documentation commit after it carries the same code | `.github/workflows/` | c89f777 | All 39 runs on `c89f777`: 38 success; `CLA Assistant` skipped by design. Stress: 18 of 18 runs 24 of 24. Workflows on the head: aigov-ci, Formal invariants, container-runtime, Reproducibility (two runners), python-aigov, agent-reference, multi-host PostgreSQL, Keyless signing, security-scan, staging-policy-verify, supply-chain-audit, oss-developer-experience, compliance, PR branch policy, CLA v2 tests, security and trusted shadow | Any later commit needs the same runs again |
+| T15 | Final exact-HEAD CI | Locally verified; CI-verified on the commit | `.github/workflows/` | c89f777 | All 39 runs on `c89f777`: 38 success; `CLA Assistant` skipped by design. Stress: 18 of 18 runs 24 of 24. Workflows on the head: aigov-ci, Formal invariants, container-runtime, Reproducibility (two runners), python-aigov, agent-reference, multi-host PostgreSQL, Keyless signing, security-scan, staging-policy-verify, supply-chain-audit, oss-developer-experience, compliance, PR branch policy, CLA v2 tests, security and trusted shadow | Any later commit needs the same runs again |
 | T16 | Concurrent etcd test isolation | Locally verified | `conftest.py` (`_isolate_etcd`), `scripts/fencing/etcd_cluster.sh` | e97397fd | `test_fencing_isolation_dpv.py` (2) | Ports are chosen by probing, not reserved |
 
 ## Reproducibility and formal verification
@@ -121,12 +121,12 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 
 | ID | Requirement | Status | Evidence path | Verified commit | Test coverage | Remaining limitations |
 |---|---|---|---|---|---|---|
-| L01 | Complete PR #553 | Incomplete | this checklist | — | — | Blocked items above remain |
+| L01 | Complete PR #553 | Incomplete | this checklist | c89f777 | PR #553 scope complete: every locally and CI-executable item is verified or explicitly classified. Verified on the code head: full local Python regression (1690 passed, 107 skipped, 0 failed, 0 errors, exit 0), stress 24 of 24 on each run, multi-host, formal invariants, python-aigov, reproducibility, container scan, keyless signing, and the rerun security scan (attempt 2, success) | Blocked items remain and are not internal work: G15 (independent audit, not commissioned), T09 (Docker recovery, not authorized), T12 and T13 (VM and multi-machine validation, not authorized), T14 (live staging provenance; Railway not to be touched), L09 (production signing key, owner decision). L01 stays Incomplete until the owner decides these |
 | L02 | Merge PR #553 into staging | Not started (decision: NO-GO) | — | — | — | Not to be merged in this pass |
 | L03 | Update PR #537 | Not started | — | — | — | Out of scope for this pass |
 | L04 | Integrated validation of both PRs | Not started | — | — | — | Depends on L03 |
 | L05 | Merge PR #537 | Not started (not authorized) | — | — | — | Not to be merged |
-| L06 | Final enterprise acceptance | Incomplete | — | — | — | Depends on the blocked items |
+| L06 | Final enterprise acceptance | Incomplete | — | — | Depends on L01 and the blocked items | Final enterprise acceptance is an owner decision once the blocked items above are resolved |
 | L07 | Owner-approved closure of issue #501 | Not started (issue stays open) | — | — | — | Owner decision |
 | L08 | Release candidate 0.4.0-rc.1 | Not started | — | — | — | Depends on L01 to L06 |
 | L09 | Signed release artifacts | Blocked | — | — | Keyless signing of disposable CI artifacts is verified (R11). A signed production release needs an approved production signing key, which does not exist and was not created | Blocked by the owner's key decision |
@@ -220,10 +220,10 @@ stamp to exist; it needs owner approval and is not performed here.
 
 | Status | Count |
 |---|---|
-| Locally verified (includes "CI-verified" and qualified items; see each row) | 65 |
+| Locally verified (includes "CI-verified" and qualified items; see each row) | 66 |
 | Implemented (not verified end to end) | 0 |
 | Blocked | 6 |
-| Incomplete | 3 |
+| Incomplete | 2 |
 | Pending | 0 |
 | Not started | 7 |
 | **Total** | **81** |

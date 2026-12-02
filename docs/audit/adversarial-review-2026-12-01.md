@@ -148,29 +148,36 @@ names the code, the tests that exercise the refusal, and what remains open. Noth
 | R-7 (trust file contents trusted) | Mechanically resolved: the trust version and digest are anchored | `rust/src/key_registry.rs` `check_trust_binding`: a trust file whose version is below the anchor, or whose digest differs, is refused; an unanchored version is refused | `python/tests/test_trust_anchoring.py` (`trust_rollback`, `trust_unanchored`, substitution), `test_trust_root_rotation_dpv.py` (cutoff lowered, root removed) | Who may approve a re-anchoring (a process decision for the owner) |
 | R-10 (Acquire does not require the former holder fenced) | Mechanically resolved: a fence record gates the acquisition | `python/aigov_py/fencing_authority.py` and `rust/src/fencing.rs`: the record must be `fenced`; `fence_required` otherwise; compare-and-set on the record | `test_fence_record_r10.py`: acquisition refused before the record is initialized; a revoked lease alone does not allow a takeover; a fence that races an acquisition has exactly one winner; an interrupted fence refuses until it completes; quorum loss during a fence fails closed | The ApprovalLedger model's `TransferAuthority` has no fencing precondition; the replay performs the fence as part of the step, and a takeover without it is refused by the implementation (test `a_takeover_without_fencing_the_former_holder_is_refused_by_the_implementation`) |
 | R-9 (ledger actions not replayed) | Four actions replayed; key rotation, key revocation, policy activation and transfer now run against real Cores | `python/tests/test_shared_traces_approval_dpv.py`: RotateKey and RevokeKey are signed registry events read by the Core at each signature; ActivatePolicy is a signed bundle the Core starts under; TransferAuthority fences and starts the next Core | Seven faithful traces; negative controls: without the revocation the same key authorizes; a takeover without fencing is refused. Model changes made to match the implementation: ActivatePolicy only while no holder runs, RetrySame only in the current epoch | Not a refinement proof. Registry re-registration of a retired key (the model allows rotating back to it) is not replayed; the registry's behaviour there is not verified |
-| R-2 (executor is a Python reference) | Owner decision required; see the decision below | `python/aigov_py/fencing_authority.py` executor acceptance and the fenced target | `test_adversarial_review_dpv.py`, `test_fenced_target_dpv.py` | Production executor design |
+| R-2 (executor is a Python reference) | Decided 2026-12-02: reference retained with stated limitations; production targets must fence atomically | `python/aigov_py/fencing_authority.py` executor acceptance; `fenced_target.py` strict-mode refusal of non-atomic targets | `test_fenced_target_dpv.py` (strict-mode refusal), `test_adversarial_review_dpv.py` | A hardened, separately deployed executor is out of scope for this pull request |
 
-### R-2: decision required from the owner
+### R-2: decided (2026-12-02): reference executor retained, production targets must fence atomically
 
-- **Current implementation.** The executor is a Python reference (`python/aigov_py/fencing_authority.py`, `authorization_accepted`). It
-  accepts an authorization only if (1) its signature verifies with the executor's pinned public key over the Core's signed message, (2) its
-  `fencing_epoch` equals the current authority epoch read from the quorum, and (3) a failure to read the quorum raises rather than accepting.
-  The reference target (`python/aigov_py/fenced_target.py`, PostgreSQL) checks the epoch, the single use, and the mutation in one transaction
-  after a row lock; a third-party target without a conditional write keyed by epoch declares `atomic_fencing = False` and is refused in
-  strict mode (R-1).
-- **Threat.** An executor deployed as the reference code, on a host the operator does not control, can be run by someone who replaces it, or
-  can call the target with an authorization it should not act on, because nothing outside the process enforces the epoch.
-- **Alternatives.**
-  1. Keep the reference executor and document it as reference only. Consequence: no production executor exists; the claim "executor enforces
-     epochs" holds only in the reference environment.
-  2. Build a separately deployed executor service that validates the authorization and the epoch, and runs in its own trust boundary.
-     Consequence: a new component, its own release and key management, and a second audit scope.
-  3. Enforce the epoch at the target system (the database or the external API) rather than in the executor. Consequence: depends on the target
-     supporting conditional writes; this is the only option that closes R-1 as well.
-- **Recommended.** Option 1 for this pull request, with the release notes stating that the executor is reference code. Option 3 for any
-  production target, because it removes the trust in the executor process.
-- **Why this is genuinely an owner decision.** It determines the deployment architecture and who operates the executor. It is not a
-  locally actionable code change.
+**Decision.** The Python executor stays in this pull request as a reference implementation, with the limitations below stated wherever it is
+described. No new executor service is introduced. Any production target must enforce the fencing epoch atomically on its own side.
+
+**Mechanism on the branch.**
+- The executor (`python/aigov_py/fencing_authority.py`, `authorization_accepted`) accepts an authorization only if its signature verifies with
+  the executor's pinned key, its `fencing_epoch` equals the current quorum epoch, and the quorum answers.
+- The fenced target (`python/aigov_py/fenced_target.py`, reference PostgreSQL target) checks the epoch, the single use, and the mutation in one
+  transaction after a row lock.
+- A target that declares `atomic_fencing = False` is refused by `execute` in strict mode (the default). Test:
+  `test_an_unsupported_target_is_refused_in_strict_mode` (`python/tests/test_fenced_target_dpv.py`).
+
+**Reference-only limitations (not production claims).**
+1. The executor is a Python process that runs with the deployment's trust. Whoever can replace or patch it can bypass the check. It is not
+   hardened, not isolated, and not separately deployed.
+2. The epoch check in the executor happens before the call to the target. Between the check and the target's write, an epoch change is only
+   caught by the target. Only a target that checks the epoch atomically closes that window.
+3. The reference target is PostgreSQL in one database. A target that is not PostgreSQL, or that is not in the same transaction boundary as the
+   mutation, is not covered by the reference.
+4. Physical fencing of an external system (external side effects) is not covered (R-1).
+
+**Supported production targets.** Only targets that enforce `epoch >= accepted epoch` in the same atomic write as the mutation. Today that is
+the reference PostgreSQL target, and only when deployed as the reference describes. Any other target is unsupported until it passes the same
+tests (stale epoch refused, concurrent writes serialized, single use under concurrency).
+
+**Acceptance.** The strict-mode refusal test above, and the fenced-target suite (`test_fenced_target_dpv.py`), pass in CI.
+
 
 ## Evidence
 
