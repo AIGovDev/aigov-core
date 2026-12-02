@@ -813,6 +813,15 @@ Each failing stress run gave one cause; each cause is fixed in this pass, and th
 - **Still open.** The earlier quorum failure of `r4-k1` in run 46886481260 has no captured member logs. Member logs and a timestamped event log of
   each start, kill and restart are now kept for any failed invocation.
 
+### Final verification (head `aa29c1e2`)
+
+- Stress job: three dispatched runs, 24 of 24 each (46937803137, 46937815988, 46937827882). Multi-host PostgreSQL: 234 passed (46941847697).
+  Formal invariants: success (46941862779). Reproducibility: identical image digests `sha256:3fda42af8b2e…` on two runners (46941855243).
+- Causes fixed in this pass, each from a failing run: missing exit records (`bash -e` ended the subshell); a PostgreSQL port collision;
+  `pg_ctl start` waited its own 60 s; a leader lease expired during a revocation (now idempotent in Python and Rust); a lease expired during a
+  fencing replay (the trace lease is 120 s; the traces model no expiry); the etcd port bases lay in the ephemeral range (now below it).
+- Still open: T02 remains Incomplete. The earlier quorum failure of `r4-k1` (run 46886481260) has no captured member logs.
+
 ### Status
 
 - Merge and release decision: **NO-GO**, unchanged. Blockers: the image reproducibility decision (R08), the T02 contention decision, R-9's remaining
