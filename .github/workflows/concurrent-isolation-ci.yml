@@ -134,11 +134,15 @@ jobs:
               owner="s${round}x${k}$(openssl rand -hex 2)"
               owners+=("$owner")
               (
+                # Record how this invocation ended, including a signal, so that a missing exit code is explained by the log.
+                trap 'echo "subshell $BASHPID received a signal" >> "$STRESS/r${round}-k${k}.log"' TERM INT HUP
                 export AIGOV_TEST_OWNER_ID="$owner"
                 export AIGOV_PG_STARTUP_LOG="$STRESS/startup.jsonl"
                 python -m pytest "${SUITES[@]}" -q -p no:cacheprovider -rfEs --timeout=900 \
                   --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1
-                echo $? > "$STRESS/r${round}-k${k}.rc"
+                rc=$?
+                echo "$rc" > "$STRESS/r${round}-k${k}.rc"
+                echo "invocation ended with exit $rc (subshell $BASHPID)" >> "$STRESS/r${round}-k${k}.log"
               ) &
               pids+=($!)
             done
@@ -199,6 +203,19 @@ jobs:
           print("| invocation | exit | failure class |")
           print("|---|---|---|")
           ok = failed = resource = defect = 0
+          # Every invocation that was launched is counted, from the owner lists. An invocation with no exit code is a failure,
+          # not an absence: earlier runs dropped such invocations from the total.
+          expected = []
+          for owners_file in sorted(glob.glob(os.path.join(stress, "round*.owners"))):
+              rnd = os.path.basename(owners_file)[len("round"):-len(".owners")]
+              for k in range(1, sum(1 for _ in open(owners_file) if _.strip()) + 1):
+                  expected.append(f"r{rnd}-k{k}")
+          for name in expected:
+              rc_file = os.path.join(stress, name + ".rc")
+              if not os.path.exists(rc_file):
+                  failed += 1
+                  defect += 1
+                  print(f"| {name} | none | NO EXIT CODE RECORDED (see its log) |")
           for rc_file in sorted(glob.glob(os.path.join(stress, "r*-k*.rc"))):
               name = os.path.basename(rc_file)[:-3]
               rc = open(rc_file).read().strip()
@@ -326,5 +343,7 @@ jobs:
             ${{ runner.temp }}/stress/**/*.rc
             ${{ runner.temp }}/stress/*.owners
             ${{ runner.temp }}/stress/load.txt
+            /tmp/aigov-fencing-*/**/etcd.log
+            /tmp/aigov-fencing-*/**/*.log
           if-no-files-found: ignore
           retention-days: 14
