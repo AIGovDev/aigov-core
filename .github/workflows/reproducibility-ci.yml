@@ -78,21 +78,29 @@ jobs:
           cp dist/*.whl dist/*.tar.gz "$RUNNER_TEMP/out-${{ matrix.run }}/"
           sha256sum "$RUNNER_TEMP/out-${{ matrix.run }}"/*.whl "$RUNNER_TEMP/out-${{ matrix.run }}"/*.tar.gz
 
-      - name: Container image (no cache, timestamps rewritten, run ${{ matrix.run }})
+      - name: Container image (no cache, OCI export, normalized timestamps, run ${{ matrix.run }})
         run: |
           set -euo pipefail
+          OUT="$RUNNER_TEMP/out-${{ matrix.run }}"
+          mkdir -p "$OUT"
+          # A docker-container builder, not the docker driver: the timestamp rewrite is applied by BuildKit at export. Exporting
+          # an OCI layout avoids loading into the daemon, and the manifest digest is what is compared.
+          docker buildx create --name repro --driver docker-container --use
+          docker buildx inspect --bootstrap
           docker buildx build --no-cache --provenance=false --sbom=false \
-            --output "type=docker,name=aigov-core:repro-${{ matrix.run }},rewrite-timestamp=true" \
             --build-arg AIGOV_BUILD_REVISION="$SOURCE_REVISION" \
             --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
-            -t "aigov-core:repro-${{ matrix.run }}" .
-          docker image inspect "aigov-core:repro-${{ matrix.run }}" --format '{{.Id}}' > "$RUNNER_TEMP/out-${{ matrix.run }}/image-id.txt"
-          docker image inspect "aigov-core:repro-${{ matrix.run }}" --format '{{range .RootFS.Layers}}{{println .}}{{end}}' > "$RUNNER_TEMP/out-${{ matrix.run }}/layers.txt"
-          docker history --no-trunc --format '{{.CreatedBy}}' "aigov-core:repro-${{ matrix.run }}" > "$RUNNER_TEMP/out-${{ matrix.run }}/history.txt"
-          # Full forensic description: every layer entry with mode, owner, mtime and content hash, plus the image config.
-          docker save -o "$RUNNER_TEMP/out-${{ matrix.run }}/image.tar" "aigov-core:repro-${{ matrix.run }}"
-          python3 scripts/repro/image_forensics.py describe "$RUNNER_TEMP/out-${{ matrix.run }}/image.tar" "$RUNNER_TEMP/out-${{ matrix.run }}/forensics"
-          cat "$RUNNER_TEMP/out-${{ matrix.run }}/image-id.txt"
+            --output "type=oci,dest=$OUT/image.oci.tar,rewrite-timestamp=true" .
+          python3 scripts/repro/image_forensics.py describe "$OUT/image.oci.tar" "$OUT/forensics"
+          python3 - "$OUT/image.oci.tar" > "$OUT/image-id.txt" <<'PY'
+          import json, sys, tarfile
+          with tarfile.open(sys.argv[1]) as t:
+              index = json.loads(t.extractfile("index.json").read())
+          print(index["manifests"][0]["digest"])
+          PY
+          cat "$OUT/image-id.txt"
+          cat "$OUT/forensics/layers.json" | python3 -c "import json,sys;print('\n'.join(l['digest'] for l in json.load(sys.stdin)))" > "$OUT/layers.txt"
+          cp "$OUT/forensics/config.json" "$OUT/config.json"
 
       - name: Upload this run's outputs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
