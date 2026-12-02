@@ -25,6 +25,11 @@ The Core binary, wheel and sdist are compared by complete SHA-256.
 
 ## Updating the snapshot (security updates)
 
+Snapshot history: `20261101T000000Z` was superseded on 2026-12-02. Its security index still had `libpq5` 15.19 and `libpam-modules`
+1.5.2-6+deb12u2, which the vulnerability scan (Trivy, HIGH) reported as fixed in `libpq5` 15.20-0+deb12u1 and
+`libpam-modules` 1.5.2-6+deb12u3. The bookworm-security index of `20261202T000000Z` contains those fixed versions, so the date moved to
+`20261202T000000Z`. The main index of that date still carries the older package versions; the security line supplies the fixed ones.
+
 Security fixes reach the image only when the snapshot date moves. The update is a reviewed change:
 
 1. Choose a date for which `snapshot.debian.org` has the bookworm, bookworm-updates and bookworm-security suites.
