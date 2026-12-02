@@ -316,8 +316,8 @@ T04 to locally verified (CI-verified); R08, R09 and T15 to incomplete; T02 stays
 
 ## Exact HEAD
 
-Code head for the verification in this checklist: `efd5c8ca` (the owner's CI and PostgreSQL-lock fixes, on top of the R-10 merge `fc80a12`).
-The head that adds this documentation is one commit after it; the PR description names that final head and its CI results.
+Last CI-verified code head: `0fff5fd` (the owner's member-log change, on top of `40f3cad`, which carries the R-10 implementation and this checklist). All relevant workflows on `0fff5fd` completed with success, except `CLA Assistant` (skipped by design).
+Current branch head: `d075b2a` (the owner's test-only `conftest.py` change for T02). As of 16:31 UTC no CI run had registered for it, so it is NOT verified. Documentation commits after `0fff5fd` carry no separate CI runs.
 
 CI on `efd5c8ca`: 21 workflow runs, all success (`CLA Assistant` skipped by design). Stress 24 of 24 invocations accounted and passed, twice
 (runs 46915069728, 46915086847); reproducibility identical manifests (run 46915086621); multi-host PostgreSQL 234 passed (run 46915086432).
