@@ -60,7 +60,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -84,7 +86,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -108,7 +112,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -132,13 +138,17 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ],
        [
         "call-2",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -183,7 +193,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -207,7 +219,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -231,7 +245,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -246,5 +262,6 @@
     }
    ]
   }
- ]
+ ],
+ "note": "The post-states record the policy revision and the signing key of each authorization (the projection now includes them). In these scenarios the policy is policy-1 and the key is key-a throughout, so each row gains those two values. The mutant's expectations are unchanged."
 }

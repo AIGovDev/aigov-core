@@ -799,6 +799,79 @@ on the developer machine.
 - Merge and release decision: **NO-GO**, unchanged. Blockers: the image reproducibility decision (R08), the T02 contention decision, R-9's remaining
   actions, the owner decisions in the adversarial review, the retired-token decision on `staging`, and PR #537's integration.
 
+## Twelfth pass (2026-12-02): reproducibility, gate accounting, R-9 replays, residual reconciliation
+
+Scope: the remediation request on PR #553. Nothing merged, published or deployed. PR #537 and issue #501 untouched. Local disk was
+released by removing regenerable build output and disposable scratch from this session only (`rust/target/debug`, test directories).
+
+### Branch state
+
+- Local and remote were reconciled by fast-forward. The owner's five commits (`007537ce`, `b21770fd`, `20d5f46a`, `02ec0087`, `b13d7de0`) are
+  preserved. No force-push. The owner's `b13d7de0` retried a Core start on a bind conflict; that retry was replaced by a race-free start (below).
+
+### Container reproducibility (R08, R09) and container security scanning
+
+- Forensics on two runners (run 46873386513) located the differences: layer 2 (the runtime package install) differed in four files that record
+  the run's own time (apt and dpkg logs, the ldconfig cache). They are removed in the same layer now.
+- BuildKit's timestamp rewrite did not cover every entry; the final `RUN` now normalizes entries newer than `SOURCE_DATE_EPOCH`, skipping the
+  read-only runtime mounts.
+- The runtime packages come from a Debian snapshot (`DEBIAN_SNAPSHOT=20261202`). The first snapshot (`20261101`) carried 38 HIGH findings that the
+  container scan reported (run 46877084998, commit `11ba416c`); the scan is what caught the regression.
+- Verified: run 46883826265 (commit `1eea1e23`) passed on two runners, and its rerun (attempt 2) on two more runners produced the same
+  manifest `sha256:f8771d34…`; the Core binary `b05339a6…`, wheel `f3012729…` and sdist `2760eeea…` are identical in all four.
+  On `7b7ec5f4`: run 46907071305, manifest `sha256:4f98ec9d…` identical on both runners; container scan run 46907071147 success.
+- Not done: BuildKit pinned to a digest (recorded per run instead); the image is reproducible within a commit, not across commits.
+
+### Concurrent isolation (T02, T04)
+
+- The stress gate counts the launched invocations. Any missing exit record fails the job (the owner's wrapper gave such invocations the parent's
+  wait status; that was replaced). The matrix must account for exactly 6W invocations (W = one per CPU, bounded by memory).
+- Results on the final code: run 46907071235, 24 of 24. Earlier run 46886481260 (commit `3e535795`) reported 23 passed with 24 launched; one
+  invocation (`r4-k1`) had two fencing tests fail with the authority unavailable under load, and no exit record. That run's etcd logs were not
+  uploaded (the upload path was wrong). The cause is not determined. The job now uploads the member logs in one directory.
+- PostgreSQL start readiness is measured: 432 starts per run; median 0.15 s; p95 0.42 s; max 0.64 s at load up to about 19 on 4 vCPUs.
+- Core start: the Core binds port 0 and logs the port it bound; the harness reads it. The reserved-port race (`free_port()`) and the retry are gone.
+  Verified locally with the release and fault-injection binaries: multi-host and adversarial HTTP suites, 26 passed.
+
+### R-9 executable replay
+
+- New real-system mappings (all in `python/tests/test_shared_traces_approval_dpv.py`): RotateKey and RevokeKey are signed registry events, read by
+  the Rust Core at each signature (registry anchored in PostgreSQL); ActivatePolicy is a signed bundle the Core starts under; LoseAuthority fences
+  the holder; TransferAuthority fences and starts the next Core under etcd.
+- Model changes, each made to match the implementation: ActivatePolicy only while no holder runs; RetrySame only in the current epoch (the Core
+  refuses a retry after a takeover, HTTP 409); the state projection records policy and key. TLC (v1.7.4, pinned hash) passes with the invariants
+  (14,144 states; `docs/evidence/formal/2026-12-02/`).
+- Seven faithful traces pass, with explicit probes (a policy change under a running holder is refused; a stale retry is refused; a takeover
+  refuses the former holder). Negative controls: the same authorization without the key revocation is accepted and records the key; a takeover
+  without fencing is refused by the implementation.
+- Not represented by the model: the fencing precondition of TransferAuthority (represented by the replay's fence step); re-registration of a
+  retired key. Not a refinement proof.
+
+### Residual risks (R-6, R-7, R-9, R-10, R-2)
+
+- R-6, R-7 and R-10 are implemented on the branch and tested (`oidc.rs`; `key_registry.rs` `check_trust_binding` with
+  `test_trust_anchoring.py`; `fencing.rs` and `fencing_authority.py` with `test_fence_record_r10.py`). The reconciled table is in
+  `docs/audit/adversarial-review-2026-12-01.md`, with the residual each one leaves.
+- R-2 needs an owner decision; the alternatives, security implications and recommendation are in the same file.
+
+### Legacy naming
+
+- The branch has no occurrence of the retired name. Staging has nine (not modified). `docs/operations/namespace-migration.md` lists them with
+  their compatibility consequences and the deprecation sequence.
+
+### Verification on the code head `7b7ec5f4`
+
+- CI: all 20 workflow runs success; `CLA Assistant` skipped. Multi-host 229 passed; formal invariants success (run 46907071590).
+- Local full Python regression (code before the final documentation commit): 1672 passed, 105 skipped, 0 failed, 3 errors. Two errors are Docker
+  container pulls on this machine. One is a lost-quorum fixture teardown that failed once under 97% disk use and passed in three isolated runs.
+- Rust `cargo test --locked --lib oidc`: 35 passed.
+
+### Status
+
+- Merge and release decision: **NO-GO**, unchanged. Blockers: T02's unexplained earlier failure (logs now collected); the owner decisions in
+  the adversarial review (R-2 and the namespace deprecation date); the BuildKit digest pin; PR #537's integration (not started: 9 conflicting
+  files, 32 hunks, in the PostgreSQL ledger and the approval model).
+
 ## Related evidence included in this PR
 
 This PR also carries two supporting engineering changes. Their detailed records are preserved outside the compliance-report directory so this PR has one canonical evidence report, as required by the compliance workflow:

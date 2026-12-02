@@ -152,8 +152,10 @@ jobs:
               st=0; wait "${pids[$i]}" || st=$?
               k=$((i + 1)); rcf="$STRESS/r${round}-k${k}.rc"
               if [ ! -s "$rcf" ]; then
-                echo "$st" > "$rcf"
-                echo "invocation ended without its own exit record; wait status $st (recorded by the parent)" >> "$STRESS/r${round}-k${k}.log"
+                # No exit code was written by the invocation: it was interrupted or lost. It is NOT given an exit code here; the
+                # gate counts it as a failure. The parent's wait status is recorded only as evidence.
+                echo "$st" > "$STRESS/r${round}-k${k}.lost"
+                echo "invocation ended without its own exit record; parent wait status $st (counted as a failure)" >> "$STRESS/r${round}-k${k}.log"
               fi
             done
             printf '%s\n' "${owners[@]}" > "$STRESS/round${round}.owners"
@@ -219,9 +221,16 @@ jobs:
               rnd = os.path.basename(owners_file)[len("round"):-len(".owners")]
               for k in range(1, sum(1 for _ in open(owners_file) if _.strip()) + 1):
                   expected.append(f"r{rnd}-k{k}")
+          # The matrix is three rounds at width W and one round at 3W: 6W invocations, exactly. Anything else is a failure of the gate.
+          round1 = [l for l in open(os.path.join(stress, "round1.owners")) if l.strip()]
+          round4 = [l for l in open(os.path.join(stress, "round4.owners")) if l.strip()]
+          W = len(round1)
+          if len(expected) != 6 * W or len(round4) != 3 * W:
+              failed += 1
+              print(f"| matrix | - | ACCOUNTING MISMATCH: {len(expected)} accounted, expected {6 * W} (W={W}) |")
           for name in expected:
               rc_file = os.path.join(stress, name + ".rc")
-              if not os.path.exists(rc_file):
+              if not os.path.exists(rc_file) or os.path.exists(os.path.join(stress, name + ".lost")):
                   failed += 1
                   defect += 1
                   print(f"| {name} | none | NO EXIT CODE RECORDED (see its log) |")
@@ -342,6 +351,20 @@ jobs:
           set -uo pipefail
           kill "$(cat "$STRESS/sentinel.pid")" 2>/dev/null || true
 
+      - name: Collect etcd member logs into the evidence directory
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p "$STRESS/etcd-logs"
+          for d in /tmp/aigov-fencing-*; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            for m in "$d"/m*/etcd.log; do
+              [ -f "$m" ] && cp "$m" "$STRESS/etcd-logs/${name}-$(basename "$(dirname "$m")").log"
+            done
+          done
+          ls "$STRESS/etcd-logs" | wc -l
+
       - name: Upload stress evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -352,7 +375,6 @@ jobs:
             ${{ runner.temp }}/stress/**/*.rc
             ${{ runner.temp }}/stress/*.owners
             ${{ runner.temp }}/stress/load.txt
-            /tmp/aigov-fencing-*/**/etcd.log
-            /tmp/aigov-fencing-*/**/*.log
+            ${{ runner.temp }}/stress/etcd-logs/**
           if-no-files-found: ignore
           retention-days: 14

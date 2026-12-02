@@ -38,6 +38,8 @@ def walk(graph: L.Graph, initial: dict, scenario: dict) -> dict:
             n, t, r, a, b = _args(label)
             if L.retry_same_enabled(graph.states[cur], n, t, r, a, b):
                 steps.append({"index": k, "kind": "probe", "action": label, "expect": "duplicate", "post": L.projection(graph.states[cur])})
+            elif L.retry_same_stale(graph.states[cur], n, t, r, a, b):
+                steps.append({"index": k, "kind": "probe", "action": label, "expect": "refused", "post": L.projection(graph.states[cur])})
             else:
                 steps.append({"index": k, "kind": "probe", "action": label, "expect": "not-applicable", "post": L.projection(graph.states[cur])})
         elif label.startswith("RejectDifferentRetry("):
