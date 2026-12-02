@@ -304,7 +304,13 @@ class Authority:
             raise NotLeader(f"{lease.node}: lease {lease.lease_id} expired")
 
     def release(self, lease: Lease) -> None:
-        self._post("/v3/lease/revoke", {"ID": lease.lease_id})
+        """Give the lease up. A lease that already expired (etcd: ``requested lease not found``) is released: it no longer grants
+        anything, which is what a release means. Any other refusal, including no quorum, is raised (fail closed)."""
+        try:
+            self._post("/v3/lease/revoke", {"ID": lease.lease_id})
+        except AuthorityUnavailable as exc:
+            if "requested lease not found" not in str(exc):
+                raise
 
     def revoke_current(self) -> bool:
         """Revoke the current holder's lease, so the leader key is removed. This does NOT record a fence: the authority stays in the

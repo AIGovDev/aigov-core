@@ -45,6 +45,13 @@ case "${1:-}" in
   start) for m in m1 m2 m3; do start_member "$m"; done; echo "started base=$BASE dir=$DIR" ;;
   kill)  m=${2:?member}; event kill "$m"; for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done; echo "killed $m" ;;
   restart) m=${2:?member}; start_member "$m"; echo "restarted $m" ;;
+  # Graceful stop of one member: SIGTERM, wait for the process to exit (its WAL is then closed cleanly), SIGKILL only as a last resort.
+  stop-member)
+    m=${2:?member}; event stop-member "$m"
+    for pid in $(member_pids "$m"); do kill -TERM "$pid" 2>/dev/null || true; done
+    for _ in $(seq 1 100); do [ -z "$(member_pids "$m")" ] && break; sleep 0.1; done
+    for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done
+    echo "stopped $m" ;;
   stop)  for m in m1 m2 m3; do event stop "$m"; for pid in $(member_pids "$m"); do kill "$pid" 2>/dev/null || true; done; done; echo "stopped base=$BASE" ;;
   status)
     ENDPOINTS="$(for m in m1 m2 m3; do printf 'http://127.0.0.1:%s,' "$(client_port "$m")"; done)"

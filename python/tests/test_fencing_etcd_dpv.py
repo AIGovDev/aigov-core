@@ -66,7 +66,7 @@ def cluster():
         yield f"c-{uuid.uuid4().hex[:8]}"
     finally:
         for m in ("m1", "m2", "m3"):
-            _cluster("kill", m)  # stop any survivor first, so the restart can bind its ports
+            _cluster("stop-member", m)  # graceful stop of any survivor (SIGTERM), so its WAL is closed cleanly before the restart
             _cluster("restart", m)
         _wait_quorum()
 
@@ -185,7 +185,10 @@ def test_one_member_down_keeps_authority_and_epoch(cluster):
     a = _authority(cluster, ttl=10)
     lease = a.acquire("n1")
     _cluster("kill", "m1")
-    time.sleep(2)
+    # Availability expectation: after one member stops, the remaining two re-form a quorum. The election takes a bounded, load-
+    # dependent time, so wait (up to 30 s) for a linearizable read to succeed instead of sleeping a fixed 2 s. Then the fence
+    # check must pass in one read; if the quorum never answers, the wait fails the test.
+    _wait_quorum(timeout=30.0)
     a.require(lease)  # a two-of-three quorum still answers
     assert fa.executor_accepts(a, lease.epoch)
     a.release(lease)
