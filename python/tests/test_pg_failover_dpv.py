@@ -28,6 +28,7 @@ from pathlib import Path
 import pytest
 
 import pg_guard
+from pg_readiness import start_server
 from test_crash_consistency_core import free_port
 from test_fencing_core_dpv import quorum  # noqa: F401  (fixture: the etcd quorum)
 from test_pg_multihost_http import (
@@ -78,7 +79,7 @@ class Cluster:
                 f.write(f"synchronous_standby_names = 'FIRST 1 ({self.standby_name})'\n")
         with open(self.p_dir / "pg_hba.conf", "a") as f:
             f.write("host replication dpvadmin 127.0.0.1/32 trust\nhost all all 127.0.0.1/32 trust\n")
-        self._pg("start", "-D", str(self.p_dir), "-l", str(root / "primary.log"))
+        start_server(BIN_DIR, self.p_dir, root / "primary.log", self.p_port, self.env)
         self._run("pg_basebackup", "-h", "127.0.0.1", "-p", str(self.p_port), "-U", USER, "-D", str(self.s_dir),
                   "-X", "stream", "-c", "fast")
         # The standby's own settings; primary_conninfo names the application so the primary knows it as synchronous or not.
@@ -90,7 +91,7 @@ class Cluster:
                 f"primary_conninfo = 'host=127.0.0.1 port={self.p_port} user={USER} application_name={self.standby_name}'\n"
             )
         os.chmod(self.s_dir, 0o700)
-        self._pg("start", "-D", str(self.s_dir), "-l", str(root / "standby.log"))
+        start_server(BIN_DIR, self.s_dir, root / "standby.log", self.s_port, self.env)
         self.wait_streaming()
 
     # --- process control ---------------------------------------------------------------------------------------------------------
