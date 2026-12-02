@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 
 import pg_guard
-from pg_readiness import start_server
+from pg_readiness import reserve_port, start_server
 from test_crash_consistency_core import free_port
 from test_fencing_core_dpv import quorum  # noqa: F401  (fixture: the etcd quorum)
 from test_pg_multihost_http import (
@@ -64,8 +64,8 @@ class Cluster:
         self.root = root
         self.p_dir = root / "primary"
         self.s_dir = root / "standby"
-        self.p_port = free_port()
-        self.s_port = free_port()
+        self.p_port = reserve_port()
+        self.s_port = reserve_port()
         self.standby_name = "standby_sync" if sync else "standby_async"
         self.env = {**os.environ, "LC_ALL": "C", "LANG": "C"}
         self._run("initdb", "-D", str(self.p_dir), "-U", USER, "--auth=trust", "-E", "UTF8")

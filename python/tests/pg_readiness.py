@@ -10,13 +10,36 @@ deadline, so that slow starts can be compared across runs.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
 DEFAULT_TIMEOUT = float(os.environ.get("AIGOV_PG_START_TIMEOUT", "180"))
+_HELD_PORTS: list = []
+
+
+def reserve_port(attempts: int = 200) -> int:
+    """A PostgreSQL port that no other invocation of this suite holds. The port is probed as free, then claimed by a lock file in the
+    temporary directory (the same mechanism as the etcd port ranges). The lock is held until this process exits. The bind-then-release probe
+    alone let two invocations take the same port (see the stress run that failed with 'Address already in use')."""
+    for _ in range(attempts):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        handle = open(Path(tempfile.gettempdir()) / f"aigov-pg-port-{port}.lock", "a+")  # noqa: SIM115
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            continue
+        _HELD_PORTS.append(handle)
+        return port
+    raise RuntimeError("no free PostgreSQL port could be reserved")
 PIDFILE_GRACE_SECONDS = 10.0
 
 
