@@ -317,7 +317,13 @@ class Authority:
         lease_id = str(int(kvs[0].get("lease", "0") or 0))
         if lease_id == "0":
             return False
-        self._post("/v3/lease/revoke", {"ID": lease_id})
+        try:
+            self._post("/v3/lease/revoke", {"ID": lease_id})
+        except AuthorityUnavailable as exc:
+            # The lease expired between the read and the revocation: it is gone, which is what a revocation means. Any other
+            # refusal is still raised (fail closed).
+            if "requested lease not found" not in str(exc):
+                raise
         return True
 
 

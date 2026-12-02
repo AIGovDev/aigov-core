@@ -266,7 +266,12 @@ impl Authority {
     /// until `fence_current` records the fence. Idempotent for a lease that is already gone.
     pub async fn revoke_lease(&self, lease_id: &str) -> Result<(), String> {
         if self.lease_alive(lease_id).await? {
-            self.post("/v3/lease/revoke", json!({ "ID": lease_id })).await?;
+            match self.post("/v3/lease/revoke", json!({ "ID": lease_id })).await {
+                Ok(_) => {}
+                // The lease expired between the liveness check and the revocation: it is gone, which is what a revocation means.
+                Err(e) if e.contains("requested lease not found") => {}
+                Err(e) => return Err(e),
+            }
         }
         Ok(())
     }
