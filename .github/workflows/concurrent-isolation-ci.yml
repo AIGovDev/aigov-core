@@ -135,6 +135,7 @@ jobs:
               owners+=("$owner")
               (
                 export AIGOV_TEST_OWNER_ID="$owner"
+                export AIGOV_PG_STARTUP_LOG="$STRESS/startup.jsonl"
                 python -m pytest "${SUITES[@]}" -q -p no:cacheprovider -rfEs --timeout=900 \
                   --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1
                 echo $? > "$STRESS/r${round}-k${k}.rc"
@@ -145,10 +146,14 @@ jobs:
             printf '%s\n' "${owners[@]}" > "$STRESS/round${round}.owners"
             { echo "round $round width $width"; cat /proc/loadavg; free -m | head -2; df -h "$RUNNER_TEMP" | tail -1; } >> "$STRESS/load.txt"
           }
-          run_round 1 4
-          run_round 2 4
-          run_round 3 4
-          run_round 4 12
+          # Ordinary concurrency: one invocation per CPU, bounded by memory (scripts/ci/resource_width.sh).
+          W=$(bash ../scripts/ci/resource_width.sh)
+          echo "ordinary width: $W (nproc=$(nproc))" | tee -a "$STRESS/load.txt"
+          run_round 1 "$W"
+          run_round 2 "$W"
+          run_round 3 "$W"
+          # Deliberate oversubscription: three times the ordinary width. Failures here are reported as such, and they gate the job.
+          run_round 4 $((3 * W))
           find "$STRESS" -maxdepth 1 -name '*.rc' | wc -l > "$STRESS/invocations.count"
 
       - name: Interrupted execution (SIGINT mid-run must leave nothing running)
