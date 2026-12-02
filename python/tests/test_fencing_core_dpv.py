@@ -81,19 +81,15 @@ def _signed(body: dict) -> dict | None:
 
 
 def _revoke_leader(cluster: str) -> None:
-    """Simulate an authority transfer by revoking the current leader's lease (what an operator's fencing step does)."""
-    env = {"ETCDCTL_API": "3", "PATH": os.environ.get("PATH", "")}
-    endpoints = ",".join(ENDPOINTS)
-    key = f"/aigov/{cluster}/leader"
-    out = subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "get", key, "-w", "json"], env=env, capture_output=True, text=True, check=True)
-    kvs = json.loads(out.stdout).get("kvs", [])
-    assert kvs, "no leader to revoke"
-    lease_hex = f"{int(kvs[0]['lease']):x}"
-    subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "lease", "revoke", lease_hex], env=env, check=True, capture_output=True)
+    """Fence the current leader (what an operator's fencing step does): record the fence, which revokes the lease. The record is
+    what lets the next Core acquire the authority (R-10)."""
+    fa.Authority(ENDPOINTS, cluster=cluster).fence_current()
 
 
 def _authority(cluster: str) -> fa.Authority:
-    return fa.Authority(ENDPOINTS, cluster=cluster, ttl_seconds=3, timeout=3.0)
+    authority = fa.Authority(ENDPOINTS, cluster=cluster, ttl_seconds=3, timeout=3.0)
+    authority.initialize()  # the fence record exists before the first acquisition (R-10); idempotent
+    return authority
 
 
 def test_issued_authorization_carries_the_current_epoch_and_the_executor_accepts_it(tmp_path, database, quorum):  # noqa: F811

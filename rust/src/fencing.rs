@@ -121,24 +121,103 @@ impl Authority {
         B64.encode(self.key.as_bytes())
     }
 
-    /// Acquire leadership. Fails when another node holds it, or when the quorum cannot answer.
-    pub async fn acquire(&self) -> Result<Held, String> {
-        let grant = self.post("/v3/lease/grant", json!({ "TTL": self.ttl.as_secs().to_string() })).await?;
-        let lease_id = grant["ID"].as_str().ok_or("fencing: lease grant returned no ID")?.to_string();
-        let value = B64.encode(json!({ "node": self.node }).to_string().as_bytes());
+    /// The fence record key (R-10). Persistent, without a lease. Its state is `fenced`, `held` or `fencing`, with the holder's lease.
+    fn gen_key_b64(&self) -> String {
+        B64.encode(self.key.replace("/leader", "/gen").as_bytes())
+    }
+
+    /// Create the fence record in the fenced state, once per cluster. Returns false when it already exists. Without a record no
+    /// authority can be acquired (`fence_required`).
+    pub async fn initialize(&self) -> Result<bool, String> {
+        let state = B64.encode(json!({ "state": "fenced", "lease": Value::Null }).to_string().as_bytes());
         let txn = self
             .post(
                 "/v3/kv/txn",
                 json!({
-                    "compare": [{ "key": self.key_b64(), "target": "CREATE", "result": "EQUAL", "create_revision": "0" }],
-                    "success": [{ "request_put": { "key": self.key_b64(), "value": value, "lease": lease_id } }],
+                    "compare": [{ "key": self.gen_key_b64(), "target": "CREATE", "result": "EQUAL", "create_revision": "0" }],
+                    "success": [{ "request_put": { "key": self.gen_key_b64(), "value": state } }],
+                    "failure": [],
+                }),
+            )
+            .await?;
+        Ok(txn["succeeded"].as_bool() == Some(true))
+    }
+
+    /// (state, lease id, mod revision) of the fence record, or `None` when it was never initialized.
+    pub async fn fence_record(&self) -> Result<Option<(String, Option<String>, u64)>, String> {
+        let reply = self.post("/v3/kv/range", json!({ "key": self.gen_key_b64() })).await?;
+        let Some(kv) = reply["kvs"].as_array().and_then(|a| a.first()) else {
+            return Ok(None);
+        };
+        let mod_revision: u64 = kv["mod_revision"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or("fencing: fence record has no mod_revision")?;
+        let raw = B64.decode(kv["value"].as_str().unwrap_or("")).map_err(|e| format!("fencing: bad fence record: {e}"))?;
+        let record: Value = serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad fence record: {e}"))?;
+        let state = record["state"].as_str().ok_or("fencing: fence record names no state")?.to_string();
+        let lease = record["lease"].as_str().map(str::to_string);
+        Ok(Some((state, lease, mod_revision)))
+    }
+
+    /// Compare-and-set of the fence record. Refused when the record changed since it was read.
+    async fn put_record(&self, expected_mod: u64, state: &str, lease: Option<&str>, what: &str) -> Result<(), String> {
+        let value = B64.encode(json!({ "state": state, "lease": lease }).to_string().as_bytes());
+        let txn = self
+            .post(
+                "/v3/kv/txn",
+                json!({
+                    "compare": [{ "key": self.gen_key_b64(), "target": "MOD", "result": "EQUAL", "mod_revision": expected_mod.to_string() }],
+                    "success": [{ "request_put": { "key": self.gen_key_b64(), "value": value } }],
+                    "failure": [],
+                }),
+            )
+            .await?;
+        if txn["succeeded"].as_bool() != Some(true) {
+            return Err(format!("fencing: the fence record changed during {what}; retry from the current state"));
+        }
+        Ok(())
+    }
+
+    async fn lease_alive(&self, lease_id: &str) -> Result<bool, String> {
+        let reply = self.post("/v3/lease/timetolive", json!({ "ID": lease_id })).await?;
+        let ttl = reply["TTL"].as_str().and_then(|s| s.parse::<i64>().ok()).or_else(|| reply["TTL"].as_i64()).unwrap_or(-1);
+        Ok(ttl > 0)
+    }
+
+    /// Acquire leadership. The fence record must be `fenced` (R-10): the previous holder's lease was revoked AND its fence was recorded.
+    /// The record changes in the same transaction as the leadership (compare-and-set on its revision). Fails with `fence_required` when
+    /// the record does not allow a takeover, and with another error when another node holds the authority or the quorum cannot answer.
+    pub async fn acquire(&self) -> Result<Held, String> {
+        let Some((state, _, mod_revision)) = self.fence_record().await? else {
+            return Err("fence_required: the authority is not initialized (run initialize once per cluster)".to_string());
+        };
+        if state != "fenced" {
+            return Err(format!("fence_required: the fence record is {state:?}: the previous holder has not been fenced"));
+        }
+        let grant = self.post("/v3/lease/grant", json!({ "TTL": self.ttl.as_secs().to_string() })).await?;
+        let lease_id = grant["ID"].as_str().ok_or("fencing: lease grant returned no ID")?.to_string();
+        let value = B64.encode(json!({ "node": self.node }).to_string().as_bytes());
+        let held_record = B64.encode(json!({ "state": "held", "lease": lease_id }).to_string().as_bytes());
+        let txn = self
+            .post(
+                "/v3/kv/txn",
+                json!({
+                    "compare": [
+                        { "key": self.key_b64(), "target": "CREATE", "result": "EQUAL", "create_revision": "0" },
+                        { "key": self.gen_key_b64(), "target": "MOD", "result": "EQUAL", "mod_revision": mod_revision.to_string() }
+                    ],
+                    "success": [
+                        { "request_put": { "key": self.key_b64(), "value": value, "lease": lease_id } },
+                        { "request_put": { "key": self.gen_key_b64(), "value": held_record } }
+                    ],
                     "failure": [{ "request_range": { "key": self.key_b64() } }],
                 }),
             )
             .await?;
         if txn["succeeded"].as_bool() != Some(true) {
             let _ = self.post("/v3/lease/revoke", json!({ "ID": lease_id })).await;
-            return Err(format!("fencing: another node holds the authority for {}", self.key));
+            return Err(format!("fencing: another node holds the authority for {}, or the fence record changed", self.key));
         }
         let epoch: u64 = txn["header"]["revision"]
             .as_str()
@@ -151,6 +230,46 @@ impl Authority {
             ttl: self.ttl,
             last_renewed: Arc::new(Mutex::new(Instant::now())),
         })
+    }
+
+    /// Revoke a lease without recording a fence. The leader key goes, but the record stays in its state, which still refuses a takeover
+    /// until `fence_current` records the fence. Idempotent for a lease that is already gone.
+    pub async fn revoke_lease(&self, lease_id: &str) -> Result<(), String> {
+        if self.lease_alive(lease_id).await? {
+            self.post("/v3/lease/revoke", json!({ "ID": lease_id })).await?;
+        }
+        Ok(())
+    }
+
+    /// Record the fence of the current holder: `fencing`, revoke its lease, then `fenced`. Idempotent and resumable: an interrupted fence
+    /// stays `fencing`, which refuses every takeover until a later call completes it. Returns false when already fenced. The caller must
+    /// have stopped the former holder first; the record does not do that.
+    pub async fn fence_current(&self) -> Result<bool, String> {
+        let Some((state, lease, mod_revision)) = self.fence_record().await? else {
+            return Err("fence_required: the authority is not initialized (run initialize once per cluster)".to_string());
+        };
+        if state == "fenced" {
+            return Ok(false);
+        }
+        let (lease_id, mod_revision) = if state == "held" {
+            self.put_record(mod_revision, "fencing", lease.as_deref(), "fencing").await?;
+            let Some((_, lease2, mod2)) = self.fence_record().await? else {
+                return Err("fencing: fence record disappeared".to_string());
+            };
+            (lease2, mod2)
+        } else {
+            (lease, mod_revision)
+        };
+        if let Some(id) = lease_id.as_deref() {
+            if self.lease_alive(id).await? {
+                self.post("/v3/lease/revoke", json!({ "ID": id })).await?;
+            }
+            if self.lease_alive(id).await? {
+                return Err("fencing: the holder's lease is still alive after revocation".to_string());
+            }
+        }
+        self.put_record(mod_revision, "fenced", lease_id.as_deref(), "completing the fence").await?;
+        Ok(true)
     }
 
     /// The current authority: (epoch, holder node), or `None` when no leader exists. Errors when the quorum cannot answer.

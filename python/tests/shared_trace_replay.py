@@ -119,6 +119,7 @@ class Replay:
         self.ports = {"n1": self.pg.p_port, "n2": self.pg.s_port}
         self.prim = "n1"  # the node that is the writable primary at the moment of a step, per the model's roles
         self.authority = fa.Authority(_endpoints(), cluster=cluster_name, ttl_seconds=3, timeout=3.0)
+        self.authority.initialize()  # the operator's one-time step: the model's initial state has the fence record fenced (R-10)
         self.cores: dict[str, object] = {}
         self.model_epoch = 0
         self.real_to_model: dict[int, int] = {}

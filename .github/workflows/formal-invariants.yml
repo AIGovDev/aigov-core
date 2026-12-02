@@ -37,6 +37,11 @@ jobs:
             echo "negative control did not violate AtMostOneWritablePrimary"; exit 1
           fi
           grep -q "AtMostOneWritablePrimary is violated" "$RUNNER_TEMP/tlc-fenced-negative-control.log"
+          # R-10: the fence record alone does not protect a primary that never held the authority; promotion keeps its procedural guard.
+          if java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config FencedAuthority-mechanical.cfg FencedAuthority.tla > "$RUNNER_TEMP/tlc-fenced-mechanical-control.log" 2>&1; then
+            echo "mechanical-only control did not violate AtMostOneWritablePrimary"; exit 1
+          fi
+          grep -q "AtMostOneWritablePrimary is violated" "$RUNNER_TEMP/tlc-fenced-mechanical-control.log"
           for m in M1-no-epoch-guard M2-fence-ignored; do
             d="$RUNNER_TEMP/mutant-$m"; mkdir -p "$d"
             cp "../docs/evidence/formal/2026-11-30/mutants/$m.tla" "$d/FencedAuthority.tla"

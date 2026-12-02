@@ -100,6 +100,20 @@ jobs:
           python3 scripts/check_pg_schema_invariants.py
           python -m pytest python/tests/test_pg_schema_invariants.py -q -p no:cacheprovider -rs
 
+      - name: Rust fence-record test against a three-member etcd cluster (R-10)
+        env:
+          ETCD_BIN: /usr/local/bin/etcd
+          ETCDCTL_BIN: /usr/local/bin/etcdctl
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fence-rust"
+          FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash scripts/fencing/etcd_cluster.sh start
+          trap 'FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash scripts/fencing/etcd_cluster.sh stop' EXIT
+          sleep 5
+          cd rust
+          AIGOV_TEST_ETCD_ENDPOINTS=http://127.0.0.1:23890,http://127.0.0.1:23891,http://127.0.0.1:23892 \
+            cargo test --locked --test fence_record_etcd -- --nocapture
+
       - name: Run real-process PostgreSQL authorization and failure tests
         working-directory: python
         run: |
@@ -120,6 +134,7 @@ jobs:
             tests/test_policy_activation_crash_dpv.py \
             tests/test_event_id_cross_tenant_dpv.py \
             tests/test_fencing_etcd_dpv.py \
+            tests/test_fence_record_r10.py \
             tests/test_fencing_core_dpv.py \
             tests/test_failover_procedure_dpv.py \
             tests/test_test_owner_isolation.py \
