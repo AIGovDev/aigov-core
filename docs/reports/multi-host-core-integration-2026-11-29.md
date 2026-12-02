@@ -794,6 +794,25 @@ on the developer machine.
 - CI on `251e11fa`: keyless signing success; multi-host success; concurrent isolation success (two runs); reproducibility failure (image digests);
   CLA Assistant skipped.
 
+
+### Later in the twelfth pass: causes found from failing runs (head `0e132b89`)
+
+Each failing stress run gave one cause; each cause is fixed in this pass, and the stress job then passed three of three times on `0e132b89`
+(runs 46932351680, 46932354064, 46932356460).
+
+- **Missing exit records (run 46918760278).** GitHub runs `run:` steps under `bash -e`; a failing pytest ended the invocation's subshell before it
+  recorded its exit code. The gate correctly failed those invocations; the reason it gave was wrong. Fixed.
+- **PostgreSQL port collision (run 46911543818).** The cluster took its ports by bind-then-release, so a second invocation could take one. Ports are
+  now reserved by lock, as the etcd ranges are.
+- **`pg_ctl start` waited on its own (run 46930104832).** Its default 60 s wait was the fixed wait the readiness helper was meant to replace. The
+  launch now uses `-W`, and the bounded readiness check is the only wait.
+- **Lease expired during revocation (run 46927535367).** A 3 s leader lease expired between the read and the revoke under load, and the revoke
+  failed with `requested lease not found`. A revoke of a lease that is already gone is now success, in the Python authority and the Rust client.
+- **etcd base range (hypothesis, run 46924331886).** The member port range overlapped the ephemeral ports; it now lies below them. This is a
+  structural fix; the failure of that run had a base outside the ephemeral range, so the hypothesis is not confirmed.
+- **Still open.** The earlier quorum failure of `r4-k1` in run 46886481260 has no captured member logs. Member logs and a timestamped event log of
+  each start, kill and restart are now kept for any failed invocation.
+
 ### Status
 
 - Merge and release decision: **NO-GO**, unchanged. Blockers: the image reproducibility decision (R08), the T02 contention decision, R-9's remaining
