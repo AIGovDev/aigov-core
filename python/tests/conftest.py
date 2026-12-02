@@ -170,7 +170,10 @@ def _free_etcd_port_base(attempts: int = 200) -> int:
 
     lock_dir = Path(tempfile.gettempdir())
     for _ in range(attempts):
-        base = random.randrange(20000, 56000, 100)
+        # Below the ephemeral range of Linux (32768 to 60999) and macOS (49152 to 65535). An outgoing connection of another process takes an
+        # ephemeral source port, so a member port drawn from that range could be taken after the bind check passed (see the failing
+        # invocations of run 46918760278, which had no member logs to show which port was taken).
+        base = random.randrange(10000, 30000, 100)
         lock_path = lock_dir / f"aigov-etcd-ports-{base}.lock"
         handle = open(lock_path, "w")  # noqa: SIM115 - held for the invocation's lifetime
         try:
