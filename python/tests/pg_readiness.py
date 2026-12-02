@@ -27,14 +27,25 @@ def reserve_port(attempts: int = 200) -> int:
     """A PostgreSQL port that no other invocation of this suite holds. The port is probed as free, then claimed by a lock file in the
     temporary directory (the same mechanism as the etcd port ranges). The lock is held until this process exits. The bind-then-release probe
     alone let two invocations take the same port (see the stress run that failed with 'Address already in use')."""
+    import random
+
     for _ in range(attempts):
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
+        # Below the ephemeral ranges of Linux (32768 to 60999) and macOS (49152 to 65535). An outgoing connection of another process
+        # takes an ephemeral source port, so a port taken from that range can be claimed between the bind check and the server start
+        # (run 46944839656, invocation r4-k9: 'could not bind IPv4 address 127.0.0.1: Address already in use' on port 46155). The
+        # same reason sets the etcd ranges (conftest._free_etcd_port_base).
+        port = random.randrange(10000, 30000)
         handle = open(Path(tempfile.gettempdir()) / f"aigov-pg-port-{port}.lock", "a+")  # noqa: SIM115
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
+            handle.close()
+            continue
+        try:
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", port))  # fails if anything already listens on the port
+        except OSError:
+            fcntl.flock(handle, fcntl.LOCK_UN)
             handle.close()
             continue
         _HELD_PORTS.append(handle)
