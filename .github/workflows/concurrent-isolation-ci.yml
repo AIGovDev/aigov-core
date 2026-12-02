@@ -351,6 +351,20 @@ jobs:
           set -uo pipefail
           kill "$(cat "$STRESS/sentinel.pid")" 2>/dev/null || true
 
+      - name: Collect etcd member logs into the evidence directory
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p "$STRESS/etcd-logs"
+          for d in /tmp/aigov-fencing-*; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            for m in "$d"/m*/etcd.log; do
+              [ -f "$m" ] && cp "$m" "$STRESS/etcd-logs/${name}-$(basename "$(dirname "$m")").log"
+            done
+          done
+          ls "$STRESS/etcd-logs" | wc -l
+
       - name: Upload stress evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -361,7 +375,6 @@ jobs:
             ${{ runner.temp }}/stress/**/*.rc
             ${{ runner.temp }}/stress/*.owners
             ${{ runner.temp }}/stress/load.txt
-            /tmp/aigov-fencing-*/**/etcd.log
-            /tmp/aigov-fencing-*/**/*.log
+            ${{ runner.temp }}/stress/etcd-logs/**
           if-no-files-found: ignore
           retention-days: 14
