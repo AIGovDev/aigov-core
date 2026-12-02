@@ -80,7 +80,9 @@ def start_server(pg_bin: Path, data_dir: Path, log: Path, port: int, env: dict, 
     timeout = DEFAULT_TIMEOUT if timeout is None else timeout
     load_before = _load()
     started = time.monotonic()
-    launch = subprocess.run([str(pg_bin / "pg_ctl"), "start", "-D", str(data_dir), "-l", str(log)],
+    # -W: pg_ctl does not wait by default in this path. Its own wait (60 s) is the fixed wait this module replaces; readiness is
+    # checked below, against the deadline, with the process checked at each attempt.
+    launch = subprocess.run([str(pg_bin / "pg_ctl"), "start", "-W", "-D", str(data_dir), "-l", str(log)],
                             capture_output=True, text=True, env=env, timeout=60)
     if launch.returncode != 0:
         raise RuntimeError(f"pg_ctl start failed: {launch.stdout}{launch.stderr}\n--- server log ---\n{_tail(log)}")
