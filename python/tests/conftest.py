@@ -72,6 +72,27 @@ def _command_line(pid: int) -> str:
     return out[:160] if out else "(exited before its command line was read)"
 
 
+def _keep_etcd_member_logs(session) -> None:
+    """A failed invocation keeps its etcd member logs in its own evidence directory. The cluster directory is removed at the end of the
+    session, so without this copy the logs of a failed quorum are lost."""
+    import os
+    import shutil
+    from pathlib import Path
+
+    fdir = os.environ.get("FENCING_DIR", "")
+    if not fdir or not Path(fdir).name.startswith("aigov-fencing-"):
+        return
+    try:
+        target = Path(session.config._tmp_path_factory.getbasetemp()) / "etcd-member-logs"
+    except Exception:  # noqa: BLE001 - evidence is best effort; the failure itself is still reported
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    for member in ("m1", "m2", "m3"):
+        log = Path(fdir) / member / "etcd.log"
+        if log.exists():
+            shutil.copy(log, target / f"{member}.log")
+
+
 def _stop_invocation_etcd() -> None:
     """Stop the etcd cluster of this invocation (its own data directory and port range), if it has one."""
     import os
@@ -104,6 +125,8 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     import os
 
     owner = os.environ.get("AIGOV_TEST_OWNER_ID", "")
+    if exitstatus != 0:
+        _keep_etcd_member_logs(session)
     # This invocation's own etcd cluster is stopped first, so the sweep below reports only what is really left over. It was
     # previously stopped in pytest_unconfigure, which runs after the sweep, so every fencing run reported its three members as leaks.
     _stop_invocation_etcd()
