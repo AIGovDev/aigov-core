@@ -7,6 +7,7 @@ The consuming organization runs this with only the public handoff from the suppl
   --expect-fingerprint  SHA-256 of the canonical trust file, obtained out of band from the supplier, NOT from the exchange channel
   --events       the exchanged signed event log (JSON lines)
   --anchor-seq / --anchor-head  the supplier's current anchor, obtained out of band
+  --anchor-trust-version / --anchor-trust-digest  the anchored trust version and digest (defaults: 0 and none, a legacy anchor)
   --authorization  optional signed authorization to verify against the imported log
   --workdir      the consumer's own state directory (its anchor and registry copy live here)
 
@@ -67,7 +68,8 @@ def verify(args: argparse.Namespace) -> tuple[int, dict]:
     if anchor.current() is None:
         anchor.init()
     previous = anchor.current()
-    presented = AnchorState(args.anchor_seq, args.anchor_head)
+    digest = args.anchor_trust_digest or None
+    presented = AnchorState(args.anchor_seq, args.anchor_head, args.anchor_trust_version, digest)
     if previous is not None and presented.seq < previous.seq:
         return 1, {
             "verdict": "refused",
@@ -122,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--events", required=True)
     ap.add_argument("--anchor-seq", type=int, required=True)
     ap.add_argument("--anchor-head", required=True)
+    ap.add_argument("--anchor-trust-version", type=int, default=0)
+    ap.add_argument("--anchor-trust-digest", default="")
     ap.add_argument("--authorization")
     ap.add_argument("--registry-id", default="supplier-org")
     ap.add_argument("--workdir", required=True)

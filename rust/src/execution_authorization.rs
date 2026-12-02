@@ -599,7 +599,7 @@ mod registry_issuance_tests {
     fn anchor_to_log(snapshot: &Path, anchor: &AnchorSource) {
         let events = events_of(snapshot);
         let head = events.last().map(|e| e["hash"].as_str().unwrap().to_string()).unwrap_or_else(|| GENESIS.into());
-        set_anchor(anchor, Some(AnchorState { seq: events.len() as u64, head_hash: head }));
+        set_anchor(anchor, Some(AnchorState { seq: events.len() as u64, head_hash: head, trust_version: 0, trust_digest: None }));
     }
 
     /// Append a request and anchor the result, as a successful Python writer does.
@@ -624,7 +624,7 @@ mod registry_issuance_tests {
         std::fs::create_dir_all(&seeds).unwrap();
         let root = key(1);
         let trust = trust_for("root-a", &root);
-        let anchor = AnchorSource::memory(Some(AnchorState { seq: 0, head_hash: GENESIS.into() }));
+        let anchor = AnchorSource::memory(Some(AnchorState { seq: 0, head_hash: GENESIS.into(), trust_version: 0, trust_digest: None }));
         World { _dir: dir, snap, seeds, root, trust, anchor }
     }
 

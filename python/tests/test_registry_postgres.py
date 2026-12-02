@@ -40,11 +40,14 @@ CREATE TABLE IF NOT EXISTS key_registry_anchor (
 
 
 def _apply_migration_0004() -> None:
-    """The production table comes from rust/migrations/0004_key_registry_anchor.sql. The test database gets the same DDL."""
+    """The production schema comes from rust/migrations (0004 and the trust columns of 0010). The test database gets the same files,
+    not a copy of their DDL."""
     import psycopg
 
+    root = Path(__file__).resolve().parents[2] / "rust" / "migrations"
     with psycopg.connect(PG_URL, autocommit=True) as conn:
-        conn.execute(MIGRATION_0004)
+        for name in ("0004_key_registry_anchor.sql", "0010_key_registry_trust_anchor.sql"):
+            conn.execute((root / name).read_text(encoding="utf-8"))
 
 
 @pytest.fixture

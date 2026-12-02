@@ -123,3 +123,70 @@ def test_a_rolled_back_anchor_is_refused_after_a_higher_anchor_was_recorded(
     assert code == 0, result
     code, result = _run(handoff, consumer, anchor_seq=handoff["seq"] - 1)
     assert code == 1 and result["step"] == "anchor_rollback", result
+
+
+def _anchored_handoff(tmp_path: Path) -> dict:
+    """A supplier whose trust file (version 1) is anchored by a root-signed trust_anchor event. The handoff carries that file."""
+    supplier = World(tmp_path / "supplier", registry_id="supplier-org")
+    supplier.install_operator("supplier-key-admin")
+    seed = supplier.register_active("supplier-exec-1", "supplier-key-admin")
+    auth = _authorization(seed, "supplier-exec-1", datetime.now(UTC))
+    trust_v1 = json.loads(json.dumps(supplier.trust_doc))
+    trust_v1["trust_version"] = 1
+    digest = cv.trust_fingerprint(trust_v1)
+    supplier.reg.refresh()
+    supplier.root_op("trust_anchor", trust_version=1, trust_digest=K_digest(trust_v1))
+    row = supplier.anchor.current()
+    assert row.trust_version == 1 and row.trust_digest == K_digest(trust_v1)
+    out = tmp_path / "handoff"
+    out.mkdir()
+    (out / "trust.json").write_text(json.dumps(trust_v1, indent=2), encoding="utf-8")
+    events = supplier.events()
+    (out / "events.jsonl").write_text("".join(json.dumps(e, sort_keys=True) + "\n" for e in events), encoding="utf-8")
+    (out / "authorization.json").write_text(json.dumps(auth, sort_keys=True), encoding="utf-8")
+    return {"dir": out, "fingerprint": cv.trust_fingerprint(trust_v1), "seq": row.seq, "head": row.head_hash,
+            "trust_version": row.trust_version, "trust_digest": row.trust_digest, "root_doc": supplier.trust_doc}
+
+
+def K_digest(doc: dict) -> str:
+    from aigov_py.trusted import keys as K
+
+    return K.TrustConfig.from_dict(doc).digest
+
+
+def _run_anchored(handoff: dict, consumer_dir: Path, **overrides) -> tuple[int, dict]:
+    fields = {
+        "trust": str(handoff["dir"] / "trust.json"),
+        "expect_fingerprint": handoff["fingerprint"],
+        "events": str(handoff["dir"] / "events.jsonl"),
+        "anchor_seq": str(handoff["seq"]),
+        "anchor_head": handoff["head"],
+        "anchor_trust_version": str(handoff["trust_version"]),
+        "anchor_trust_digest": handoff["trust_digest"],
+        "authorization": str(handoff["dir"] / "authorization.json"),
+        "workdir": str(consumer_dir),
+    }
+    fields.update({k: str(v) for k, v in overrides.items()})
+    consumer_dir.mkdir(parents=True, exist_ok=True)
+    argv = [sys.executable, str(SCRIPT)]
+    for key, value in fields.items():
+        argv += [f"--{key.replace('_', '-')}", value]
+    proc = subprocess.run(argv, capture_output=True, text=True, timeout=120, cwd=consumer_dir, check=False)
+    assert proc.stdout.strip(), f"consumer produced no verdict; exit={proc.returncode}; stderr={proc.stderr[-800:]}"
+    return proc.returncode, json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def test_an_anchored_trust_handoff_is_accepted_by_the_second_organization(tmp_path):
+    handoff = _anchored_handoff(tmp_path)
+    code, result = _run_anchored(handoff, tmp_path / "consumer")
+    assert code == 0, result
+    assert result["verdict"] == "accepted" and result["authorization"] == "accepted", result
+
+
+def test_the_consumer_refuses_an_anchored_handoff_with_the_previous_trust_file(tmp_path):
+    handoff = _anchored_handoff(tmp_path)
+    old_path = handoff["dir"] / "trust-v0.json"
+    old_path.write_text(json.dumps(handoff["root_doc"], indent=2), encoding="utf-8")
+    old_fingerprint = cv.trust_fingerprint(handoff["root_doc"])
+    code, result = _run_anchored(handoff, tmp_path / "consumer", trust=old_path, expect_fingerprint=old_fingerprint)
+    assert code == 1 and result["verdict"] == "refused", result
