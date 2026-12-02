@@ -130,7 +130,7 @@ class Core:
             "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
             "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
             "AIGOV_EXECUTION_AUTH_TTL_SECONDS": str(ttl),
-            "AIGOV_BIND": f"127.0.0.1:{self.port}",
+            "AIGOV_BIND": "127.0.0.1:0",
             # Standalone test databases have no synchronous standby. The durability guard is tested separately with
             # explicit modes (test_pg_durability_dpv.py); everything else opts in to single_node here.
             "AIGOV_DB_DURABILITY": "single_node",
@@ -158,32 +158,26 @@ class Core:
             binary = FAULT_BIN
             env["AIGOV_TEST_FAULT_INJECTION"] = "1"
             env["AIGOV_TEST_CRASH_AT"] = crash_at
-        # free_port() reserves a port only until it is closed. Under concurrent invocations another process can take it
-        # before the Core binds; that is a harness race, so the Core is started again on a fresh port (bounded).
-        for attempt in range(1, 6):
-            self.port = free_port() if attempt > 1 else self.port
-            self.url = f"http://127.0.0.1:{self.port}"
-            env["AIGOV_BIND"] = f"127.0.0.1:{self.port}"
-            self.log = open(root / f"core-{name}.log", "w")  # noqa: SIM115
-            self.proc = subprocess.Popen([str(binary)], env=env, stdout=self.log, stderr=subprocess.STDOUT)
-            deadline = time.time() + 30
-            bind_race = False
-            while time.time() < deadline:
-                if self.proc.poll() is not None:
-                    self.log.close()
-                    text = (root / f"core-{name}.log").read_text(errors="replace")
-                    if "Address already in use" in text and attempt < 5:
-                        bind_race = True
-                        break
-                    raise RuntimeError(f"Core exited at start with {self.proc.returncode}")
-                try:
-                    if urllib.request.urlopen(self.url + "/health", timeout=2).status == 200:
-                        return
-                except OSError:
-                    time.sleep(0.2)
-            if not bind_race:
-                raise RuntimeError("Core did not start")
-        raise RuntimeError("Core did not start: the port was taken on every attempt")
+        # The Core binds port 0: the system assigns a free port at bind time, so no port is reserved and released beforehand
+        # (free_port() had that window, and concurrent invocations could take the port). The Core logs the address it bound,
+        # and that is read from its log. A start that fails for any other reason is raised.
+        self.log = open(root / f"core-{name}.log", "w")  # noqa: SIM115
+        self.proc = subprocess.Popen([str(binary)], env=env, stdout=self.log, stderr=subprocess.STDOUT)
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                self.log.close()
+                raise RuntimeError(f"Core exited at start with {self.proc.returncode}: "
+                                   f"{(root / f'core-{name}.log').read_text(errors='replace')[-600:]}")
+            text = (root / f"core-{name}.log").read_text(errors="replace")
+            match = re.search(r"aigov listening on http://127\.0\.0\.1:(\d+)", text)
+            if match:
+                self.port = int(match.group(1))
+                self.url = f"http://127.0.0.1:{self.port}"
+                if urllib.request.urlopen(self.url + "/health", timeout=2).status == 200:
+                    return
+            time.sleep(0.2)
+        raise RuntimeError("Core did not start within 30 s")
 
     def request(self, method: str, path: str, body: dict | None = None, key: str = AGENT_KEY) -> tuple[int, dict]:
         data = json.dumps(body).encode() if body is not None else None

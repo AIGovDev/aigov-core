@@ -80,7 +80,9 @@ pub async fn run() -> Result<(), String> {
     policy_store.commit_revisions(&pool).await?;
     // Fencing authority: acquired before serving. A node that cannot establish authority does not serve (see fencing.rs).
     crate::fencing::init_from_env().await?;
-    eprintln!("aigov listening on http://{bind}");
+    // Report the address actually bound. With AIGOV_BIND ending in :0 the system chooses the port, and the caller reads it here.
+    let actual = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| bind.clone());
+    eprintln!("aigov listening on http://{actual}");
     axum::serve(listener, app)
         .await
         .map_err(|e| format!("server error: {e}"))?;
