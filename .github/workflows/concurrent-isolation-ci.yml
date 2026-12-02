@@ -146,7 +146,16 @@ jobs:
               ) &
               pids+=($!)
             done
-            for p in "${pids[@]}"; do wait "$p" || true; done
+            # The parent records the wait status of every invocation. An invocation that was ended before it could write its own
+            # exit code is then still counted with the status it ended with, and its log says so; it is never silently absent.
+            for i in "${!pids[@]}"; do
+              st=0; wait "${pids[$i]}" || st=$?
+              k=$((i + 1)); rcf="$STRESS/r${round}-k${k}.rc"
+              if [ ! -s "$rcf" ]; then
+                echo "$st" > "$rcf"
+                echo "invocation ended without its own exit record; wait status $st (recorded by the parent)" >> "$STRESS/r${round}-k${k}.log"
+              fi
+            done
             printf '%s\n' "${owners[@]}" > "$STRESS/round${round}.owners"
             { echo "round $round width $width"; cat /proc/loadavg; free -m | head -2; df -h "$RUNNER_TEMP" | tail -1; } >> "$STRESS/load.txt"
           }

@@ -158,18 +158,32 @@ class Core:
             binary = FAULT_BIN
             env["AIGOV_TEST_FAULT_INJECTION"] = "1"
             env["AIGOV_TEST_CRASH_AT"] = crash_at
-        self.log = open(root / f"core-{name}.log", "w")  # noqa: SIM115
-        self.proc = subprocess.Popen([str(binary)], env=env, stdout=self.log, stderr=subprocess.STDOUT)
-        deadline = time.time() + 30
-        while time.time() < deadline:
-            if self.proc.poll() is not None:
-                raise RuntimeError(f"Core exited at start with {self.proc.returncode}")
-            try:
-                if urllib.request.urlopen(self.url + "/health", timeout=2).status == 200:
-                    return
-            except OSError:
-                time.sleep(0.2)
-        raise RuntimeError("Core did not start")
+        # free_port() reserves a port only until it is closed. Under concurrent invocations another process can take it
+        # before the Core binds; that is a harness race, so the Core is started again on a fresh port (bounded).
+        for attempt in range(1, 6):
+            self.port = free_port() if attempt > 1 else self.port
+            self.url = f"http://127.0.0.1:{self.port}"
+            env["AIGOV_BIND"] = f"127.0.0.1:{self.port}"
+            self.log = open(root / f"core-{name}.log", "w")  # noqa: SIM115
+            self.proc = subprocess.Popen([str(binary)], env=env, stdout=self.log, stderr=subprocess.STDOUT)
+            deadline = time.time() + 30
+            bind_race = False
+            while time.time() < deadline:
+                if self.proc.poll() is not None:
+                    self.log.close()
+                    text = (root / f"core-{name}.log").read_text(errors="replace")
+                    if "Address already in use" in text and attempt < 5:
+                        bind_race = True
+                        break
+                    raise RuntimeError(f"Core exited at start with {self.proc.returncode}")
+                try:
+                    if urllib.request.urlopen(self.url + "/health", timeout=2).status == 200:
+                        return
+                except OSError:
+                    time.sleep(0.2)
+            if not bind_race:
+                raise RuntimeError("Core did not start")
+        raise RuntimeError("Core did not start: the port was taken on every attempt")
 
     def request(self, method: str, path: str, body: dict | None = None, key: str = AGENT_KEY) -> tuple[int, dict]:
         data = json.dumps(body).encode() if body is not None else None
