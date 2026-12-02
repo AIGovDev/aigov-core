@@ -39,7 +39,7 @@ FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d
 
 # Package sources are pinned to a Debian snapshot (snapshot.debian.org) at a fixed date. Every build then installs the same package
 # versions, so the image is reproducible. Moving this date is the security-update procedure: see docs/operations/container-reproducibility.md.
-ARG DEBIAN_SNAPSHOT=20261202T000000Z
+ARG DEBIAN_SNAPSHOT=20261201T000000Z
 RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources \
   && printf '%s\n' \
     "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} bookworm main" \
@@ -67,6 +67,12 @@ RUN apt-get update \
 
 COPY --from=builder /aigov_audit /app/aigov_audit
 RUN chown root:root /app/aigov_audit && chmod 0555 /app/aigov_audit
+
+# Modification times. BuildKit's rewrite-timestamp did not cover every entry: directories and files created by RUN steps kept the
+# wall-clock time of the build (observed between two runs of the same commit). The last step sets every entry newer than the source
+# date to that date, so the layers depend on the commit and not on when they were built. Without a source date, nothing changes.
+ARG SOURCE_DATE_EPOCH=
+RUN if [ -n "${SOURCE_DATE_EPOCH}" ]; then find / -xdev -newermt "@${SOURCE_DATE_EPOCH}" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + ; fi
 
 # Runtime configuration is supplied at deploy time, never baked into the image:
 #   DATABASE_URL, AIGOV_API_KEYS, AIGOV_API_KEYS_JSON, AIGOV_POLICY_TRUST_ED25519_JSON, AIGOV_POLICY_BUNDLE_FILE
