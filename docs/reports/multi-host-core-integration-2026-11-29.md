@@ -872,6 +872,54 @@ released by removing regenerable build output and disposable scratch from this s
   the adversarial review (R-2 and the namespace deprecation date); the BuildKit digest pin; PR #537's integration (not started: 9 conflicting
   files, 32 hunks, in the PostgreSQL ledger and the approval model).
 
+## Thirteenth pass (2026-12-02): R-10 gate, negative controls, R-7 confirmation, final-head CI
+
+Scope: R-7 and R-10 (trust-file anchoring and mechanical fencing), the owner's R-9 and T02 commits merged without overwriting, and the
+final-head verification. Nothing merged into staging, deployed, published, or closed; PR #537 and issue #501 untouched.
+
+### What changed
+
+- **R-10 for every primary, not only the last holder.** Each node has a fence record written only after its physical stop is confirmed.
+  Promotion takes an exclusive lease-backed gate and is refused while any other current primary is not recorded as fenced. The lease fence
+  completes only when the holder's node is recorded. Python (`fencing_authority.py`, `failover.py`) and Rust (`rust/src/fencing.rs`) follow
+  the same protocol. Found and fixed by the replay: the Rust authority did not name the holder in its record, and the lease fence could
+  complete without the node record.
+- **Model.** `formal/FencedAuthority.tla` adds `RecordFence`, the gated `Promote`, and the invariant `RecordSound`. Two-node model (Ids
+  {a,b,c}): 107,433 states, invariants hold. Three-node model (Ids {a}): 81,928 states, invariants hold, including concurrent promotions.
+- **Negative controls.** M1 (epoch guard removed) violates `MonotoneApply`. M3 (promotion without the record) and M4 (record without a physical
+  stop) violate `AtMostOneWritablePrimary`. The all-off negative configuration violates it too. M2 (takeover without a recorded lease fence)
+  violates no invariant: promotion stays gated by the record, so two writers cannot arise, and the target still refuses stale epochs. M2 is
+  therefore detected by its executable trace (`takeover_before_the_lease_fence_is_refused`): the replay checks the implementation against the
+  faithful model at the step where M2 allows `Acquire(n2)` before `FenceEnd`. The implementation refuses it.
+- **Traces.** Nine fencing scenarios, regenerated from the new graphs (`docs/evidence/formal/2026-12-02/`), with `FenceBegin`, `FenceEnd`
+  and `RecordFence` as replayed actions. The replays run on a three-member etcd quorum, a PostgreSQL pair and real Core processes.
+- **R-7 confirmed.** Trust anchoring 15, partner verification 6, registry on PostgreSQL 7, migration 0010 1: all pass.
+- **Merge.** The owner's commits (`ed50b69` port-0 binding, `d76e63c` and `3ceccef` gate accounting, `7b7ec5f` R-9 replays, `86817fa` docs)
+  are merged. The Core's port-0 binding replaces the retry written earlier here.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Rust `cargo test --locked` (this tree) | 525 passed, 0 failed, 40 ignored |
+| Python `pytest tests` (this tree, local) | 1675 passed, 118 skipped, 0 failed, 0 errors (Docker-dependent tests skipped locally) |
+| R-10 gate tests | 9 of 9 |
+| Trace replay (fencing) | 15 of 15 |
+| Failover scenarios | 5 of 5 |
+| CI on code head `fc80a12` | every run success, `CLA Assistant` skipped by design (identifiers in the checklist) |
+| Concurrent isolation (CI) | 24 of 24 invocations accounted (6W, W = 4), all passed |
+| Reproducibility (CI) | compare step succeeded: Core binary, wheel, sdist and image ID identical across two runners |
+| Multi-host PostgreSQL (CI) | 234 passed, including the container build and the independent-container test |
+
+### Still open
+
+- **The agent-reference concurrent-consumption HTTP 500** (CI run 46888478765 on `99b9fec`). It is not fixed. It did not reproduce in more
+  than 1,100 local rounds of the scenario (8 threads each, some in four parallel processes) or in 25 demo runs. Its cause is not determined.
+  The 5xx reason now carries the server's error code, so a recurrence will show it.
+- **Model scope.** Bounded instances only; traces are sampled walks. This is not a refinement proof. The residual assumptions are A-FENCER,
+  A-TOPOLOGY and A-GATE, stated in `docs/architecture/formal-correspondence.md`.
+- **Environment.** Docker does not run on this host. The container-dependent tests run in the CI jobs.
+
 ## Related evidence included in this PR
 
 This PR also carries two supporting engineering changes. Their detailed records are preserved outside the compliance-report directory so this PR has one canonical evidence report, as required by the compliance workflow:

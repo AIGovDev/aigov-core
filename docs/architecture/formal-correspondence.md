@@ -7,10 +7,13 @@ Every item below names the file that backs it. Model results are bounded, and th
 
 | Model | Constants | Result (raw output in `docs/evidence/formal/2026-12-01/`) |
 |---|---|---|
-| `FencedAuthority.tla` (faithful), Ids {a,b,c}, MaxEpoch 2 | 2 nodes | Invariants hold: `AtMostOneWritablePrimary`, `MonotoneApply`, `IssuedNotFromTheFuture`. 11,055 distinct states (`invariants-FencedAuthority-abc-faithful.txt`) |
-| `FencedAuthority` mutant M1 (epoch guard removed on target writes) | as above | `MonotoneApply` violated (`invariants-FencedAuthority-abc-M1.txt`) |
-| `FencedAuthority` mutant M2 (fencing ignored in `Writable`) | as above | `AtMostOneWritablePrimary` violated (`invariants-FencedAuthority-abc-M2.txt`) |
-| `FencedAuthority` procedure, Ids {a,b} (earlier configuration) | as above | No error; 2,783 states, depth 21 (`docs/evidence/formal/2026-11-30/`) |
+| `FencedAuthority.tla` (faithful, R-10 per-node record), Ids {a,b,c}, MaxEpoch 2 | 2 nodes | Invariants hold: `TypeOK`, `AtMostOneWritablePrimary`, `MonotoneApply`, `IssuedNotFromTheFuture`, `RecordSound`. 107,433 distinct states (`docs/evidence/formal/2026-12-02/logs/tlc-faithful.log`) |
+| `FencedAuthority.tla` (faithful), Ids {a}, three nodes | 3 nodes, concurrent promotions of two standbys | Invariants hold. 81,928 distinct states (`logs/tlc-3node.log`) |
+| mutant M1: epoch guard removed on target writes (`mutants/M1-no-epoch-guard.tla`) | as above | `MonotoneApply` violated (`logs/tlc-m1.log`, `-continue`; 133,653 states in the exported graph) |
+| mutant M2: the authority does not require the fence record to be `fenced` (RequireFence = FALSE) | as above | No invariant violated (`logs/tlc-m2.log`, 107,433 states). The defect is visible only in traces (see section 4) |
+| mutant M3: promotion does not consult the per-node record (RequirePromoteFence = FALSE) | as above | `AtMostOneWritablePrimary` violated (`logs/tlc-m3.log`, `-continue`; 126,117 states in the exported graph); also `logs/tlc-mechanical.log` (the first violation) |
+| mutant M4: a node is recorded as fenced without a physical stop (RecordRequiresFence = FALSE) | as above | `AtMostOneWritablePrimary` violated (`logs/tlc-m4.log`, `-continue`; 205,524 states; first violation in `logs/tlc-record-control.log`) |
+| negative control: all three requirements FALSE | as above | `AtMostOneWritablePrimary` violated (`logs/tlc-negative.log`) |
 | `ApprovalLedger.tla` (faithful), the shared scenario constants | 2 cores, 2 requests, 2 bindings, 2 policies, 2 keys | Invariants hold: `SingleUse`, `AtomicConsumption`, `AuthorizationLedgerAgreement`, `RetryCannotRewrite`. 14,144 states after the R-9 model changes (`docs/evidence/formal/2026-12-02/tlc-ApprovalLedger-faithful.log`; before them, 15,680 states in `invariants-ApprovalLedger-faithful.txt`) |
 | `ApprovalLedger` mutant (approval may be consumed again) | as above | `SingleUse` violated; 224,576 states (`invariants-ApprovalLedger-reuse-mutant.txt`) |
 | `WalAck.tla` (new), the acknowledgement barrier | MaxLsn 1 | Invariants hold: `TypeOK`, `NoAckWithoutFlush`, `NotBoth`. 12 states (`invariants-WalAck-faithful.txt`) |
@@ -25,8 +28,8 @@ label). Each trace file is regenerated from its committed graph and compared wit
 The procedure-level reachability probes for `FencedAuthority` (every step reachable; corrected after a vacuous first run) are in
 `docs/evidence/formal/2026-11-30/reachability/`.
 
-Edge labels are inferred from the state change of each edge, so the labels are not hand-written. The fencing graph has 38,854 labelled
-transitions with no ambiguity; the ledger graph has labelled transitions for every state-changing action; the WAL graph is labelled the same way.
+Edge labels are inferred from the state change of each edge, so the labels are not hand-written. The fencing graph (2 nodes, Ids {a,b,c}) has 424,652 labelled
+transitions with no ambiguity (every label is inferred from one state change); the ledger graph has labelled transitions for every state-changing action; the WAL graph is labelled the same way.
 
 ## 3. Replays: the same traces, on real components
 
@@ -35,7 +38,7 @@ observable state are read back from the real system and compared with the model'
 
 | Traces | Model actions | Real components | Result |
 |---|---|---|---|
-| `fencing-faithful` (6 scenarios) | Acquire, Revoke, Fence, Promote, Rejoin, Issue, Apply, Advance, probes | etcd quorum (3 members), PostgreSQL primary and synchronous standby, one Core per node, fenced target tables | All 6 reproduced step by step (`test_shared_traces_fencing_dpv.py`) |
+| `fencing-faithful` (9 scenarios: transfer, stale refusal, duplicate, interrupted promotion with two interruption points, rejoin, stale primary, and the negative controls M2–M4) | Acquire, Revoke, Fence, RecordFence, FenceBegin, FenceEnd, Promote (gated), Rejoin, Issue, Apply, Advance, crash, probes | etcd quorum (3 members), PostgreSQL primary and synchronous standby, one Core per node, fenced target tables; the replay's `Promote` is the promotion gate itself (`promote_candidate`) | All 9 reproduced step by step (`test_shared_traces_fencing_dpv.py`, 15 tests with the mutant detections) |
 | `approval-faithful` (7 scenarios) | Acquire, Authorize, RetrySame, RejectDifferentRetry, RevokeApproval, RotateKey, RevokeKey, LoseAuthority, ActivatePolicy, TransferAuthority, probes | real Core processes in registry mode over HTTP; PostgreSQL ledger (`approval_consumptions`, `issued_authorizations`); signed registry (PostgreSQL anchor); signed policy bundles; etcd authority with the fence record | All 7 reproduced step by step, with the policy, key and holder compared (`test_shared_traces_approval_dpv.py`) |
 | `wal-faithful` (3 scenarios) | Commit, Freeze, Resume, StandbyFlush, Release, Timeout, probes | synchronous PostgreSQL pair (standby frozen with SIGSTOP), one Core in Sync mode | All 3 reproduced (`test_shared_traces_wal_dpv.py`) |
 
@@ -54,7 +57,9 @@ Each control must be detected at the exact step where the faithful model refuses
 | Mutant | Trace | Detected at | Test |
 |---|---|---|---|
 | M1 (no epoch guard on target writes) | `stale_mutation_refused_at_the_target`, step `Apply(b,1)` | the implementation refuses the stale mutation (epoch 1 after epoch 2 was accepted); the mutant had predicted acceptance | `test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m1-…]` |
-| M2 (fencing ignored in `Writable`) | `authority_transfer_and_stale_refusal`, step `Issue(n1,c)` | the fenced Core is not running, the implementation refuses | `…[m2-…]` |
+| M2 (the takeover does not require the fence record to be `fenced`) | `takeover_before_the_lease_fence_is_refused`, step `Acquire(n2)` after `Revoke`, before `FenceEnd` | the implementation refuses the takeover; the mutant had predicted acceptance | `[m2-…]` |
+| M3 (promotion does not consult the per-node record) | `promotion_without_record_is_refused`, step `Promote(n2)` while `n1` is stopped but not recorded | the gate refuses the promotion; the mutant had predicted acceptance | `[m3-…]` |
+| M4 (a node recorded as fenced while still running) | `record_without_physical_fence_is_refused`, step `RecordFence(n1)` while `n1` runs | the implementation refuses the record; the mutant had predicted acceptance | `[m4-…]` |
 | Ledger reuse mutant | `single_consumption_then_retries`, step `Authorize(call-2, approval-1)` | the Core refuses an approval that is already consumed | `test_a_reused_approval_mutant_is_detected…` |
 | WAL release-without-flush mutant | `refused_while_the_standby_is_frozen`, step `Release` | the Core holds the answer while the standby is frozen | `test_a_release_without_flush_mutant_is_detected…` |
 
@@ -68,6 +73,12 @@ Each control must be detected at the exact step where the faithful model refuses
    did not interrupt it. The barrier timeout never ran. Fixed: the commit is local and the bounded barrier is the only standby wait; nothing is
    disclosed before the standby has the commit's WAL position. Measured: DURABILITY_NOT_CONFIRMED at the configured timeout. Regression: the
    frozen-standby trace fails on the previous code.
+4. **The lease fence completed without the holder's node being stopped and recorded (R-10).** The record moved to `fenced` after a lease
+   revocation alone. Fixed in both implementations: `end_fence` (Python) and `fence_current` (Rust) require the node's record, and the
+   Rust authority now names the holder in the record. Regression: `test_fence_record_r10`, `fence_record_etcd`, and the replay's M2 control.
+5. **The promotion did not check the other primaries.** The procedure fenced only the node it was told about. Fixed: the promotion gate
+   (`promotion_gate`) refuses while any other current primary is not recorded, and it is exclusive. Regression: `test_promotion_gate_r10`
+   (concurrent promotion, quorum loss, crash, negative control) and the replay's M3 and M4 controls.
 
 ## 6. Not claimed
 
@@ -86,6 +97,21 @@ Each control must be detected at the exact step where the faithful model refuses
   Multi-holder policy activation and key rotation while a holder runs are not replayed; the model excludes them by its guards.
   The fencing model's `Acquire` guard (`RequireFence`) is enforced by the fence record in the implementation (R-10), and the ApprovalLedger
   model does not carry that guard.
+- **Why M2 violates no invariant.** Without `RequireFence` the authority can change hands while the previous holder's lease is still in
+  the record as `held`. Writing still requires a writable primary, and a second primary can only be promoted through the record gate, which
+  needs the first primary recorded as fenced. So `AtMostOneWritablePrimary` still holds, and `MonotoneApply` holds because the target still
+  refuses stale epochs. The defect is in the authority's ordering, which no invariant of this model states. Its control is the trace
+  `takeover_before_the_lease_fence_is_refused`: the faithful model refuses `Acquire(n2)` before `FenceEnd`, the mutant allows it, and the
+  replay checks the implementation against the faithful model at that step.
+- **Residual assumptions (R-10).** (A-FENCER) `RecordFence` is trusted to be written only after the node was physically stopped. The model
+  enables it only after `Fence`; the implementation records what the operator's fencer confirms. (A-TOPOLOGY) The set of current primaries
+  passed to the gate is the operator's declaration; a primary omitted from it is not checked. A declared node that is not a primary blocks
+  the promotion (a safe refusal). (A-GATE) The implementation's gate is a lock with a lease; the model's atomic `Promote` abstracts "check and
+  promote under the lock". A crash inside the gate releases the lock only at lease expiry (`TTL`), which the tests exercise.
+- **Bounded instances of the R-10 model.** Two nodes with three identifiers, and three nodes with one identifier. Concurrency beyond these
+  bounds is not checked by TLC. The implementation's concurrent promotion is tested on a real quorum with two candidates.
+- **Traces are sampled walks.** The replays reproduce nine walks through the two-node graph, not every walk. The three-node model has no
+  trace replay.
 - **The WAL model is one commit.** `MaxLsn = 1`. Multiple commits, and a commit whose standby is lost after the flush, are not modelled.
 - **Environment.** The replays ran on macOS with PostgreSQL 16 (Homebrew) and etcd 3.7.4. The multi-host job in CI runs the same suites on the
   runner's PostgreSQL and etcd 3.4 (`multi-host-postgres-ci.yml`); its result is reported with the checklist, not here.
