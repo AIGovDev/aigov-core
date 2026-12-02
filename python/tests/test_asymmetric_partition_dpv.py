@@ -99,6 +99,10 @@ def _proxy_endpoints(ps) -> list[str]:
 
 
 def _core_through(tmp_path, database, quorum_name, ps, name):  # noqa: F811
+    # The operator's one-time step (R-10), performed on the real members, not through the partition proxies. Idempotent.
+    import fencing_authority as fa
+
+    fa.Authority(ENDPOINTS, cluster=quorum_name).initialize()
     env = {
         "AIGOV_FENCING_ETCD_ENDPOINTS": ",".join(_proxy_endpoints(ps)),
         "AIGOV_FENCING_CLUSTER": quorum_name,
