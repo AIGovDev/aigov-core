@@ -38,17 +38,26 @@ jobs:
           fi
           grep -q "AtMostOneWritablePrimary is violated" "$RUNNER_TEMP/tlc-fenced-negative-control.log"
           # R-10: the fence record alone does not protect a primary that never held the authority; promotion keeps its procedural guard.
-          if java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config FencedAuthority-mechanical.cfg FencedAuthority.tla > "$RUNNER_TEMP/tlc-fenced-mechanical-control.log" 2>&1; then
-            echo "mechanical-only control did not violate AtMostOneWritablePrimary"; exit 1
-          fi
-          grep -q "AtMostOneWritablePrimary is violated" "$RUNNER_TEMP/tlc-fenced-mechanical-control.log"
-          for m in M1-no-epoch-guard M2-fence-ignored; do
+          # R-10, per-node record: a promotion is refused while any other primary is not recorded as fenced. The three-node check covers
+          # concurrent promotions of two standbys.
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config FencedAuthority-3node.cfg FencedAuthority.tla | tee "$RUNNER_TEMP/tlc-fenced-3node.log"
+          # Negative controls: each must violate AtMostOneWritablePrimary. Promotion without the record (M3), and a record without a
+          # physical stop (M4), are both unsafe. The epoch guard removed (M1) violates MonotoneApply, checked below.
+          for cfg in FencedAuthority-mechanical.cfg FencedAuthority-record-control.cfg; do
+            log="$RUNNER_TEMP/tlc-fenced-control-${cfg%.cfg}.log"
+            if java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$cfg" FencedAuthority.tla > "$log" 2>&1; then
+              echo "control $cfg did not violate AtMostOneWritablePrimary"; exit 1
+            fi
+            grep -q "AtMostOneWritablePrimary is violated" "$log"
+          done
+          for m in M1-no-epoch-guard; do
             d="$RUNNER_TEMP/mutant-$m"; mkdir -p "$d"
-            cp "../docs/evidence/formal/2026-11-30/mutants/$m.tla" "$d/FencedAuthority.tla"
-            cp "../docs/evidence/formal/2026-11-30/mutants/$m.cfg" "$d/cfg.cfg"
+            cp "../docs/evidence/formal/2026-12-02/mutants/$m.tla" "$d/FencedAuthority.tla"
+            cp "../docs/evidence/formal/2026-12-02/mutants/$m.cfg" "$d/cfg.cfg"
             if (cd "$d" && java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config cfg.cfg FencedAuthority.tla > "$RUNNER_TEMP/tlc-fenced-$m.log" 2>&1); then
               echo "mutant $m was not detected"; exit 1
             fi
+            grep -q "MonotoneApply is violated" "$RUNNER_TEMP/tlc-fenced-$m.log"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

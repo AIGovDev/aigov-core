@@ -43,6 +43,10 @@ def test_a_revoked_lease_alone_does_not_allow_a_takeover(cluster):
     assert a.fence_record()[0] == "held"
     with pytest.raises(fa.FenceRequired):
         a.acquire("n2")
+    with pytest.raises(fa.FenceRequired):
+        a.fence_current()  # the holder's node is not recorded as fenced: the lease record cannot complete
+    assert a.fence_record()[0] == "fencing"
+    a.record_node_fenced("n1")  # the holder is physically stopped and recorded (R-10)
     assert a.fence_current() is True
     assert a.fence_current() is False  # idempotent once fenced
     successor = a.acquire("n2")
@@ -54,6 +58,7 @@ def test_concurrent_acquisition_after_a_fence_has_exactly_one_winner(cluster):
     a.initialize()
     holder = a.acquire("n0")
     a.revoke_current()
+    a.record_node_fenced("n0")
     a.fence_current()
     results: list[str] = []
     lock = threading.Lock()
@@ -95,7 +100,8 @@ def test_an_interrupted_fence_refuses_takeover_until_it_completes(cluster, monke
     assert a.fence_record()[0] == "fencing"
     with pytest.raises(fa.FenceRequired):
         _authority(cluster).acquire("n2")
-    assert a.fence_current() is True  # resumed by a later fence
+    a.record_node_fenced("n1")
+    assert a.fence_current() is True  # resumed by a later fence, once the holder's node is recorded
     assert a.fence_record()[0] == "fenced"
     _authority(cluster).acquire("n2")
 
@@ -125,6 +131,7 @@ def test_a_fence_that_races_an_acquisition_is_refused_by_the_compare_and_set(clu
     a.initialize()
     a.acquire("n1")
     a.revoke_current()
+    a.record_node_fenced("n1")
     a.fence_current()
     b = _authority(cluster)
     real_fence_record = b.fence_record
@@ -135,7 +142,7 @@ def test_a_fence_that_races_an_acquisition_is_refused_by_the_compare_and_set(clu
         if not raced["done"]:
             raced["done"] = True
             # Another actor begins a fence (the record moves to fencing) between the read and the acquisition transaction.
-            b._put_record(record[2], "fencing", record[1], what="the race")
+            b._put_gen(record[2], {"state": "fencing", "lease": record[1], "node": "n1"}, what="the race")
         return record
 
     monkeypatch.setattr(b, "fence_record", stale_then_fence)

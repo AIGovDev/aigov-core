@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import json
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import requests
@@ -34,6 +35,13 @@ class AuthorityUnavailable(RuntimeError):
 
 class NotLeader(RuntimeError):
     """This node does not hold the current authority."""
+
+
+class PromotionRefused(RuntimeError):
+    """A promotion may not proceed: another promotion holds the gate, or a current primary is not recorded as fenced. Code
+    ``promotion_refused``. Nothing is promoted when this is raised."""
+
+    code = "promotion_refused"
 
 
 class FenceRequired(NotLeader):
@@ -66,6 +74,11 @@ class Authority:
         # The fence record (R-10): persistent, without a lease. states: fenced (a takeover may proceed), held (a holder has the
         # authority), fencing (a fence is being recorded: the lease is being revoked). The record names the holder's lease.
         self.gen_key = f"/aigov/{cluster}/gen"
+        # Per-node fence records (R-10, promotion): one key per node, written only after the node is physically fenced, and cleared when
+        # the node becomes a primary or rejoins as a standby. The promotion gate is a lock with a lease, so a promotion that crashes
+        # releases it when the lease expires; the node records persist.
+        self.node_prefix = f"/aigov/{cluster}/node/"
+        self.promotion_key = f"/aigov/{cluster}/promotion"
         self.ttl = ttl_seconds
         self.timeout = timeout
 
@@ -108,19 +121,6 @@ class Authority:
         record = json.loads(_unb64(kvs[0]["value"]))
         return str(record["state"]), (str(record["lease"]) if record.get("lease") else None), int(kvs[0]["mod_revision"])
 
-    def _put_record(self, expected_mod: int, state: str, lease: str | None, *, what: str) -> None:
-        """Compare-and-set of the fence record: refused (NotLeader) when the record changed since it was read."""
-        txn = self._post(
-            "/v3/kv/txn",
-            {
-                "compare": [{"key": _b64(self.gen_key), "target": "MOD", "result": "EQUAL", "mod_revision": str(expected_mod)}],
-                "success": [{"request_put": {"key": _b64(self.gen_key), "value": _b64(json.dumps({"state": state, "lease": lease}))}}],
-                "failure": [],
-            },
-        )
-        if not txn.get("succeeded"):
-            raise NotLeader(f"the fence record changed during {what}; retry from the current state")
-
     def _lease_alive(self, lease_id: str) -> bool:
         r = self._post("/v3/lease/timetolive", {"ID": lease_id})
         return int(r.get("TTL", "-1") or -1) > 0
@@ -147,7 +147,7 @@ class Authority:
                 ],
                 "success": [
                     {"request_put": {"key": _b64(self.key), "value": _b64(value), "lease": lease_id}},
-                    {"request_put": {"key": _b64(self.gen_key), "value": _b64(json.dumps({"state": "held", "lease": lease_id}))}},
+                    {"request_put": {"key": _b64(self.gen_key), "value": _b64(json.dumps({"state": "held", "lease": lease_id, "node": node}))}},
                 ],
                 "failure": [{"request_range": {"key": _b64(self.key)}}],
             },
@@ -158,27 +158,123 @@ class Authority:
         epoch = int(txn["header"]["revision"])
         return Lease(node=node, epoch=epoch, lease_id=lease_id, key=self.key)
 
-    def fence_current(self) -> bool:
-        """Record the fence of the current holder: fencing, revoke its lease, then fenced. Idempotent and resumable: an interrupted
-        fence is finished by calling this again (the record stays ``fencing``, which refuses every takeover until it completes).
-        Returns False when the record is already fenced. The caller must have physically stopped the former holder first; the
-        record does not do that. Raises NotLeader when the record changed concurrently, AuthorityUnavailable without a quorum."""
-        record = self.fence_record()
-        if record is None:
+    def _gen_full(self) -> tuple[dict, int] | None:
+        r = self._post("/v3/kv/range", {"key": _b64(self.gen_key)})
+        kvs = r.get("kvs") or []
+        if not kvs:
+            return None
+        return json.loads(_unb64(kvs[0]["value"])), int(kvs[0]["mod_revision"])
+
+    def _put_gen(self, expected_mod: int, record: dict, *, what: str) -> None:
+        txn = self._post(
+            "/v3/kv/txn",
+            {
+                "compare": [{"key": _b64(self.gen_key), "target": "MOD", "result": "EQUAL", "mod_revision": str(expected_mod)}],
+                "success": [{"request_put": {"key": _b64(self.gen_key), "value": _b64(json.dumps(record))}}],
+                "failure": [],
+            },
+        )
+        if not txn.get("succeeded"):
+            raise NotLeader(f"the fence record changed during {what}; retry from the current state")
+
+    def begin_fence(self) -> bool:
+        """FenceBegin: the record leaves ``held``. Returns False when the record is already fencing or fenced (idempotent)."""
+        got = self._gen_full()
+        if got is None:
             raise FenceRequired("the authority is not initialized (run initialize() once per cluster)")
-        state, lease_id, mod = record
-        if state == "fenced":
+        record, mod = got
+        if record["state"] != "held":
             return False
-        if state == "held":
-            self._put_record(mod, "fencing", lease_id, what="fencing")
-            record = self.fence_record()
-            state, lease_id, mod = record  # type: ignore[misc]
-        if lease_id is not None and self._lease_alive(lease_id):
-            self._post("/v3/lease/revoke", {"ID": lease_id})
-        if lease_id is not None and self._lease_alive(lease_id):
-            raise NotLeader("the holder's lease is still alive after revocation")
-        self._put_record(mod, "fenced", lease_id, what="completing the fence")
+        self._put_gen(mod, {"state": "fencing", "lease": record.get("lease"), "node": record.get("node")}, what="beginning the fence")
         return True
+
+    def end_fence(self) -> bool:
+        """FenceEnd: the record becomes ``fenced`` only when the holder's lease is gone AND the holder's node is recorded as fenced
+        (``record_node_fenced``). Returns False when already fenced. Raises NotLeader when the lease is still alive or the fence has not
+        begun, and FenceRequired when the holder's node is not recorded: a takeover is never enabled by a lease revocation alone."""
+        got = self._gen_full()
+        if got is None:
+            raise FenceRequired("the authority is not initialized (run initialize() once per cluster)")
+        record, mod = got
+        if record["state"] == "fenced":
+            return False
+        if record["state"] != "fencing":
+            raise NotLeader(f"the fence has not begun (record is {record['state']!r})")
+        lease_id = record.get("lease")
+        if lease_id is not None and self._lease_alive(str(lease_id)):
+            raise NotLeader("the holder's lease is still alive; revoke it before the fence ends")
+        node = record.get("node")
+        if node is None or not self.node_fenced(str(node)):
+            raise FenceRequired(f"the holder {node!r} is not recorded as fenced")
+        self._put_gen(mod, {"state": "fenced", "lease": None, "node": None}, what="completing the fence")
+        return True
+
+    def fence_current(self) -> bool:
+        """Record the fence of the current holder: begin, revoke its lease if it is still alive, then end. The caller must have
+        physically stopped the holder and recorded it (``record_node_fenced``) first: the record refuses the end otherwise. Idempotent
+        and resumable. Returns False when the record is already fenced. Raises FenceRequired without an initialized record or a recorded
+        node, NotLeader when the record changed concurrently, AuthorityUnavailable without a quorum."""
+        got = self._gen_full()
+        if got is None:
+            raise FenceRequired("the authority is not initialized (run initialize() once per cluster)")
+        if got[0]["state"] == "fenced":
+            return False
+        self.begin_fence()
+        record, _ = self._gen_full()  # type: ignore[misc]
+        lease_id = record.get("lease")
+        if lease_id is not None and self._lease_alive(str(lease_id)):
+            self._post("/v3/lease/revoke", {"ID": str(lease_id)})
+        return self.end_fence()
+
+    # --- per-node fence records and the promotion gate (R-10) -----------------------------------------------------------------
+
+    def record_node_fenced(self, node: str) -> None:
+        """RecordFence: the node is recorded as fenced. The caller must have stopped the node and confirmed the stop; this method
+        cannot check the physical state, and that is why it is called only by ``failover.fence_former``, after the fencer confirms."""
+        self._post("/v3/kv/put", {"key": _b64(self.node_prefix + node + "/fenced"), "value": _b64(json.dumps({"fenced": True}))})
+
+    def node_fenced(self, node: str) -> bool:
+        """True when the node's fence record exists. Raises AuthorityUnavailable without a quorum."""
+        r = self._post("/v3/kv/range", {"key": _b64(self.node_prefix + node + "/fenced")})
+        kvs = r.get("kvs") or []
+        return bool(kvs) and bool(json.loads(_unb64(kvs[0]["value"])).get("fenced"))
+
+    def clear_node_fenced(self, node: str) -> None:
+        """Clear the node's record: it is a writable primary (after a promotion) or a standby again (after a rejoin)."""
+        self._post("/v3/kv/deleterange", {"key": _b64(self.node_prefix + node + "/fenced")})
+
+    @contextmanager
+    def promotion_gate(self, candidate: str, others: list[str]):
+        """The promotion gate. Exclusive: a lock with a lease, created only when absent, so two promotions cannot interleave. Inside
+        the gate every node in ``others`` (the current primaries other than the candidate) must be recorded as fenced, or the promotion
+        is refused. The lock is released when the block ends, and by lease expiry if this process dies inside the block."""
+        grant = self._post("/v3/lease/grant", {"TTL": str(self.ttl)})
+        lease_id = str(grant["ID"])
+        txn = self._post(
+            "/v3/kv/txn",
+            {
+                "compare": [{"key": _b64(self.promotion_key), "target": "CREATE", "result": "EQUAL", "create_revision": "0"}],
+                "success": [{"request_put": {"key": _b64(self.promotion_key),
+                                             "value": _b64(json.dumps({"candidate": candidate})), "lease": lease_id}}],
+                "failure": [],
+            },
+        )
+        if not txn.get("succeeded"):
+            self._release_lease(lease_id)
+            raise PromotionRefused(f"{candidate}: another promotion holds the gate")
+        try:
+            for m in others:
+                if not self.node_fenced(m):
+                    raise PromotionRefused(f"{candidate}: the current primary {m!r} is not recorded as fenced")
+            yield
+        finally:
+            self._release_lease(lease_id)
+
+    def _release_lease(self, lease_id: str) -> None:
+        try:
+            self._post("/v3/lease/revoke", {"ID": lease_id})
+        except AuthorityUnavailable:
+            pass  # without the quorum the lease expires by itself; the gate is then released by its TTL
 
     def current(self) -> tuple[int, str] | None:
         """(epoch, holder node) of the current leader, or None when there is no leader. Raises AuthorityUnavailable."""

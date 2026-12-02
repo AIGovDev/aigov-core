@@ -67,7 +67,7 @@ def test_full_failover_fence_promote_reconnect_and_rejoin(tmp_path, database, qu
         assert fo.eligible_candidates(candidates, acked) == candidates, "the standby must hold every acknowledged position"
         assert fo.select_promotion_candidate(candidates) == "standby"
 
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=new_url,
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["former-primary"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=new_url,
                              former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary",
                              revoke_former=lambda: _revoke_leader(quorum), after_promote=lambda: c.hand_over(new_url))
 
@@ -92,7 +92,7 @@ def test_full_failover_fence_promote_reconnect_and_rejoin(tmp_path, database, qu
         # Rejoin the former primary as a standby of the new primary (timeline divergence is detected and repaired by pg_rewind).
         new_timeline = fo.promoted_timeline(new_url)
         assert new_timeline > fo.timeline_from_control(c.p_dir, BIN), "the promoted server must be on a newer timeline"
-        fo.rejoin_as_standby(pg_bin=BIN, former_dir=c.p_dir, former_port=c.p_port, new_primary_url=new_url,
+        fo.rejoin_as_standby(authority=_authority(quorum), node="former-primary", pg_bin=BIN, former_dir=c.p_dir, former_port=c.p_port, new_primary_url=new_url,
                              new_primary_port=c.s_port, promoted_timeline=new_timeline)
         with psycopg.connect(c.url(c.p_port, db), autocommit=True) as rejoined:
             assert rejoined.execute("select pg_is_in_recovery()").fetchone()[0] is True

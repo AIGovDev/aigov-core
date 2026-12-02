@@ -35,7 +35,12 @@ async fn the_rust_authority_refuses_a_takeover_until_the_fence_is_recorded() {
     let err = a.acquire().await.expect_err("a revoked lease alone must not allow a takeover");
     assert!(err.starts_with("fence_required"), "{err}");
 
-    // The fence is recorded (the holder is stopped in this test), and only then the takeover succeeds.
+    // The lease fence cannot complete before the holder's node is recorded as fenced (R-10): the holder's Core is stopped first.
+    let err = a.fence_current().await.expect_err("the fence must not complete without the holder's node record");
+    assert!(err.starts_with("fence_required"), "{err}");
+    assert!(!a.node_fenced("rust-a").await.expect("read the node record"));
+    a.record_node_fenced("rust-a").await.expect("record the stopped holder");
+    assert!(a.node_fenced("rust-a").await.expect("read the node record"));
     assert!(a.fence_current().await.expect("fence"));
     assert!(!a.fence_current().await.expect("fence again"));
     let second = a.acquire().await.expect("acquisition after the recorded fence");

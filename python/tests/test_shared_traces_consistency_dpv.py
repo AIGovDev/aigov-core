@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPHS = ROOT / "docs" / "evidence" / "formal" / "2026-12-01"
+FENCING_GRAPHS = ROOT / "docs" / "evidence" / "formal" / "2026-12-02"  # the fencing model with the per-node fence record (R-10)
 TRACES = ROOT / "formal" / "traces"
 SCRIPTS = ROOT / "scripts" / "formal"
 
@@ -23,10 +24,10 @@ def _regenerate(args: list[str], out: Path) -> dict:
 
 
 def test_fencing_traces_regenerate_from_their_graphs(tmp_path):
-    for variant in ("faithful", "m1", "m2"):
+    for variant in ("faithful", "m1", "m2", "m3", "m4"):
         out = tmp_path / f"fencing-{variant}.json"
         fresh = _regenerate([str(SCRIPTS / "generate_traces.py"), str(TRACES / "fencing-scenarios.json"),
-                             str(GRAPHS / f"FencedAuthority-abc-{variant}.json.gz"), variant], out)
+                             str(FENCING_GRAPHS / f"FencedAuthority-abc-{variant}.json.gz"), variant], out)
         committed = json.loads((TRACES / f"fencing-{variant}.json").read_text(encoding="utf-8"))
         assert fresh == committed, variant
 

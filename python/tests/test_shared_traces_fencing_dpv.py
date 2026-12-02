@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from test_fencing_core_dpv import _authorize, _revoke_leader, quorum  # noqa: F401
+from test_fencing_core_dpv import _authority, _authorize, _revoke_leader, quorum  # noqa: F401
 from test_pg_failover_dpv import Cluster
 import shared_trace_replay as R
 
@@ -62,8 +62,12 @@ def _probe_index(trace: dict) -> int:
     return hits[0]
 
 
-@pytest.mark.parametrize("variant,name", [("m1", "stale_mutation_refused_at_the_target"),
-                                         ("m2", "authority_transfer_and_stale_refusal")])
+@pytest.mark.parametrize("variant,name", [
+    ("m1", "stale_mutation_refused_at_the_target"),
+    ("m2", "takeover_before_the_lease_fence_is_refused"),
+    ("m3", "promotion_without_record_is_refused"),
+    ("m4", "record_without_physical_fence_is_refused"),
+])
 def test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses(tmp_path, quorum, variant, name):  # noqa: F811
     """Negative control. The mutant's trace allows a step; the implementation must refuse it, and the replay must say so at that step."""
     trace = _traces(variant)[name]
@@ -83,7 +87,7 @@ def test_a_rejoin_of_a_running_primary_is_refused_and_changes_nothing(tmp_path, 
     try:
         before = (c.p_dir / "postgresql.auto.conf").read_bytes()
         with pytest.raises(fo.ProcedureRefused, match="still running"):
-            fo.rejoin_as_standby(pg_bin=Path(os.environ.get("DPV_PG_BIN", "/opt/homebrew/opt/postgresql@16/bin")), former_dir=c.p_dir,
+            fo.rejoin_as_standby(authority=_authority(quorum), node="n1", pg_bin=Path(os.environ.get("DPV_PG_BIN", "/opt/homebrew/opt/postgresql@16/bin")), former_dir=c.p_dir,
                                  former_port=c.p_port, new_primary_url=c.url(c.s_port, "postgres"), new_primary_port=c.s_port,
                                  promoted_timeline=1)
         assert (c.p_dir / "postgresql.auto.conf").read_bytes() == before

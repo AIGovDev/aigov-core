@@ -28,6 +28,13 @@ from infra_fencing import LocalProcessFencer  # noqa: E402
 import fenced_target as ft  # noqa: E402
 import fencing_authority as fa  # noqa: E402
 
+
+def _holder_or(quorum: str, default: str) -> str:
+    """The node that holds the authority right now, read before the procedure revokes it. The fence record is keyed by this name: the
+    procedure can only complete the lease fence for the node the authority names, so the former node must be that node."""
+    current = _authority(quorum).current()
+    return current[1] if current is not None else default
+
 pytestmark = pytest.mark.skipif(not (BIN / "pg_rewind").exists(), reason="set DPV_PG_BIN to a PostgreSQL 16 bin directory with pg_rewind")
 
 
@@ -75,9 +82,10 @@ def test_repeated_failover_cycles_keep_one_writable_authority_each_time(tmp_path
                 # The serving node fails.
                 cores[-1].close()
                 subprocess.check_call([str(BIN / "pg_ctl"), "stop", "-D", str(dirs[serving]), "-m", "immediate", "-w"], timeout=120)
-                fo.fence_and_promote(pg_bin=BIN, candidate_dir=dirs[standby], candidate_url=urls[standby],
-                                     former_fencer=LocalProcessFencer(BIN, dirs[serving], ports[serving]), former_node=f"node-{serving}",
-                                     revoke_former=lambda: _authority(quorum).fence_current())
+                former_id = _holder_or(quorum, f"node-{serving}")  # the identity the authority holds, read before it is revoked
+                fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=[former_id], pg_bin=BIN, candidate_dir=dirs[standby], candidate_url=urls[standby],
+                                     former_fencer=LocalProcessFencer(BIN, dirs[serving], ports[serving]), former_node=former_id,
+                                     revoke_former=lambda: _authority(quorum).revoke_current())
                 new_core = _start_core(tmp_path, f"rep-{cycle + 2}", urls[standby], quorum, f"rep-node-{cycle + 2}")
                 cores.append(new_core)
                 epoch = fo.attach_target_to_authority(authority=_authority(quorum), node=f"rep-node-{cycle + 2}",
@@ -96,7 +104,7 @@ def test_repeated_failover_cycles_keep_one_writable_authority_each_time(tmp_path
                                epoch=earlier, key="k", value="old", payload={})
                 # Rejoin the former serving node as a standby of the new one, then swap roles for the next cycle.
                 new_tl = fo.promoted_timeline(urls[standby])
-                fo.rejoin_as_standby(pg_bin=BIN, former_dir=dirs[serving], former_port=ports[serving], new_primary_url=urls[standby],
+                fo.rejoin_as_standby(authority=_authority(quorum), node=f"node-{serving}", pg_bin=BIN, former_dir=dirs[serving], former_port=ports[serving], new_primary_url=urls[standby],
                                      new_primary_port=ports[standby], promoted_timeline=new_tl)
                 assert fo.received_timeline(urls[serving]) == new_tl, "the rejoined node must stream the new timeline"
                 serving, standby = standby, serving
@@ -123,15 +131,15 @@ def test_interrupted_promotion_resumes_without_a_second_authority(tmp_path, quor
         c.wait_caught_up()
         subprocess.check_call([str(BIN / "pg_ctl"), "stop", "-D", str(c.p_dir), "-m", "immediate", "-w"], timeout=120)
         # The first attempt is interrupted after promotion, before anything else.
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
-                             revoke_former=lambda: _authority(quorum).fence_current(),
-                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary")
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=[_holder_or(quorum, "former-primary")], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
+                             revoke_former=lambda: _authority(quorum).revoke_current(),
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node=_holder_or(quorum, "former-primary"))
         cores_died = _start_core(tmp_path, "intr-dies", standby_url, quorum, "intr-first")
         cores_died.close()  # the interruption: the first serving Core is gone before it attaches the target
         # The resumed run: the procedure runs again, is idempotent, and yields one authority.
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
-                             revoke_former=lambda: _authority(quorum).fence_current(),
-                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary")
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=[_holder_or(quorum, "former-primary")], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
+                             revoke_former=lambda: _authority(quorum).revoke_current(),
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node=_holder_or(quorum, "former-primary"))
         core = _start_core(tmp_path, "intr-resumed", standby_url, quorum, "intr-second")
         try:
             epoch = fo.attach_target_to_authority(authority=_authority(quorum), node="intr-second",
@@ -165,7 +173,7 @@ def test_a_failed_rejoin_leaves_the_former_primary_stopped_and_unwritable(tmp_pa
         subprocess.check_call([str(BIN / "pg_ctl"), "promote", "-D", str(c.s_dir), "-w"], timeout=120)
         promoted_tl = fo.promoted_timeline(standby_url)
         with pytest.raises(fo.ProcedureRefused, match="pg_rewind failed"):
-            fo.rejoin_as_standby(pg_bin=BIN, former_dir=c.p_dir, former_port=c.p_port, new_primary_url=standby_url,
+            fo.rejoin_as_standby(authority=_authority(quorum), node="former-primary", pg_bin=BIN, former_dir=c.p_dir, former_port=c.p_port, new_primary_url=standby_url,
                                  new_primary_port=c.s_port, promoted_timeline=promoted_tl)
         status = subprocess.run([str(BIN / "pg_ctl"), "status", "-D", str(c.p_dir)], capture_output=True, text=True).returncode
         assert status != 0, "the former primary must stay stopped after a failed rejoin"
@@ -183,9 +191,9 @@ def test_coordinator_loss_during_promotion_leaves_no_writable_authority(tmp_path
         _target(c.url(c.p_port, db))
         c.wait_caught_up()
         c.kill_primary()
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
-                             revoke_former=lambda: _authority(quorum).fence_current(),
-                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node="former-primary")
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=[_holder_or(quorum, "former-primary")], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=standby_url,
+                             revoke_former=lambda: _authority(quorum).revoke_current(),
+                             former_fencer=LocalProcessFencer(BIN, c.p_dir, c.p_port), former_node=_holder_or(quorum, "former-primary"))
         # The quorum is lost before the authority is taken. The serving Core cannot acquire it and must not serve.
         _cluster("kill", "m1")
         _cluster("kill", "m2")

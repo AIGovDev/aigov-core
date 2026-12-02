@@ -82,27 +82,50 @@ def eligible_candidates(candidates: dict[str, str], acknowledged: int) -> dict[s
     return {name: url for name, url in candidates.items() if received_lsn(url) >= acknowledged}
 
 
-def fence_and_promote(*, pg_bin: Path, candidate_dir: Path, candidate_url: str, revoke_former: callable,
-                      former_fencer, former_node: str, after_promote: callable | None = None, deadline: float = 30.0) -> None:
-    """Steps 1 and 2 of the procedure. The authority is not acquired here: the Core that will serve acquires it when it starts, so the
-    authority is acquired once. Steps:
-    1. Fence the former primary: ``revoke_former()`` removes its authority. Nothing else may acquire the authority until this succeeds.
-    2. Promote the candidate with ``pg_ctl promote``, then run ``after_promote`` (for example, clear the stale synchronous setting).
-    Each step is idempotent, so an interrupted run is resumed by running the procedure again. The order is fixed: authority revoked, former
-    primary physically fenced and confirmed, then promotion. The infrastructure fence is required; there is no way to promote without it."""
+def fence_former(*, authority, former_node: str, former_fencer, revoke_former: callable, deadline: float = 30.0) -> None:
+    """Fence the former primary (RecordFence). Order is fixed: the authority's holder is revoked, the former primary is physically stopped
+    and the stop is confirmed (``FencingUnconfirmed`` otherwise), and only then is its fence recorded in the authority's per-node record.
+    The record is never written for a node that the fencer has not confirmed stopped. The lease record is completed last, so a takeover is
+    possible only after the former primary is stopped, recorded and its lease is gone."""
+    revoke_former()  # application fencing: the former holder's authority is removed
+    former_fencer.fence(former_node, deadline=deadline)  # infrastructure fencing: raises FencingUnconfirmed when the stop is not confirmed
+    authority.record_node_fenced(former_node)
+    authority.fence_current()  # the lease record completes now: the holder's node is recorded (FenceEnd)
+
+
+def promote_candidate(*, pg_bin: Path, candidate_dir: Path, candidate_url: str, authority, candidate_node: str,
+                      current_primaries: list[str], after_promote: callable | None = None) -> None:
+    """Promote the candidate under the promotion gate (R-10). Inside the gate, every current primary other than the candidate must be
+    recorded as fenced, or nothing is promoted (``PromotionRefused``). The gate is exclusive, so two promotions cannot both pass the check.
+    On success the candidate's own record is cleared, since it is now a writable primary. Idempotent for a candidate that is already
+    promoted: the gate is then not needed and the call returns."""
     import subprocess
 
-    revoke_former()  # application fencing: the former holder's authority is removed
-    # Infrastructure fencing: the former primary is physically stopped and the stop is confirmed. A failure raises FencingUnconfirmed, and
-    # nothing is promoted. Application fencing is not a substitute for this: a stopped authority can still have a running database.
-    former_fencer.fence(former_node, deadline=deadline)
-    if _in_recovery(candidate_url):
-        subprocess.run([str(pg_bin / "pg_ctl"), "promote", "-D", str(candidate_dir), "-w"], check=True, capture_output=True, timeout=120)
-    if _in_recovery(candidate_url):
-        raise ProcedureRefused("the candidate is still in recovery after promotion")
-    promoted_timeline(candidate_url)  # records the new timeline in the control file before anything else runs
-    if after_promote is not None:
-        after_promote()
+    # The gate is taken even when the candidate is already a primary: the check of the other primaries is what makes the call safe, and
+    # a re-run after an interrupted promotion must not skip it.
+    others = [m for m in current_primaries if m != candidate_node]
+    with authority.promotion_gate(candidate_node, others):
+        if _in_recovery(candidate_url):
+            subprocess.run([str(pg_bin / "pg_ctl"), "promote", "-D", str(candidate_dir), "-w"], check=True, capture_output=True, timeout=120)
+        if _in_recovery(candidate_url):
+            raise ProcedureRefused("the candidate is still in recovery after promotion")
+        authority.clear_node_fenced(candidate_node)
+        promoted_timeline(candidate_url)  # records the new timeline in the control file before anything else runs
+        if after_promote is not None:
+            after_promote()
+
+
+def fence_and_promote(*, pg_bin: Path, candidate_dir: Path, candidate_url: str, revoke_former: callable,
+                      former_fencer, former_node: str, authority, candidate_node: str, current_primaries: list[str],
+                      after_promote: callable | None = None, deadline: float = 30.0) -> None:
+    """The promotion procedure: ``fence_former`` then ``promote_candidate``. The authority is not acquired here: the Core that will serve
+    acquires it when it starts, so the authority is acquired once. Each step is idempotent, so an interrupted run is resumed by running the
+    procedure again. ``current_primaries`` must list every node that is a writable primary right now (the topology's declaration; a node
+    omitted from it is not checked, which is the residual assumption A-TOPOLOGY in the formal correspondence)."""
+    fence_former(authority=authority, former_node=former_node, former_fencer=former_fencer, revoke_former=revoke_former,
+                 deadline=deadline)
+    promote_candidate(pg_bin=pg_bin, candidate_dir=candidate_dir, candidate_url=candidate_url, authority=authority,
+                      candidate_node=candidate_node, current_primaries=current_primaries, after_promote=after_promote)
 
 
 def attach_target_to_authority(*, authority, node: str, target, resource: str) -> int:
@@ -194,7 +217,7 @@ def _postmaster_alive(data_dir: Path) -> bool:
 
 
 def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_primary_url: str, new_primary_port: int,
-                      promoted_timeline: int, user: str = "dpvadmin") -> None:
+                      promoted_timeline: int, authority, node: str, user: str = "dpvadmin") -> None:
     """Return the former primary as a standby of the promoted server.
 
     The former primary is rewound with pg_rewind when its timeline is older than the promoted server's (a divergent history). A rewind
@@ -240,6 +263,7 @@ def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_p
         except Exception:
             received = None
         if received == promoted_timeline:
+            authority.clear_node_fenced(node)  # the former primary is a standby again: its fence record no longer applies
             return
         time.sleep(0.5)
     raise ProcedureRefused(f"the rejoined former primary is not streaming the promoted timeline {promoted_timeline} (received {received})")

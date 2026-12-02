@@ -50,7 +50,8 @@ def test_authority_change_between_validation_and_execution_is_refused_by_the_tar
     assert fa.executor_accepts(authority, old.epoch)
     # Between validation and execution the authority transfers and the new holder advances the target.
     authority.release(old)
-    authority.fence_current()  # the former holder is stopped and its fence is recorded before the takeover (R-10)
+    authority.record_node_fenced("exec-old")  # the former holder is physically stopped and recorded (R-10)
+    authority.fence_current()  # the lease record completes before the takeover
     new = authority.acquire("exec-new")
     target.advance_epoch(res, new.epoch)
     # The stale execution reaches the target: refused atomically, nothing written.

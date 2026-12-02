@@ -8,14 +8,18 @@ that differs from the model's, is a divergence.
 
 Mapping (model action -> implementation entry point):
   Acquire(n)    start the Core for node n; it acquires the authority at startup (refused if the authority is held or the node cannot write)
-  Revoke        revoke the authority's lease (the operator step that transfers authority)
+  Revoke        revoke the authority's lease only (the record is not changed)
   Fence(n)      stop the Core of n and the postmaster of n, and confirm both stopped (LocalProcessFencer)
-  Promote(n)    failover.fence_and_promote: revoke the former holder, confirm the former primary stopped, promote the standby
-  Rejoin(n)     failover.rejoin_as_standby: return the fenced former primary as a standby
+  FenceBegin    Authority.begin_fence: the holder's fence record leaves held (R-10)
+  FenceEnd      Authority.end_fence: the record becomes fenced only when the holder's lease is gone and its node is recorded
+  RecordFence(n) Authority.record_node_fenced(n): the node is recorded as fenced, after its physical stop (refused when not stopped)
+  Promote(n)    failover.promote_candidate: the promotion gate checks that every other current primary is recorded; then promote
+  Rejoin(n)     failover.rejoin_as_standby: return the fenced former primary as a standby; its record is cleared
   Issue(n,id)   POST /evidence to the Core of n (refused when the Core is not running or does not hold the authority)
   Apply(id,e)   fenced_target.execute with the signed authorization (refused when the target refuses it)
   Advance(e)    fenced_target.advance_epoch for the epoch of the model's current authority
-  crash         run the procedure and interrupt it after the former primary is confirmed stopped; nothing else may change
+  crash         interrupt the real fence_former procedure: after the physical fence (before its record), or after the record (before
+                the lease fence completes). Nothing else may change, which is what makes the procedure safe to resume.
 
 Model epochs are the numbers 1, 2, ... in acquisition order. The authority's epochs are etcd revisions, so each real epoch is mapped to the
 model epoch of the acquisition that produced it.
@@ -48,11 +52,18 @@ NODES = ("n1", "n2")
 RESOURCE = "trace-resource"
 
 
-class FailingFencer:
-    """Stands in for an infrastructure fencer that cannot confirm the former primary stopped (a refused probe)."""
+class CrashAfterRecord:
+    """Stands in for the authority in fence_former: the record is written, then the procedure is interrupted before it completes."""
 
-    def fence(self, node, deadline=30.0):
-        raise FencingUnconfirmed(f"{node}: not confirmed stopped (probe)")
+    def __init__(self, real) -> None:
+        self.real = real
+
+    def record_node_fenced(self, node):
+        self.real.record_node_fenced(node)
+        raise RuntimeError("interrupted after the node's fence was recorded (crash step)")
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
 
 
 class CrashAfterFence:
@@ -77,6 +88,8 @@ class Observed:
     nodeEpoch: dict
     isPrimary: dict
     fenced: dict
+    gen: str
+    recorded: dict
 
 
 @dataclass
@@ -97,7 +110,7 @@ def _projection_of(obs: Observed) -> dict:
     return {
         "authEpoch": obs.authEpoch, "holder": obs.holder, "accepted": obs.accepted, "applied": sorted(obs.applied),
         "log": list(obs.log), "issued": sorted([i, e] for i, e in obs.issued), "nodeEpoch": dict(obs.nodeEpoch),
-        "isPrimary": dict(obs.isPrimary), "fenced": dict(obs.fenced),
+        "isPrimary": dict(obs.isPrimary), "fenced": dict(obs.fenced), "gen": obs.gen, "recorded": dict(obs.recorded),
     }
 
 
@@ -185,7 +198,8 @@ class Replay:
         return Observed(
             authEpoch=self.model_epoch, holder=self.holder, accepted=accepted, applied=applied, log=list(self.log),
             issued=[(i, e) for (i, e) in self.issued], nodeEpoch=dict(self.node_epoch), isPrimary=dict(self.is_primary),
-            fenced=dict(self.fenced),
+            fenced=dict(self.fenced), gen=self.authority.fence_record()[0],
+            recorded={n: self.authority.node_fenced(n) for n in NODES},
         )
 
     def _accepted_real(self):
@@ -251,7 +265,7 @@ class Replay:
     def do_revoke(self):
         if self.holder == "none":
             return "refused", "no holder"
-        self.revoke_leader(self.cluster_name)
+        self.authority.revoke_current()
         if self.authority.current() is not None:
             return "refused", "the lease was not revoked"
         self.holder = "none"
@@ -271,28 +285,37 @@ class Replay:
     def do_promote(self, n: str):
         if self.is_primary[n]:
             return "refused", "already a primary"
-        former = self.prim
-        if self._pg_running(former) and not self.fenced[former]:
-            # The former primary cannot be confirmed stopped: the procedure must refuse, and promote nothing.
-            fencer = FailingFencer()
-        else:
-            fencer = self.fencer(former)
-
-        def revoke_former():
-            if self.holder != "none":
-                self.revoke_leader(self.cluster_name)
-                self.holder = "none"
-
+        current = [m for m in NODES if self.is_primary[m]]
         try:
-            fo.fence_and_promote(pg_bin=self.pg_bin, candidate_dir=self.dirs[n], candidate_url=self.url(n),
-                                 revoke_former=revoke_former, former_fencer=fencer, former_node=former,
-                                 after_promote=lambda: self.pg_hand_over(n))
-        except (FencingUnconfirmed, fo.ProcedureRefused) as exc:
+            fo.promote_candidate(pg_bin=self.pg_bin, candidate_dir=self.dirs[n], candidate_url=self.url(n), authority=self.authority,
+                                 candidate_node=n, current_primaries=current, after_promote=lambda: self.pg_hand_over(n))
+        except fo.ProcedureRefused as exc:
+            return "refused", str(exc)[:160]
+        except fa.PromotionRefused as exc:
             return "refused", str(exc)[:160]
         self.is_primary[n] = True
         self.prim = n
-        self.fenced[former] = True
         return "accepted", None
+
+    def do_record_fence(self, n: str):
+        if not self.fenced[n]:
+            return "refused", "the node is not physically stopped, so it cannot be recorded as fenced"
+        self.authority.record_node_fenced(n)
+        return "accepted", None
+
+    def do_fence_begin(self):
+        try:
+            changed = self.authority.begin_fence()
+        except fa.NotLeader as exc:
+            return "refused", str(exc)[:160]
+        return ("accepted", None) if changed else ("refused", "the record is not held")
+
+    def do_fence_end(self):
+        try:
+            changed = self.authority.end_fence()
+        except (fa.NotLeader, fa.FenceRequired) as exc:
+            return "refused", f"{type(exc).__name__}: {str(exc)[:140]}"
+        return ("accepted", None) if changed else ("refused", "the record is already fenced")
 
     def pg_hand_over(self, n: str):
         self.pg.hand_over(self.url(n))
@@ -303,17 +326,17 @@ class Replay:
             # the data directory.
             before = _dir_fingerprint(self.dirs[n])
             try:
-                fo.rejoin_as_standby(pg_bin=self.pg_bin, former_dir=self.dirs[n], former_port=self.ports[n],
-                                     new_primary_url=self.url(self.prim), new_primary_port=self.ports[self.prim],
-                                     promoted_timeline=fo.promoted_timeline(self.url(self.prim)))
+                fo.rejoin_as_standby(authority=self.authority, node=n, pg_bin=self.pg_bin, former_dir=self.dirs[n],
+                                     former_port=self.ports[n], new_primary_url=self.url(self.prim),
+                                     new_primary_port=self.ports[self.prim], promoted_timeline=fo.promoted_timeline(self.url(self.prim)))
             except Exception as exc:  # noqa: BLE001
                 after = _dir_fingerprint(self.dirs[n])
                 return ("refused", f"{type(exc).__name__}: {str(exc)[:120]}") if before == after else (
                     "refused-but-modified", "the rejoin refused, but it changed the data directory")
             return "accepted", "the rejoin of a node that was not fenced was accepted"
-        fo.rejoin_as_standby(pg_bin=self.pg_bin, former_dir=self.dirs[n], former_port=self.ports[n],
-                             new_primary_url=self.url(self.prim), new_primary_port=self.ports[self.prim],
-                             promoted_timeline=fo.promoted_timeline(self.url(self.prim)))
+        fo.rejoin_as_standby(authority=self.authority, node=n, pg_bin=self.pg_bin, former_dir=self.dirs[n],
+                             former_port=self.ports[n], new_primary_url=self.url(self.prim),
+                             new_primary_port=self.ports[self.prim], promoted_timeline=fo.promoted_timeline(self.url(self.prim)))
         self.is_primary[n] = False
         self.fenced[n] = False
         return "accepted", None
@@ -371,10 +394,17 @@ class Replay:
     def do_crash(self, desc: str):
         former = self.prim
         before = self.observe()
+        candidate = "n2" if former == "n1" else "n1"
+        if "before its record" in desc:
+            # Interrupted by the fencer, after the former primary's stop was confirmed, before its record is written.
+            procedure_fencer = CrashAfterFence(self.fencer(former))
+            authority = self.authority
+        else:
+            # Interrupted after the record is written, before the lease fence completes.
+            procedure_fencer = self.fencer(former)
+            authority = CrashAfterRecord(self.authority)
         try:
-            fo.fence_and_promote(pg_bin=self.pg_bin, candidate_dir=self.dirs["n2" if former == "n1" else "n1"],
-                                 candidate_url=self.url("n2" if former == "n1" else "n1"), revoke_former=lambda: None,
-                                 former_fencer=CrashAfterFence(self.fencer(former)), former_node=former)
+            fo.fence_former(authority=authority, former_node=former, former_fencer=procedure_fencer, revoke_former=lambda: None)
         except RuntimeError:
             pass
         return "unchanged", before
@@ -432,6 +462,12 @@ def _execute(replay: Replay, kind: str, action: str):
     args = args.rstrip(")")
     if action == "Revoke":
         return replay.do_revoke()
+    if action == "FenceBegin":
+        return replay.do_fence_begin()
+    if action == "FenceEnd":
+        return replay.do_fence_end()
+    if name == "RecordFence":
+        return replay.do_record_fence(args)
     if name == "Acquire":
         return replay.do_acquire(args)
     if name == "Fence":

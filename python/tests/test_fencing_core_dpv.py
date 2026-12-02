@@ -85,7 +85,11 @@ def _signed(body: dict) -> dict | None:
 def _revoke_leader(cluster: str) -> None:
     """Fence the current leader (what an operator's fencing step does): record the fence, which revokes the lease. The record is
     what lets the next Core acquire the authority (R-10)."""
-    fa.Authority(ENDPOINTS, cluster=cluster).fence_current()
+    a = fa.Authority(ENDPOINTS, cluster=cluster)
+    holder = a.current()
+    if holder is not None:
+        a.record_node_fenced(holder[1])  # the holder's Core is stopped by the caller before this, and its node is recorded
+    a.fence_current()
 
 
 def _authority(cluster: str) -> fa.Authority:
@@ -185,6 +189,7 @@ def test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority(tmp_path,
         time.sleep(0.5)
     with pytest.raises(fa.FenceRequired):
         _authority(quorum).acquire("core-q2")
+    _authority(quorum).record_node_fenced("core-q")  # the crashed holder's Core was closed above; its node is recorded
     _authority(quorum).fence_current()
     recovered = _start_core(tmp_path, "core-q2", database, quorum, "core-q2")
     try:

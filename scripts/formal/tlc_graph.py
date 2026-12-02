@@ -29,6 +29,8 @@ class Node:
     nodeEpoch: tuple  # ((node, epoch), ...)
     isPrimary: tuple  # ((node, bool), ...)
     fenced: tuple  # ((node, bool), ...)
+    gen: str  # the authority's fence record: fenced, held or fencing (R-10)
+    recorded: tuple  # ((node, bool), ...): the per-node fence record (RecordFence, Promote, Rejoin)
 
     def d(self, name: str) -> dict:
         return dict(getattr(self, name))
@@ -70,6 +72,8 @@ def parse_state(text: str) -> Node:
         nodeEpoch=tuple((n, int(ne[n])) for n in NODES),
         isPrimary=tuple((n, ip[n] == "TRUE") for n in NODES),
         fenced=tuple((n, fe[n] == "TRUE") for n in NODES),
+        gen=values["gen"].strip('"'),
+        recorded=tuple((n, _fn(values["recorded"])[n] == "TRUE") for n in NODES),
     )
 
 
@@ -80,6 +84,13 @@ def infer_labels(prev: Node, nxt: Node) -> list[str]:
         out.append(f"Acquire({nxt.holder})")
     if prev.holder != "none" and nxt.holder == "none" and nxt.authEpoch == prev.authEpoch:
         out.append("Revoke")
+    if prev.gen == "held" and nxt.gen == "fencing":
+        out.append("FenceBegin")
+    if prev.gen == "fencing" and nxt.gen == "fenced":
+        out.append("FenceEnd")
+    for n in NODES:
+        if not prev.d("recorded")[n] and nxt.d("recorded")[n]:
+            out.append(f"RecordFence({n})")
     for n in NODES:
         if not prev.d("fenced")[n] and nxt.d("fenced")[n]:
             out.append(f"Fence({n})")
@@ -139,4 +150,6 @@ def projection(node: Node, *, issued_known: frozenset | None = None) -> dict:
         "nodeEpoch": {n: v for n, v in node.nodeEpoch},
         "isPrimary": {n: v for n, v in node.isPrimary},
         "fenced": {n: v for n, v in node.fenced},
+        "gen": node.gen,
+        "recorded": {n: v for n, v in node.recorded},
     }

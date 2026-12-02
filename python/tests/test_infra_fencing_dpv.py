@@ -94,8 +94,8 @@ def test_a_confirmed_stop_precedes_promotion(tmp_path, quorum):  # noqa: F811
     c, db, primary_url = _standby_setup(tmp_path)
     try:
         fencer = inf.LocalProcessFencer(BIN, c.p_dir, c.p_port)
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                             revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=fencer, former_node="old")
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                             revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=fencer, former_node="old")
         assert not _is_running(c.p_dir), "the former primary must be physically stopped before promotion"
         assert fencer.confirm("old").port_refused
         assert fo.received_timeline(c.url(c.s_port, db)) is None  # the promoted server is no longer a standby
@@ -110,8 +110,8 @@ def test_a_failed_fencing_command_refuses_promotion(tmp_path, quorum):  # noqa: 
     try:
         fencer = FaultyFencer(inf.LocalProcessFencer(BIN, c.p_dir, c.p_port), "command_fails")
         with pytest.raises(inf.FencingUnconfirmed):
-            fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                                 revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=fencer, former_node="old")
+            fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                                 revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=fencer, former_node="old")
         with psycopg.connect(c.url(c.s_port, db), autocommit=True) as conn:
             assert conn.execute("select pg_is_in_recovery()").fetchone()[0] is True, "nothing may be promoted without a confirmed fence"
     finally:
@@ -123,8 +123,8 @@ def test_a_partitioned_control_channel_refuses_promotion(tmp_path, quorum):  # n
     try:
         fencer = FaultyFencer(inf.LocalProcessFencer(BIN, c.p_dir, c.p_port), "partition")
         with pytest.raises(inf.FencingUnconfirmed, match="partitioned"):
-            fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                                 revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=fencer, former_node="old")
+            fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                                 revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=fencer, former_node="old")
         with psycopg.connect(c.url(c.s_port, db), autocommit=True) as conn:
             assert conn.execute("select pg_is_in_recovery()").fetchone()[0] is True
     finally:
@@ -135,8 +135,8 @@ def test_a_delayed_confirmation_is_accepted_within_the_deadline_and_refused_beyo
     c, db, _ = _standby_setup(tmp_path)
     try:
         late_ok = FaultyFencer(inf.LocalProcessFencer(BIN, c.p_dir, c.p_port), "delayed", late_polls=3)
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                             revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=late_ok, former_node="old",
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                             revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=late_ok, former_node="old",
                              deadline=30.0)
         assert not _is_running(c.p_dir)
     finally:
@@ -148,8 +148,8 @@ def test_a_confirmation_that_never_arrives_is_refused_at_the_deadline(tmp_path, 
     try:
         never = FaultyFencer(inf.LocalProcessFencer(BIN, c.p_dir, c.p_port), "delayed", late_polls=10**9)
         with pytest.raises(inf.FencingUnconfirmed, match="not confirmed within"):
-            fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                                 revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=never, former_node="old",
+            fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                                 revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=never, former_node="old",
                                  deadline=2.0)
     finally:
         c.stop()
@@ -165,8 +165,8 @@ def test_a_stale_primary_started_again_before_promotion_is_fenced_again_and_conf
                        capture_output=True, timeout=120, check=True)
         with pytest.raises(inf.FencingUnconfirmed, match="still running"):
             fencer.confirm("old")
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                             revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=fencer, former_node="old")
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                             revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=fencer, former_node="old")
         assert not _is_running(c.p_dir), "the restarted former primary must be stopped again"
     finally:
         c.stop()
@@ -177,8 +177,8 @@ def test_a_fence_that_stops_nothing_is_refused_because_the_node_is_still_running
     try:
         ineffective = FaultyFencer(inf.LocalProcessFencer(BIN, c.p_dir, c.p_port), "ineffective")
         with pytest.raises(inf.FencingUnconfirmed, match="still running"):
-            fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                                 revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=ineffective, former_node="old",
+            fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                                 revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=ineffective, former_node="old",
                                  deadline=2.0)
         with psycopg.connect(c.url(c.s_port, db), autocommit=True) as conn:
             assert conn.execute("select pg_is_in_recovery()").fetchone()[0] is True
@@ -193,8 +193,8 @@ def test_an_interrupted_promotion_fences_again_idempotently(tmp_path, quorum):  
         fencer = inf.LocalProcessFencer(BIN, c.p_dir, c.p_port)
         fencer.fence("old")  # the first run fenced, then was interrupted before promotion
         # The rerun fences again: already stopped, so the confirmation passes without stopping anything again.
-        fo.fence_and_promote(pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
-                             revoke_former=lambda: _authority(quorum).fence_current(), former_fencer=fencer, former_node="old")
+        fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),
+                             revoke_former=lambda: _authority(quorum).revoke_current(), former_fencer=fencer, former_node="old")
         assert not _is_running(c.p_dir)
     finally:
         c.stop()

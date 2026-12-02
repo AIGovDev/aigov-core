@@ -143,8 +143,8 @@ impl Authority {
         Ok(txn["succeeded"].as_bool() == Some(true))
     }
 
-    /// (state, lease id, mod revision) of the fence record, or `None` when it was never initialized.
-    pub async fn fence_record(&self) -> Result<Option<(String, Option<String>, u64)>, String> {
+    /// The fence record's value and mod revision, or `None` when it was never initialized.
+    async fn gen_record(&self) -> Result<Option<(Value, u64)>, String> {
         let reply = self.post("/v3/kv/range", json!({ "key": self.gen_key_b64() })).await?;
         let Some(kv) = reply["kvs"].as_array().and_then(|a| a.first()) else {
             return Ok(None);
@@ -155,14 +155,44 @@ impl Authority {
             .ok_or("fencing: fence record has no mod_revision")?;
         let raw = B64.decode(kv["value"].as_str().unwrap_or("")).map_err(|e| format!("fencing: bad fence record: {e}"))?;
         let record: Value = serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad fence record: {e}"))?;
+        Ok(Some((record, mod_revision)))
+    }
+
+    /// (state, lease id, mod revision) of the fence record, or `None` when it was never initialized.
+    pub async fn fence_record(&self) -> Result<Option<(String, Option<String>, u64)>, String> {
+        let Some((record, mod_revision)) = self.gen_record().await? else {
+            return Ok(None);
+        };
         let state = record["state"].as_str().ok_or("fencing: fence record names no state")?.to_string();
         let lease = record["lease"].as_str().map(str::to_string);
         Ok(Some((state, lease, mod_revision)))
     }
 
+    fn node_key_b64(&self, node: &str) -> String {
+        B64.encode(format!("{}/node/{}/fenced", self.key.trim_end_matches("/leader"), node).as_bytes())
+    }
+
+    /// Record that `node` is physically fenced (R-10, RecordFence). The caller must have stopped the node and confirmed the stop.
+    pub async fn record_node_fenced(&self, node: &str) -> Result<(), String> {
+        let value = B64.encode(json!({ "fenced": true }).to_string().as_bytes());
+        self.post("/v3/kv/put", json!({ "key": self.node_key_b64(node), "value": value })).await?;
+        Ok(())
+    }
+
+    /// Whether the node's fence record exists (R-10).
+    pub async fn node_fenced(&self, node: &str) -> Result<bool, String> {
+        let reply = self.post("/v3/kv/range", json!({ "key": self.node_key_b64(node) })).await?;
+        let Some(kv) = reply["kvs"].as_array().and_then(|a| a.first()) else {
+            return Ok(false);
+        };
+        let raw = B64.decode(kv["value"].as_str().unwrap_or("")).map_err(|e| format!("fencing: bad node record: {e}"))?;
+        let record: Value = serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad node record: {e}"))?;
+        Ok(record["fenced"].as_bool() == Some(true))
+    }
+
     /// Compare-and-set of the fence record. Refused when the record changed since it was read.
-    async fn put_record(&self, expected_mod: u64, state: &str, lease: Option<&str>, what: &str) -> Result<(), String> {
-        let value = B64.encode(json!({ "state": state, "lease": lease }).to_string().as_bytes());
+    async fn put_record(&self, expected_mod: u64, state: &str, lease: Option<&str>, node: Option<&str>, what: &str) -> Result<(), String> {
+        let value = B64.encode(json!({ "state": state, "lease": lease, "node": node }).to_string().as_bytes());
         let txn = self
             .post(
                 "/v3/kv/txn",
@@ -198,7 +228,7 @@ impl Authority {
         let grant = self.post("/v3/lease/grant", json!({ "TTL": self.ttl.as_secs().to_string() })).await?;
         let lease_id = grant["ID"].as_str().ok_or("fencing: lease grant returned no ID")?.to_string();
         let value = B64.encode(json!({ "node": self.node }).to_string().as_bytes());
-        let held_record = B64.encode(json!({ "state": "held", "lease": lease_id }).to_string().as_bytes());
+        let held_record = B64.encode(json!({ "state": "held", "lease": lease_id, "node": self.node }).to_string().as_bytes());
         let txn = self
             .post(
                 "/v3/kv/txn",
@@ -241,25 +271,29 @@ impl Authority {
         Ok(())
     }
 
-    /// Record the fence of the current holder: `fencing`, revoke its lease, then `fenced`. Idempotent and resumable: an interrupted fence
-    /// stays `fencing`, which refuses every takeover until a later call completes it. Returns false when already fenced. The caller must
-    /// have stopped the former holder first; the record does not do that.
+    /// Record the fence of the current holder: `fencing`, revoke its lease, then `fenced`. The record becomes `fenced` only when the
+    /// holder's node is recorded as fenced (`record_node_fenced`), so a lease revocation alone never completes a fence (R-10). Idempotent
+    /// and resumable: an interrupted fence stays `fencing`, which refuses every takeover until a later call completes it. Returns false
+    /// when already fenced.
     pub async fn fence_current(&self) -> Result<bool, String> {
-        let Some((state, lease, mod_revision)) = self.fence_record().await? else {
+        let Some((record, mod_revision)) = self.gen_record().await? else {
             return Err("fence_required: the authority is not initialized (run initialize once per cluster)".to_string());
         };
+        let state = record["state"].as_str().ok_or("fencing: fence record names no state")?.to_string();
         if state == "fenced" {
             return Ok(false);
         }
-        let (lease_id, mod_revision) = if state == "held" {
-            self.put_record(mod_revision, "fencing", lease.as_deref(), "fencing").await?;
-            let Some((_, lease2, mod2)) = self.fence_record().await? else {
+        let (mut lease_id, mut node, mut mod_revision) =
+            (record["lease"].as_str().map(str::to_string), record["node"].as_str().map(str::to_string), mod_revision);
+        if state == "held" {
+            self.put_record(mod_revision, "fencing", lease_id.as_deref(), node.as_deref(), "fencing").await?;
+            let Some((record2, mod2)) = self.gen_record().await? else {
                 return Err("fencing: fence record disappeared".to_string());
             };
-            (lease2, mod2)
-        } else {
-            (lease, mod_revision)
-        };
+            lease_id = record2["lease"].as_str().map(str::to_string);
+            node = record2["node"].as_str().map(str::to_string);
+            mod_revision = mod2;
+        }
         if let Some(id) = lease_id.as_deref() {
             if self.lease_alive(id).await? {
                 self.post("/v3/lease/revoke", json!({ "ID": id })).await?;
@@ -268,7 +302,13 @@ impl Authority {
                 return Err("fencing: the holder's lease is still alive after revocation".to_string());
             }
         }
-        self.put_record(mod_revision, "fenced", lease_id.as_deref(), "completing the fence").await?;
+        let Some(holder) = node.as_deref() else {
+            return Err("fence_required: the record names no holder node".to_string());
+        };
+        if !self.node_fenced(holder).await? {
+            return Err(format!("fence_required: the holder {holder:?} is not recorded as fenced"));
+        }
+        self.put_record(mod_revision, "fenced", None, None, "completing the fence").await?;
         Ok(true)
     }
 

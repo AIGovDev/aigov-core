@@ -87,14 +87,17 @@ def test_one_leader_and_epochs_increase_across_leaderships(cluster):
     with pytest.raises(fa.NotLeader):
         a.acquire("n2")
     a.release(l1)
+    a.record_node_fenced("n1")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
     l2 = a.acquire("n2")
     l3 = None
     a.release(l2)
+    a.record_node_fenced("n2")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
     l3 = a.acquire("n3")
     assert l1.epoch < l2.epoch < l3.epoch
     a.release(l3)
+    a.record_node_fenced("n3")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
 
 
@@ -134,12 +137,14 @@ def test_renewed_lease_keeps_authority_and_expired_lease_transfers_it(cluster):
     fa.wait_for_expiry(a, lease, timeout=30)
     with pytest.raises(fa.FenceRequired):
         a.acquire("n2")  # an expired lease alone is not a fence (R-10)
+    a.record_node_fenced("n1")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the crashed holder is stopped and fenced
     successor = a.acquire("n2")
     assert successor.epoch > lease.epoch
     with pytest.raises(fa.NotLeader):
         a.require(lease)
     a.release(successor)
+    a.record_node_fenced("n2")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
 
 
@@ -147,11 +152,13 @@ def test_a_stale_epoch_is_rejected_by_the_executor_after_promotion(cluster):
     a = _authority(cluster, ttl=10)
     old = a.acquire("old-primary")
     a.release(old)  # the old holder loses authority (for example, it is fenced)
+    a.record_node_fenced("old-primary")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
     new = a.acquire("new-primary")
     assert fa.executor_accepts(a, new.epoch)
     assert not fa.executor_accepts(a, old.epoch), "an authorization from the old epoch must not be accepted"
     a.release(new)
+    a.record_node_fenced("new-primary")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
 
 
@@ -160,6 +167,7 @@ def test_replayed_and_delayed_epoch_tokens_are_rejected(cluster):
     first = a.acquire("n1")
     captured_epoch = first.epoch  # a token captured while n1 led
     a.release(first)
+    a.record_node_fenced("n1")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
     second = a.acquire("n2")
     # The captured token is replayed after promotion, and a delayed copy of it arrives later. Both carry the old epoch.
@@ -167,6 +175,7 @@ def test_replayed_and_delayed_epoch_tokens_are_rejected(cluster):
         assert not fa.executor_accepts(a, captured_epoch)
     assert fa.executor_accepts(a, second.epoch)
     a.release(second)
+    a.record_node_fenced("n2")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
 
 
@@ -178,6 +187,7 @@ def test_one_member_down_keeps_authority_and_epoch(cluster):
     a.require(lease)  # a two-of-three quorum still answers
     assert fa.executor_accepts(a, lease.epoch)
     a.release(lease)
+    a.record_node_fenced("n1")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
 
 
@@ -215,6 +225,7 @@ def test_a_partitioned_stale_leader_cannot_act_after_the_quorum_heals(cluster):
     _cluster("restart", "m3")
     _wait_quorum()
     fa.wait_for_expiry(a, old, timeout=40)
+    a.record_node_fenced("old-leader")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the stale leader is stopped (its node is fenced) and the fence is recorded before any takeover (R-10)
     new = a.acquire("new-leader")
     assert new.epoch > old.epoch
@@ -222,6 +233,7 @@ def test_a_partitioned_stale_leader_cannot_act_after_the_quorum_heals(cluster):
         a.require(old)
     assert not fa.executor_accepts(a, old.epoch)
     a.release(new)
+    a.record_node_fenced("new-leader")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
 
 
@@ -233,4 +245,5 @@ def test_coordinator_member_restart_does_not_change_the_epoch(cluster):
     _wait_quorum()
     assert a.current() == (lease.epoch, "n1")
     a.release(lease)
+    a.record_node_fenced("n1")  # the holder is physically stopped and recorded (R-10)
     a.fence_current()  # the former holder is stopped; its fence is recorded (R-10)
