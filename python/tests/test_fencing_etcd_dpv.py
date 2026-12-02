@@ -45,7 +45,9 @@ def _wait_quorum(timeout: float = 30.0) -> None:
         except fa.AuthorityUnavailable:
             time.sleep(0.5)
     # Show what the members logged and which of them are alive, so the failure explains itself. The directory is this invocation's own.
-    detail = []
+    events = Path(DIR) / "cluster-events.log"
+    history = events.read_text(errors="replace").splitlines()[-30:] if events.exists() else ["<no event log>"]
+    detail = ["events: " + " | ".join(history)]
     for m in ("m1", "m2", "m3"):
         log = Path(DIR) / m / "etcd.log"
         tail = log.read_text(errors="replace").splitlines()[-6:] if log.exists() else ["<no log>"]

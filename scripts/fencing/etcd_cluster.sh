@@ -21,9 +21,16 @@ member_pids() {
   # Live processes of this member of this cluster, identified by name and by this invocation's data directory.
   pgrep -f -- "$ETCD --name $1 --data-dir $DIR/$1/data( |\$)" || true
 }
+# Every start, kill, restart and stop is recorded with its time and the member's pids, in this cluster's own directory. A quorum failure
+# is then explained by what happened to each member, not only by the members' final logs.
+event() {
+  mkdir -p "$DIR"
+  printf '%s %s %s pids=[%s]\n' "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "$(member_pids "$2" | tr '\n' ' ')" >> "$DIR/cluster-events.log"
+}
 start_member() {
   local m=$1
-  if [ -n "$(member_pids "$m")" ]; then echo "$m is already running" >&2; return 0; fi
+  if [ -n "$(member_pids "$m")" ]; then echo "$m is already running" >&2; event already-running "$m"; return 0; fi
+  event start "$m"
   mkdir -p "$DIR/$m"
   nohup "$ETCD" --name "$m" --data-dir "$DIR/$m/data" \
     --initial-advertise-peer-urls "http://127.0.0.1:$(peer_port "$m")" \
@@ -36,9 +43,9 @@ start_member() {
 }
 case "${1:-}" in
   start) for m in m1 m2 m3; do start_member "$m"; done; echo "started base=$BASE dir=$DIR" ;;
-  kill)  m=${2:?member}; for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done; echo "killed $m" ;;
+  kill)  m=${2:?member}; event kill "$m"; for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done; echo "killed $m" ;;
   restart) m=${2:?member}; start_member "$m"; echo "restarted $m" ;;
-  stop)  for m in m1 m2 m3; do for pid in $(member_pids "$m"); do kill "$pid" 2>/dev/null || true; done; done; echo "stopped base=$BASE" ;;
+  stop)  for m in m1 m2 m3; do event stop "$m"; for pid in $(member_pids "$m"); do kill "$pid" 2>/dev/null || true; done; done; echo "stopped base=$BASE" ;;
   status)
     ENDPOINTS="$(for m in m1 m2 m3; do printf 'http://127.0.0.1:%s,' "$(client_port "$m")"; done)"
     ETCDCTL_API=3 "$ETCDCTL" --endpoints="${ENDPOINTS%,}" endpoint status --write-out=table 2>&1 || true ;;

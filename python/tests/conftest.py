@@ -91,6 +91,9 @@ def _keep_etcd_member_logs(session) -> None:
         log = Path(fdir) / member / "etcd.log"
         if log.exists():
             shutil.copy(log, target / f"{member}.log")
+    events = Path(fdir) / "cluster-events.log"
+    if events.exists():
+        shutil.copy(events, target / "cluster-events.log")
 
 
 def _stop_invocation_etcd() -> None:
