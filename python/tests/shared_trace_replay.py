@@ -131,7 +131,9 @@ class Replay:
         self.dirs = {"n1": self.pg.p_dir, "n2": self.pg.s_dir}
         self.ports = {"n1": self.pg.p_port, "n2": self.pg.s_port}
         self.prim = "n1"  # the node that is the writable primary at the moment of a step, per the model's roles
-        self.authority = fa.Authority(_endpoints(), cluster=cluster_name, ttl_seconds=3, timeout=3.0)
+        # The traces model expiry nowhere: a lease leaves the authority only by an explicit revocation or fence. The lease is therefore
+        # long enough that no step can outlast it under load (the 3 s lease expired during replays on a loaded runner, run 46935034294).
+        self.authority = fa.Authority(_endpoints(), cluster=cluster_name, ttl_seconds=120, timeout=3.0)
         self.authority.initialize()  # the operator's one-time step: the model's initial state has the fence record fenced (R-10)
         self.cores: dict[str, object] = {}
         self.model_epoch = 0
