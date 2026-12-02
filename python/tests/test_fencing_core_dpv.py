@@ -60,6 +60,8 @@ def _fencing_env(cluster: str, node: str) -> dict:
 
 
 def _start_core(tmp: Path, name: str, db_url: str, cluster: str, node: str, migrate: bool = False) -> Core:
+    # The operator's one-time step for a cluster: the fence record exists before any Core acquires (R-10). Idempotent.
+    fa.Authority(ENDPOINTS, cluster=cluster).initialize()
     core = Core(tmp, name, db_url=db_url, migrate=migrate, extra_env=_fencing_env(cluster, node))
     core.db_url = db_url
     return core
@@ -175,11 +177,15 @@ def test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority(tmp_path,
             assert status == 503 and _signed(body) is None, (status, body)
     finally:
         core.close()
-    # The previous holder's lease expires on its own. A fresh start is refused until it has, and then acquires a new epoch.
+    # The previous holder's lease expires on its own. An expired lease is not a fence (R-10): a takeover is refused until the former
+    # holder is stopped (its Core was closed above) and its fence is recorded by the operator's fencing step.
     deadline = time.time() + 30
     while _authority(quorum).current() is not None:
         assert time.time() < deadline, "the previous holder's lease did not expire"
         time.sleep(0.5)
+    with pytest.raises(fa.FenceRequired):
+        _authority(quorum).acquire("core-q2")
+    _authority(quorum).fence_current()
     recovered = _start_core(tmp_path, "core-q2", database, quorum, "core-q2")
     try:
         status, body = _authorize(recovered)
