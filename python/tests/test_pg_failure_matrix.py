@@ -275,8 +275,13 @@ def _docker(*args: str) -> str:
 @pytest.fixture()
 def isolated_postgres():
     """A PostgreSQL 16 container owned by this test run: no shared volume, a random host port, removed afterwards."""
-    if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
-        pytest.skip("Docker is not available")
+    # Bounded: a Docker daemon that is installed but not running makes `docker info` block indefinitely, which hung the whole suite.
+    try:
+        available = subprocess.run(["docker", "info"], capture_output=True, timeout=20).returncode == 0
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        available = False
+    if not available:
+        pytest.skip("Docker is not available or does not respond")
     name = f"aigov-mh-{uuid.uuid4().hex[:10]}"
     # A fixed host port: `docker restart` reassigns a random one, and the hosts keep their database address, as a real restart would.
     port = free_port()
