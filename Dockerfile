@@ -72,7 +72,8 @@ RUN chown root:root /app/aigov_audit && chmod 0555 /app/aigov_audit
 # wall-clock time of the build (observed between two runs of the same commit). The last step sets every entry newer than the source
 # date to that date, so the layers depend on the commit and not on when they were built. Without a source date, nothing changes.
 ARG SOURCE_DATE_EPOCH=
-RUN if [ -n "${SOURCE_DATE_EPOCH}" ]; then find / -xdev -newermt "@${SOURCE_DATE_EPOCH}" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + ; fi
+# The build bind-mounts /etc/hosts, /etc/resolv.conf and /sys read-only. They are runtime mounts, not image content, and are skipped.
+RUN if [ -n "${SOURCE_DATE_EPOCH}" ]; then find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /etc/hosts -o -path /etc/hostname -o -path /etc/resolv.conf \) -prune -o -newermt "@${SOURCE_DATE_EPOCH}" -print0 | xargs -0 -r touch -h -d "@${SOURCE_DATE_EPOCH}"; fi
 
 # Runtime configuration is supplied at deploy time, never baked into the image:
 #   DATABASE_URL, AIGOV_API_KEYS, AIGOV_API_KEYS_JSON, AIGOV_POLICY_TRUST_ED25519_JSON, AIGOV_POLICY_BUNDLE_FILE
