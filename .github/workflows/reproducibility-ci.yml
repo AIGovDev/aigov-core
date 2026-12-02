@@ -89,6 +89,9 @@ jobs:
           docker image inspect "aigov-core:repro-${{ matrix.run }}" --format '{{.Id}}' > "$RUNNER_TEMP/out-${{ matrix.run }}/image-id.txt"
           docker image inspect "aigov-core:repro-${{ matrix.run }}" --format '{{range .RootFS.Layers}}{{println .}}{{end}}' > "$RUNNER_TEMP/out-${{ matrix.run }}/layers.txt"
           docker history --no-trunc --format '{{.CreatedBy}}' "aigov-core:repro-${{ matrix.run }}" > "$RUNNER_TEMP/out-${{ matrix.run }}/history.txt"
+          # Full forensic description: every layer entry with mode, owner, mtime and content hash, plus the image config.
+          docker save -o "$RUNNER_TEMP/out-${{ matrix.run }}/image.tar" "aigov-core:repro-${{ matrix.run }}"
+          python3 scripts/repro/image_forensics.py describe "$RUNNER_TEMP/out-${{ matrix.run }}/image.tar" "$RUNNER_TEMP/out-${{ matrix.run }}/forensics"
           cat "$RUNNER_TEMP/out-${{ matrix.run }}/image-id.txt"
 
       - name: Upload this run's outputs
@@ -103,6 +106,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Checkout (for the comparison script)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Download run a
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -152,6 +157,10 @@ jobs:
             diff a/layers.txt b/layers.txt | head -20 || true
             echo "--- build history that differs (a vs b):"
             diff a/history.txt b/history.txt | head -40 || true
+          fi
+          if [ -d a/forensics ] && [ -d b/forensics ]; then
+            echo "--- forensic comparison of the two images (per layer, per entry)"
+            python3 scripts/repro/image_forensics.py compare a/forensics b/forensics || true
           fi
           # Image digests are the ones recorded above; print them for the record.
           echo "image a: $(cat a/image-id.txt 2>/dev/null)"
