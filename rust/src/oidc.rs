@@ -108,6 +108,50 @@ fn parse_role(raw: &str) -> Result<Role, String> {
 }
 
 /// An endpoint is https, or plain http to a loopback host when the test-only exception is explicitly enabled.
+/// Parses `AIGOV_OIDC_RULES_JSON`. Outside the dev environment every human rule must name a client (R-6 of the adversarial
+/// review): an issuer-wide human rule accepts a token from any client the issuer serves, so production refuses it.
+pub fn rules_from_json(rules_json: &str, deployment_env: AIGovEnvironment) -> Result<Vec<OidcRule>, String> {
+    let docs: Vec<RuleDoc> =
+        serde_json::from_str(rules_json).map_err(|e| format!("AIGOV_OIDC_RULES_JSON is not valid: {e}"))?;
+    let mut rules = Vec::with_capacity(docs.len());
+    for d in docs {
+        let kind = match d.kind.trim() {
+            "human" => IdentityKind::Human,
+            "workload" => IdentityKind::Workload,
+            other => return Err(format!("unknown identity kind {other:?} in AIGOV_OIDC_RULES_JSON")),
+        };
+        let principal_id = d.principal.trim().to_string();
+        let identity = d.identity.trim().to_string();
+        let tenant = d.tenant.trim().to_string();
+        let match_value = d.match_value.trim().to_string();
+        if principal_id.is_empty() || identity.is_empty() || tenant.is_empty() || match_value.is_empty() {
+            return Err("every OIDC rule needs match, principal, identity, and tenant".to_string());
+        }
+        let client = match d.client.map(|c| c.trim().to_string()) {
+            Some(c) if c.is_empty() => return Err("an OIDC rule's client must not be empty".to_string()),
+            other => other,
+        };
+        if kind == IdentityKind::Human && client.is_none() && deployment_env != AIGovEnvironment::Dev {
+            return Err(format!(
+                "human OIDC rule for {match_value:?} needs a client restriction outside the dev environment"
+            ));
+        }
+        rules.push(OidcRule {
+            issuer: d.issuer.trim().to_string(),
+            kind,
+            match_value,
+            client,
+            principal: Principal {
+                principal_id,
+                identity,
+                role: parse_role(&d.role)?,
+                tenant,
+            },
+        });
+    }
+    Ok(rules)
+}
+
 pub fn validate_endpoint(label: &str, url: &str, allow_loopback: bool) -> Result<(), String> {
     let parsed = reqwest::Url::parse(url).map_err(|e| format!("{label} is not a valid URL: {e}"))?;
     match parsed.scheme() {
@@ -176,39 +220,7 @@ impl OidcConfig {
             JWKS_MIN_REFRESH_INTERVAL.as_secs(),
             JWKS_MIN_REFRESH_BOUNDS,
         )?);
-        let docs: Vec<RuleDoc> =
-            serde_json::from_str(&rules_json).map_err(|e| format!("AIGOV_OIDC_RULES_JSON is not valid: {e}"))?;
-        let mut rules = Vec::with_capacity(docs.len());
-        for d in docs {
-            let kind = match d.kind.trim() {
-                "human" => IdentityKind::Human,
-                "workload" => IdentityKind::Workload,
-                other => return Err(format!("unknown identity kind {other:?} in AIGOV_OIDC_RULES_JSON")),
-            };
-            let principal_id = d.principal.trim().to_string();
-            let identity = d.identity.trim().to_string();
-            let tenant = d.tenant.trim().to_string();
-            let match_value = d.match_value.trim().to_string();
-            if principal_id.is_empty() || identity.is_empty() || tenant.is_empty() || match_value.is_empty() {
-                return Err("every OIDC rule needs match, principal, identity, and tenant".to_string());
-            }
-            let client = match d.client.map(|c| c.trim().to_string()) {
-                Some(c) if c.is_empty() => return Err("an OIDC rule's client must not be empty".to_string()),
-                other => other,
-            };
-            rules.push(OidcRule {
-                issuer: d.issuer.trim().to_string(),
-                kind,
-                match_value,
-                client,
-                principal: Principal {
-                    principal_id,
-                    identity,
-                    role: parse_role(&d.role)?,
-                    tenant,
-                },
-            });
-        }
+        let rules = rules_from_json(&rules_json, deployment_env)?;
         let cfg = Self { issuer, audience, jwks_url, leeway_seconds, jwks_max_age, jwks_min_refresh, rules };
         cfg.validate(loopback && deployment_env != AIGovEnvironment::Prod)?;
         Ok(Some(cfg))
@@ -994,5 +1006,42 @@ mod tests {
         let dup = c.rules[0].clone();
         c.rules.push(dup);
         assert!(c.validate(false).is_err());
+    }
+}
+
+#[cfg(test)]
+mod rule_policy_tests {
+    use super::*;
+
+    fn human_rule(client: Option<&str>) -> String {
+        let client = client.map(|c| format!(r#","client":"{c}""#)).unwrap_or_default();
+        format!(
+            r#"[{{"issuer":"https://idp.example","kind":"human","match":"alice@example.com","principal":"approver:a","identity":"approver:a","role":"approver","tenant":"t1"{client}}}]"#
+        )
+    }
+
+    #[test]
+    fn a_human_rule_without_a_client_is_refused_in_staging_and_production() {
+        for env in [AIGovEnvironment::Staging, AIGovEnvironment::Prod] {
+            let err = rules_from_json(&human_rule(None), env).expect_err("must refuse");
+            assert!(err.contains("needs a client restriction"), "{err}");
+        }
+    }
+
+    #[test]
+    fn a_human_rule_without_a_client_is_still_allowed_in_dev() {
+        assert_eq!(rules_from_json(&human_rule(None), AIGovEnvironment::Dev).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_human_rule_with_a_client_is_accepted_in_production() {
+        let rules = rules_from_json(&human_rule(Some("portal-client")), AIGovEnvironment::Prod).unwrap();
+        assert_eq!(rules[0].client.as_deref(), Some("portal-client"));
+    }
+
+    #[test]
+    fn a_workload_rule_does_not_need_a_client_restriction_in_production() {
+        let json = r#"[{"issuer":"https://idp.example","kind":"workload","match":"svc-executor","principal":"executor:x","identity":"svc-executor","role":"executor","tenant":"t1"}]"#;
+        assert_eq!(rules_from_json(json, AIGovEnvironment::Prod).unwrap().len(), 1);
     }
 }
