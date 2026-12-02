@@ -137,6 +137,41 @@ These items need a decision by the owner. The code does not decide them, and no 
 - C. Publish the legacy entry point from a separate compatibility package outside this repository. Consequence: a second package to maintain.
 - **Recommended:** B now, and A after the owner has set a deprecation date. A minimal text-only correction on `staging` is not safe to make without this decision, because each functional occurrence changes behavior.
 
+## Reconciled status of the residual risks (pass 12, 2026-12-02)
+
+This section replaces the owner-decision recommendations for R-6, R-7 and R-10 where the implementation now exists on the branch. Each row
+names the code, the tests that exercise the refusal, and what remains open. Nothing here is a complete refinement proof.
+
+| ID | Status | Mechanism on the branch | Tests (negative cases) | Still open |
+|---|---|---|---|---|
+| R-6 (issuer trusted by configuration) | Mechanically resolved for the configuration; issuer governance remains external | `rust/src/oidc.rs`: outside dev, every human rule must name a client (commit `6f5aadae`) | `a_human_rule_without_a_client_is_refused_in_staging_and_production`, `a_human_rule_with_a_client_accepts_only_that_client`, `human_subject_with_workload_client_id_and_benign_azp_is_refused` (35 OIDC unit tests pass) | Whether the identity provider authenticates the person (external). An MFA claim is not checked |
+| R-7 (trust file contents trusted) | Mechanically resolved: the trust version and digest are anchored | `rust/src/key_registry.rs` `check_trust_binding`: a trust file whose version is below the anchor, or whose digest differs, is refused; an unanchored version is refused | `python/tests/test_trust_anchoring.py` (`trust_rollback`, `trust_unanchored`, substitution), `test_trust_root_rotation_dpv.py` (cutoff lowered, root removed) | Who may approve a re-anchoring (a process decision for the owner) |
+| R-10 (Acquire does not require the former holder fenced) | Mechanically resolved: a fence record gates the acquisition | `python/aigov_py/fencing_authority.py` and `rust/src/fencing.rs`: the record must be `fenced`; `fence_required` otherwise; compare-and-set on the record | `test_fence_record_r10.py`: acquisition refused before the record is initialized; a revoked lease alone does not allow a takeover; a fence that races an acquisition has exactly one winner; an interrupted fence refuses until it completes; quorum loss during a fence fails closed | The ApprovalLedger model's `TransferAuthority` has no fencing precondition; the replay performs the fence as part of the step, and a takeover without it is refused by the implementation (test `a_takeover_without_fencing_the_former_holder_is_refused_by_the_implementation`) |
+| R-9 (ledger actions not replayed) | Four actions replayed; key rotation, key revocation, policy activation and transfer now run against real Cores | `python/tests/test_shared_traces_approval_dpv.py`: RotateKey and RevokeKey are signed registry events read by the Core at each signature; ActivatePolicy is a signed bundle the Core starts under; TransferAuthority fences and starts the next Core | Seven faithful traces; negative controls: without the revocation the same key authorizes; a takeover without fencing is refused. Model changes made to match the implementation: ActivatePolicy only while no holder runs, RetrySame only in the current epoch | Not a refinement proof. Registry re-registration of a retired key (the model allows rotating back to it) is not replayed; the registry's behaviour there is not verified |
+| R-2 (executor is a Python reference) | Owner decision required; see the decision below | `python/aigov_py/fencing_authority.py` executor acceptance and the fenced target | `test_adversarial_review_dpv.py`, `test_fenced_target_dpv.py` | Production executor design |
+
+### R-2: decision required from the owner
+
+- **Current implementation.** The executor is a Python reference (`python/aigov_py/fencing_authority.py`, `authorization_accepted`). It
+  accepts an authorization only if (1) its signature verifies with the executor's pinned public key over the Core's signed message, (2) its
+  `fencing_epoch` equals the current authority epoch read from the quorum, and (3) a failure to read the quorum raises rather than accepting.
+  The reference target (`python/aigov_py/fenced_target.py`, PostgreSQL) checks the epoch, the single use, and the mutation in one transaction
+  after a row lock; a third-party target without a conditional write keyed by epoch declares `atomic_fencing = False` and is refused in
+  strict mode (R-1).
+- **Threat.** An executor deployed as the reference code, on a host the operator does not control, can be run by someone who replaces it, or
+  can call the target with an authorization it should not act on, because nothing outside the process enforces the epoch.
+- **Alternatives.**
+  1. Keep the reference executor and document it as reference only. Consequence: no production executor exists; the claim "executor enforces
+     epochs" holds only in the reference environment.
+  2. Build a separately deployed executor service that validates the authorization and the epoch, and runs in its own trust boundary.
+     Consequence: a new component, its own release and key management, and a second audit scope.
+  3. Enforce the epoch at the target system (the database or the external API) rather than in the executor. Consequence: depends on the target
+     supporting conditional writes; this is the only option that closes R-1 as well.
+- **Recommended.** Option 1 for this pull request, with the release notes stating that the executor is reference code. Option 3 for any
+  production target, because it removes the trust in the executor process.
+- **Why this is genuinely an owner decision.** It determines the deployment architecture and who operates the executor. It is not a
+  locally actionable code change.
+
 ## Evidence
 
 Tests named above, in `python/tests/` and `rust/src/oidc.rs`. Regression results for the head of this pass are in the consolidated report
