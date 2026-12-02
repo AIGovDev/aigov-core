@@ -39,7 +39,7 @@ FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d
 
 # Package sources are pinned to a Debian snapshot (snapshot.debian.org) at a fixed date. Every build then installs the same package
 # versions, so the image is reproducible. Moving this date is the security-update procedure: see docs/operations/container-reproducibility.md.
-ARG DEBIAN_SNAPSHOT=20261201T000000Z
+ARG DEBIAN_SNAPSHOT=20261202T000000Z
 RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources \
   && printf '%s\n' \
     "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} bookworm main" \
