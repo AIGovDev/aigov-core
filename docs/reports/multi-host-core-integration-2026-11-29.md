@@ -983,7 +983,10 @@ Code head: `0c38660` (on top of `0735100`, which carries the T02 fixes above, an
   from `bind(0)`, i.e. from the ephemeral range, where another process's outgoing connection can hold the port. The fix draws the
   port from 10000 to 29999, as the etcd ports are drawn, keeps the lock and checks with a bind. Verified locally: the trace replay and
   PostgreSQL failover tests pass (20 of 20) with the local PostgreSQL 16 binaries.
-- **Still open.** CI on `0c38660` (dispatched manually for the relevant workflows, since no push-triggered runs registered for it).
+- **Closed on CI.** The stress job on `c89f777` (the owner's bounded Docker probe, on top of `0c38660`): 18 consecutive runs, each
+  24 of 24. T02's row rule (ten consecutive runs on the final head) is met. The documentation commit after `c89f777` changes no code.
+- **Still open (not T02).** The earlier quorum failure of `r4-k1` (run 46886481260) has no captured member logs; the WAL
+  `no space left on device` source is not determined. Previously open: CI on `0c38660` (dispatched manually for the relevant workflows, since no push-triggered runs registered for it).
   T02 closes only after ten consecutive stress runs on CI on this head. T15 stays incomplete until the exact-HEAD CI is green.
 
 ## Related evidence included in this PR
