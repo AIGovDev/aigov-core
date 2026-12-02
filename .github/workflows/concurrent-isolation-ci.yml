@@ -138,9 +138,10 @@ jobs:
                 trap 'echo "subshell $BASHPID received a signal" >> "$STRESS/r${round}-k${k}.log"' TERM INT HUP
                 export AIGOV_TEST_OWNER_ID="$owner"
                 export AIGOV_PG_STARTUP_LOG="$STRESS/startup.jsonl"
+                # The run step uses `bash -e`: a failing pytest must not end this subshell before its exit code is recorded.
+                rc=0
                 python -m pytest "${SUITES[@]}" -q -p no:cacheprovider -rfEs --timeout=900 \
-                  --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1
-                rc=$?
+                  --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1 || rc=$?
                 echo "$rc" > "$STRESS/r${round}-k${k}.rc"
                 echo "invocation ended with exit $rc (subshell $BASHPID)" >> "$STRESS/r${round}-k${k}.log"
               ) &
