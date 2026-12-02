@@ -106,11 +106,14 @@ jobs:
           ETCDCTL_BIN: /usr/local/bin/etcdctl
         run: |
           set -euo pipefail
+          ROOT="$PWD"
+          CLUSTER="$ROOT/scripts/fencing/etcd_cluster.sh"
           mkdir -p "$RUNNER_TEMP/fence-rust"
-          FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash scripts/fencing/etcd_cluster.sh start
-          trap 'FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash scripts/fencing/etcd_cluster.sh stop' EXIT
+          FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash "$CLUSTER" start
+          # The trap uses the absolute script path: the test below changes directory, and the stop must still run.
+          trap 'FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash "$CLUSTER" stop' EXIT
           sleep 5
-          cd rust
+          cd "$ROOT/rust"
           AIGOV_TEST_ETCD_ENDPOINTS=http://127.0.0.1:23890,http://127.0.0.1:23891,http://127.0.0.1:23892 \
             cargo test --locked --test fence_record_etcd -- --nocapture
 
