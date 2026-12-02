@@ -829,6 +829,14 @@ released by removing regenerable build output and disposable scratch from this s
 - Results on the final code: run 46907071235, 24 of 24. Earlier run 46886481260 (commit `3e535795`) reported 23 passed with 24 launched; one
   invocation (`r4-k1`) had two fencing tests fail with the authority unavailable under load, and no exit record. That run's etcd logs were not
   uploaded (the upload path was wrong). The cause is not determined. The job now uploads the member logs in one directory.
+- Root cause of the "missing exit code" invocations (found in run 46911543818): GitHub runs `run:` steps under `bash -e`. The invocation's
+  subshell ran pytest without a guard, so a failing pytest ended the subshell before it recorded its exit code. Those invocations had failed;
+  the gate was right to fail them, but the reason it reported was wrong. Fixed: the subshell records pytest's code with `|| rc=$?`.
+- A real collision was seen in the same run: a PostgreSQL primary could not bind its port (another process held it), because the cluster took
+  its ports by bind-then-release. PostgreSQL ports are now reserved with file locks, as the etcd port ranges are.
+- Verified on `efd5c8ca`: runs 46915069728 and 46915086847, 24 of 24 each, no missing exit records; multi-host run 46915086432, 234 passed.
+- Still open: the etcd quorum failure of invocation `r4-k1` in run 46886481260 (commit `3e535795`) had no captured member logs, so its cause is
+  undetermined. The job now uploads the member logs for any recurrence.
 - PostgreSQL start readiness is measured: 432 starts per run; median 0.15 s; p95 0.42 s; max 0.64 s at load up to about 19 on 4 vCPUs.
 - Core start: the Core binds port 0 and logs the port it bound; the harness reads it. The reserved-port race (`free_port()`) and the retry are gone.
   Verified locally with the release and fault-injection binaries: multi-host and adversarial HTTP suites, 26 passed.
@@ -859,7 +867,7 @@ released by removing regenerable build output and disposable scratch from this s
 - The branch has no occurrence of the retired name. Staging has nine (not modified). `docs/operations/namespace-migration.md` lists them with
   their compatibility consequences and the deprecation sequence.
 
-### Verification on the code head `7b7ec5f4`
+### Verification on the code head `7b7ec5f4` (and the later head `efd5c8ca`, in the checklist)
 
 - CI: all 20 workflow runs success; `CLA Assistant` skipped. Multi-host 229 passed; formal invariants success (run 46907071590).
 - Local full Python regression (code before the final documentation commit): 1672 passed, 105 skipped, 0 failed, 3 errors. Two errors are Docker
