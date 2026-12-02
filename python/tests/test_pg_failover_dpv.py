@@ -476,6 +476,7 @@ def test_stale_primary_must_not_authorize_after_promotion(tmp_path, cluster, quo
 
     _wait_quorum()
     quorum_name = quorum
+    _authority(quorum_name)  # the fence record exists before any Core acquires it (R-10); idempotent
     db = cluster.create_db("split")
     old_url = cluster.url(cluster.p_port, db)
     old_host = Core(tmp_path, "old-host", db_url=old_url, migrate=True,
