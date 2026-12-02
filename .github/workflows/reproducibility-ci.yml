@@ -83,6 +83,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/out-${{ matrix.run }}"
           mkdir -p "$OUT"
+          docker buildx version | tee "$OUT/buildx-version.txt"
           # A docker-container builder, not the docker driver: the timestamp rewrite is applied by BuildKit at export. Exporting
           # an OCI layout avoids loading into the daemon, and the manifest digest is what is compared.
           docker buildx create --name repro --driver docker-container --use

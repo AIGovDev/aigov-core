@@ -37,13 +37,26 @@ RUN cargo build --locked --release --bin aigov_audit \
 # base image debian:bookworm-slim pinned by digest; refresh deliberately (Dependabot or manual review)
 FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS runtime
 
+# Package sources are pinned to a Debian snapshot (snapshot.debian.org) at a fixed date. Every build then installs the same package
+# versions, so the image is reproducible. Moving this date is the security-update procedure: see docs/operations/container-reproducibility.md.
+ARG DEBIAN_SNAPSHOT=20261101T000000Z
+RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources \
+  && printf '%s\n' \
+    "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} bookworm main" \
+    "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} bookworm-updates main" \
+    "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT} bookworm-security main" \
+    > /etc/apt/sources.list.d/snapshot.list \
+  && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/10-snapshot
+
+# The package manager writes its own logs and the linker writes a cache while packages install. They record the time of this run,
+# so they are removed in the same layer: the image then holds only package content and configuration.
 RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     libssl3 \
     libpq5 \
-  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /var/lib/apt/lists/* /var/log/apt /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old \
   && groupadd --system --gid 1000 aigov \
   && useradd --system --uid 1000 --gid aigov --home-dir /nonexistent --shell /usr/sbin/nologin aigov \
   && mkdir -p /app/policies /var/lib/aigov/ledger \

@@ -1,0 +1,42 @@
+# Container image reproducibility
+
+Status: **the procedure is in place; reproducibility is verified only by the CI comparison** (`.github/workflows/reproducibility-ci.yml`).
+The comparison runs two independent GitHub-hosted runners on the same commit. It is reproducibility between two runners of this
+repository. It is not an independent third-party audit.
+
+## What makes the image reproducible
+
+1. **Base images pinned by digest.** `rust:1-bookworm@sha256:…` (builder) and `debian:bookworm-slim@sha256:…` (runtime).
+2. **Package sources pinned to a Debian snapshot.** The runtime stage uses `snapshot.debian.org` at `DEBIAN_SNAPSHOT`
+   (a date). Every build installs the same package versions.
+3. **Install-time logs and caches removed in the same layer.** `/var/log/apt`, `/var/log/dpkg.log`, `/var/log/alternatives.log`
+   and the ldconfig cache record the time of the run. They are removed in the layer that creates them.
+4. **Timestamps normalized at export.** The image is exported as an OCI layout with `rewrite-timestamp=true` from a
+   docker-container builder. The docker driver did not apply the rewrite (observed: layer file times differed by about 12 s).
+5. **Locked build inputs.** The Rust build uses `cargo build --locked` inside the digest-pinned builder image, with a remapped
+   source path. The wheel and sdist use a pinned build frontend (`build==1.2.2.post1`) and a deterministic sdist repack.
+
+## How the comparison works
+
+Each runner builds the image and writes `image.oci.tar`, then `scripts/repro/image_forensics.py describe` records, for every layer,
+one line per tar entry (name, type, mode, owner, mtime, size, link target, content hash) and the image config. The compare job
+prints the manifest digest of each image, the layer digests, and, for every differing layer, the differing entries and fields.
+The Core binary, wheel and sdist are compared by complete SHA-256.
+
+## Updating the snapshot (security updates)
+
+Security fixes reach the image only when the snapshot date moves. The update is a reviewed change:
+
+1. Choose a date for which `snapshot.debian.org` has the bookworm, bookworm-updates and bookworm-security suites.
+2. Change `ARG DEBIAN_SNAPSHOT` in `Dockerfile`.
+3. Run `reproducibility-ci.yml` (two runners must produce identical manifests) and `container-runtime.yml` (clean build, trivy scan of
+   the result; the scan still fails the job on CRITICAL and HIGH findings with a fix available).
+4. Record the old and new dates in the change description.
+
+The vulnerability scan is not weakened by the pin: `container-runtime.yml` builds from the same Dockerfile and scans the result.
+
+## Not yet pinned
+
+- The BuildKit image of the docker-container builder is the one the runner's buildx selects. Its version is recorded per run
+  (`buildx-version.txt`); pinning it to a digest needs the digest of the chosen `moby/buildkit` image, which is a separate reviewed change.
+- The builder stage's own apt packages (`build-essential`-class tools) are not snapshot-pinned in this change. They do not reach the runtime image.
