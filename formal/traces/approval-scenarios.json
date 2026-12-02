@@ -1,95 +1,170 @@
 {
-  "model": "ApprovalLedger",
-  "constants": {
-    "Nodes": [
-      "core-a",
-      "core-b"
-    ],
-    "Tenants": [
-      "tenant-a"
-    ],
-    "Approvals": [
-      "approval-1"
-    ],
-    "RequestIds": [
-      "call-1",
-      "call-2"
-    ],
-    "Bindings": [
-      "binding-a",
-      "binding-b"
-    ],
-    "PolicyRevisions": [
-      "policy-1",
-      "policy-2"
-    ],
-    "Keys": [
-      "key-a",
-      "key-b"
-    ],
-    "MaxEpoch": 3,
-    "NoLeader": "__no_leader__"
-  },
-  "initial": {
-    "leader": "__no_leader__",
-    "epoch": 0,
-    "policyRevision": "policy-1",
-    "activeKey": "key-a"
-  },
-  "scenarios": [
+ "model": "ApprovalLedger",
+ "constants": {
+  "Nodes": [
+   "core-a",
+   "core-b"
+  ],
+  "Tenants": [
+   "tenant-a"
+  ],
+  "Approvals": [
+   "approval-1"
+  ],
+  "RequestIds": [
+   "call-1",
+   "call-2"
+  ],
+  "Bindings": [
+   "binding-a",
+   "binding-b"
+  ],
+  "PolicyRevisions": [
+   "policy-1",
+   "policy-2"
+  ],
+  "Keys": [
+   "key-a",
+   "key-b"
+  ],
+  "MaxEpoch": 3,
+  "NoLeader": "__no_leader__"
+ },
+ "initial": {
+  "leader": "__no_leader__",
+  "epoch": 0,
+  "policyRevision": "policy-1",
+  "activeKey": "key-a"
+ },
+ "scenarios": [
+  {
+   "name": "single_consumption_then_retries",
+   "purpose": "An approval is consumed once. A retry of the same request returns the recorded authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
+   "steps": [
     {
-      "name": "single_consumption_then_retries",
-      "purpose": "An approval is consumed once. A retry of the same request returns the recorded authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
-      "steps": [
-        {
-          "do": "Acquire(core-a)"
-        },
-        {
-          "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
-        },
-        {
-          "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)"
-        },
-        {
-          "probe": "RejectDifferentRetry(call-1,binding-b)"
-        },
-        {
-          "probe": "Authorize(core-a,tenant-a,call-2,approval-1,binding-b)"
-        }
-      ]
+     "do": "Acquire(core-a)"
     },
     {
-      "name": "different_binding_refused_before_the_authorization_is_recorded_twice",
-      "purpose": "A first authorization for one binding; a retry naming another binding is refused, and the recorded authorization is unchanged",
-      "steps": [
-        {
-          "do": "Acquire(core-a)"
-        },
-        {
-          "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-b)"
-        },
-        {
-          "probe": "RejectDifferentRetry(call-1,binding-a)"
-        },
-        {
-          "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-b)"
-        }
-      ]
+     "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
     },
     {
-      "name": "revoked_approval_cannot_authorize",
-      "purpose": "A withdrawn human approval is not used: after RevokeApproval, an authorization that names the approval is refused",
-      "steps": [
-        {
-          "do": "Acquire(core-a)"
-        },
-        {
-          "do": "RevokeApproval(approval-1)"
-        },
-        {
-          "probe": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
-        }
-      ]
+     "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)"
+    },
+    {
+     "probe": "RejectDifferentRetry(call-1,binding-b)"
+    },
+    {
+     "probe": "Authorize(core-a,tenant-a,call-2,approval-1,binding-b)"
     }
-  ]
+   ]
+  },
+  {
+   "name": "different_binding_refused_before_the_authorization_is_recorded_twice",
+   "purpose": "A first authorization for one binding; a retry naming another binding is refused, and the recorded authorization is unchanged",
+   "steps": [
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-b)"
+    },
+    {
+     "probe": "RejectDifferentRetry(call-1,binding-a)"
+    },
+    {
+     "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-b)"
+    }
+   ]
+  },
+  {
+   "name": "revoked_approval_cannot_authorize",
+   "purpose": "A withdrawn human approval is not used: after RevokeApproval, an authorization that names the approval is refused",
+   "steps": [
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "do": "RevokeApproval(approval-1)"
+    },
+    {
+     "probe": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+    }
+   ]
+  },
+  {
+   "name": "rotation_before_authorization_records_the_successor_key",
+   "purpose": "RotateKey moves the active signing key to the successor. An authorization after the rotation records the successor key, and the registry key is the one that signs.",
+   "steps": [
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "do": "RotateKey(key-b)"
+    },
+    {
+     "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+    }
+   ]
+  },
+  {
+   "name": "revoked_active_key_cannot_authorize",
+   "purpose": "RevokeKey on the active key: an authorization that would sign with it is refused. (The negative control runs the same authorization without the revocation.)",
+   "steps": [
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "do": "RevokeKey(key-a)"
+    },
+    {
+     "probe": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+    }
+   ]
+  },
+  {
+   "name": "policy_activation_does_not_rewrite_a_recorded_authorization",
+   "purpose": "A policy cannot change under a running holder (probe). The holder stops (LoseAuthority), the new revision is activated, and the next acquisition runs under it. A retry of the authorization recorded under the older revision returns that record unchanged: the record keeps policy-1.",
+   "steps": [
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "probe": "ActivatePolicy(policy-2)"
+    },
+    {
+     "do": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+    },
+    {
+     "do": "LoseAuthority"
+    },
+    {
+     "do": "ActivatePolicy(policy-2)"
+    },
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "probe": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)"
+    }
+   ]
+  },
+  {
+   "name": "transfer_authority_refuses_the_former_holder",
+   "purpose": "TransferAuthority hands the authority to the other node: the former holder is refused, the new holder authorizes, and the record names the new holder.",
+   "steps": [
+    {
+     "do": "Acquire(core-a)"
+    },
+    {
+     "do": "TransferAuthority(core-b)"
+    },
+    {
+     "probe": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)"
+    },
+    {
+     "do": "Authorize(core-b,tenant-a,call-1,approval-1,binding-a)"
+    }
+   ]
+  }
+ ]
 }

@@ -60,7 +60,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -84,7 +86,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -108,7 +112,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -132,7 +138,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-a"
+        "binding-a",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -176,7 +184,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -200,7 +210,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -224,7 +236,9 @@
         "call-1",
         "tenant-a",
         "approval-1",
-        "binding-b"
+        "binding-b",
+        "policy-1",
+        "key-a"
        ]
       ],
       "consumed": [
@@ -281,6 +295,346 @@
       "epoch": 1,
       "holder": "core-a",
       "issued": []
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "rotation_before_authorization_records_the_successor_key",
+   "purpose": "RotateKey moves the active signing key to the successor. An authorization after the rotation records the successor key, and the registry key is the one that signs.",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "RotateKey(key-b)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-b"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "revoked_active_key_cannot_authorize",
+   "purpose": "RevokeKey on the active key: an authorization that would sign with it is refused. (The negative control runs the same authorization without the revocation.)",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "RevokeKey(key-a)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "refused",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "policy_activation_does_not_rewrite_a_recorded_authorization",
+   "purpose": "A policy cannot change under a running holder (probe). The holder stops (LoseAuthority), the new revision is activated, and the next acquisition runs under it. A retry of the authorization recorded under the older revision returns that record unchanged: the record keeps policy-1.",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "ActivatePolicy(policy-2)",
+     "expect": "refused",
+     "index": 1,
+     "kind": "probe",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "accepted",
+     "index": 2,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "LoseAuthority",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "__no_leader__",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "ActivatePolicy(policy-2)",
+     "expect": "accepted",
+     "index": 4,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 1,
+      "holder": "__no_leader__",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 5,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 2,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    },
+    {
+     "action": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "refused",
+     "index": 6,
+     "kind": "probe",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 2,
+      "holder": "core-a",
+      "issued": [
+       "call-1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "ends_at_divergence": false,
+   "name": "transfer_authority_refuses_the_former_holder",
+   "purpose": "TransferAuthority hands the authority to the other node: the former holder is refused, the new holder authorizes, and the record names the new holder.",
+   "steps": [
+    {
+     "action": "Acquire(core-a)",
+     "expect": "accepted",
+     "index": 0,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 1,
+      "holder": "core-a",
+      "issued": []
+     }
+    },
+    {
+     "action": "TransferAuthority(core-b)",
+     "expect": "accepted",
+     "index": 1,
+     "kind": "do",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 2,
+      "holder": "core-b",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-a,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "refused",
+     "index": 2,
+     "kind": "probe",
+     "post": {
+      "authorizations": [],
+      "consumed": [],
+      "epoch": 2,
+      "holder": "core-b",
+      "issued": []
+     }
+    },
+    {
+     "action": "Authorize(core-b,tenant-a,call-1,approval-1,binding-a)",
+     "expect": "accepted",
+     "index": 3,
+     "kind": "do",
+     "post": {
+      "authorizations": [
+       [
+        "call-1",
+        "tenant-a",
+        "approval-1",
+        "binding-a",
+        "policy-1",
+        "key-a"
+       ]
+      ],
+      "consumed": [
+       "approval-1"
+      ],
+      "epoch": 2,
+      "holder": "core-b",
+      "issued": [
+       "call-1"
+      ]
      }
     }
    ]

@@ -61,6 +61,11 @@ LoseAuthority ==
 ActivatePolicy(p) ==
   /\ p \in PolicyRevisions
   /\ p # policyRevision
+  \* A policy takes effect only when a Core starts, and a Core starts by acquiring the authority (Acquire increments the epoch).
+  \* So activation is possible only while no node holds the authority: the holder is stopped (LoseAuthority), then the next
+  \* Acquire runs under the new revision. Before this guard was added the model allowed a live holder to change policy without
+  \* a new epoch, which the implementation cannot do (R-9).
+  /\ leader = NoLeader
   /\ policyRevision' = p
   /\ UNCHANGED <<leader, epoch, activeKey, revokedKeys, revokedApprovals,
                   consumed, issued, ledger, authorizations>>
@@ -110,11 +115,14 @@ Authorize(n, t, r, a, b) ==
 RetrySame(n, t, r, a, b) ==
   /\ leader = n
   /\ r \in issued
+  \* A duplicate is answered only while the authority is the one that issued the record. After a takeover the Core refuses
+  \* the retry (the authority has moved on, HTTP 409), so the model's retry requires the record's epoch to be the current one.
   /\ \E rec \in authorizations :
        /\ rec.request = r
        /\ rec.tenant = t
        /\ rec.approval = a
        /\ rec.binding = b
+       /\ rec.epoch = epoch
        /\ a \notin revokedApprovals
   /\ UNCHANGED vars
 

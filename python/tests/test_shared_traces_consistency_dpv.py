@@ -13,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPHS = ROOT / "docs" / "evidence" / "formal" / "2026-12-01"
+# The approval graph was re-exported after RotateKey, RevokeKey, ActivatePolicy and TransferAuthority were replayed (R-9).
+APPROVAL_GRAPH = ROOT / "docs" / "evidence" / "formal" / "2026-12-02" / "ApprovalLedger-graph.json.gz"
 TRACES = ROOT / "formal" / "traces"
 SCRIPTS = ROOT / "scripts" / "formal"
 
@@ -34,7 +36,7 @@ def test_fencing_traces_regenerate_from_their_graphs(tmp_path):
 def test_approval_traces_regenerate_from_their_graph(tmp_path):
     out = tmp_path / "approval-faithful.json"
     fresh = _regenerate([str(SCRIPTS / "generate_ledger_traces.py"), str(TRACES / "approval-scenarios.json"),
-                         str(GRAPHS / "ApprovalLedger-graph.json.gz")], out)
+                         str(APPROVAL_GRAPH)], out)
     committed = json.loads((TRACES / "approval-faithful.json").read_text(encoding="utf-8"))
     assert fresh == committed
 

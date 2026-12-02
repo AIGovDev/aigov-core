@@ -148,7 +148,17 @@ class Graph:
 
 def retry_same_enabled(s: Node, n: str, t: str, r: str, a: str, b: str) -> bool:
     return s.leader == n and r in s.issued and any(
-        rec.request == r and rec.tenant == t and rec.approval == a and rec.binding == b for rec in s.authorizations
+        rec.request == r and rec.tenant == t and rec.approval == a and rec.binding == b and rec.epoch == s.epoch
+        for rec in s.authorizations
+    ) and a not in s.revokedApprovals
+
+
+def retry_same_stale(s: Node, n: str, t: str, r: str, a: str, b: str) -> bool:
+    """A recorded authorization exists for this retry, but the authority has moved on since it was issued (the model's RetrySame is
+    disabled): the Core must refuse the retry."""
+    return s.leader == n and r in s.issued and any(
+        rec.request == r and rec.tenant == t and rec.approval == a and rec.binding == b and rec.epoch != s.epoch
+        for rec in s.authorizations
     ) and a not in s.revokedApprovals
 
 
@@ -162,7 +172,8 @@ def projection(s: Node) -> dict:
         "epoch": s.epoch,
         "consumed": sorted(s.consumed),
         "issued": sorted(s.issued),
-        "authorizations": sorted([[r.request, r.tenant, r.approval, r.binding] for r in s.authorizations]),
+        # The policy revision and the signing key are part of what an authorization records (R-9): compared, not only counted.
+        "authorizations": sorted([[r.request, r.tenant, r.approval, r.binding, r.policy, r.key] for r in s.authorizations]),
     }
 
 
