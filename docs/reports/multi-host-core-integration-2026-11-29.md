@@ -956,6 +956,36 @@ final-head verification. Nothing merged into staging, deployed, published, or cl
   A-TOPOLOGY and A-GATE, stated in `docs/architecture/formal-correspondence.md`.
 - **Environment.** Docker does not run on this host. The container-dependent tests run in the CI jobs.
 
+## Fourteenth pass (2026-12-02): T02 root cause, release of expired leases, graceful teardown
+
+Code head: `0c38660` (on top of `0735100`, which carries the T02 fixes above, and the owner's `aa29c1e`, a test-only TTL change for the replays; kept). The owner's documentation commit `4ab3511` is merged in without changes to its content.
+
+- **Diagnosis (request and member level).** Every HTTP 404 and 503 failure in the graceful and baseline stress runs was raised at one
+  step: `require()` two seconds after `kill m1`. The fixed sleep did not wait for the election after a member stop, so the read saw
+  a quorum still re-forming. A lease with TTL 10 s could expire during that outage, and `release()` then raised
+  `requested lease not found` although the lease was gone. `revoke_current()` already handled that case; `release()` did not.
+- **Fix.** The one-member-down test waits up to 30 s for a linearizable read, then keeps its unchanged fence assertion; a quorum that
+  never answers still fails the test. `release()` releases an already-expired lease and still raises on any other refusal, including
+  no quorum (fail closed). Normal member teardown stops members with SIGTERM and a bounded wait; the deliberate SIGKILL crash
+  scenarios are unchanged.
+- **Tests.** `test_release_expired_lease.py`: expired lease released; no-quorum and other refusals raise. The R-10 gate tests and the
+  fencing and failover files that call `release()` pass locally; the PostgreSQL-dependent tests skip without `AIGOV_TEST_PG_ADMIN_URL`
+  and run in CI.
+- **Stress (local, same tree, 24 invocations per round, two waves of 12, free space recorded before each round).**
+  Round 1: 24 of 24 exit 0. Round 2: 24 of 24. Round 3: 24 of 24. No storage or bind errors in any member log.
+  Before the fix (`f3e224f`, local): 11 of 36 invocations failed across three rounds.
+- **WAL `no space left on device`.** Source not determined. Free space on the local volume was low during the earlier failing runs
+  (the test suite itself refuses below 8 GB), and temporary directories from killed runs had accumulated (25 directories, about 12 GB,
+  removed). None occurred in the 72 runs of this pass with 16 GB free. The suite already refuses to start below 8 GB free. Temporary directories left by a
+  SIGKILLed run are not removed by the suite; that is a known gap. The root cause of the WAL error is not claimed.
+- **Fourth cause, from CI.** Stress run 46944839656 (on `0735100`): invocation `r4-k9` failed with `could not bind IPv4 address
+  "127.0.0.1": Address already in use` on port 46155, then `no postmaster.pid after 10.0s`. `reserve_port()` took the PostgreSQL port
+  from `bind(0)`, i.e. from the ephemeral range, where another process's outgoing connection can hold the port. The fix draws the
+  port from 10000 to 29999, as the etcd ports are drawn, keeps the lock and checks with a bind. Verified locally: the trace replay and
+  PostgreSQL failover tests pass (20 of 20) with the local PostgreSQL 16 binaries.
+- **Still open.** CI on `0c38660` (dispatched manually for the relevant workflows, since no push-triggered runs registered for it).
+  T02 closes only after ten consecutive stress runs on CI on this head. T15 stays incomplete until the exact-HEAD CI is green.
+
 ## Related evidence included in this PR
 
 This PR also carries two supporting engineering changes. Their detailed records are preserved outside the compliance-report directory so this PR has one canonical evidence report, as required by the compliance workflow:
