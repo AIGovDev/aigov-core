@@ -28,7 +28,7 @@ Checklist counts (81 rows): 66 locally verified (including CI-verified), 1 compl
 
 ### 3a. The isolation test (`test_fencing_isolation_dpv.py`): root cause found
 
-- Failure on CI (runs 47130078119, 47130078119's successors, 47138436110): line 68, the readiness check, after 40 s.
+- Failure on CI (runs 47130078119 and 47138436110): line 68, the readiness check, after 40 s.
 - Evidence from run 47138436110: the readiness report printed the probe's own output. Each cluster had three members, all peer and client ports owned by etcd, a leader elected at term 2 within 1 s of start, and `endpoint status` showing `IS LEADER` and equal raft indexes. The probe `etcdctl endpoint health` exited 0 and printed three `is healthy` lines, **on stderr** (etcdctl 3.4.30, CI).
 - Root cause: the test counted `is healthy` on stdout only. etcdctl 3.4 writes the per-endpoint verdicts to stderr; 3.5 and later write them to stdout. Locally (etcdctl 3.7.4) the lines are on stdout, which is why the test passed on the development host and failed only on the runners.
 - Fix (test probe only): the probe reads both streams and requires exit code 0 and three healthy endpoints. The 40 s bound, the wait loop and the assertion are unchanged. No retry was added. Verified locally: the isolation file passes (2 of 2).
