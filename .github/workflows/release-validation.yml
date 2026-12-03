@@ -59,6 +59,11 @@ jobs:
       DPV_PG_BIN: /usr/lib/postgresql/16/bin
       ETCD_BIN: /usr/local/bin/etcd
       ETCDCTL_BIN: /usr/local/bin/etcdctl
+      # The Core searches its policy file (policy.dev.json, policy.json) in this directory; the policies live in rust/.
+      AIGOV_POLICY_DIR: ${{ github.workspace }}/rust
+      # Fault-injection builds (separate target directory), as in multi-host-postgres-ci.
+      AIGOV_TEST_FAULT_CORE_BIN: ${{ github.workspace }}/target-fault/release/aigov_audit
+      AIGOV_TEST_MIGRATE_FAULT_BIN: ${{ github.workspace }}/target-fault/release/migrate_ledger_to_postgres
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -133,6 +138,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --release --locked --bin aigov_audit --bin migrate_ledger_to_postgres
+          cargo build --release --locked --features fault-injection --target-dir ../target-fault \
+            --bin aigov_audit --bin migrate_ledger_to_postgres
 
       - name: Python packages the suite imports but the project does not declare for dev
         working-directory: python
