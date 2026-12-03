@@ -78,7 +78,7 @@ jobs:
           python -m venv .venv
           . .venv/bin/activate
           pip install -U pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev]" 'psycopg[binary]>=3.3.9' PyNaCl requests cryptography pytest-timeout
 
       - name: Core gate
         run: |
