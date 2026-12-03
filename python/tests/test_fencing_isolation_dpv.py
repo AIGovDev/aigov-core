@@ -54,17 +54,21 @@ def _healthy(base: int) -> bool:
 
 
 def _readiness_report(directory: Path, base: int) -> str:
-    """What a cluster looked like when it did not become healthy: member processes, health per member, log tails, and port owners."""
+    """What a cluster looked like when it did not become healthy: client and peer port owners, each member's process state and CPU,
+    and the last lines of each member's log (not the first). Diagnostics only: the bound and the assertion are unchanged."""
     lines = [f"cluster base={base} dir={directory} members={_members(directory)}"]
-    for i in range(3):
-        port = base + i
+    for port in [base + i for i in range(3)] + [base + 10 + i for i in range(3)]:
         lsof = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.strip()
-        lines.append(f"  port {port} listeners: {lsof.splitlines()[-1] if lsof else 'none'}")
+        lines.append(f"  port {port} ({'client' if port - base < 10 else 'peer'}) listeners: {lsof.splitlines()[-1] if lsof else 'none'}")
+    ps = subprocess.run(["ps", "-ww", "-axo", "pid,stat,pcpu,etime,command"], capture_output=True, text=True).stdout
+    for line in ps.splitlines():
+        if f"{ETCD} --name m" in line and f"--data-dir {directory}/" in line:
+            lines.append("  proc " + " ".join(line.split()[:4]) + " name=" + line.split("--name ")[1].split()[0])
     for log in sorted(directory.rglob("*.log"))[:6]:
-        tail = log.read_text(errors="replace").splitlines()[-3:]
-        lines.append(f"  log {log.name}: " + " | ".join(t[:160] for t in tail))
+        tail = log.read_text(errors="replace").splitlines()[-25:]
+        lines.append(f"  log {log} ({len(tail)} lines, end of file):")
+        lines.extend("    " + t[:240] for t in tail)
     return "\n".join(lines)
-
 
 def test_killing_or_stopping_one_cluster_leaves_the_other_intact(tmp_path):
     base_a, base_b = _free_etcd_port_base(), _free_etcd_port_base()
