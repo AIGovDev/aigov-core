@@ -168,7 +168,7 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:18088/health >/dev/null
-          curl --fail --silent http://127.0.0.1:18088/ready >/dev/null
+          # Readiness is the pod's readinessProbe, already enforced by 'kubectl rollout status' above.
 
       - name: Runtime observability contract
         run: |
