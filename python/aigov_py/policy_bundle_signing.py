@@ -43,6 +43,10 @@ def policy_payload_digest_sha256_hex(policy_doc: Dict[str, Any]) -> str:
 #   v1 (no payload_version): digest covers the document only. Legacy, verify only.
 #   v2: digest also binds issuer, signer, creation time and expiry. Legacy, verify only.
 #   v3: digest also binds `alg` and `kid`. Written by this module.
+#
+# Times in a record (created_at_utc, expires_at_utc) are written by the signer. They are
+# claims. Nothing in this repository establishes when a signature was actually produced.
+# See docs/security/crypto-agility-and-pqc-plan.md, section "Time semantics".
 # ---------------------------------------------------------------------------
 
 POLICY_PAYLOAD_VERSION_V2 = 2
@@ -74,6 +78,11 @@ def parse_rfc3339_utc(value: str) -> datetime:
     if parsed.tzinfo is None:
         raise ValueError(f"timestamp must include a timezone offset: {value!r}")
     return parsed.astimezone(timezone.utc)
+
+
+def is_expired_at(expires_raw: str, when: datetime) -> bool:
+    """True when ``when`` is at or after the claimed expiry."""
+    return when >= parse_rfc3339_utc(expires_raw)
 
 
 def policy_signature_digest_v2(
@@ -122,7 +131,12 @@ def policy_signature_digest_v3(
 
 @dataclass(frozen=True)
 class TrustRevocation:
-    """A key that must not be used for signatures created at or after ``revoked_at_utc``."""
+    """A key listed as revoked in the trust configuration.
+
+    ``revoked_at_utc`` is the operator's claim of when the key was retired. It is recorded for
+    audit only. Live verification refuses every signature by a revoked key, whatever time the
+    signature claims, because no trusted clock is available to order the two events.
+    """
 
     kid: str
     revoked_at_utc: str
@@ -199,44 +213,13 @@ def select_verify_key_by_kid(trust: Iterable[TrustEd25519], issuer_id: str, kid:
     return matches[0]
 
 
-def revocation_time_for(trust: Iterable[TrustEd25519], issuer_id: str, kid: str) -> Optional[datetime]:
-    times: List[datetime] = []
-    for t in trust:
-        if t.issuer_id != issuer_id:
-            continue
-        for r in t.revoked_keys:
-            if r.kid == kid:
-                times.append(parse_rfc3339_utc(r.revoked_at_utc))
-    return min(times) if times else None
-
-
-def check_not_revoked(
-    trust: Iterable[TrustEd25519],
-    issuer_id: str,
-    kid: str,
-    created_at: Optional[datetime],
-) -> None:
-    """A signature made before the revocation time stays valid for archival verification.
-
-    A signature made at or after the revocation time is refused. A record without a creation
-    time (legacy v1) cannot be placed before the revocation, so it is refused for a revoked key.
-    """
-    revoked_at = revocation_time_for(trust, issuer_id, kid)
-    if revoked_at is None:
-        return
-    if created_at is None:
-        raise ValueError(f"key {kid} is revoked and the record carries no creation time")
-    if created_at >= revoked_at:
-        raise ValueError(f"key {kid} was revoked at {revoked_at.isoformat()}; signature created later")
-
-
-def check_not_expired(expires_raw: Optional[str], as_of: datetime) -> None:
-    """Expiry applies at the reference time ``as_of`` (live use: now; archival: the creation time)."""
-    if expires_raw is None:
-        return
-    exp = parse_rfc3339_utc(expires_raw)
-    if as_of >= exp:
-        raise ValueError(f"policy signature expired at {expires_raw}")
+def is_key_revoked(trust: Iterable[TrustEd25519], issuer_id: str, kid: str) -> bool:
+    return any(
+        r.kid == kid
+        for t in trust
+        if t.issuer_id == issuer_id
+        for r in t.revoked_keys
+    )
 
 
 def sign_policy_bundle_ed25519(
@@ -304,14 +287,43 @@ def sign_policy_bundle_ed25519(
     out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _verify_policy_record(
+@dataclass(frozen=True)
+class RecordCheck:
+    """Outcome of checking one policy signature record.
+
+    ``claimed_*`` fields are copied from the record and are NOT verified times.
+    """
+
+    index: int
+    version: Optional[int]
+    issuer_id: str
+    kid: Optional[str]
+    signature_valid: bool
+    key_revoked: bool
+    claimed_created_at_utc: Optional[str]
+    claimed_expires_at_utc: Optional[str]
+    error: Optional[str] = None
+
+    @property
+    def status(self) -> str:
+        if not self.signature_valid:
+            return "invalid"
+        if self.key_revoked:
+            return "key_revoked_time_unverified"
+        return "signature_valid_time_unverified"
+
+
+def _check_policy_record_signature(
     s: Dict[str, Any],
     *,
     doc_digest: str,
     issuer_id: str,
     trust: List[TrustEd25519],
-    as_of: datetime,
-) -> None:
+) -> Tuple[Optional[int], str, Optional[str], Optional[str]]:
+    """Cryptographic and digest check of one record. No time or revocation decision here.
+
+    Returns (version, kid, claimed_created_at_utc, claimed_expires_at_utc). Raises ValueError.
+    """
     if str(s.get("kind") or "") != "ed25519":
         raise ValueError("unsupported signature kind")
     pv = s.get("payload_version")
@@ -338,7 +350,9 @@ def _verify_policy_record(
         created_raw = str(s.get("created_at_utc") or "").strip()
         if not signer or not created_raw:
             raise ValueError("signature signer and created_at_utc are required")
-        created = parse_rfc3339_utc(created_raw)
+        parse_rfc3339_utc(created_raw)
+        if expires_raw is not None:
+            parse_rfc3339_utc(expires_raw)
         expected = policy_signature_digest_v3(
             policy_digest_sha256=doc_digest,
             issuer_id=issuer_id,
@@ -350,13 +364,12 @@ def _verify_policy_record(
         )
         if recorded != expected:
             raise ValueError("policy signature payload_digest_sha256 mismatch")
-        check_expiry_and_revocation(trust, issuer_id, kid, created, expires_raw, as_of)
         vk = select_verify_key_by_kid(trust, issuer_id, kid)
         try:
             vk.verify(expected.encode("utf-8"), sig_bytes)
         except Exception as e:  # noqa: BLE001
             raise ValueError(f"signature verification failed: {e or 'bad signature'}") from e
-        return
+        return POLICY_PAYLOAD_VERSION_V3, kid, created_raw, expires_raw
 
     if pv is None:
         # Legacy v1: covers the document digest only. Expiry and creation time are unsigned,
@@ -364,24 +377,24 @@ def _verify_policy_record(
         if expires_raw is not None:
             raise ValueError("legacy policy signature cannot carry expires_at_utc; re-sign with payload_version 3")
         expected = doc_digest
-        created: Optional[datetime] = None
+        created_raw: Optional[str] = None
     elif pv == POLICY_PAYLOAD_VERSION_V2:
         signer = str(s.get("signer") or "").strip()
-        created_raw = str(s.get("created_at_utc") or "").strip()
+        created_raw = str(s.get("created_at_utc") or "").strip() or None
+        if created_raw is not None:
+            parse_rfc3339_utc(created_raw)
         expected = policy_signature_digest_v2(
             policy_digest_sha256=doc_digest,
             issuer_id=issuer_id,
             signer=signer,
-            created_at_utc=created_raw,
+            created_at_utc=created_raw or "",
             expires_at_utc=expires_raw,
         )
-        created = parse_rfc3339_utc(created_raw) if created_raw else None
     else:
         raise ValueError(f"unsupported policy signature payload_version {pv!r}")
 
     if recorded != expected:
         raise ValueError("policy signature payload_digest_sha256 mismatch")
-    check_not_expired(expires_raw, as_of)
 
     last_err: Optional[str] = None
     for vk, kid in _iter_keys_with_ids(trust, issuer_id):
@@ -390,35 +403,85 @@ def _verify_policy_record(
         except Exception as e:  # noqa: BLE001
             last_err = str(e) or "verify failed"
             continue
-        check_not_revoked(trust, issuer_id, kid, created)
-        return
+        return pv, kid, created_raw, expires_raw
     raise ValueError(last_err or "no trusted key verified the signature")
-
-
-def check_expiry_and_revocation(
-    trust: Iterable[TrustEd25519],
-    issuer_id: str,
-    kid: str,
-    created: datetime,
-    expires_raw: Optional[str],
-    as_of: datetime,
-) -> None:
-    check_not_expired(expires_raw, as_of)
-    check_not_revoked(list(trust), issuer_id, kid, created)
 
 
 def verify_policy_bundle_ed25519(
     policy_doc: Dict[str, Any],
     *,
     trust: Iterable[TrustEd25519],
-    as_of: Optional[datetime] = None,
 ) -> None:
-    """Verify a policy bundle.
+    """Live verification, used when a policy is enforced now.
 
-    ``as_of`` is the reference time for expiry. ``None`` means now (live use, policy enforcement).
-    For archival verification of a historical artifact, pass the record's creation time: the
-    question then is whether the signature was valid when it was made, not whether it is still valid.
+    Requires a valid signature by a trusted, non-revoked key, and a claimed expiry (if any) that
+    has not passed at the current time. Raises ValueError otherwise.
     """
+    issuer_id, sigs, doc_digest = _policy_context(policy_doc)
+    trust_list = list(trust)
+    now = datetime.now(timezone.utc)
+
+    last_err: Optional[str] = None
+    for s in sigs:
+        if not isinstance(s, dict):
+            last_err = "signature record must be an object"
+            continue
+        try:
+            _version, kid, _created, expires = _check_policy_record_signature(
+                s, doc_digest=doc_digest, issuer_id=issuer_id, trust=trust_list
+            )
+            if expires is not None and is_expired_at(expires, now):
+                raise ValueError(f"policy signature expired at {expires}")
+            if is_key_revoked(trust_list, issuer_id, kid):
+                raise ValueError(f"key {kid} is revoked; signatures by this key are refused")
+            return
+        except ValueError as e:
+            last_err = str(e)
+    raise ValueError(last_err or "no valid signature found")
+
+
+def check_policy_bundle_archival(
+    policy_doc: Dict[str, Any],
+    *,
+    trust: Iterable[TrustEd25519],
+) -> List[RecordCheck]:
+    """Archival check: report per record, do not decide.
+
+    ``signature_valid`` is the cryptographic result. Times are claims: the report never says a
+    signature was produced before an expiry or a revocation. Expiry is not applied here, because
+    expiry limits use, not the historical validity of a signature.
+    """
+    issuer_id, sigs, doc_digest = _policy_context(policy_doc)
+    trust_list = list(trust)
+    reports: List[RecordCheck] = []
+    for index, s in enumerate(sigs):
+        if not isinstance(s, dict):
+            reports.append(RecordCheck(index, None, issuer_id, None, False, False, None, None, "record is not an object"))
+            continue
+        try:
+            version, kid, created, expires = _check_policy_record_signature(
+                s, doc_digest=doc_digest, issuer_id=issuer_id, trust=trust_list
+            )
+            reports.append(
+                RecordCheck(
+                    index=index,
+                    version=version,
+                    issuer_id=issuer_id,
+                    kid=kid,
+                    signature_valid=True,
+                    key_revoked=is_key_revoked(trust_list, issuer_id, kid),
+                    claimed_created_at_utc=created,
+                    claimed_expires_at_utc=expires,
+                )
+            )
+        except ValueError as e:
+            reports.append(
+                RecordCheck(index, None, issuer_id, None, False, False, None, None, str(e))
+            )
+    return reports
+
+
+def _policy_context(policy_doc: Dict[str, Any]) -> Tuple[str, List[Any], str]:
     if str(policy_doc.get("schema") or "").strip() != "aigov.policy.v1":
         raise ValueError("unsupported policy schema (expected aigov.policy.v1)")
     issuer = policy_doc.get("issuer")
@@ -427,29 +490,7 @@ def verify_policy_bundle_ed25519(
     issuer_id = str(issuer.get("issuer_id") or "").strip()
     if not issuer_id:
         raise ValueError("policy.issuer.issuer_id must be non-empty")
-
     sigs = policy_doc.get("signatures")
     if not isinstance(sigs, list) or not sigs:
         raise ValueError("policy is unsigned (signatures missing/empty)")
-
-    trust_list = list(trust)
-    reference = as_of if as_of is not None else datetime.now(timezone.utc)
-    doc_digest = policy_payload_digest_sha256_hex(policy_doc)
-
-    last_err: Optional[str] = None
-    for s in sigs:
-        if not isinstance(s, dict):
-            last_err = "signature record must be an object"
-            continue
-        try:
-            _verify_policy_record(
-                s,
-                doc_digest=doc_digest,
-                issuer_id=issuer_id,
-                trust=trust_list,
-                as_of=reference,
-            )
-            return
-        except ValueError as e:
-            last_err = str(e)
-    raise ValueError(last_err or "no valid signature found")
+    return issuer_id, sigs, policy_payload_digest_sha256_hex(policy_doc)

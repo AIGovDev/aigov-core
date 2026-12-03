@@ -23,8 +23,8 @@ from aigov_py.policy_bundle_signing import (
     ALLOWED_SIGNATURE_ALGS,
     TrustEd25519,
     _iter_keys_with_ids,
-    check_not_expired,
-    check_not_revoked,
+    is_expired_at,
+    is_key_revoked,
     key_id_for_public_key,
     load_trust_from_env_json,
     parse_rfc3339_utc,
@@ -321,121 +321,38 @@ def sign_audit_export_ed25519(
     return doc
 
 
-def _verify_legacy_export_record(
-    export_doc: dict[str, Any],
-    *,
-    trust: Iterable[TrustEd25519],
-    as_of: datetime,
-) -> None:
-    """Verify the single v1/v2 record in ``export_doc["signatures"]``. Key found by trial (legacy).
+@dataclass(frozen=True)
+class ExportRecordCheck:
+    """Outcome of checking one export signature record.
 
-    v2 records bind issuer, signer, creation time and expiry. Legacy (unversioned) records bind
-    only the content, so they must not carry an expiry.
+    ``claimed_*`` fields are copied from the record and are NOT verified times.
     """
-    sigs = export_doc.get("signatures")
-    if not isinstance(sigs, list) or not sigs:
-        raise ValueError("export is unsigned (signatures missing or empty)")
 
-    now = as_of
-    last_err: str | None = None
-    for s in sigs:
-        if not isinstance(s, dict):
-            last_err = "signature record must be an object"
-            continue
-        if str(s.get("kind") or "") != SIGNATURE_KIND_ED25519:
-            last_err = "unsupported signature kind"
-            continue
-        issuer_id = str(s.get("issuer_id") or "").strip()
-        if not issuer_id:
-            last_err = "signature issuer_id missing"
-            continue
-        expires_raw = s.get("expires_at_utc")
-        if expires_raw is not None and (not isinstance(expires_raw, str) or not expires_raw.strip()):
-            last_err = "signature expires_at_utc must be a non-empty string or null"
-            continue
-        version = s.get("payload_version")
-        if version == PAYLOAD_VERSION_V2:
-            signer = str(s.get("signer") or "").strip()
-            created = str(s.get("created_at_utc") or "").strip()
-            if not signer or not created:
-                last_err = "signature signer and created_at_utc are required"
-                continue
-            digest = audit_export_signing_digest_v2(
-                export_doc,
-                issuer_id=issuer_id,
-                signer=signer,
-                created_at_utc=created,
-                expires_at_utc=expires_raw,
-            )
-        elif version is None:
-            if expires_raw is not None:
-                last_err = "legacy signature cannot carry an expiry (its metadata is not signed)"
-                continue
-            digest = audit_export_payload_digest_sha256_hex(export_doc)
-        else:
-            last_err = f"unsupported signature payload_version {version!r}"
-            continue
+    index: int
+    version: Optional[int]
+    issuer_id: str
+    kid: Optional[str]
+    signature_valid: bool
+    key_revoked: bool
+    claimed_created_at_utc: Optional[str]
+    claimed_expires_at_utc: Optional[str]
+    error: Optional[str] = None
 
-        if str(s.get("payload_digest_sha256") or "").strip().lower() != digest:
-            last_err = "payload digest mismatch"
-            continue
-        sig = s.get("signature")
-        if not isinstance(sig, dict) or str(sig.get("encoding") or "") != "base64":
-            last_err = "unsupported signature encoding"
-            continue
-        sig_b64 = str(sig.get("value") or "").strip()
-        if not sig_b64:
-            last_err = "signature value empty"
-            continue
-        try:
-            sig_bytes = base64.b64decode(sig_b64)
-        except Exception as e:  # noqa: BLE001
-            last_err = f"invalid signature base64: {e}"
-            continue
-
-        ok = False
-        kid_found = ""
-        for vk, kid in _iter_keys_with_ids(trust, issuer_id):
-            try:
-                vk.verify(digest.encode("utf-8"), sig_bytes)
-                ok = True
-                kid_found = kid
-                break
-            except Exception as e:  # noqa: BLE001
-                last_err = str(e) or "verify failed"
-        if not ok:
-            continue
-        try:
-            created_for_revocation = (
-                parse_rfc3339_utc(str(s.get("created_at_utc") or ""))
-                if version == PAYLOAD_VERSION_V2
-                else None
-            )
-            check_not_revoked(trust, issuer_id, kid_found, created_for_revocation)
-        except ValueError as e:
-            last_err = str(e)
-            continue
-        if expires_raw is not None:
-            try:
-                expires_at = _parse_rfc3339_utc(expires_raw)
-            except ValueError:
-                last_err = "signature expires_at_utc is not RFC 3339"
-                continue
-            if now >= expires_at:
-                last_err = f"signature expired at {expires_raw.strip()}"
-                continue
-        return
-    raise ValueError(last_err or "no valid export signature found")
+    @property
+    def status(self) -> str:
+        if not self.signature_valid:
+            return "invalid"
+        if self.key_revoked:
+            return "key_revoked_time_unverified"
+        return "signature_valid_time_unverified"
 
 
-def _verify_v3_export_record(
+def _check_export_v3_record(
     export_doc: dict[str, Any],
     s: dict[str, Any],
-    *,
     trust: list[TrustEd25519],
-    as_of: datetime,
-) -> None:
-    """Strict v3 path: the record names its algorithm and key id; exactly that key verifies it."""
+) -> tuple[str, str, Optional[str], Optional[str]]:
+    """Strict v3 check. Returns (issuer_id, kid, claimed_created, claimed_expires). Raises ValueError."""
     issuer_id = str(s.get("issuer_id") or "").strip()
     if not issuer_id:
         raise ValueError("signature issuer_id missing")
@@ -451,11 +368,13 @@ def _verify_v3_export_record(
     created_raw = str(s.get("created_at_utc") or "").strip()
     if not signer or not created_raw:
         raise ValueError("signature signer and created_at_utc are required")
-    created = parse_rfc3339_utc(created_raw)
+    parse_rfc3339_utc(created_raw)
     expires_field = s.get("expires_at_utc")
     if expires_field is not None and (not isinstance(expires_field, str) or not expires_field.strip()):
         raise ValueError("signature expires_at_utc must be a non-empty string or null")
     expires_raw = expires_field.strip() if isinstance(expires_field, str) else None
+    if expires_raw is not None:
+        parse_rfc3339_utc(expires_raw)
 
     expected = audit_export_signing_digest_v3(
         export_doc,
@@ -478,26 +397,97 @@ def _verify_v3_export_record(
         raise ValueError("signature value empty")
     sig_bytes = base64.b64decode(sig_b64)
 
-    check_not_expired(expires_raw, as_of)
-    check_not_revoked(trust, issuer_id, kid, created)
     vk = select_verify_key_by_kid(trust, issuer_id, kid)
     try:
         vk.verify(expected.encode("utf-8"), sig_bytes)
     except Exception as e:  # noqa: BLE001
         raise ValueError(f"ed25519 verify failed: {e or 'bad signature'}") from e
+    return issuer_id, kid, created_raw, expires_raw
+
+
+def _check_export_legacy_record(
+    export_doc: dict[str, Any],
+    s: dict[str, Any],
+    trust: list[TrustEd25519],
+) -> tuple[str, str, Optional[str], Optional[str]]:
+    """v1/v2 check. The key is found by trial among the issuer's keys (legacy formats name none)."""
+    if str(s.get("kind") or "") != SIGNATURE_KIND_ED25519:
+        raise ValueError("unsupported signature kind")
+    issuer_id = str(s.get("issuer_id") or "").strip()
+    if not issuer_id:
+        raise ValueError("signature issuer_id missing")
+    expires_field = s.get("expires_at_utc")
+    if expires_field is not None and (not isinstance(expires_field, str) or not expires_field.strip()):
+        raise ValueError("signature expires_at_utc must be a non-empty string or null")
+    expires_raw = expires_field.strip() if isinstance(expires_field, str) else None
+    version = s.get("payload_version")
+    if version == PAYLOAD_VERSION_V2:
+        signer = str(s.get("signer") or "").strip()
+        created_raw = str(s.get("created_at_utc") or "").strip()
+        if not signer or not created_raw:
+            raise ValueError("signature signer and created_at_utc are required")
+        parse_rfc3339_utc(created_raw)
+        if expires_raw is not None:
+            parse_rfc3339_utc(expires_raw)
+        digest = audit_export_signing_digest_v2(
+            export_doc,
+            issuer_id=issuer_id,
+            signer=signer,
+            created_at_utc=created_raw,
+            expires_at_utc=expires_raw,
+        )
+    elif version is None:
+        if expires_raw is not None:
+            raise ValueError("legacy signature cannot carry an expiry (its metadata is not signed)")
+        created_raw = None
+        digest = audit_export_payload_digest_sha256_hex(export_doc)
+    else:
+        raise ValueError(f"unsupported signature payload_version {version!r}")
+
+    recorded = str(s.get("payload_digest_sha256") or "").strip().lower()
+    if recorded != digest:
+        raise ValueError("payload digest mismatch")
+    sig = s.get("signature")
+    if not isinstance(sig, dict) or str(sig.get("encoding") or "") != "base64":
+        raise ValueError("unsupported signature encoding")
+    sig_b64 = str(sig.get("value") or "").strip()
+    if not sig_b64:
+        raise ValueError("signature value empty")
+    sig_bytes = base64.b64decode(sig_b64)
+
+    last_err: str | None = None
+    for vk, kid in _iter_keys_with_ids(trust, issuer_id):
+        try:
+            vk.verify(digest.encode("utf-8"), sig_bytes)
+        except Exception as e:  # noqa: BLE001
+            last_err = str(e) or "verify failed"
+            continue
+        return issuer_id, kid, created_raw, expires_raw
+    raise ValueError(last_err or "no trusted key verified the signature")
+
+
+def _check_export_record(
+    export_doc: dict[str, Any],
+    s: dict[str, Any],
+    trust: list[TrustEd25519],
+) -> tuple[Optional[int], str, str, Optional[str], Optional[str]]:
+    """Dispatch by version. Returns (version, issuer_id, kid, claimed_created, claimed_expires)."""
+    if s.get("payload_version") == PAYLOAD_VERSION_V3:
+        issuer_id, kid, created, expires = _check_export_v3_record(export_doc, s, trust)
+        return PAYLOAD_VERSION_V3, issuer_id, kid, created, expires
+    issuer_id, kid, created, expires = _check_export_legacy_record(export_doc, s, trust)
+    return s.get("payload_version"), issuer_id, kid, created, expires
 
 
 def verify_audit_export_ed25519_signature(
     export_doc: dict[str, Any],
     *,
     trust: Iterable[TrustEd25519],
-    as_of: datetime | None = None,
 ) -> None:
-    """Verify at least one valid Ed25519 signature on the export.
+    """Live verification, used when an export is accepted now.
 
-    ``as_of`` is the reference time for expiry: ``None`` means now (live use). For archival
-    verification pass the creation time of the record: the question is then whether the signature
-    was valid when it was made. Revocation is judged against the record's creation time.
+    Requires a valid signature by a trusted, non-revoked key, and a claimed expiry (if any) that
+    has not passed at the current time. Raises ValueError otherwise.
     """
     validate_signed_audit_export_integrity(export_doc)
     sigs = export_doc.get("signatures")
@@ -505,23 +495,63 @@ def verify_audit_export_ed25519_signature(
         raise ValueError("export is unsigned (signatures missing or empty)")
 
     trust_list = list(trust)
-    reference = as_of if as_of is not None else datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
     last_err: str | None = None
     for s in sigs:
         if not isinstance(s, dict):
             last_err = "signature record must be an object"
             continue
         try:
-            if s.get("payload_version") == PAYLOAD_VERSION_V3:
-                _verify_v3_export_record(export_doc, s, trust=trust_list, as_of=reference)
-            else:
-                _verify_legacy_export_record(
-                    {**export_doc, "signatures": [s]}, trust=trust_list, as_of=reference
-                )
+            _version, _issuer, kid, _created, expires = _check_export_record(export_doc, s, trust_list)
+            if expires is not None and is_expired_at(expires, now):
+                raise ValueError(f"signature expired at {expires}")
+            if is_key_revoked(trust_list, _issuer, kid):
+                raise ValueError(f"key {kid} is revoked; signatures by this key are refused")
             return
         except ValueError as e:
             last_err = str(e)
     raise ValueError(last_err or "no valid export signature found")
+
+
+def check_audit_export_archival(
+    export_doc: dict[str, Any],
+    *,
+    trust: Iterable[TrustEd25519],
+) -> list[ExportRecordCheck]:
+    """Archival check: report per record, do not decide.
+
+    ``signature_valid`` is the cryptographic result. Times are claims and are never presented as
+    verified. Expiry is not applied: it limits use, not the historical validity of a signature.
+    """
+    validate_signed_audit_export_integrity(export_doc)
+    sigs = export_doc.get("signatures")
+    if not isinstance(sigs, list) or not sigs:
+        raise ValueError("export is unsigned (signatures missing or empty)")
+    trust_list = list(trust)
+    reports: list[ExportRecordCheck] = []
+    for index, s in enumerate(sigs):
+        if not isinstance(s, dict):
+            reports.append(ExportRecordCheck(index, None, "", None, False, False, None, None, "record is not an object"))
+            continue
+        try:
+            version, issuer_id, kid, created, expires = _check_export_record(export_doc, s, trust_list)
+            reports.append(
+                ExportRecordCheck(
+                    index=index,
+                    version=version,
+                    issuer_id=issuer_id,
+                    kid=kid,
+                    signature_valid=True,
+                    key_revoked=is_key_revoked(trust_list, issuer_id, kid),
+                    claimed_created_at_utc=created,
+                    claimed_expires_at_utc=expires,
+                )
+            )
+        except ValueError as e:
+            reports.append(
+                ExportRecordCheck(index, None, str(s.get("issuer_id") or ""), None, False, False, None, None, str(e))
+            )
+    return reports
 
 
 def verify_signed_audit_export(

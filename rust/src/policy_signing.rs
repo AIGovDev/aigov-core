@@ -15,8 +15,8 @@ pub const ALLOWED_SIGNATURE_ALGS: &[&str] = &[ALG_ED25519];
 pub struct PolicyTrustStore {
     /// issuer_id -> list of Ed25519 public keys.
     pub ed25519_pubkeys: BTreeMap<String, Vec<VerifyingKey>>,
-    /// issuer_id -> kid -> earliest revocation time. A signature created at or after this time
-    /// with that key is refused. Signatures created before it stay valid for archival verification.
+    /// issuer_id -> kid -> claimed revocation time. The time is an operator-supplied claim, kept
+    /// for audit. Live verification refuses every signature by a listed key.
     pub revoked_keys: BTreeMap<String, BTreeMap<String, DateTime<Utc>>>,
 }
 
@@ -48,6 +48,19 @@ pub fn parse_rfc3339_utc(s: &str) -> Result<DateTime<Utc>, String> {
     DateTime::parse_from_rfc3339(s.trim())
         .map(|t| t.with_timezone(&Utc))
         .map_err(|_| format!("not an RFC 3339 timestamp with offset: {}", s.trim()))
+}
+
+/// True when `now` is at or after the claimed expiry.
+pub(crate) fn expired_at(expires: &str, now: DateTime<Utc>) -> Result<bool, String> {
+    Ok(now >= parse_rfc3339_utc(expires)?)
+}
+
+/// A key listed as revoked for this issuer. Applies to every signature, whatever time it claims.
+pub fn is_key_revoked(trust: &PolicyTrustStore, issuer_id: &str, kid: &str) -> bool {
+    trust
+        .revoked_keys
+        .get(issuer_id)
+        .map_or(false, |m| m.contains_key(kid))
 }
 
 /// Load trusted policy signing keys.
@@ -147,69 +160,10 @@ fn sort_json_value(v: serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// Verify policy signatures at the current time (live use).
-pub fn verify_policy_signatures(
-    deployment_env: AIGovEnvironment,
-    trust: &PolicyTrustStore,
-    policy: &AIGovPolicyV1,
-) -> Result<(), String> {
-    verify_policy_signatures_as_of(deployment_env, trust, policy, Utc::now())
-}
-
-/// Verify policy signatures with an explicit reference time for expiry.
-///
-/// Live use passes the current time. Archival verification of a historical artifact passes the
-/// record's creation time, which asks whether the signature was valid when it was made.
-pub fn verify_policy_signatures_as_of(
-    deployment_env: AIGovEnvironment,
-    trust: &PolicyTrustStore,
-    policy: &AIGovPolicyV1,
-    as_of: DateTime<Utc>,
-) -> Result<(), String> {
-    if policy.signatures.is_empty() {
-        return Err("policy is unsigned (no signatures)".to_string());
-    }
-
-    let payload_digest = policy_payload_digest_sha256(policy);
-
-    // Fail closed on unknown signature kinds in staging/prod; allow in dev only.
-    let mut any_ok = false;
-    let mut last_err: Option<String> = None;
-
-    for sig in policy.signatures.iter() {
-        match sig.kind.as_str() {
-            "ed25519" => {
-                match verify_ed25519(deployment_env, trust, policy, &payload_digest, sig, as_of) {
-                    Ok(()) => {
-                        any_ok = true;
-                        break;
-                    }
-                    Err(e) => last_err = Some(e),
-                }
-            }
-            other => {
-                let msg = format!("unsupported policy signature kind: {other}");
-                if matches!(deployment_env, AIGovEnvironment::Dev) {
-                    last_err = Some(msg);
-                    continue;
-                }
-                return Err(msg);
-            }
-        }
-    }
-
-    if any_ok {
-        Ok(())
-    } else {
-        Err(last_err.unwrap_or_else(|| "no valid policy signature found".to_string()))
-    }
-}
-
-/// Signed digest for a v2 policy signature record. Binds the policy document digest, issuer,
-/// signer, creation time and expiry, so none of them can be changed without invalidating the signature.
 pub const POLICY_PAYLOAD_VERSION_V2: u64 = 2;
 pub const POLICY_PAYLOAD_VERSION_V3: u64 = 3;
 
+/// Signed digest for a v2 policy signature record. Mirrors python `policy_signature_digest_v2`.
 pub fn policy_signature_digest_v2(
     policy_digest_sha256: &str,
     issuer_id: &str,
@@ -252,190 +206,279 @@ pub fn policy_signature_digest_v3(
     crate::canonical_json::sha256_hex_bytes(&crate::canonical_json::canonical_json_bytes(&v))
 }
 
-/// Refuse a signature created at or after the key's revocation time. A record without a creation
-/// time cannot be placed before the revocation, so it is refused for a revoked key.
-pub(crate) fn check_not_revoked(
-    trust: &PolicyTrustStore,
-    issuer_id: &str,
-    kid: &str,
-    created: Option<DateTime<Utc>>,
-) -> Result<(), String> {
-    let Some(revoked_at) = trust.revoked_keys.get(issuer_id).and_then(|m| m.get(kid)) else {
-        return Ok(());
-    };
-    match created {
-        None => Err(format!("key {kid} is revoked and the record carries no creation time")),
-        Some(c) if c >= *revoked_at => Err(format!(
-            "key {kid} was revoked at {}; signature created later",
-            revoked_at.to_rfc3339()
-        )),
-        Some(_) => Ok(()),
-    }
+/// Facts established by the cryptographic check of one record. Times are claims.
+#[derive(Debug, Clone)]
+pub struct RecordFacts {
+    pub version: Option<u64>,
+    pub kid: String,
+    pub claimed_created_at_utc: Option<String>,
+    pub claimed_expires_at_utc: Option<String>,
 }
 
-pub(crate) fn check_not_expired(expires: Option<&str>, as_of: DateTime<Utc>) -> Result<(), String> {
-    if let Some(exp) = expires {
-        let exp_time = parse_rfc3339_utc(exp)
-            .map_err(|_| "policy signature expires_at_utc is not RFC 3339".to_string())?;
-        if as_of >= exp_time {
-            return Err(format!("policy signature expired at {}", exp.trim()));
+/// Per-record report for archival verification. Never presents a claimed time as verified.
+#[derive(Debug, Clone)]
+pub struct RecordReport {
+    pub index: usize,
+    pub version: Option<u64>,
+    pub issuer_id: String,
+    pub kid: Option<String>,
+    pub signature_valid: bool,
+    pub key_revoked: bool,
+    pub claimed_created_at_utc: Option<String>,
+    pub claimed_expires_at_utc: Option<String>,
+    pub error: Option<String>,
+}
+
+impl RecordReport {
+    /// `invalid`, `key_revoked_time_unverified`, or `signature_valid_time_unverified`.
+    pub fn status(&self) -> &'static str {
+        if !self.signature_valid {
+            "invalid"
+        } else if self.key_revoked {
+            "key_revoked_time_unverified"
+        } else {
+            "signature_valid_time_unverified"
         }
     }
-    Ok(())
 }
 
-fn verify_ed25519(
-    deployment_env: AIGovEnvironment,
+/// Cryptographic and digest check of one policy record. Does not decide expiry or revocation.
+fn check_policy_record_crypto(
     trust: &PolicyTrustStore,
     policy: &AIGovPolicyV1,
     payload_digest: &str,
     sig: &PolicySignatureV1,
-    as_of: DateTime<Utc>,
-) -> Result<(), String> {
-    if sig.payload_version == Some(POLICY_PAYLOAD_VERSION_V3) {
-        return verify_ed25519_v3(trust, policy, payload_digest, sig, as_of);
-    }
-
-    let non_dev = !matches!(deployment_env, AIGovEnvironment::Dev);
+) -> Result<RecordFacts, String> {
     let issuer_id = policy.issuer.issuer_id.trim();
+    if sig.signature.encoding != "base64" {
+        return Err(format!(
+            "unsupported policy signature encoding: {}",
+            sig.signature.encoding
+        ));
+    }
+    let sig_bytes = base64::engine::general_purpose::STANDARD
+        .decode(sig.signature.value.trim())
+        .map_err(|e| format!("invalid signature base64: {e}"))?;
+    let sig_obj = Signature::from_slice(sig_bytes.as_slice())
+        .map_err(|e| format!("invalid ed25519 signature bytes: {e}"))?;
+    let recorded = sig.payload_digest_sha256.trim().to_ascii_lowercase();
+    let keys = trust
+        .ed25519_pubkeys
+        .get(issuer_id)
+        .ok_or_else(|| format!("no trusted keys for policy issuer_id={issuer_id}"))?;
 
-    // The message that was signed, and the digest the record must declare.
-    let expected_digest = match sig.payload_version {
-        Some(POLICY_PAYLOAD_VERSION_V2) => policy_signature_digest_v2(
-            payload_digest,
-            issuer_id,
-            sig.signer.trim(),
-            sig.created_at_utc.trim(),
-            sig.expires_at_utc.as_deref().map(str::trim),
-        ),
+    match sig.payload_version {
+        Some(POLICY_PAYLOAD_VERSION_V3) => {
+            // Strict path: the record names its algorithm and key; exactly that key verifies it.
+            let alg = sig.alg.as_deref().unwrap_or("");
+            if !ALLOWED_SIGNATURE_ALGS.contains(&alg) {
+                return Err(format!("unsupported policy signature alg {alg:?}"));
+            }
+            let kid = sig.kid.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+            if !is_kid(&kid) {
+                return Err("policy signature kid must be 64 lowercase hex chars".to_string());
+            }
+            let signer = sig.signer.trim();
+            let created_raw = sig.created_at_utc.trim();
+            if signer.is_empty() || created_raw.is_empty() {
+                return Err("policy signature signer and created_at_utc are required".to_string());
+            }
+            parse_rfc3339_utc(created_raw)?;
+            let expires = sig.expires_at_utc.as_deref().map(str::trim);
+            if let Some(e) = expires {
+                parse_rfc3339_utc(e)?;
+            }
+            let expected = policy_signature_digest_v3(
+                payload_digest,
+                issuer_id,
+                signer,
+                created_raw,
+                expires,
+                alg,
+                &kid,
+            );
+            if recorded != expected {
+                return Err("policy signature payload_digest_sha256 mismatch".to_string());
+            }
+            let matching: Vec<&VerifyingKey> = keys
+                .iter()
+                .filter(|vk| kid_for_verifying_key(vk) == kid)
+                .collect();
+            let vk = match matching.as_slice() {
+                [one] => *one,
+                [] => return Err(format!("no trusted key with kid {kid} for policy issuer_id={issuer_id}")),
+                _ => return Err(format!("ambiguous trusted keys for kid {kid}")),
+            };
+            vk.verify_strict(expected.as_bytes(), &sig_obj)
+                .map_err(|_| "ed25519 signature verification failed for the record's key".to_string())?;
+            Ok(RecordFacts {
+                version: Some(POLICY_PAYLOAD_VERSION_V3),
+                kid,
+                claimed_created_at_utc: Some(created_raw.to_string()),
+                claimed_expires_at_utc: expires.map(str::to_string),
+            })
+        }
+        Some(POLICY_PAYLOAD_VERSION_V2) => {
+            let created_raw = sig.created_at_utc.trim();
+            let expires = sig.expires_at_utc.as_deref().map(str::trim);
+            if let Some(e) = expires {
+                parse_rfc3339_utc(e)?;
+            }
+            let expected = policy_signature_digest_v2(
+                payload_digest,
+                issuer_id,
+                sig.signer.trim(),
+                created_raw,
+                expires,
+            );
+            if recorded != expected {
+                return Err("policy signature payload_digest_sha256 mismatch".to_string());
+            }
+            let kid = trial_kid(keys, &expected, &sig_obj)?;
+            Ok(RecordFacts {
+                version: Some(POLICY_PAYLOAD_VERSION_V2),
+                kid,
+                claimed_created_at_utc: Some(created_raw.to_string()),
+                claimed_expires_at_utc: expires.map(str::to_string),
+            })
+        }
         None => {
-            // Legacy (v1): covers the document only. Its expiry and signer label are unsigned, so an
-            // expiry is refused outside development.
-            if non_dev && sig.expires_at_utc.is_some() {
+            // Legacy v1: covers the document only; it carries no expiry and no signed metadata.
+            if sig.expires_at_utc.is_some() {
                 return Err(
                     "legacy policy signature cannot carry expires_at_utc (metadata is not signed); re-sign with payload_version 3"
                         .to_string(),
                 );
             }
-            payload_digest.to_string()
+            if recorded != payload_digest {
+                return Err("policy signature payload_digest_sha256 mismatch".to_string());
+            }
+            let kid = trial_kid(keys, payload_digest, &sig_obj)?;
+            Ok(RecordFacts {
+                version: None,
+                kid,
+                claimed_created_at_utc: None,
+                claimed_expires_at_utc: None,
+            })
         }
-        Some(other) => {
-            return Err(format!(
-                "unsupported policy signature payload_version {other}"
-            ))
-        }
-    };
-
-    if sig.payload_digest_sha256.trim().to_ascii_lowercase() != expected_digest {
-        return Err("policy signature payload_digest_sha256 mismatch".to_string());
+        Some(other) => Err(format!("unsupported policy signature payload_version {other}")),
     }
+}
 
-    if non_dev {
-        check_not_expired(sig.expires_at_utc.as_deref().map(str::trim), as_of)?;
-    }
-
-    if sig.signature.encoding != "base64" {
-        return Err(format!(
-            "unsupported policy signature encoding: {}",
-            sig.signature.encoding
-        ));
-    }
-
-    let keys = trust
-        .ed25519_pubkeys
-        .get(issuer_id)
-        .ok_or_else(|| format!("no trusted keys for policy issuer_id={issuer_id}"))?;
-
-    let sig_bytes = base64::engine::general_purpose::STANDARD
-        .decode(sig.signature.value.trim())
-        .map_err(|e| format!("invalid signature base64: {e}"))?;
-    let sig_obj = Signature::from_slice(sig_bytes.as_slice())
-        .map_err(|e| format!("invalid ed25519 signature bytes: {e}"))?;
-
-    let msg = expected_digest.as_bytes();
-    // Legacy path: the key is found by trial. Revocation is judged on the key that verified it.
-    let created = if sig.payload_version == Some(POLICY_PAYLOAD_VERSION_V2) {
-        Some(parse_rfc3339_utc(&sig.created_at_utc)?)
-    } else {
-        None
-    };
+/// Legacy path: find the key by trial and return its kid. Only used for v1 and v2 records.
+fn trial_kid(keys: &[VerifyingKey], message: &str, sig: &Signature) -> Result<String, String> {
     for vk in keys.iter() {
-        if vk.verify_strict(msg, &sig_obj).is_ok() {
-            return check_not_revoked(trust, issuer_id, &kid_for_verifying_key(vk), created);
+        if vk.verify_strict(message.as_bytes(), sig).is_ok() {
+            return Ok(kid_for_verifying_key(vk));
         }
     }
-
     Err("ed25519 signature verification failed for all trusted keys".to_string())
 }
 
-/// Strict v3 path: the record names its algorithm and key id; exactly that key verifies it.
-fn verify_ed25519_v3(
+/// Verify policy signatures at the current time (live use).
+///
+/// Requires one valid signature by a trusted, non-revoked key, and a claimed expiry (if any)
+/// that has not passed. Revoked keys are refused whatever time they claim.
+pub fn verify_policy_signatures(
+    deployment_env: AIGovEnvironment,
     trust: &PolicyTrustStore,
     policy: &AIGovPolicyV1,
-    payload_digest: &str,
-    sig: &PolicySignatureV1,
-    as_of: DateTime<Utc>,
 ) -> Result<(), String> {
+    if policy.signatures.is_empty() {
+        return Err("policy is unsigned (no signatures)".to_string());
+    }
+    let payload_digest = policy_payload_digest_sha256(policy);
+    let now = Utc::now();
     let issuer_id = policy.issuer.issuer_id.trim();
-    let alg = sig.alg.as_deref().unwrap_or("");
-    if !ALLOWED_SIGNATURE_ALGS.contains(&alg) {
-        return Err(format!("unsupported policy signature alg {alg:?}"));
-    }
-    let kid = sig.kid.as_deref().unwrap_or("").trim().to_ascii_lowercase();
-    if !is_kid(&kid) {
-        return Err("policy signature kid must be 64 lowercase hex chars".to_string());
-    }
-    let signer = sig.signer.trim();
-    let created_raw = sig.created_at_utc.trim();
-    if signer.is_empty() || created_raw.is_empty() {
-        return Err("policy signature signer and created_at_utc are required".to_string());
-    }
-    let created = parse_rfc3339_utc(created_raw)?;
-    let expires = sig.expires_at_utc.as_deref().map(str::trim);
 
-    let expected = policy_signature_digest_v3(
-        payload_digest,
-        issuer_id,
-        signer,
-        created_raw,
-        expires,
-        alg,
-        &kid,
-    );
-    if sig.payload_digest_sha256.trim().to_ascii_lowercase() != expected {
-        return Err("policy signature payload_digest_sha256 mismatch".to_string());
+    let mut last_err: Option<String> = None;
+    for sig in policy.signatures.iter() {
+        match sig.kind.as_str() {
+            "ed25519" => match check_policy_record_crypto(trust, policy, &payload_digest, sig) {
+                Ok(facts) => {
+                    if let Some(exp) = facts.claimed_expires_at_utc.as_deref() {
+                        if expired_at(exp, now)? {
+                            last_err = Some(format!("policy signature expired at {exp}"));
+                            continue;
+                        }
+                    }
+                    if is_key_revoked(trust, issuer_id, &facts.kid) {
+                        last_err = Some(format!(
+                            "key {} is revoked; signatures by this key are refused",
+                            facts.kid
+                        ));
+                        continue;
+                    }
+                    return Ok(());
+                }
+                Err(e) => last_err = Some(e),
+            },
+            other => {
+                let msg = format!("unsupported policy signature kind: {other}");
+                // Fail closed on unknown kinds outside development.
+                if matches!(deployment_env, AIGovEnvironment::Dev) {
+                    last_err = Some(msg);
+                    continue;
+                }
+                return Err(msg);
+            }
+        }
     }
+    Err(last_err.unwrap_or_else(|| "no valid policy signature found".to_string()))
+}
 
-    check_not_expired(expires, as_of)?;
-    check_not_revoked(trust, issuer_id, &kid, Some(created))?;
-
-    if sig.signature.encoding != "base64" {
-        return Err(format!(
-            "unsupported policy signature encoding: {}",
-            sig.signature.encoding
-        ));
-    }
-    let keys = trust
-        .ed25519_pubkeys
-        .get(issuer_id)
-        .ok_or_else(|| format!("no trusted keys for policy issuer_id={issuer_id}"))?;
-    let matching: Vec<&VerifyingKey> = keys
+/// Archival check: one report per record. Does not decide. Expiry is not applied (it limits use,
+/// not the historical validity of a signature), and no claimed time is presented as verified.
+pub fn check_policy_signatures_archival(
+    trust: &PolicyTrustStore,
+    policy: &AIGovPolicyV1,
+) -> Vec<RecordReport> {
+    let payload_digest = policy_payload_digest_sha256(policy);
+    let issuer_id = policy.issuer.issuer_id.trim().to_string();
+    policy
+        .signatures
         .iter()
-        .filter(|vk| kid_for_verifying_key(vk) == kid)
-        .collect();
-    let vk = match matching.as_slice() {
-        [one] => *one,
-        [] => return Err(format!("no trusted key with kid {kid} for policy issuer_id={issuer_id}")),
-        _ => return Err(format!("ambiguous trusted keys for kid {kid}")),
-    };
-
-    let sig_bytes = base64::engine::general_purpose::STANDARD
-        .decode(sig.signature.value.trim())
-        .map_err(|e| format!("invalid signature base64: {e}"))?;
-    let sig_obj = Signature::from_slice(sig_bytes.as_slice())
-        .map_err(|e| format!("invalid ed25519 signature bytes: {e}"))?;
-    vk.verify_strict(expected.as_bytes(), &sig_obj)
-        .map_err(|_| "ed25519 signature verification failed for the record's key".to_string())
+        .enumerate()
+        .map(|(index, sig)| {
+            if sig.kind != "ed25519" {
+                return RecordReport {
+                    index,
+                    version: sig.payload_version,
+                    issuer_id: issuer_id.clone(),
+                    kid: None,
+                    signature_valid: false,
+                    key_revoked: false,
+                    claimed_created_at_utc: None,
+                    claimed_expires_at_utc: None,
+                    error: Some(format!("unsupported policy signature kind: {}", sig.kind)),
+                };
+            }
+            match check_policy_record_crypto(trust, policy, &payload_digest, sig) {
+                Ok(f) => RecordReport {
+                    index,
+                    version: f.version,
+                    issuer_id: issuer_id.clone(),
+                    key_revoked: is_key_revoked(trust, &issuer_id, &f.kid),
+                    kid: Some(f.kid),
+                    signature_valid: true,
+                    claimed_created_at_utc: f.claimed_created_at_utc,
+                    claimed_expires_at_utc: f.claimed_expires_at_utc,
+                    error: None,
+                },
+                Err(e) => RecordReport {
+                    index,
+                    version: sig.payload_version,
+                    issuer_id: issuer_id.clone(),
+                    kid: None,
+                    signature_valid: false,
+                    key_revoked: false,
+                    claimed_created_at_utc: None,
+                    claimed_expires_at_utc: None,
+                    error: Some(e),
+                },
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
