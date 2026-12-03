@@ -24,3 +24,16 @@ Scope: the approved subset of the CI/CD engineering audit, on branch `ci/remedia
 
 Rulesets, branch protection, the CLA workflows, and `main` are unchanged. The proposals for those are in `docs/ci/proposed-admin-changes.md`,
 and the cumulative checklist is `docs/ci/ci-remediation-checklist.md`.
+
+## Evaluation gate
+
+- `actionlint`: no findings beyond two shellcheck warnings that already exist on `staging` (same count).
+- Compliance change-flag negative controls: four scenarios pass on the fixed step; the original step fails the failed-diff scenario.
+- Helm chart validation: 16 cases pass; the mutation check (removing the volume condition from the replica guard) fails two refusals.
+- Hosted CI on the PR head is the authority for the gates; the run list is on the pull request.
+
+## Human approval gate
+
+Pending. No approval is claimed by this report. The owner decides the merge. The administrative and security-control changes
+(rulesets, the App-based CLA check, required workflows, multi-host PostgreSQL as a required gate, the CLA root cause) are proposals in
+`docs/ci/proposed-admin-changes.md` and are not applied.
