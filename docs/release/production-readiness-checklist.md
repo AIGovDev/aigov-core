@@ -123,8 +123,8 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 |---|---|---|---|---|---|---|
 | L01 | Complete PR #553 | Complete within the defined PR #553 scope (2026-12-02); external and enterprise blockers remain open | this checklist | c89f777 (code); cbd55b6 (CI) | PR #553 scope complete: every locally and CI-executable item is verified or explicitly classified. Verified on the code head: full local Python regression (1690 passed, 107 skipped, 0 failed, 0 errors, exit 0), stress 24 of 24 on each run, multi-host, formal invariants, python-aigov, reproducibility, container scan, keyless signing, and the rerun security scan (attempt 2, success) | Blocked items remain and are not internal work: G15 (independent audit, not commissioned), T09 (Docker recovery, not authorized), T12 and T13 (VM and multi-machine validation, not authorized), T14 (live staging provenance; Railway not to be touched), L09 (production signing key, owner decision). L01 is complete for PR #553 scope. The blocked items above remain open and gate L06, L02, L05 and L10 |
 | L02 | Merge PR #553 into staging | Not started (decision: NO-GO) | — | — | — | Not to be merged in this pass |
-| L03 | Update PR #537 | Not started | — | — | — | Out of scope for this pass |
-| L04 | Integrated validation of both PRs | Not started | — | — | — | Depends on L03 |
+| L03 | Update PR #537 | Locally verified; CI-verified on the head (Pass 14) | merge `ef8e23c` (staging `c43c1cb` merged into the PR head `4e24317`), fixes up to `74486cb` | 74486cb | Local: Rust 525 passed; ledger PostgreSQL 22/22 in `single_node` and in sync mode against a synchronous standby; Python 1632 passed, 0 failed, 165 skipped; TLC all steps; Helm render checks. CI on 74486cb: 40 check runs success, 1 skipped by design, 18 workflow runs success, 3 CLA workflow runs `startup_failure` (see Pass 14) | Not merged. The CLA v2 workflows did not start on the head, so the required `CLA v2 / agreement` status is absent. Replica policy is an owner decision (see Pass 14) |
+| L04 | Integrated validation of both PRs | Locally verified (Pass 14) | the validation run list in "Pass 14 (2026-12-03)" below | 74486cb | The Pass 14 run list. The validations above were run on the merged tree, with the #553 tree unchanged | Environment-gated tests were skipped (Docker, external hosts, cloud providers). Not run: two-volume rollback (macOS disk images), cross-runner reproducibility, long benchmark |
 | L05 | Merge PR #537 | Not started (not authorized) | — | — | — | Not to be merged |
 | L06 | Final enterprise acceptance | Incomplete | — | — | Depends on L01 and the blocked items | Final enterprise acceptance is an owner decision once the blocked items above are resolved |
 | L07 | Owner-approved closure of issue #501 | Not started (issue stays open) | — | — | — | Owner decision |
@@ -220,12 +220,12 @@ stamp to exist; it needs owner approval and is not performed here.
 
 | Status | Count |
 |---|---|
-| Locally verified (includes "CI-verified" and qualified items; see each row) | 66 |
+| Locally verified (includes "CI-verified" and qualified items; see each row) | 68 |
 | Implemented (not verified end to end) | 0 |
 | Blocked | 6 |
 | Incomplete | 2 |
 | Pending | 0 |
-| Not started | 7 |
+| Not started | 5 |
 | **Total** | **81** |
 
 Each "locally verified" item states its own qualifier in the Status column. "CI-verified" means a GitHub Actions run on a clean runner passed for the named commit. It is not an independent audit.
@@ -314,9 +314,54 @@ T04 to locally verified (CI-verified); R08, R09 and T15 to incomplete; T02 stays
   no Docker storage, volume, database, or credential was touched. A `docker info` client launched by a test hung on this machine (the Docker
   daemon does not answer here). Only that child client process was ended; the daemon was not restarted.
 
+## Pass 14 (2026-12-03): PR #537 integration, validation and CI
+
+Scope: PR #537 (`feat/production-readiness-hardening`) with staging `c43c1cb` (PR #553) merged in. #553 work was not reopened.
+
+Changed rows: **L03** and **L04** (Not started to Locally verified). **Status counts** below. T01, T02, T08 and R05 have new evidence in
+this pass (listed here). Rows not named here are unchanged.
+
+Merge and fixes:
+- Merge commit `ef8e23c` resolved the conflicts (see the commit message for the full list). Helm replica policy kept #553's validated
+  opt-in: more than one replica only with PostgreSQL and no ledger volume. The PR's unconditional one-replica guard was not kept.
+- `bb5a7c6`: the benchmark admin URL points at the `postgres` maintenance database (the test guard requires it).
+- `da363b9`: owner-ID fix for the benchmark (`AIGOV_TEST_OWNER_ID`), plus generated per-run secrets for the portable Kubernetes install.
+- `74486cb`: duplicate `/ready` probe removed from the portable job; readiness is enforced by `kubectl rollout status`.
+
+Single-node durability: `AIGOV_DB_DURABILITY=single_node` is set only in the disposable benchmark job. Those measurements do not establish
+synchronous high availability, failover, or zero data loss. Default durability remains `sync`.
+
+Local validation (merged tree; Rust and PostgreSQL tests unchanged after `ef8e23c` except workflow and test files):
+- Rust `cargo test --locked`: 525 passed, 0 failed, 40 ignored. Strict Clippy on the library: passes.
+- PostgreSQL ledger (`pg_ledger_pg`): 22 of 22 in `single_node` mode and in default `sync` mode against a real synchronous standby.
+- Multi-host HTTP (`test_pg_multihost_http.py`): 12 passed. Negative controls: 2 passed.
+- Full Python regression, run on the code head (`74486cb`) with every required binary (release and fault-injection builds, PostgreSQL 16
+  for failover, Homebrew etcd for fencing, `LC_ALL=C`): **1632 passed, 0 failed, 165 skipped**. Skips are environment gates (Docker, external
+  hosts, cloud providers, and similar).
+- TLC: every step passes (abstract model, PostgreSQL transaction model in about 4 minutes, fenced procedure, three-node check, negative
+  controls, mutant M1). Refinement-map check passes.
+- Helm: `scripts/helm/validate_chart.sh` and `scripts/verify_helm_chart.sh` pass.
+
+CI on `74486cb`: 40 check runs success and 1 skipped (`live-staging`, skipped by design). Workflow runs: 18 success, 3 `startup_failure`.
+The three failures are the CLA workflows (`CLA Assistant`, `CLA v2 production`, `CLA v2 trusted shadow`), all `pull_request_target`.
+They do not start, so the required status `CLA v2 / agreement` is never published for this head.
+
+CLA startup failure, read-only investigation:
+- The workflow files are byte-identical to staging and pass `actionlint` with zero errors.
+- The same files ran successfully on PR #553's heads (`9318231`, `cbd55b6`, `d30697a`) and fail on every PR #537 head.
+- The repository allows all Actions and default workflow permissions are read-only. The organization policy endpoint needs `admin:org`, which
+  was not requested.
+- The API returns no failure message for these runs. Their workflow annotation ("workflow file issue") is visible only on the run page.
+- Not determined: the exact cause. The one difference that appears only on PR #537's heads is three added workflow files
+  (`core-http-benchmark.yml`, `independent-reproducible-build.yml`, `reproducible-build.yml`). That is a hypothesis; it is not verified.
+
+Status counts after Pass 14: Locally verified 68 (was 66), Not started 5 (was 7), Blocked 6, Incomplete 2. Total 81.
+
 ## Exact HEAD
 
-Code head: `c89f777` (the owner's bounded Docker probe, on top of `d639d0d`, which carries the T02 fixes `0735100` and `0c38660`).
+Code head verified in Pass 14: `74486cb`. Its CI results are listed in Pass 14. The commit that records this section changes only documentation.
+
+Previous code head: `c89f777` (the owner's bounded Docker probe, on top of `d639d0d`, which carries the T02 fixes `0735100` and `0c38660`).
 The documentation commit after `c89f777` changes only this file and the report; its code is identical.
 
 Verification on `c89f777` (pull request and dispatched runs): 39 runs, 38 success, `CLA Assistant` skipped by design. Stress job: 18 runs,
