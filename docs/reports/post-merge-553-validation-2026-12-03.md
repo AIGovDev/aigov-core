@@ -22,3 +22,18 @@ Scope of this change: the follow-up to PR #553 (merged to `staging` as `c43c1cb`
 ## Owner decisions still open
 
 Docker restart, paid infrastructure, Railway changes, external audit, production signing key, merge of this PR, and the T12/T13 infrastructure. See `docs/release/enterprise-readiness-2026-12-03.md`.
+
+## Evaluation gate
+
+Passes for the internal items in this change: the Rust suite passes and the full Python suite passes on the final code HEAD
+(`release-validation`, 1718 passed, 79 skipped, 0 failed on `6574a20`, and the same suite on the final HEAD named in the checklist);
+the isolation readiness probe reads both `etcdctl` output streams; the report gate (`make gate`) accepts this report.
+Does not pass for the enterprise items, which remain open: T12 (no independently provisioned Linux VM), T13 (no separate hosts),
+T14 (staging provenance unverified), G15 (no external audit), L09 (no production signing procedure run; no key), L06 (NO-GO).
+CI on the final HEAD is the evidence for the code; it does not establish an independent audit.
+
+## Human approval gate
+
+Not approved for production by this report. Enterprise production stays NO-GO. The owner decides: the Docker restart and its
+backups (T09), paid infrastructure for T12 and T13, the Railway position, the external audit, the production signing key, the
+merge of this follow-up PR, and the order of integration with PR #537 (see the overlap report). Merging is a separate decision.
