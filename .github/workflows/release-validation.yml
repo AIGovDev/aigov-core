@@ -51,6 +51,13 @@ jobs:
       AIGOV_PG_TEST_DESTRUCTIVE: "1"
       # The service database starts empty; the repository migrations are applied by the Core on start (ephemeral database only).
       AIGOV_AUTO_MIGRATE: "true"
+      # The service container above is the PostgreSQL that the PostgreSQL tests administer.
+      AIGOV_TEST_PG_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      AIGOV_TEST_CORE_BIN: ${{ github.workspace }}/rust/target/release/aigov_audit
+      AIGOV_TEST_MIGRATE_BIN: ${{ github.workspace }}/rust/target/release/migrate_ledger_to_postgres
+      DPV_PG_BIN: /usr/lib/postgresql/16/bin
+      ETCD_BIN: /usr/local/bin/etcd
+      ETCDCTL_BIN: /usr/local/bin/etcdctl
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -96,6 +103,42 @@ jobs:
           set -euo pipefail
           cd rust
           cargo test --all --locked -- --test-threads=1
+
+      - name: Install PostgreSQL 16 server binaries (the local cluster is not used; port 5432 belongs to the service container)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 || true
+          sudo systemctl stop postgresql || true
+          test -x /usr/lib/postgresql/16/bin/pg_ctl
+
+      - name: Install etcd 3.4.30 (verified against its published SHA-256)
+        run: |
+          set -euo pipefail
+          ETCD_VERSION=v3.4.30
+          ETCD_SHA256=4149d0eadc74da8b4fda5384ea4498763f24d31631c966ca2d6446cc1ba9c1c5
+          curl --fail --location --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/etcd.tar.gz" \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz"
+          echo "${ETCD_SHA256}  $RUNNER_TEMP/etcd.tar.gz" | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/etcd.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcd" /usr/local/bin/etcd
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/etcdctl
+          etcd --version
+          mkdir -p "$RUNNER_TEMP/fencing"
+          echo "FENCING_DIR=$RUNNER_TEMP/fencing" >> "$GITHUB_ENV"
+
+      - name: Build the Core and migration binaries used by the process tests
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --bin aigov_audit --bin migrate_ledger_to_postgres
+
+      - name: Python packages the suite imports but the project does not declare for dev
+        working-directory: python
+        run: |
+          set -euo pipefail
+          . .venv/bin/activate
+          pip install 'smolagents==1.26.0'
 
       - name: Full Python tests
         working-directory: python
