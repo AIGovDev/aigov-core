@@ -139,6 +139,13 @@ jobs:
       - name: Install chart and verify a live pod
         run: |
           set -euo pipefail
+          # The chart refuses to render without API keys and principals. Generate per-run values, as helm-kind.yml does; they never leave the runner.
+          seed="$(openssl rand -hex 32)"
+          agent="$(openssl rand -hex 24)"
+          approver="$(openssl rand -hex 24)"
+          executor="$(openssl rand -hex 24)"
+          for v in "$seed" "$agent" "$approver" "$executor"; do echo "::add-mask::$v"; done
+          python3 scripts/helm/write_ci_values.py "$RUNNER_TEMP" "$agent" "$approver" "$executor"
           helm upgrade --install aigov-core deployments/helm/aigov-core \
             --namespace aigov-core-ci --create-namespace \
             --set image.repository=aigov-core \
@@ -147,6 +154,10 @@ jobs:
             --set persistence.enabled=false \
             --set env.AIGOV_ENVIRONMENT=dev \
             --set env.AIGOV_LEDGER_DIR=/tmp/aigov-ledger \
+            --set env.AIGOV_EXECUTION_AUTH_KEY_ID=ci-ephemeral-1 \
+            --set-string secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX="$seed" \
+            --set-file secrets.AIGOV_API_KEYS_JSON="$RUNNER_TEMP/api-keys.json" \
+            --set-file secrets.AIGOV_PRINCIPALS_JSON="$RUNNER_TEMP/principals.json" \
             --wait --timeout 180s
           kubectl rollout status deployment/aigov-core -n aigov-core-ci --timeout=180s
           kubectl port-forward -n aigov-core-ci svc/aigov-core 18088:8088 >"$RUNNER_TEMP/aigov-port-forward.log" 2>&1 &
