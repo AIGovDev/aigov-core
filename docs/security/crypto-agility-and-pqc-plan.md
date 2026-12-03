@@ -1,199 +1,218 @@
 # Cryptographic agility and post-quantum migration plan
 
-Status: **classical agility layer implemented and compile-checked; no post-quantum algorithm is in production code; nothing has been tested.**
-Scope: AIGov Core, branch `feat/pqc-agility-on-537`, on top of PR #537 (`feat/production-readiness-hardening`).
+Status: **classical agility, key lifecycle, and optional RFC 3161 time verification are implemented and tested where stated below. No post-quantum algorithm is in production code.** AIGov is **not** "quantum-safe".
 
-AIGov is **not** "quantum-safe". This document does not change that statement.
+Scope: AIGov Core, branch `feat/pqc-agility-on-537`, on top of PR #537 (`feat/production-readiness-hardening`, head `a6892144`). Compliance Engine changes are on its own branch `feat/pqc-findings-ce` (section 8).
 
-## 1. Signature record versions
+## 1. Signature records
 
 | Version | Digest covers | Status |
 |---|---|---|
-| v1 (no `payload_version`) | the document digest only | legacy; verify only |
-| v2 (`payload_version: 2`) | document digest + `issuer_id`, `signer`, `created_at_utc`, `expires_at_utc` | legacy; verify only |
-| v3 (`payload_version: 3`) | v2 fields + **`alg`** and **`kid`** | written by the signers in this change |
+| v1 (no `payload_version`) | document digest only | legacy, verify only |
+| v2 (`payload_version: 2`) | document digest + `issuer_id`, `signer`, `created_at_utc`, `expires_at_utc` | legacy, verify only |
+| v3 (`payload_version: 3`) | v2 fields + **`alg`** + **`kid`** | written by the signers |
 
-v3 record fields: `kind` (`"ed25519"`), `payload_version` (`3`), `alg`, `kid`, `signer`, `created_at_utc`, `expires_at_utc`, `payload_digest_sha256`, `signature` (`{"encoding":"base64","value":...}`). Export records also carry `issuer_id` and, as before, `canonical_payload`.
+v3 fields: `kind` (`"ed25519"`), `payload_version` (`3`), `alg`, `kid`, `signer`, `created_at_utc`, `expires_at_utc`, `payload_digest_sha256`, `signature` (`{"encoding":"base64","value":...}`), and optionally `timestamp` (section 4). Export records also carry `issuer_id` and `canonical_payload`.
 
-### Digest
+Policy v3 digest: `sha256(canonical_json({payload_version:3, alg, kid, policy_digest_sha256, issuer_id, signer, created_at_utc, expires_at_utc}))`. The export v3 digest uses the export payload fields and `document_sha256` in the same way.
 
-Policy v3:
-```
-sha256(canonical_json({payload_version:3, alg, kid, policy_digest_sha256,
-                       issuer_id, signer, created_at_utc, expires_at_utc}))
-```
-Export v3 is the same with the export payload fields and `document_sha256` added, as in v2.
+`alg` and `kid` are inside the digest, so neither can be changed without invalidating the signature. `payload_version` is inside it too, so a v3 record cannot be relabelled as v1 or v2.
 
-`alg` and `kid` are inside the digest, so changing either one invalidates the signature. `payload_version` is inside the digest too, so a v3 record cannot be relabelled as v1 or v2: the digest would not match.
+### Canonical timestamps (v3)
 
-Python and Rust compute the same digest from the same canonical JSON (sorted keys, compact separators, UTF-8, `null` for absent expiry). This was **checked by reading both implementations, not by a shared test vector.** A shared vector test is the first item in section 9.
+Times in v3 must be UTC, whole seconds, with a literal `Z`: `YYYY-MM-DDTHH:MM:SSZ`. Signers normalise their input to this form; verifiers refuse any other spelling (for example `+01:00`, fractional seconds, or a space separator). This keeps one digest per instant.
 
 ### `kid`
 
-`kid` = lowercase hex SHA-256 of the raw 32-byte Ed25519 public key (64 characters). It is derived, never configured, so it cannot disagree with the key.
+Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key. It is derived, never configured, so it cannot disagree with the key.
+
+### Shared digest vector
+
+`contracts/fixtures/signature-v3-digest-vectors.json` holds two policy vectors and four rejected timestamp spellings. The expected canonical payloads were written out by hand and the digests were computed with `hashlib`, independently of the library code. Both languages reproduce them:
+- Python: `python/tests/test_signature_v3_shared_vector.py` (7 tests, passed)
+- Rust: `rust/tests/signature_v3_shared_vector.rs` (2 tests, passed)
+
+The vector covers policy records only. Export digests are exercised by the existing export tests (Python and Rust), not by a shared vector.
 
 ## 2. Verification of v3 (strict)
 
-1. `alg` must be in the allowlist `{"Ed25519"}`. Anything else is refused.
+1. `alg` must be in the allowlist `{"Ed25519"}`.
 2. `kid` must be 64 lowercase hex characters.
-3. The digest is recomputed from the record's own fields; a mismatch is refused.
-4. The key is **selected by `kid`**. Exactly one trusted key of the issuer must match. Other keys of the issuer are never tried.
-5. The signature is verified with that key (`verify_strict` in Rust).
+3. Timestamps must be canonical (section 1).
+4. The digest is recomputed from the record's own fields; mismatch is refused.
+5. The key is **selected by `kid`**. Exactly one trusted key of the issuer must match. Other keys are never tried.
+6. The signature is verified with that key (`verify_strict` in Rust).
 
-v1 and v2 remain verifiable as before: the key is found by trial among the issuer's keys, because those formats cannot name a key. v1 records cannot carry an expiry. Revocation (section 4) applies to them too.
+v1 and v2 remain verifiable: the key is found by trial, because those formats name no key. v1 cannot carry an expiry. Revocation and key-window rules (sections 3 and 5) apply to them too.
 
-## 3. Two verification modes
+## 3. Key lifecycle
 
-There are two entry points. They answer different questions, and neither one pretends to answer the other's.
+### Active period (`max_active_signing_key_days`)
 
-### Live: `verify_policy_bundle_ed25519` / `verify_audit_export_ed25519_signature` (Python), `verify_policy_signatures` / `verify_audit_export_ed25519_signature` (Rust)
-
-Used when a policy is enforced or an export is accepted **now**. Succeeds only if all hold:
-- one record has a valid signature by a trusted key (section 2);
-- its claimed expiry, if present, has **not** passed at the current time;
-- its key is **not** listed as revoked.
-
-Errors are returned for every other case. Live verification does not use `created_at_utc` to make any decision.
-
-### Archival: `check_policy_bundle_archival` (Python), `check_policy_signatures_archival` (Rust), `check_audit_export_archival` (Python), `check_audit_export_archival` (Rust)
-
-Used to check a historical artifact. Returns one report per record, never a single pass/fail, and never decides whether the artifact is acceptable. Each report has:
-- `signature_valid`: the cryptographic result (digest and signature by a trusted key);
-- `key_revoked`: whether the key is listed as revoked now;
-- `claimed_created_at_utc`, `claimed_expires_at_utc`: copied from the record, **not verified**;
-- `status`:
-  - `invalid`: the signature or digest does not verify;
-  - `signature_valid_time_unverified`: the signature verifies with a trusted, non-revoked key;
-  - `key_revoked_time_unverified`: the signature verifies, but its key is revoked. Whether it was made before the revocation cannot be established, so it is not trusted.
-
-Archival checks **do not apply expiry**. Expiry limits use; it does not make a historical signature invalid. The report does not state whether the artifact was expired at creation or later.
-
-## 4. Time semantics
-
-**Nothing in this repository establishes when a signature was produced.** `created_at_utc` is written by the signer and is covered by the signature, but a signer can write any time. No trusted timestamp authority, transparency log, or external checkpoint anchors signature creation times in this repository. The Ed25519 checkpoint attestation from PR #537 anchors ledger **states**, not signature creation times, and it is not used for signature times.
-
-Consequences, implemented as follows:
-- Live verification uses the **current** time against the claimed expiry. The expiry is signed, so only the signer can set it; a third party cannot shorten or extend it. Live verification never uses `created_at_utc` to decide anything.
-- A revocation is judged **without** comparing times. A listed key is refused for live use, whatever time its signatures claim. The `revoked_at_utc` value in the trust configuration is an operator's claim, kept for audit only.
-- Archival reports never say that a signature was produced before an expiry or a revocation. The claim is reported as a claim.
-
-What would be needed to make archival timing verifiable (not implemented; the repository has no such mechanism): an RFC 3161 timestamp token or equivalent, or an external log that records signatures when they are made. Without one of these, the honest statement is "signed by a trusted key, time unverified".
-
-## 5. Trust store
-
-The trust store keeps its shape. One optional field is added:
+The limit is defined **per issuer in the trust configuration** (`AIGOV_POLICY_TRUST_ED25519_JSON`). The Core repository does not contain `trust/key-rotation-policy.json`; the number is mentioned only in `docs/trust/key-rotation.md`, and the enforced value is the trust configuration.
 
 ```json
-[
-  {
-    "issuer_id": "acme-security",
-    "pubkeys_base64": ["<base64 32-byte Ed25519 public key>", "<next key>"],
-    "revoked_keys": [
-      {"kid": "<64 lowercase hex>", "revoked_at_utc": "2026-06-01T00:00:00Z"}
-    ]
-  }
-]
+[{
+  "issuer_id": "acme-security",
+  "pubkeys_base64": ["<new key>", "<old key>"],
+  "max_active_signing_key_days": 90,
+  "key_activations": [
+    {"kid": "<kid of new key>", "activated_at_utc": "2026-11-01T00:00:00Z"},
+    {"kid": "<kid of old key>", "activated_at_utc": "2026-06-01T00:00:00Z"}
+  ],
+  "revoked_keys": []
+}]
 ```
 
-- **Rotation** means adding the new public key next to the old one; both verify while both are listed. Removing the old key is a separate step: a v3 record naming a removed key then fails with a "no trusted key with kid" error. v1 and v2 records signed only by a removed key fail because no listed key verifies them.
-- **Revocation** means adding `revoked_keys`. From that point, live verification refuses every signature by that key. Archival verification reports the signature as `key_revoked_time_unverified`. The key stays in `pubkeys_base64` so that archival signature checks still work.
+- **Source of `activated_at_utc`**: the operator writes it into the trust configuration when the key is introduced. It is never taken from the signed record, so a signer cannot make a key younger than it is.
+- **Window status** at a reference time: `no_limit` (no limit configured), `active`, `not_yet_active`, `max_age_exceeded`, `no_activation_record` (a limit exists but the key has no activation entry). Only `no_limit` and `active` allow use.
+- **Enforced when signing**: the Python CLI (`policy sign-bundle`, `sign-audit-export`) passes the trust configuration when `AIGOV_POLICY_TRUST_ED25519_JSON` is set. The key must be listed for the issuer, not revoked, and inside its window now. The Rust signer `sign_audit_export_once` does the same check when the variable is set. Without a trust configuration no lifecycle data exists, so no check runs; this is documented, not hidden.
+- **Enforced when verifying live**: Python and Rust, policy and export.
+- **Archival**: reports show the configured `key_activated_at_utc` and `max_active_signing_key_days`. The report never says the signature was made inside the window unless a verified timestamp says so (section 4).
 
-Timestamps (`revoked_at_utc`, `created_at_utc`, `expires_at_utc`) must include a timezone offset. Python and Rust both refuse values without one.
+### Rotation and removal
 
-## 6. Expiry differences from before
+- **Add** a new key: add its public key to `pubkeys_base64` and an activation entry. Old and new both verify while both are listed (overlap).
+- **Retire** a key: remove it from `pubkeys_base64`. Live verification of records naming it then fails; archival verification of such records reports them invalid, because their key is no longer in the trust configuration. Keep the key listed, marked as revoked, if historical records must remain checkable (section 4).
+- **Revoke**: add `revoked_keys: [{kid, revoked_at_utc}]`. Live verification refuses every signature by that key. `revoked_at_utc` is an operator claim, kept for audit and for timestamp-based comparison (section 4).
 
-- **Rust, live**: expiry is now enforced for all versions in **all** environments, including `dev`. Previously v2 expiry was checked only outside `dev` and v1 could not carry expiry. Python always enforced it. The two now agree. **Behaviour change for `dev`**: an expired v2 policy signature is refused in `dev` too.
-- **Python, live**: unchanged in effect: expiry enforced for v2 and v3; v1 cannot carry expiry.
+## 4. Time semantics and RFC 3161
 
-## 7. Private signing keys
+### What the repository can and cannot establish
 
-Already in PR #537 and unchanged here:
-- `--private-key-file` is preferred. The file must not be group- or world-readable.
-- `--private-key-base64` on the command line is refused unless `--allow-private-key-argv` is given.
+- `created_at_utc` in a record is written by the signer and covered by the signature. **It is a claim, not a time source.** Nothing in the repository makes it trustworthy.
+- Live verification uses the current time against the claimed expiry. The expiry is signed, so only the signer can set it. Live verification never uses `created_at_utc` to decide anything.
+- Archival reports keep claimed times labelled as claims.
 
-Recommended follow-up, not done here: remove `--private-key-base64` and `--allow-private-key-argv` once no runbook uses them. A KMS-backed signer is the target.
+### RFC 3161 (Python, `python/aigov_py/rfc3161.py`)
 
-## 8. Post-quantum migration plan
+A record may carry:
+```json
+"timestamp": {"type": "rfc3161", "token_base64": "<TimeStampResp, DER>", "nonce": 123456789}
+```
+The token must be an RFC 3161 response over the **SHA-256 of the raw signature bytes** (the record's `signature.value`), with the stored nonce. Verification (`verify_signature_timestamp`):
+- rebuilds the TimeStampReq from the signature imprint and the nonce;
+- runs `openssl ts -verify` against an **explicitly configured CA file** (and optional untrusted intermediates). OpenSSL checks the TSA signature, the certificate chain, the timeStamping purpose, the imprint and the nonce;
+- reads `genTime` only after verification succeeds.
 
-### Standards (NIST, finalized 13 August 2024)
+No TSA endpoint and no CA are configured by the repository. `request_timestamp` accepts only `https://` URLs supplied by the operator. Nothing here selects a provider.
 
-- **FIPS 204, ML-DSA**: lattice-based signatures. Primary candidate to replace Ed25519 for bundle and export signatures.
-- **FIPS 205, SLH-DSA**: hash-based signatures. Conservative backup, independent of lattice assumptions, with much larger signatures. Candidate for long-lived issuer trust roots, where size matters less than independence.
-- **FIPS 203, ML-KEM**: key encapsulation. Relevant only where AIGov itself performs a key exchange. TLS key exchange is controlled by the platform (section 10).
+Archival statuses (`archival_status`):
+- `invalid`: the signature or digest does not verify.
+- `signature_valid_time_unverified`: valid, key not revoked, no verified timestamp.
+- `key_revoked_time_unverified`: valid, key revoked, no verified timestamp. Not trusted for time-based conclusions.
+- `signature_valid_time_verified`: a verified timestamp exists; not after a revocation; inside the window at that time.
+- `signed_after_revocation`: verified time is at or after the operator's revocation time.
+- `signed_outside_active_period`: verified time is outside the key's configured window.
 
-These are NIST standards. They become **binding for AIGov only if a contract, a customer or a regulator requires them** (for example a FIPS-validated module). No such requirement was found in this repository.
+Time-based statuses appear **only** from a verified token. Without one, the time stays unverified and no status claims otherwise.
+
+Python tests: `python/tests/test_rfc3161_timestamps.py` (13 tests passed). They build a local test TSA with `openssl` (a fixture, not a trust root): valid token, wrong signature imprint, wrong nonce, untrusted root, missing CA file, plain-HTTP URL refused, and the archival status cases above.
+
+**Rust parity: not implemented.** The Rust archival reports carry the lifecycle fields but no timestamp verification, and `RecordReport::status()` has no verified-time statuses. This is a gap.
+
+## 5. Checkpoint attestation lifecycle (PR #537 module, extended)
+
+`scripts/checkpoint_attestation.py` keeps the PR #537 statement and signature format, so existing attestations are unchanged.
+
+- Trust maps `(issuer, tenant)` to a **single hex key** (legacy form, still accepted) or to a **list of key entries** `{public_key_hex, activated_at_utc?, revoked_at_utc?}`.
+- **kid**: SHA-256 of the public key. It is an **envelope selector outside the signed statement**. The statement cannot carry it without changing the signed bytes, and existing attestations would stop verifying. A signature verifies only under the key the kid names, so the selector cannot be used to pick a different key.
+- **Several keys without a kid are refused**, never tried in turn.
+- **Overlap**: list both keys. **Removal**: delete the entry. **Revocation**: add `revoked_at_utc`.
+- `attestation_status` returns `valid`, `key_revoked_time_unverified`, or `invalid`. The statement has no time, so the report never claims one.
+
+Tests: `scripts/test_checkpoint_attestation.py` (8 tests passed, run with `python -m unittest discover -s scripts -p test_checkpoint_attestation.py` locally). The CI workflow was not run or edited.
+
+## 6. Trust store format (summary)
+
+Per issuer, optional fields: `max_active_signing_key_days`, `key_activations`, `revoked_keys`. Timestamps must include an offset (Python and Rust both refuse otherwise). Unknown fields are ignored by the loaders as before.
+
+## 7. Post-quantum migration plan
+
+### Standards (NIST, finalised 13 August 2024)
+- **FIPS 204, ML-DSA**: primary candidate to replace Ed25519 for signatures.
+- **FIPS 205, SLH-DSA**: hash-based alternative, independent of lattice assumptions, much larger signatures. Candidate for long-lived issuer trust roots.
+- **FIPS 203, ML-KEM**: key encapsulation. Relevant only where AIGov itself performs a key exchange. TLS is platform-controlled (section 9).
+
+These are NIST standards. They become **binding for AIGov only if a contract, customer or regulator requires them**. No such requirement was found in the repositories.
 
 ### Steps (design only; none implemented)
+1. Done: `alg` and `kid` in the digest; strict allowlist; kid-based selection; live and archival separation; key windows; revocation without time comparison; RFC 3161 path (Python).
+2. Next: add a post-quantum algorithm name to the allowlist only with a vetted implementation, test vectors shared between Python and Rust, and the same archival rules.
+3. Then: dual signatures over one digest during a transition (Ed25519 and the new algorithm). Verifiers require an explicit policy for which must pass.
+4. Then: new trust entries with the new keys; retire Ed25519 signing only after counterparties' verifiers accept the new records.
+5. Gate for each step: an owner decision, a documented rollback, and archival verification of a sample of historical artifacts.
 
-1. **Done:** `alg` and `kid` bound into the digest; strict allowlist; `kid`-based key selection; live and archival verification separated; revocation with no time comparison.
-2. **Next:** add a post-quantum algorithm name to the allowlist **only** together with a vetted implementation and test vectors. Keep `Ed25519` verifiable.
-3. **Then:** a transition period with two signatures over the same digest (Ed25519 and the new algorithm), verifiers requiring an explicit policy for which must pass. Hybrid signatures are a transition tool, not a goal.
-4. **Then:** new trust entries with the new keys; retire Ed25519 signing only after counterparties' verifiers accept the new records.
-5. **Gate for each step:** an explicit owner decision, a documented rollback, and archival verification of a sample of historical artifacts.
-
-Size note, to verify against FIPS 204 and the chosen library before use: ML-DSA public keys and signatures are roughly 1.9 KB and 3.3 KB at the 65 parameter set, against 32 and 64 bytes for Ed25519. `kid` derivation (SHA-256 of the public key) is unaffected by key size.
+Size note (verify against FIPS 204 and the library before use): ML-DSA public keys and signatures are roughly 1.9 KB and 3.3 KB at the 65 parameter set, against 32 and 64 bytes for Ed25519. The `kid` derivation is unaffected.
 
 ### Hashing and HMAC
+SHA-256 (ledger chains, digests, API-key fingerprints) and HMAC-SHA256 (Stripe webhook verification) are **not changed**. Grover's algorithm reduces SHA-256 preimage security to about 128 bits; this is considered adequate absent a concrete finding.
 
-SHA-256 (ledger chains, digests, API-key fingerprints) and HMAC-SHA256 (Stripe webhook verification) are **not changed**. Grover's algorithm reduces their preimage security to about 128 bits for SHA-256; this is considered adequate and no migration is planned without a concrete finding.
+## 8. Compliance Engine findings (separate repository)
 
-## 9. Open items and blockers
+Repository: `~/projekty/aigov-compliance-engine/aigov-compliance-engine`. Worked in a separate worktree `~/projekty/aigov-ce-pqc-wt` on branch `feat/pqc-findings-ce`, from `origin/main` `594fbddf`. Commit `9b6f995a` (local, not pushed). The user's checkout (`agent/release-engineering-preflight-gates`, one uncommitted change in `dashboard/AGENTS.md`) was not touched.
+
+| Finding | Result | Evidence |
+|---|---|---|
+| F5: dashboard `NODE_ENV` versus AIGov environment | **Confirmed and fixed for security decisions.** Session signing fell back to a public development secret whenever `NODE_ENV` was not exactly `production`, even with `AIGOV_ENVIRONMENT=prod`. Now one resolver (`lib/env/deploymentTier.ts`) decides: `NODE_ENV=production` or any tier other than `dev`/`unset` is non-dev; unknown values fail closed. Switched: `sessionSigning.ts`, `mintDashboardAccessToken.ts`, `verifyDashboardAccessToken.ts`, `resolveSessionAccessToken.ts`, `hostedSessionConfiguration.ts`. Cookie `secure` flags and e-mail behaviour still use `NODE_ENV`; they are not trust decisions and were not changed. | `dashboard/lib/auth/sessionSigning.ts:26` (before) |
+| F9: API key entropy | **Confirmed and fixed.** `tenant_api_keys.rs` used UUID v4 (122 random bits); `tenant_registry.rs` used 192 bits. Now 256 bits each. Stored value is SHA-256 of the whole token, so existing keys keep working. `hosted_provisioning.rs` uses two UUIDs (more than 244 bits) and was left as is. | `rust/src/tenant_api_keys.rs:25–26`, `rust/src/tenant_registry.rs:97–101` (before) |
+| F8: `rsa` in the production build via `sqlx-mysql` | **Refuted.** `cargo tree --locked --target all -e normal` shows neither `rsa` nor `sqlx-mysql` in the runtime graph, before or after the change. `rsa` appears only under `[dev-dependencies]` of `aigov_audit`. The lockfile lists `sqlx-mysql` as a package, but it is not a runtime edge. A `default-features = false` change was tried and reverted because it removed nothing observable. | `cargo tree` output (read-only) |
+| F13: Stripe HMAC | **Verified, unchanged.** Constant-time comparison (`ct_eq`), 300 s tolerance, signed payload `t.body`. | `rust/src/stripe_webhook.rs:35–98` |
+
+Tests for the Compliance Engine: `cargo test --lib` (327 passed); `npx vitest run lib/env lib/auth` (112 passed, 4 skipped); `npx tsc --noEmit` clean. Dashboard dependencies were installed with `npm ci --ignore-scripts` (Node 20 is below the project's `^22.12.0` engine; tests ran anyway). Integration tests needing PostgreSQL were not run.
+
+## 9. Production configuration and external dependencies
+
+Read-only check of the repositories, names only (no values were printed):
+- `deployments/helm/aigov-core/values.yaml` and `deployments/kubernetes/configmap.yaml` set `AIGOV_ENVIRONMENT` to `prod` in the Helm and Kubernetes defaults. Secret-bearing keys (`DATABASE_URL`, `AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX`, `AIGOV_API_KEYS`, `AIGOV_API_KEYS_JSON`, `AIGOV_PRINCIPALS_JSON`) are **empty** in the repository. Their real values come from outside.
+- CI connects to **local test databases only** (`127.0.0.1`, `localhost`).
+- **No TLS ingress, certificate, `sslmode` requirement, KMS, or Vault definition exists in the repository.** No Railway or Vercel configuration is tracked in Core.
+- The docs describe production as **NO-GO** for several items (`docs/release/pilot-readiness.md`, witness and checkpoint readiness reports).
+
+Unverifiable from here (needs operator access):
+- whether production sets `DATABASE_URL` with `sslmode=require` or `verify-full`, and the database's TLS version;
+- whether the ingress terminates TLS with a post-quantum-capable stack;
+- which KMS (if any) holds production signing keys, and whether it supports ML-DSA;
+- the real values of `AIGOV_POLICY_TRUST_ED25519_JSON` and its `key_activations`;
+- whether production artifacts are signed and must be verified offline later.
+
+Nothing in production was changed or deployed.
+
+## 10. Verification log (this iteration)
+
+Commands run, with results:
+- `cargo check --lib --locked`, `cargo check --bins --locked`: passed.
+- `cargo test --locked --lib` (Core, 338 tests): passed.
+- `cargo test --locked --test export_signature_binding --test signing_seed_sources --test signature_v3_shared_vector`: 10, 2, 9 passed.
+- Python with the project venv (`~/.venvs/aigov-py`, Python 3.13, pynacl 1.6.2, pytest 9.2.0):
+  - shared vector: 7 passed;
+  - key lifecycle: 8 passed;
+  - RFC 3161: 13 passed;
+  - signing, export and policy modules: 122 passed (earlier, before the RFC 3161 and lifecycle integration).
+- `python -m unittest discover -s scripts -p test_checkpoint_attestation.py`: 8 passed.
+- Full Python directory `python/tests`: 1457 passed, 258 skipped, **27 failed and 33 errors**. Attributed by reading the errors of the failing files: all 34 `FileNotFoundError` cases need `rust/target/release/aigov_audit` (not built here); 19 need `AIGOV_TEST_PG_ADMIN_URL` (no PostgreSQL test instance); 2 need `pg_controldata` output; 1 needs the `smolagents` module; 1 assertion failure in a DPV fencing test was not diagnosed. None of these tests exercises the signing code.
+- Compliance Engine: as in section 8.
+
+Not run: `cargo test` integration tests that need PostgreSQL or the release binary; CI workflows; the release build of `aigov_audit`.
+
+## 11. Open items and blockers
 
 | Item | Blocker |
 |---|---|
-| Shared digest test vector for v3 (Python and Rust must produce the same hex for the same input) | Tests were not run, by instruction. The first thing to add after approval. |
-| Archival timing verifiable | Needs a trusted timestamp or external log; not in the repository. |
-| Checkpoint attestation has no rotation or revocation | Would extend PR #537's own code; needs the owner's decision on the attestation key lifecycle. Not duplicated here. |
-| Policy-driven maximum key age (`max_active_signing_key_days`) | Declared in `trust/key-rotation-policy.json`, not enforced in code. Needs an operational definition. |
-| Compliance Engine: `NODE_ENV` versus `AIGOV_ENVIRONMENT` in the dashboard, two API-key generators, `rsa` via `sqlx-mysql` | Different repository. Needs its own PR. Not changed here. |
-| Production values of `AIGOV_POLICY_TRUST_ED25519_JSON`, `AIGOV_ENVIRONMENT`, TLS and `sslmode` | Not in the repository. Needs access to production configuration. |
-| Whether any production artifact is signed and must be verified offline later | Not determinable from the repository. |
-| Counterparties' verifiers accept v3 records | Not determinable from the repository. |
-| CLI offers no archival mode | Only the Python and Rust library APIs expose archival checks. Adding a CLI flag is a separate decision. |
-| Choice of post-quantum parameter set and library | Owner decision; needs vetted test vectors. |
+| Rust parity for RFC 3161 and verified-time statuses | Implementation work; the Python version is the reference. |
+| Build the release binary and run the DPV and HTTP suites | Needs `cargo build --release` and a PostgreSQL test instance (`AIGOV_TEST_PG_ADMIN_URL`). Not done here. |
+| One unexplained assertion failure in `test_shared_traces_fencing_dpv.py` | Not diagnosed; needs the release binary to reproduce. |
+| Export records: shared vector | Not written; export digests are covered by existing tests only. |
+| CLI archival mode | Only library APIs expose archival checks. |
+| Production values and TLS/KMS facts (section 9) | Operator access. |
+| Checkpoint attestation key rotation policy | Only the mechanism exists; who rotates, and when, is an owner decision. |
+| Compliance Engine: cookie `secure` and dev/e-mail `NODE_ENV` uses | Not trust decisions; left as they are. |
+| Compliance Engine: `hosted_provisioning.rs` two-UUID keys | Already above 244 bits; left as is. |
+| Post-quantum parameter set and library | Owner decision; needs vetted vectors. |
 
-## 10. Dependencies outside this repository
+## 12. Confirmations
 
-- **TLS termination and client key exchange** (Railway, Vercel, Supabase, managed PostgreSQL). Post-quantum hybrid key exchange depends on the platform's TLS stack and version.
-- **Key management** (Google Cloud KMS for the checkpoint witness, Vercel KMS if used, Supabase keys). Supported algorithms are a provider fact; ML-DSA availability must be confirmed with the provider before any key is created there.
-- **Cloud storage and object lock** (the enterprise S3 adapter is not in the repository).
-- **Production configuration** (`AIGOV_POLICY_TRUST_ED25519_JSON`, `AIGOV_ENVIRONMENT`, key material).
-- **Counterparties** that verify exports offline with their own tools.
-
-## 11. Findings: status on the branch
-
-Confidence: **verified** in code (file and line on this branch unless stated); **declared** in docs or configuration only; **unknown** from the repository.
-
-| ID | Finding | Status | Confidence |
-|---|---|---|---|
-| F1 | Private signing key as a CLI argument | Mitigated by PR #537 (`--private-key-file`; argv opt-in only). Legacy flag remains. | verified |
-| F2 | Expiry not enforced | Enforced in Python and Rust (live), for v2 and v3; v1 cannot carry expiry. Archival does not apply expiry. | verified |
-| F3 | No key identification, rotation, or revocation | `kid` added; revocation added (live refusal, no time comparison); rotation by trust-list update. Policy-driven maximum key age not enforced. | verified (implementation); max age declared only |
-| F5 | Two environment sources | Core: single source (`AIGOV_ENVIRONMENT`). Dashboard `NODE_ENV` mismatch is in the Compliance Engine; not changed here. | verified in both repositories |
-| F6 | Local hash chain versus external anchoring | Not changed. PR #537 adds the checkpoint attestation; no second mechanism added. Attestation keys have no rotation or revocation yet. | verified |
-| F8 | RSA dependency in the production build | Core: no `rsa` in `rust/Cargo.lock`. Compliance Engine: `rsa 0.9.10` via `sqlx-mysql` (default features); linking into the binary unverified. | verified (Core); unknown (CE binary) |
-| F9 | Two API-key generators | Not in Core. Compliance Engine: UUID v4 (122 random bits) and `thread_rng` (192 bits). Not changed here. | verified in CE |
-| F13 | Stripe webhook HMAC | Compliance Engine only. Constant-time comparison and timestamp tolerance confirmed there. Not changed. | verified in CE |
-| — | Export and policy signatures lacked algorithm and key identifier | Added: v3 with `alg` and `kid` bound into the digest | verified (implementation; not tested) |
-| — | Legacy trial over all issuer keys | Kept for v1 and v2 only; v3 never tries other keys | verified |
-| — | Archival times presented as facts | Replaced: archival reports carry claimed times labelled unverified; no before/after decision | verified |
-
-Earlier-audit claims that did **not** hold on the current code:
-- "Core KMS provider (`VercelKMSProvider`) is part of production": it exists only on a research branch under `benchmarks/`, not on `origin/main`.
-- "Dashboard issues HS256 session tokens in production": on the Compliance Engine's `origin/main`, production does not mint HS256.
-
-## 12. Changes in this iteration
-
-- Archival verification no longer compares claimed creation times with claimed revocation times. The previous code did, which presented a self-asserted time as a fact.
-- Live verification no longer uses a reference time parameter (`as_of`) for expiry. It uses the current time only.
-- Revocation is no longer time-compared: a listed key is refused for live use.
-- Rust `verify_audit_export_ed25519_signature_as_of` and `verify_policy_signatures_as_of` were removed (they were added in the previous iteration and are replaced by the archival check functions).
-- Python timestamps without a timezone offset are refused (matching Rust); previously they were treated as UTC.
-- Existing test expectations updated to the new contract (not run): `payload_version == 2` → `3` for freshly signed records, with `alg` and `kid` checked; an unknown-version test uses version `4`.
-
-## 13. Verification status
-
-- `cargo check --lib --locked` and `cargo check --bins --locked` in `rust/`: **passed** (no errors or warnings reported; `Cargo.lock` unchanged).
-- `python3 -m py_compile` on the changed Python modules and updated test files: **passed**.
-- **Not run:** unit tests, integration tests, `cargo test`, CI workflows, cross-language digest vector checks. Behaviour described above is derived from reading the code.
-- **Known test expectations that changed** (section 12) and **tests that still assume the old behaviour**: none identified by grep beyond those updated. Rust integration tests in `rust/tests/export_signature_binding.rs` use the signing helper and assert rejection of tampering and expiry; they were not re-read line by line after the change.
+- Nothing was pushed, merged, deployed, or changed in PR #553.
+- No production configuration was changed.
+- No CI workflow was run or edited.
+- Local commits only: Core `548987e9` and earlier; Compliance Engine `9b6f995a` on `feat/pqc-findings-ce`.
