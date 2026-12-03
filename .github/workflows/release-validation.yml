@@ -146,7 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           . .venv/bin/activate
-          pip install 'smolagents==1.26.0'
+          pip install 'smolagents==1.26.0' uv
 
       - name: Full Python tests
         working-directory: python
