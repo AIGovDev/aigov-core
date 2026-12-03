@@ -7,6 +7,7 @@ fenced. The wrapper is test-only; the contract under test is the interface, not 
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -161,8 +162,9 @@ def test_a_stale_primary_started_again_before_promotion_is_fenced_again_and_conf
     try:
         fencer = inf.LocalProcessFencer(BIN, c.p_dir, c.p_port)
         fencer.fence("old")
+        # C locale: a postmaster started under an unusable locale refuses to start on macOS.
         subprocess.run([str(BIN / "pg_ctl"), "start", "-D", str(c.p_dir), "-l", str(tmp_path / "stale.log"), "-w"],
-                       capture_output=True, timeout=120, check=True)
+                       capture_output=True, timeout=120, check=True, env={**os.environ, "LC_ALL": "C", "LANG": "C"})
         with pytest.raises(inf.FencingUnconfirmed, match="still running"):
             fencer.confirm("old")
         fo.fence_and_promote(authority=_authority(quorum), candidate_node="standby", current_primaries=["old"], pg_bin=BIN, candidate_dir=c.s_dir, candidate_url=c.url(c.s_port, db),

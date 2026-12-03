@@ -334,7 +334,45 @@ pub struct RecordFacts {
     pub claimed_expires_at_utc: Option<String>,
 }
 
-/// Per-record report for archival verification. Never presents a claimed time as verified.
+/// RFC 3161 timestamp attached to a signature record (`timestamp` object). Only a verified token
+/// yields a time; see `crate::rfc3161`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimestampRecordV1 {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub token_base64: String,
+    pub nonce: u64,
+}
+
+/// Archival status vocabulary, identical to `archival_status` in Python.
+/// Time-based statuses appear only when `verified_time` comes from a verified timestamp.
+pub fn archival_status(
+    signature_valid: bool,
+    key_revoked: bool,
+    verified_time: Option<DateTime<Utc>>,
+    revoked_at: Option<DateTime<Utc>>,
+    window_at_verified_time: Option<&str>,
+) -> &'static str {
+    if !signature_valid {
+        return "invalid";
+    }
+    if let Some(t) = verified_time {
+        if revoked_at.is_some_and(|r| t >= r) {
+            return "signed_after_revocation";
+        }
+        if !matches!(window_at_verified_time, None | Some("no_limit") | Some("active")) {
+            return "signed_outside_active_period";
+        }
+        return "signature_valid_time_verified";
+    }
+    if key_revoked {
+        return "key_revoked_time_unverified";
+    }
+    "signature_valid_time_unverified"
+}
+
+/// Per-record report for archival verification. Claimed times are copied and labelled as claims.
 #[derive(Debug, Clone)]
 pub struct RecordReport {
     pub index: usize,
@@ -346,11 +384,14 @@ pub struct RecordReport {
     pub claimed_created_at_utc: Option<String>,
     pub claimed_expires_at_utc: Option<String>,
     pub error: Option<String>,
-    /// Key lifecycle as configured in the trust store. Not evidence of the signing time.
+    /// Lifecycle as configured in the trust store (operator data).
     pub key_activated_at_utc: Option<String>,
     pub max_active_signing_key_days: Option<i64>,
-    /// Always false until a trusted timestamp mechanism is implemented.
-    pub signing_time_verified: bool,
+    pub revoked_at_utc: Option<DateTime<Utc>>,
+    /// Set only from a verified RFC 3161 token.
+    pub verified_signing_time_utc: Option<DateTime<Utc>>,
+    pub timestamp_reason: Option<String>,
+    pub window_at_verified_time: Option<String>,
 }
 
 impl RecordReport {
@@ -367,12 +408,16 @@ impl RecordReport {
             error: Some(error),
             key_activated_at_utc: None,
             max_active_signing_key_days: None,
-            signing_time_verified: false,
+            revoked_at_utc: None,
+            verified_signing_time_utc: None,
+            timestamp_reason: None,
+            window_at_verified_time: None,
         }
     }
 
     pub fn from_facts(index: usize, issuer_id: &str, facts: RecordFacts, trust: &PolicyTrustStore) -> Self {
         let (activated, max_days) = lifecycle_for(trust, issuer_id, &facts.kid);
+        let revoked_at = trust.revoked_keys.get(issuer_id).and_then(|m| m.get(&facts.kid)).copied();
         RecordReport {
             index,
             version: facts.version,
@@ -385,19 +430,62 @@ impl RecordReport {
             error: None,
             key_activated_at_utc: activated,
             max_active_signing_key_days: max_days,
-            signing_time_verified: false,
+            revoked_at_utc: revoked_at,
+            verified_signing_time_utc: None,
+            timestamp_reason: None,
+            window_at_verified_time: None,
         }
     }
 
-    /// `invalid`, `key_revoked_time_unverified`, or `signature_valid_time_unverified`.
     pub fn status(&self) -> &'static str {
-        if !self.signature_valid {
-            "invalid"
-        } else if self.key_revoked {
-            "key_revoked_time_unverified"
-        } else {
-            "signature_valid_time_unverified"
-        }
+        archival_status(
+            self.signature_valid,
+            self.key_revoked,
+            self.verified_signing_time_utc,
+            self.revoked_at_utc,
+            self.window_at_verified_time.as_deref(),
+        )
+    }
+
+    pub fn signing_time_verified(&self) -> bool {
+        self.verified_signing_time_utc.is_some()
+    }
+}
+
+/// Verify the record's timestamp (if any) and, only when it verifies, set the verified signing time
+/// and the key window at that time. Otherwise the time stays unverified.
+pub fn apply_timestamp(
+    report: &mut RecordReport,
+    trust: &PolicyTrustStore,
+    signature_value_b64: &str,
+    timestamp: Option<&TimestampRecordV1>,
+    ca_file: Option<&std::path::Path>,
+    untrusted_file: Option<&std::path::Path>,
+) {
+    let Some(ts) = timestamp else {
+        report.timestamp_reason = Some("no timestamp".to_string());
+        return;
+    };
+    if ts.kind != "rfc3161" {
+        report.timestamp_reason = Some("unsupported timestamp type".to_string());
+        return;
+    }
+    let Some(ca) = ca_file else {
+        report.timestamp_reason = Some("no timestamp trust root configured".to_string());
+        return;
+    };
+    let result = crate::rfc3161::verify_signature_timestamp(
+        signature_value_b64,
+        &ts.token_base64,
+        ts.nonce,
+        ca,
+        untrusted_file,
+    );
+    report.timestamp_reason = Some(result.reason.clone());
+    if let (true, Some(t), Some(kid)) = (result.verified(), result.gen_time_utc, report.kid.clone()) {
+        report.window_at_verified_time =
+            Some(key_window_status(trust, &report.issuer_id, &kid, t).to_string());
+        report.verified_signing_time_utc = Some(t);
     }
 }
 
@@ -592,9 +680,12 @@ pub fn verify_policy_signatures(
 
 /// Archival check: one report per record. Does not decide. Expiry is not applied (it limits use,
 /// not the historical validity of a signature), and no claimed time is presented as verified.
+/// `timestamp_ca_file` is the operator-configured TSA trust root; without it no time is verified.
 pub fn check_policy_signatures_archival(
     trust: &PolicyTrustStore,
     policy: &AIGovPolicyV1,
+    timestamp_ca_file: Option<&std::path::Path>,
+    timestamp_untrusted_file: Option<&std::path::Path>,
 ) -> Vec<RecordReport> {
     let payload_digest = policy_payload_digest_sha256(policy);
     let issuer_id = policy.issuer.issuer_id.trim().to_string();
@@ -612,7 +703,18 @@ pub fn check_policy_signatures_archival(
                 );
             }
             match check_policy_record_crypto(trust, policy, &payload_digest, sig) {
-                Ok(facts) => RecordReport::from_facts(index, &issuer_id, facts, trust),
+                Ok(facts) => {
+                    let mut report = RecordReport::from_facts(index, &issuer_id, facts, trust);
+                    apply_timestamp(
+                        &mut report,
+                        trust,
+                        &sig.signature.value,
+                        sig.timestamp.as_ref(),
+                        timestamp_ca_file,
+                        timestamp_untrusted_file,
+                    );
+                    report
+                }
                 Err(e) => RecordReport::invalid(index, sig.payload_version, &issuer_id, e),
             }
         })

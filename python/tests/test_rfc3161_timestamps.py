@@ -202,3 +202,14 @@ def test_timestamp_with_wrong_nonce_gives_no_time(tmp_path, pki):
     (r,) = check_policy_bundle_archival(doc, trust=_trust_cfg(activated_days_ago=10), timestamp_ca_file=str(pki / "ca.pem"))
     assert r.signing_time_verified is False
     assert r.status == "signature_valid_time_unverified"
+
+
+REQUEST_VECTORS = json.loads(
+    (Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "rfc3161-request-vectors.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("vector", REQUEST_VECTORS["vectors"], ids=lambda v: v["name"])
+def test_request_der_matches_shared_fixture(vector):
+    der = rfc3161.build_timestamp_request(bytes.fromhex(vector["message_sha256_hex"]), vector["nonce"])
+    assert der.hex() == vector["expected_request_der_hex"]

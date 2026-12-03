@@ -4,7 +4,7 @@ use crate::bundle::portable_evidence_digest_v1;
 use crate::canonical_json::{canonical_json_bytes, sha256_hex_bytes, sort_json_value};
 use crate::policy_signing::{
     canonical_utc_timestamp, enforce_key_window, expired_at, is_key_revoked, is_kid, kid_for_verifying_key,
-    parse_rfc3339_utc, require_canonical_timestamp, PolicyTrustStore, RecordFacts, RecordReport,
+    apply_timestamp, parse_rfc3339_utc, require_canonical_timestamp, PolicyTrustStore, RecordFacts, RecordReport,
     ALG_ED25519, ALLOWED_SIGNATURE_ALGS,
 };
 use crate::replay_validation::{export_run_id, EXPORT_SCHEMA_V1};
@@ -533,6 +533,8 @@ pub fn verify_audit_export_ed25519_signature(
 pub fn check_audit_export_archival(
     export: &Value,
     trust: &PolicyTrustStore,
+    timestamp_ca_file: Option<&std::path::Path>,
+    timestamp_untrusted_file: Option<&std::path::Path>,
 ) -> Result<Vec<RecordReport>, String> {
     validate_signed_audit_export_integrity(export)?;
     let sigs = export
@@ -544,7 +546,33 @@ pub fn check_audit_export_archival(
         .iter()
         .enumerate()
         .map(|(index, s)| match check_export_record(export, s, trust, None) {
-            Ok((issuer, facts)) => RecordReport::from_facts(index, &issuer, facts, trust),
+            Ok((issuer, facts)) => {
+                let mut report = RecordReport::from_facts(index, &issuer, facts, trust);
+                let sig_value = s
+                    .get("signature")
+                    .and_then(|v| v.get("value"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                // A malformed timestamp object is reported as such; it never yields a time.
+                let ts: Result<Option<crate::policy_signing::TimestampRecordV1>, String> = match s.get("timestamp") {
+                    None | Some(Value::Null) => Ok(None),
+                    Some(v) => serde_json::from_value(v.clone())
+                        .map(Some)
+                        .map_err(|e| format!("timestamp malformed: {e}")),
+                };
+                match ts {
+                    Ok(ts) => apply_timestamp(
+                        &mut report,
+                        trust,
+                        sig_value,
+                        ts.as_ref(),
+                        timestamp_ca_file,
+                        timestamp_untrusted_file,
+                    ),
+                    Err(e) => report.timestamp_reason = Some(e),
+                }
+                report
+            }
             Err(e) => {
                 let issuer = s.get("issuer_id").and_then(|v| v.as_str()).unwrap_or("");
                 let version = s.get("payload_version").and_then(|v| v.as_u64());

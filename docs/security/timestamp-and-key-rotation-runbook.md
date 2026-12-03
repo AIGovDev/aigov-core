@@ -1,0 +1,60 @@
+# Runbook: TSA trust roots and checkpoint key rotation / revocation
+
+Audience: the operator who runs AIGov Core. This describes what the code does and what a human must decide. It does not choose a timestamp provider, a trust root, a rotation schedule, or an owner. Those are operator decisions.
+
+## A. Trusted timestamps (RFC 3161)
+
+### What the code verifies
+- A signature record may carry `timestamp: {type: "rfc3161", token_base64, nonce}`.
+- The token must be a TimeStampResp over the SHA-256 of the raw signature value, with the stored nonce.
+- Verification runs `openssl ts -verify` (Python `aigov_py.rfc3161`, Rust `aigov_audit::rfc3161`) against a CA file **you** configure. OpenSSL checks the TSA signature, the chain to that CA, the timeStamping purpose, the imprint, and the nonce.
+- Only then is `genTime` used as a verified signing time. A signer's `created_at_utc` is never used as one.
+
+### Decisions the operator must make
+1. **Which TSA.** The repository does not name one. Choose a provider that issues RFC 3161 tokens under a documented policy.
+2. **Which trust root.** Obtain the TSA's CA chain from the provider through a channel you trust. Store it as a PEM file you control. Record who approved it and when.
+3. **Where the file lives.** Pass the path to the verifier explicitly (`ca_file`, and `untrusted_file` for intermediates). There is no environment default and no bundled root.
+4. **Which endpoint.** Only `https://` is accepted by `request_timestamp`. Plain HTTP is refused in code.
+
+### Steps
+1. Obtain the CA chain (root and any intermediates) from the provider. Verify its fingerprint through a second channel.
+2. Put the root in one PEM file and intermediates in another if needed. Restrict read access to the service account that runs verification.
+3. Create a test token for a throwaway signature and verify it with `openssl ts -verify -in <token.tsr> -queryfile <query.tsq> -CAfile <root.pem>` before any production use. Expect `Verification: OK`.
+4. Attach tokens to records only after the verification above passes for the provider.
+5. To rotate the TSA's signing certificate: the provider issues a new signing certificate under the same CA. No change is needed if the CA chain still verifies it. If the CA changes, add the new root alongside the old one only when the operator decides both must be accepted.
+
+### Known limitation (not verified here)
+`openssl ts -verify` checks certificate validity at the time of verification, not at `genTime`. A TSA signing certificate that has expired since issuance may therefore fail verification of an old but valid token. Whether this happens in the installed OpenSSL, and how to handle it for long-term archival (for example by re-timestamping before expiry), is **not tested in this repository**. Treat it as an open operational question before relying on tokens for long periods.
+
+### Statuses to expect
+- `signature_valid_time_verified`: a verified token; the time is trusted to the extent the CA chain is.
+- `signed_after_revocation`, `signed_outside_active_period`: derived only from a verified token.
+- `signature_valid_time_unverified`: no token, or the token did not verify. The signing time is not established.
+
+## B. Checkpoint attestation keys (rotation and revocation)
+
+### What the code does
+`scripts/checkpoint_attestation.py` maps `(issuer, tenant)` to one hex key (legacy) or to a list of entries `{public_key_hex, activated_at_utc?, revoked_at_utc?}`. The kid is the SHA-256 of the public key and selects the key. Several keys without a kid are refused.
+
+### Decisions the operator must make
+- **Who rotates, and how often.** The repository has no schedule and no owner. Record both.
+- **How long an old key overlaps.** The code allows any overlap; the length is a policy choice.
+- **When a key is revoked, and whether historical checkpoints signed by it stay trusted.** Revocation refuses the key live. Archival reports it as `key_revoked_time_unverified`. The statement carries no time, so the code cannot prove a checkpoint predates a compromise.
+
+### Procedure
+1. **Introduce a new key:** generate it outside the repository (private key never committed), publish its public key, and add an entry next to the old one. Both verify during the overlap.
+2. **Switch signing:** start signing with the new key. Keep the old entry listed.
+3. **Retire the old key:** after the overlap the operator decides, remove its entry. Checkpoints signed only by it then fail verification with "no trusted key".
+4. **Revoke a key** (suspected compromise): add `revoked_at_utc` to its entry. Live verification refuses it at once. Decide, and record, whether earlier checkpoints from that key must be re-verified by another means. The code does not decide this.
+
+### What is not implemented
+- No automatic rotation, no key generation, no key storage. Private keys are the operator's responsibility (for example a KMS). The Google Cloud KMS adapter in `scripts/ledger/checkpoint_kms.py` exists for the separate witness deployment and is staging-only per the PR #537 deployment reports.
+- No time-based claim about checkpoints. Adding one would require an external timestamp (section A).
+
+## C. Core policy keys (for reference)
+Policy and export signing keys use `max_active_signing_key_days`, `key_activations`, and `revoked_keys` in `AIGOV_POLICY_TRUST_ED25519_JSON`. The operator writes `activated_at_utc`; the signer cannot change it. The procedure mirrors section B. See `docs/security/crypto-agility-and-pqc-plan.md`, section 3.
+
+## D. What this runbook does not cover
+- Production values of the trust configuration and TSA endpoints (not in the repository).
+- TLS termination and database `sslmode` (platform configuration, not in the repository).
+- Any post-quantum algorithm. Post-quantum material is planning-only; see the plan document.

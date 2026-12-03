@@ -45,9 +45,28 @@ def select_promotion_candidate(candidates: dict[str, str]) -> str:
     return leaders[0]
 
 
+def _pg_env() -> dict:
+    """Environment for every PostgreSQL tool and server started here.
+
+    The C locale is fixed on purpose: localised pg_controldata prints translated labels that the English
+    parsers below cannot match, and on macOS a postmaster started with an unusable locale refuses to start
+    ("postmaster became multithreaded during startup"). The server inherits this environment.
+    """
+    return {**os.environ, "LC_ALL": "C", "LANG": "C"}
+
+
+def _pg_run(args, **kwargs):
+    kwargs.setdefault("env", _pg_env())
+    return subprocess.run(args, **kwargs)
+
+
+def _controldata(data_dir: Path, pg_bin: Path) -> str:
+    return _pg_run([str(pg_bin / "pg_controldata"), str(data_dir)], capture_output=True, text=True, check=True).stdout
+
+
 def timeline_from_control(data_dir: Path, pg_bin: Path) -> int:
     """The timeline of a data directory, read offline with pg_controldata (the server must not be running)."""
-    out = subprocess.run([str(pg_bin / "pg_controldata"), str(data_dir)], capture_output=True, text=True, check=True).stdout
+    out = _controldata(data_dir, pg_bin)
     for line in out.splitlines():
         if line.startswith("Latest checkpoint's TimeLineID:"):
             return int(line.split(":", 1)[1].strip())
@@ -106,7 +125,7 @@ def promote_candidate(*, pg_bin: Path, candidate_dir: Path, candidate_url: str, 
     others = [m for m in current_primaries if m != candidate_node]
     with authority.promotion_gate(candidate_node, others):
         if _in_recovery(candidate_url):
-            subprocess.run([str(pg_bin / "pg_ctl"), "promote", "-D", str(candidate_dir), "-w"], check=True, capture_output=True, timeout=120)
+            _pg_run([str(pg_bin / "pg_ctl"), "promote", "-D", str(candidate_dir), "-w"], check=True, capture_output=True, timeout=120)
         if _in_recovery(candidate_url):
             raise ProcedureRefused("the candidate is still in recovery after promotion")
         authority.clear_node_fenced(candidate_node)
@@ -181,7 +200,7 @@ def _ensure_clean_shutdown(pg_bin: Path, data_dir: Path) -> None:
     by default, so no client can write while it replays. Then it is shut down cleanly."""
     import subprocess
 
-    out = subprocess.run([str(pg_bin / "pg_controldata"), str(data_dir)], capture_output=True, text=True, check=True).stdout
+    out = _controldata(data_dir, pg_bin)
     state = next((line.split(":", 1)[1].strip() for line in out.splitlines() if line.startswith("Database cluster state:")), "")
     if state == "shut down":
         return
@@ -192,10 +211,10 @@ def _ensure_clean_shutdown(pg_bin: Path, data_dir: Path) -> None:
     port = probe.getsockname()[1]  # an unused port: no client is expected on it
     probe.close()
     # Crash recovery only: a random port, and read-only by default, so nothing can write while the server replays its WAL.
-    subprocess.run([str(pg_bin / "pg_ctl"), "start", "-D", str(data_dir), "-l", str(data_dir.parent / "recovery.log"), "-w",
+    _pg_run([str(pg_bin / "pg_ctl"), "start", "-D", str(data_dir), "-l", str(data_dir.parent / "recovery.log"), "-w",
                     "-o", f"-c listen_addresses=127.0.0.1 -c port={port} -c default_transaction_read_only=on"],
                    check=True, capture_output=True, timeout=300)
-    subprocess.run([str(pg_bin / "pg_ctl"), "stop", "-D", str(data_dir), "-m", "fast", "-w"], check=True, capture_output=True, timeout=300)
+    _pg_run([str(pg_bin / "pg_ctl"), "stop", "-D", str(data_dir), "-m", "fast", "-w"], check=True, capture_output=True, timeout=300)
 
 
 def _postmaster_alive(data_dir: Path) -> bool:
@@ -232,7 +251,7 @@ def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_p
     if is_divergent(former_dir, promoted_timeline, pg_bin):
         _ensure_clean_shutdown(pg_bin, former_dir)
         source = f"host=127.0.0.1 port={new_primary_port} user={user} dbname=postgres"
-        done = subprocess.run([str(pg_bin / "pg_rewind"), "--target-pgdata", str(former_dir), "--source-server", source],
+        done = _pg_run([str(pg_bin / "pg_rewind"), "--target-pgdata", str(former_dir), "--source-server", source],
                               capture_output=True, text=True, timeout=600)
         if done.returncode != 0:
             raise ProcedureRefused(f"pg_rewind failed; the former primary stays stopped: {done.stderr.strip()[-400:]}")
@@ -242,7 +261,7 @@ def rejoin_as_standby(*, pg_bin: Path, former_dir: Path, former_port: int, new_p
     with open(former_dir / "postgresql.auto.conf", "a") as f:
         f.write(f"port = '{former_port}'\n")
         f.write(f"primary_conninfo = 'host=127.0.0.1 port={new_primary_port} user={user} application_name=former_primary'\n")
-    subprocess.run([str(pg_bin / "pg_ctl"), "start", "-D", str(former_dir), "-l", str(former_dir.parent / "former.log"), "-w"],
+    _pg_run([str(pg_bin / "pg_ctl"), "start", "-D", str(former_dir), "-l", str(former_dir.parent / "former.log"), "-w"],
                    check=True, capture_output=True, timeout=120)
     import time
 

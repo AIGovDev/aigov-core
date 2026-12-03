@@ -97,6 +97,9 @@ pub struct PolicySignatureV1 {
     pub expires_at_utc: Option<String>,
     pub payload_digest_sha256: String,
     pub signature: SignatureValueV1,
+    /// Optional RFC 3161 timestamp over the signature value (see `crate::rfc3161`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp: Option<crate::policy_signing::TimestampRecordV1>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sigstore: Option<SigstoreHintsV1>,
 }

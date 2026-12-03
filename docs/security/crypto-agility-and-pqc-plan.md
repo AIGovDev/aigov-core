@@ -107,9 +107,9 @@ Archival statuses (`archival_status`):
 
 Time-based statuses appear **only** from a verified token. Without one, the time stays unverified and no status claims otherwise.
 
-Python tests: `python/tests/test_rfc3161_timestamps.py` (13 tests passed). They build a local test TSA with `openssl` (a fixture, not a trust root): valid token, wrong signature imprint, wrong nonce, untrusted root, missing CA file, plain-HTTP URL refused, and the archival status cases above.
+Python tests: `python/tests/test_rfc3161_timestamps.py` (16 tests passed, including the shared request-vector parity). They build a local test TSA with `openssl` (a fixture, not a trust root): valid token, wrong signature imprint, wrong nonce, untrusted root, missing CA file, plain-HTTP URL refused, and the archival status cases above.
 
-**Rust parity: not implemented.** The Rust archival reports carry the lifecycle fields but no timestamp verification, and `RecordReport::status()` has no verified-time statuses. This is a gap.
+**Rust parity: implemented** (`rust/src/rfc3161.rs`, `policy_signing::apply_timestamp`, `archival_status`). Same request bytes as Python (shared fixture `contracts/fixtures/rfc3161-request-vectors.json`), same verifier (`openssl ts -verify` against the configured CA; no new crate), same statuses. Rust tests: `rust/tests/rfc3161_vectors_and_tsa.rs` (6 passed), `rust/tests/archival_timestamps_policy.rs` (5 passed), unit tests in `rfc3161.rs` (4 passed). Timestamp parsing for `openssl ts -reply -text` handles single-space and double-space days in both languages.
 
 ## 5. Checkpoint attestation lifecycle (PR #537 module, extended)
 
@@ -178,7 +178,7 @@ Unverifiable from here (needs operator access):
 
 Nothing in production was changed or deployed.
 
-## 10. Verification log (this iteration)
+## 10. Verification log (earlier iterations)
 
 Commands run, with results:
 - `cargo check --lib --locked`, `cargo check --bins --locked`: passed.
@@ -195,7 +195,7 @@ Commands run, with results:
 
 Not run: `cargo test` integration tests that need PostgreSQL or the release binary; CI workflows; the release build of `aigov_audit`.
 
-## 11. Open items and blockers
+## 11. Open items and blockers (earlier list; see the runbook and the status in section 13)
 
 | Item | Blocker |
 |---|---|
@@ -216,3 +216,28 @@ Not run: `cargo test` integration tests that need PostgreSQL or the release bina
 - No production configuration was changed.
 - No CI workflow was run or edited.
 - Local commits only: Core `548987e9` and earlier; Compliance Engine `9b6f995a` on `feat/pqc-findings-ce`.
+
+## 13. Iteration 5 (current)
+
+- **Rust RFC 3161** implemented with parity to Python (section 4).
+- **Audit export v3 shared vector**: `contracts/fixtures/audit-export-v3-digest-vectors.json` (two vectors, one ASCII and one with Unicode and an expiry). Expected values computed independently (sorted-key JSON through `json.dumps`, `hashlib`). Python test `python/tests/test_audit_export_v3_shared_vector.py` (2 passed); Rust test `rust/tests/audit_export_v3_shared_vector.rs` (1 passed). This vector is separate from the policy vector.
+- **Fencing "assertion" failure, root cause found and fixed:**
+  - The reported `assert 4 == 0` in the fencing group comes from `test_fencing_isolation_dpv.py::test_two_complete_etcd_suites_run_concurrently_and_both_pass`. The test runs a nested `pytest ... --timeout=300`, and the installed venv has no `pytest-timeout` plugin (not declared in `python/pyproject.toml`). Pytest exits with code 4 (usage error). **Not fixed**: the fix is a declaration decision (add the plugin to dev dependencies, or remove the flag), which is the owner's to make. It also needs `AIGOV_TEST_PG_ADMIN_URL` (see below), so it cannot pass here either way.
+  - `test_shared_traces_fencing_dpv.py::test_faithful_trace...[former_primary_recovers_as_standby]` failed first with `no timeline in pg_controldata output`. The cause: `pg_controldata` on this machine prints Czech labels (`TimeLineID posledního checkpointu:`), and the parser expects English. The second parser (`Database cluster state:`) had the same defect. **Fixed** in `python/aigov_py/failover.py`: all PostgreSQL tools in that module run with `LC_ALL=C`/`LANG=C` through one helper.
+  - The same trace then failed at `pg_ctl start`: the postmaster refused to start with "postmaster became multithreaded during startup" (hint: set `LC_ALL` to a valid locale). **Fixed** by the same C-locale environment for every `pg_*` call in `failover.py`. Also `python/tests/test_infra_fencing_dpv.py` starts a postmaster directly; it now gets the same environment. That file passes (8 tests).
+- **Test runs (local, no shared database):**
+  - `test_shared_traces_fencing_dpv.py`: 15 passed.
+  - `test_failover_scenarios_dpv.py`, `test_failover_cycle_dpv.py` (error, see below), `test_failover_procedure_dpv.py`, `test_fencing_isolation_dpv.py` (failure, see above), `test_infra_fencing_dpv.py`: 28 passed, 3 skipped, 1 error, 2 failed in the combined run before the last test-file fix; `test_infra_fencing_dpv.py` now 8/8.
+  - HTTP, approval, multi-host, event-id, partition and shared-trace WAL/approval groups: 18 errors, all `pg_guard.UnsafeTarget: AIGOV_TEST_PG_ADMIN_URL is not set`. **Not run against a database.** The guard refused the connection; nothing was created or deleted.
+  - The fault-injection binary (`target-fault/release/aigov_audit`) was built with the Makefile's documented command, for the tests that need it.
+  - The normal release binary (`rust/target/release/aigov_audit`) was built.
+- **Compliance Engine**: no change this iteration.
+- **Production and operations**: the checks in section 9 are unchanged. No production configuration was read beyond the names listed there, and nothing was changed. The TSA and checkpoint key procedures are in `docs/security/timestamp-and-key-rotation-runbook.md`.
+
+### Blockers that need access or a decision
+
+- **`AIGOV_TEST_PG_ADMIN_URL`** is not set. The 18 database-backed tests need a dedicated test PostgreSQL. Only the operator can say which instance is safe to use. Not connected here.
+- **`pytest-timeout`** is needed by the etcd-suite test's nested run and is not declared. Owner decision.
+- **TSA provider and trust root** are not chosen by the repository (runbook, section A).
+- **Expired TSA certificate and long-term archival** is an open question that has not been tested (runbook, section A).
+- **Checkpoint key rotation schedule and revocation policy** are owner decisions (runbook, section B).

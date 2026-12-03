@@ -1,0 +1,135 @@
+//! RFC 3161 in Rust: the request bytes match the shared Python fixture, and tokens are verified
+//! against a locally generated test TSA (a fixture, not a production trust root).
+
+use aigov_audit::rfc3161::{build_timestamp_request, verify_signature_timestamp, verify_timestamp_response};
+use base64::Engine;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const REQUEST_VECTORS: &str = include_str!("../../contracts/fixtures/rfc3161-request-vectors.json");
+
+#[test]
+fn request_bytes_match_the_shared_fixture() {
+    let doc: Value = serde_json::from_str(REQUEST_VECTORS).unwrap();
+    for v in doc["vectors"].as_array().unwrap() {
+        let imprint = hex::decode(v["message_sha256_hex"].as_str().unwrap()).unwrap();
+        let nonce = v["nonce"].as_u64().unwrap();
+        let der = build_timestamp_request(&imprint, nonce).unwrap();
+        assert_eq!(
+            hex::encode(&der),
+            v["expected_request_der_hex"].as_str().unwrap(),
+            "vector {}",
+            v["name"]
+        );
+    }
+}
+
+fn openssl_ok() -> bool {
+    Command::new("openssl").arg("version").output().map(|o| o.status.success()).unwrap_or(false)
+}
+
+fn run(dir: &Path, args: &[&str]) {
+    let out = Command::new("openssl").args(args).current_dir(dir).output().expect("openssl");
+    assert!(out.status.success(), "openssl {:?} failed: {}", args, String::from_utf8_lossy(&out.stderr));
+}
+
+struct Pki {
+    dir: tempfile::TempDir,
+}
+
+fn pki() -> Pki {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    run(d, &["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+        "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=test-root", "-days", "2",
+        "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
+    run(d, &["req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+        "-keyout", "tsa.key", "-out", "tsa.csr", "-subj", "/CN=test-tsa"]);
+    std::fs::write(d.join("tsa.ext"), "extendedKeyUsage=critical,timeStamping\nkeyUsage=critical,digitalSignature\n").unwrap();
+    run(d, &["x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
+        "-out", "tsa.pem", "-days", "2", "-extfile", "tsa.ext"]);
+    std::fs::write(
+        d.join("tsa.cnf"),
+        "[ tsa ]\ndefault_tsa = tsa_config1\n\n[ tsa_config1 ]\ndir = ./\ndefault_policy = 1.2.3.4.5\n\
+digests = sha256\naccuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nserial = ./tsa_serial\n",
+    )
+    .unwrap();
+    std::fs::write(d.join("tsa_serial"), "01\n").unwrap();
+    run(d, &["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+        "-keyout", "other.key", "-out", "other.pem", "-subj", "/CN=other-root", "-days", "2",
+        "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
+    Pki { dir }
+}
+
+/// A token over the signature's imprint and nonce, produced by the OpenSSL TSA on our DER request.
+fn token(p: &Pki, sig_b64: &str, nonce: u64) -> String {
+    let sig = base64::engine::general_purpose::STANDARD.decode(sig_b64).unwrap();
+    let imprint = aigov_audit::rfc3161::signature_imprint(&sig);
+    let req = build_timestamp_request(&imprint, nonce).unwrap();
+    let d = p.dir.path();
+    std::fs::write(d.join("req.tsq"), &req).unwrap();
+    run(d, &["ts", "-reply", "-config", "tsa.cnf", "-queryfile", "req.tsq", "-signer", "tsa.pem",
+        "-inkey", "tsa.key", "-chain", "ca.pem", "-out", "resp.tsr"]);
+    base64::engine::general_purpose::STANDARD.encode(std::fs::read(d.join("resp.tsr")).unwrap())
+}
+
+fn sig(seed: u8) -> String {
+    base64::engine::general_purpose::STANDARD.encode([seed; 64])
+}
+
+fn ca(p: &Pki) -> PathBuf {
+    p.dir.path().join("ca.pem")
+}
+
+#[test]
+fn valid_token_verifies_with_gen_time() {
+    if !openssl_ok() { eprintln!("skipped: openssl not available"); return; }
+    let p = pki();
+    let s = sig(7);
+    let t = token(&p, &s, 424242);
+    let r = verify_signature_timestamp(&s, &t, 424242, &ca(&p), None);
+    assert!(r.verified(), "{}", r.reason);
+    assert!(r.gen_time_utc.is_some());
+}
+
+#[test]
+fn token_for_another_signature_is_not_verified() {
+    if !openssl_ok() { return; }
+    let p = pki();
+    let t = token(&p, &sig(7), 555);
+    assert!(!verify_signature_timestamp(&sig(9), &t, 555, &ca(&p), None).verified());
+}
+
+#[test]
+fn wrong_nonce_is_not_verified() {
+    if !openssl_ok() { return; }
+    let p = pki();
+    let t = token(&p, &sig(7), 777);
+    assert!(!verify_signature_timestamp(&sig(7), &t, 778, &ca(&p), None).verified());
+}
+
+#[test]
+fn untrusted_root_is_not_verified_and_gives_no_time() {
+    if !openssl_ok() { return; }
+    let p = pki();
+    let s = sig(7);
+    let t = token(&p, &s, 888);
+    let r = verify_signature_timestamp(&s, &t, 888, &p.dir.path().join("other.pem"), None);
+    assert!(!r.verified());
+    assert!(r.gen_time_utc.is_none());
+}
+
+#[test]
+fn missing_ca_file_is_not_verified() {
+    if !openssl_ok() { return; }
+    let p = pki();
+    let s = sig(7);
+    let t = token(&p, &s, 999);
+    let r = verify_signature_timestamp(&s, &t, 999, &p.dir.path().join("no-such.pem"), None);
+    assert!(!r.verified());
+    // response-level check too
+    let req = build_timestamp_request(&aigov_audit::rfc3161::signature_imprint(&[7u8; 64]), 999).unwrap();
+    let resp = base64::engine::general_purpose::STANDARD.decode(&t).unwrap();
+    assert!(!verify_timestamp_response(&resp, &req, &p.dir.path().join("no-such.pem"), None).verified());
+}

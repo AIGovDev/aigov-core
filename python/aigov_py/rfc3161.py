@@ -127,9 +127,10 @@ def verify_timestamp_response(
     gen = None
     for line in shown.stdout.splitlines():
         if line.strip().startswith("Time stamp:"):
-            raw = line.split("Time stamp:", 1)[1].strip()
+            # OpenSSL pads single-digit days with a space ("Dec  3"); normalise whitespace first.
+            raw = " ".join(line.split("Time stamp:", 1)[1].split())
             try:
-                gen = datetime.strptime(raw, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+                gen = datetime.strptime(raw.removesuffix(" GMT"), "%b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
             except ValueError:
                 gen = None
             break
