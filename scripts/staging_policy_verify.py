@@ -1890,11 +1890,14 @@ def _host_is_staging(host: str) -> bool:
 
 
 class Target:
-    """A running service under test: base URL and an API key read from the environment."""
+    """A running service under test and the revision it is expected to serve."""
 
-    def __init__(self, base_url: str, api_key: str) -> None:
+    def __init__(
+        self, base_url: str, api_key: str, expected_build_revision: str = ""
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
+        self.expected_build_revision = expected_build_revision.strip()
 
 
 def _host_of(base: str) -> str:
@@ -1914,11 +1917,39 @@ def _run_id() -> str:
     return f"staging-verify-{stamp}-{secrets.token_hex(3)}"
 
 
+def record_build_revision_check(
+    ev: Evidence,
+    scope: str,
+    status: int,
+    body: dict[str, Any],
+    expected_revision: str,
+) -> None:
+    """Compare the live binary's compiled source revision with an explicit expected SHA."""
+    expected_revision = expected_revision.strip().lower()
+    observed = body.get("build_revision") if isinstance(body, dict) else None
+    if not expected_revision:
+        result, detail = "blocked", "set --expected-build-revision or AIGOV_STAGING_EXPECTED_REVISION"
+    elif not re.fullmatch(r"[0-9a-f]{40}", expected_revision):
+        result, detail = "failed", "expected revision must be a full 40-character Git commit SHA"
+    else:
+        result = "passed" if status == 200 and observed == expected_revision else "failed"
+        detail = ""
+    ev.record(
+        "live.build_revision",
+        scope,
+        "deployed binary reports the expected source commit",
+        expected_revision or "full expected commit SHA required",
+        str(observed) if observed is not None else f"HTTP {status}; build_revision absent",
+        result,
+        detail=detail,
+    )
+
+
 def run_infra_checks(ev: Evidence, target: Target, scope: str) -> None:
     """Behavior that does not depend on which bundle the service runs."""
     base, key = target.base_url, target.api_key
 
-    status, _ = http("GET", f"{base}/health")
+    status, health_body = http("GET", f"{base}/health")
     ev.record(
         "live.health",
         scope,
@@ -1927,6 +1958,10 @@ def run_infra_checks(ev: Evidence, target: Target, scope: str) -> None:
         str(status),
         "passed" if status == 200 else "failed",
     )
+    if scope == "live_staging":
+        record_build_revision_check(
+            ev, scope, status, health_body, target.expected_build_revision
+        )
 
     status, body = http("GET", f"{base}/ready")
     ev.record(
@@ -2230,6 +2265,16 @@ def run_live_target(ev: Evidence, args: argparse.Namespace) -> None:
                 "blocked",
                 detail=f"base URL and the {args.api_key_env} variable are required",
             )
+        if args.target_kind == "remote":
+            ev.record(
+                "live.build_revision",
+                "live_staging",
+                "deployed binary reports the expected source commit",
+                "configured staging URL, API key, and full expected commit SHA",
+                "not run",
+                "blocked",
+                detail="configure the staging target and AIGOV_STAGING_EXPECTED_REVISION",
+            )
         return
 
     host = _host_of(base)
@@ -2266,7 +2311,11 @@ def run_live_target(ev: Evidence, args: argparse.Namespace) -> None:
         "passed",
     )
 
-    target = Target(base, key)
+    expected_revision = (
+        getattr(args, "expected_build_revision", "")
+        or os.environ.get("AIGOV_STAGING_EXPECTED_REVISION", "")
+    )
+    target = Target(base, key, expected_revision)
     run_infra_checks(ev, target, scope)
 
     manifest = None
@@ -2423,6 +2472,11 @@ def main(argv: list[str] | None = None) -> int:
         "--api-key-env",
         default="AIGOV_STAGING_API_KEY",
         help="name of the environment variable holding the API key (never passed on the command line)",
+    )
+    ap.add_argument(
+        "--expected-build-revision",
+        default=os.environ.get("AIGOV_STAGING_EXPECTED_REVISION", ""),
+        help="full expected 40-character Git commit SHA (default: $AIGOV_STAGING_EXPECTED_REVISION)",
     )
     ap.add_argument(
         "--container", default="", help="container name to verify (local_container)"

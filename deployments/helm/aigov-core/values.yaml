@@ -4,6 +4,9 @@ image:
   repository: aigov-core
   tag: latest
   pullPolicy: IfNotPresent
+  # The full commit SHA the image was built from (the Core reports it in /health as build_revision). Empty is allowed for local
+  # renders; a non-empty value must be 40 hex characters.
+  revision: ""
 
 nameOverride: ""
 fullnameOverride: ""
@@ -33,12 +36,18 @@ env:
   AIGOV_POLICY_DIR: /app/policies
   AIGOV_LEDGER_DIR: /var/lib/aigov/ledger
   AIGOV_AUTO_MIGRATE: "false"
+  AIGOV_EXECUTION_AUTH_KEY_ID: ""
 
 # Sensitive values — override at install time (never commit production secrets).
 secrets:
   DATABASE_URL: ""
   AIGOV_API_KEYS: ""
+  # Required. Maps each allowlisted API key to its tenant. The Core refuses to start when a key has no tenant.
   AIGOV_API_KEYS_JSON: ""
+  # Required. Separate agent, approver, and executor principals (the Core refuses to issue without them). JSON, keyed by API key.
+  AIGOV_PRINCIPALS_JSON: ""
+  # Execution-authorization signing seed (64 hex characters). Never commit a production seed. Required by the Core to issue.
+  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: ""
 
 probes:
   liveness:

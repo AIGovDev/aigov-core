@@ -82,7 +82,7 @@ jobs:
       - name: Build from the commit (no cache)
         run: |
           set -euo pipefail
-          docker build --no-cache -t aigov-core:deploy .
+          docker build --no-cache --build-arg AIGOV_BUILD_REVISION="${{ inputs.commit_sha }}" -t aigov-core:deploy .
           docker image inspect aigov-core:deploy --format 'built image id={{.Id}}'
 
       - name: Container runtime tests against the commit's image
@@ -116,7 +116,7 @@ jobs:
       - name: Build the same commit again for publishing
         run: |
           set -euo pipefail
-          docker build --no-cache -t "${IMAGE}:${{ inputs.commit_sha }}" .
+          docker build --no-cache --build-arg AIGOV_BUILD_REVISION="${{ inputs.commit_sha }}" -t "${IMAGE}:${{ inputs.commit_sha }}" .
 
       - name: Log in to GHCR
         run: |

@@ -10,7 +10,13 @@ import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
-from aigov_py.trusted.registry_anchor import GENESIS, AnchorError, AnchorState
+from aigov_py.trusted.registry_anchor import GENESIS, AnchorError, AnchorState, check_trust_transition
+
+
+def _from_row(row) -> AnchorState | None:
+    if not row:
+        return None
+    return AnchorState(int(row[0]), str(row[1]), int(row[2]), None if row[3] is None else str(row[3]))
 
 
 class SqliteAnchor:
@@ -24,15 +30,17 @@ class SqliteAnchor:
         conn = sqlite3.connect(self._path, isolation_level=None, timeout=30)
         conn.execute(
             "CREATE TABLE IF NOT EXISTS key_registry_anchor (registry_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, "
-            "head_hash TEXT NOT NULL)"
+            "head_hash TEXT NOT NULL, trust_version INTEGER NOT NULL DEFAULT 0, trust_digest TEXT NULL)"
         )
         return conn
 
     def current(self) -> AnchorState | None:
         conn = self._connect()
         try:
-            row = conn.execute("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = ?", (self._id,)).fetchone()
-            return AnchorState(int(row[0]), str(row[1])) if row else None
+            row = conn.execute(
+                "SELECT seq, head_hash, trust_version, trust_digest FROM key_registry_anchor WHERE registry_id = ?", (self._id,)
+            ).fetchone()
+            return _from_row(row)
         finally:
             conn.close()
 
@@ -68,15 +76,20 @@ class _SqliteTx:
         self._id = registry_id
 
     def current(self) -> AnchorState | None:
-        row = self._conn.execute("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = ?", (self._id,)).fetchone()
-        return AnchorState(int(row[0]), str(row[1])) if row else None
+        row = self._conn.execute(
+            "SELECT seq, head_hash, trust_version, trust_digest FROM key_registry_anchor WHERE registry_id = ?", (self._id,)
+        ).fetchone()
+        return _from_row(row)
 
     def set(self, new: AnchorState, *, expected: AnchorState | None) -> None:
         if expected is None:
             raise AnchorError("anchor_missing", "the anchor must be initialized before it is advanced")
+        check_trust_transition(expected, new)
         cur = self._conn.execute(
-            "UPDATE key_registry_anchor SET seq = ?, head_hash = ? WHERE registry_id = ? AND seq = ? AND head_hash = ?",
-            (new.seq, new.head_hash, self._id, expected.seq, expected.head_hash),
+            "UPDATE key_registry_anchor SET seq = ?, head_hash = ?, trust_version = ?, trust_digest = ? "
+            "WHERE registry_id = ? AND seq = ? AND head_hash = ? AND trust_version = ? AND trust_digest IS ?",
+            (new.seq, new.head_hash, new.trust_version, new.trust_digest, self._id,
+             expected.seq, expected.head_hash, expected.trust_version, expected.trust_digest),
         )
         if cur.rowcount != 1:
             raise AnchorError("anchor_conflict", "the anchor moved since it was read; nothing was committed")

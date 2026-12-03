@@ -1,0 +1,157 @@
+name: Multi-host PostgreSQL authorization
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'rust/src/**'
+      - 'rust/tests/**'
+      - 'rust/migrations/**'
+      - 'python/tests/test_pg_*.py'
+      - 'python/tests/test_cross_organization_key_trust.py'
+      - 'formal/approval-ledger-scenario.json'
+      - 'python/tests/test_policy_activation_crash_dpv.py'
+      - 'python/tests/test_governance_http.py'
+      - 'python/tests/test_governance_activation_kill_dpv.py'
+      - 'python/tests/test_event_id_cross_tenant_dpv.py'
+      - '.github/workflows/multi-host-postgres-ci.yml'
+      - 'docs/reports/distributed-production-verification-2026-11-29.md'
+      - 'docs/reports/multi-host-core-integration-2026-11-29.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  multi-host-postgres:
+    name: Separate Core processes, failure recovery, and failover
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # No AIGOV_TEST_OWNER_ID here: a job-wide owner is shared by every job of the run and by each step's shell, so one
+      # invocation's cleanup could end another's processes or its own shell. Each pytest invocation claims its own owner.
+      AIGOV_TEST_PG_ADMIN_URL: postgresql://postgres:aigov_ci_test_only@127.0.0.1:5432/postgres
+      AIGOV_TEST_CORE_BIN: ${{ github.workspace }}/rust/target/release/aigov_audit
+      AIGOV_TEST_FAULT_CORE_BIN: ${{ github.workspace }}/target-fault/release/aigov_audit
+      AIGOV_TEST_MIGRATE_BIN: ${{ github.workspace }}/rust/target/release/migrate_ledger_to_postgres
+      AIGOV_TEST_MIGRATE_FAULT_BIN: ${{ github.workspace }}/target-fault/release/migrate_ledger_to_postgres
+      AIGOV_TEST_CORE_IMAGE: aigov-core:multi-host-ci
+      DPV_PG_BIN: /usr/lib/postgresql/16/bin
+      ETCD_BIN: /usr/local/bin/etcd
+      ETCDCTL_BIN: /usr/local/bin/etcdctl
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PostgreSQL test tools and configure a disposable local test server
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-client-16
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'aigov_ci_test_only'"
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres
+
+      - name: Install etcd for the fencing authority (three local members)
+        run: |
+          set -euo pipefail
+          # etcd 3.4.30 from the upstream release, verified against its published SHA-256 before anything runs. The package mirror
+          # served this package at 19 kB/s and then 503, so the package is not used.
+          ETCD_VERSION=v3.4.30
+          ETCD_SHA256=4149d0eadc74da8b4fda5384ea4498763f24d31631c966ca2d6446cc1ba9c1c5
+          curl --fail --location --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/etcd.tar.gz" \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz"
+          echo "${ETCD_SHA256}  $RUNNER_TEMP/etcd.tar.gz" | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/etcd.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcd" /usr/local/bin/etcd
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/etcdctl
+          etcd --version
+          etcdctl version
+          mkdir -p "$RUNNER_TEMP/fencing"
+          echo "FENCING_DIR=$RUNNER_TEMP/fencing" >> "$GITHUB_ENV"
+
+      - name: Build production and fault-injection test binaries
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path rust/Cargo.toml --release --locked \
+            --bin aigov_audit --bin migrate_ledger_to_postgres
+          cargo build --manifest-path rust/Cargo.toml --release --locked \
+            --features fault-injection --target-dir target-fault \
+            --bin aigov_audit --bin migrate_ledger_to_postgres
+
+      - name: Install isolated-test Python dependencies
+        run: python -m pip install 'psycopg[binary]>=3.3.9' PyNaCl requests cryptography pytest pytest-timeout
+
+      - name: Build Core container for independent-container test
+        run: docker build -t aigov-core:multi-host-ci .
+
+      - name: Check ledger schema invariants on the disposable PostgreSQL server
+        run: |
+          set -euo pipefail
+          python3 scripts/check_pg_schema_invariants.py
+          python -m pytest python/tests/test_pg_schema_invariants.py -q -p no:cacheprovider -rs
+
+      - name: Rust fence-record test against a three-member etcd cluster (R-10)
+        env:
+          ETCD_BIN: /usr/local/bin/etcd
+          ETCDCTL_BIN: /usr/local/bin/etcdctl
+        run: |
+          set -euo pipefail
+          ROOT="$PWD"
+          CLUSTER="$ROOT/scripts/fencing/etcd_cluster.sh"
+          mkdir -p "$RUNNER_TEMP/fence-rust"
+          FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash "$CLUSTER" start
+          # The trap uses the absolute script path: the test below changes directory, and the stop must still run.
+          trap 'FENCING_DIR="$RUNNER_TEMP/fence-rust" FENCING_PORT_BASE=23890 bash "$CLUSTER" stop' EXIT
+          sleep 5
+          cd "$ROOT/rust"
+          AIGOV_TEST_ETCD_ENDPOINTS=http://127.0.0.1:23890,http://127.0.0.1:23891,http://127.0.0.1:23892 \
+            cargo test --locked --test fence_record_etcd -- --nocapture
+
+      - name: Run real-process PostgreSQL authorization and failure tests
+        working-directory: python
+        run: |
+          set -euo pipefail
+          python -m pytest -q -ra --timeout=180 --tb=short \
+            tests/test_pg_multihost_http.py \
+            tests/test_cross_organization_key_trust.py \
+            tests/test_pg_failover_dpv.py \
+            tests/test_pg_durability_dpv.py \
+            tests/test_pg_failure_matrix.py \
+            tests/test_pg_restore.py \
+            tests/test_pg_rollback.py \
+            tests/test_pg_migration.py \
+            tests/test_pg_containers.py \
+            tests/test_pg_guard.py \
+            tests/test_governance_http.py \
+            tests/test_governance_activation_kill_dpv.py \
+            tests/test_policy_activation_crash_dpv.py \
+            tests/test_event_id_cross_tenant_dpv.py \
+            tests/test_fencing_etcd_dpv.py \
+            tests/test_fence_record_r10.py \
+            tests/test_fencing_core_dpv.py \
+            tests/test_failover_procedure_dpv.py \
+            tests/test_test_owner_isolation.py \
+            tests/test_release_rejects_test_switches.py \
+            tests/test_failover_cycle_dpv.py \
+            tests/test_failover_scenarios_dpv.py \
+            tests/test_infra_fencing_dpv.py \
+            tests/test_asymmetric_partition_dpv.py \
+            tests/test_oidc_distributed_dpv.py \
+            tests/test_adversarial_http_dpv.py \
+            tests/test_trust_root_rotation_dpv.py \
+            tests/test_adversarial_review_dpv.py \
+            tests/test_fencing_gcp_adapter_dpv.py \
+            tests/test_shared_traces_consistency_dpv.py \
+            tests/test_shared_traces_fencing_dpv.py \
+            tests/test_shared_traces_approval_dpv.py \
+            tests/test_shared_traces_wal_dpv.py

@@ -15,12 +15,23 @@ import sys
 from pathlib import Path
 
 # Names that exist only in the fault-injection build. Core's `crash_point` calls use these.
-CRASH_POINT_NAMES = (b"after_sign_before_response", b"after_append_before_sign")
+CRASH_POINT_NAMES = (
+    b"after_sign_before_response",
+    b"after_append_before_sign",
+    b"policy_before_anchor_write",
+    b"policy_after_anchor_write_in_transaction",
+    b"policy_after_filesystem_write_before_commit",
+    b"policy_after_commit_before_return",
+)
+# The staging exception exists only in the fault-injection build. Its name must be absent from every other artifact.
+FORBIDDEN_SWITCH_NAMES = (b"AIGOV_TEST_FAULT_ALLOW_ENV",)
+# The two switches below appear in every build, but only as the reason a release build REFUSES to start (aigov_api.rs,
+# refuse_fault_injection_outside_test). They are not an allowance. tests/test_release_rejects_test_switches.py checks the refusal.
 
 
 def check(path: Path) -> list[str]:
     data = path.read_bytes()
-    return [name.decode() for name in CRASH_POINT_NAMES if name in data]
+    return [name.decode() for name in CRASH_POINT_NAMES + FORBIDDEN_SWITCH_NAMES if name in data]
 
 
 def main(argv: list[str]) -> int:

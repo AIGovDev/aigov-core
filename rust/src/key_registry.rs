@@ -31,7 +31,7 @@ pub const GENESIS: &str = "GENESIS";
 const NONCE_MIN_LENGTH: usize = 16;
 pub const PROVENANCE_LEGACY_V1: &str = "legacy_v1_unsigned";
 
-const ROOT_OPS: &[&str] = &["legacy_import", "operator_install", "operator_revoke"];
+const ROOT_OPS: &[&str] = &["legacy_import", "operator_install", "operator_revoke", "trust_anchor"];
 const OPERATOR_ROLES: &[&str] = &["keyadmin", "revoker", "reconciler"];
 
 /// Canonical JSON: object keys sorted at every level, no whitespace, non-ASCII kept as UTF-8.
@@ -83,6 +83,15 @@ pub struct RootKey {
 pub struct TrustConfig {
     pub registry_id: String,
     pub roots: Vec<RootKey>,
+    /// The document's `trust_version` (0 when absent: a legacy file).
+    pub version: u64,
+    /// SHA-256 hex of the canonical JSON of the whole document. Equal to the Python `TrustConfig.digest` for the same file.
+    pub digest: String,
+}
+
+/// A trust digest is 64 lowercase hex characters, as the anchor and the log store it.
+pub fn is_trust_digest(d: &str) -> bool {
+    d.len() == 64 && d.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn valid_kid(kid: &str) -> bool {
@@ -151,7 +160,14 @@ impl TrustConfig {
         if !roots.iter().any(|r| r.current) {
             return Err("trust_config_invalid: at least one current root is required".to_string());
         }
-        Ok(TrustConfig { registry_id, roots })
+        let version = match doc.get("trust_version") {
+            None => 0,
+            Some(v) => v.as_u64().ok_or_else(|| "trust_config_invalid: trust_version must be a non-negative integer".to_string())?,
+        };
+        let mut h = Sha256::new();
+        h.update(canonical_json(doc).as_bytes());
+        let digest = hex::encode(h.finalize());
+        Ok(TrustConfig { registry_id, roots, version, digest })
     }
 
     fn root(&self, kid: &str) -> Option<&RootKey> {
@@ -180,6 +196,9 @@ fn decode_key32(b64: &str) -> Option<[u8; 32]> {
 pub struct AnchorState {
     pub seq: u64,
     pub head_hash: String,
+    /// The anchored trust version and digest. A legacy anchor has version 0 and no digest (see the Python anchor).
+    pub trust_version: u64,
+    pub trust_digest: Option<String>,
 }
 
 /// Where the anchor is read from. `Postgres` is production; the pool is created on first use, inside a request. `Memory` is
@@ -230,13 +249,19 @@ impl AnchorSource {
                             .map_err(|_| "anchor_unavailable".to_string())
                     })
                     .await?;
-                let row: Option<(i64, String)> =
-                    sqlx::query_as("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1")
-                        .bind(registry_id)
-                        .fetch_optional(pool)
-                        .await
-                        .map_err(|_| "anchor_unavailable".to_string())?;
-                Ok(row.map(|(seq, head_hash)| AnchorState { seq: seq as u64, head_hash }))
+                let row: Option<(i64, String, i64, Option<String>)> = sqlx::query_as(
+                    "SELECT seq, head_hash, trust_version, trust_digest FROM key_registry_anchor WHERE registry_id = $1",
+                )
+                .bind(registry_id)
+                .fetch_optional(pool)
+                .await
+                .map_err(|_| "anchor_unavailable".to_string())?;
+                Ok(row.map(|(seq, head_hash, trust_version, trust_digest)| AnchorState {
+                    seq: seq as u64,
+                    head_hash,
+                    trust_version: trust_version as u64,
+                    trust_digest,
+                }))
             }
         }
     }
@@ -272,6 +297,9 @@ pub struct RegistryView {
     pub head_hash: String,
     pub keys: BTreeMap<String, RegistryKey>,
     pub operators: BTreeMap<String, Operator>,
+    /// The trust version and digest anchored by the log's last trust_anchor event (0 and None before any).
+    pub trust_version: u64,
+    pub trust_digest: Option<String>,
 }
 
 fn fail(code: &str, detail: impl AsRef<str>) -> String {
@@ -289,6 +317,8 @@ pub fn verify_log(events: &[Value], trust: &TrustConfig) -> Result<RegistryView,
     let mut nonces: BTreeSet<String> = BTreeSet::new();
     let mut prev: Option<String> = None;
     let mut head = GENESIS.to_string();
+    let mut trust_version: u64 = 0;
+    let mut trust_digest: Option<String> = None;
     for (i, ev) in events.iter().enumerate() {
         let seq = (i + 1) as u64;
         let obj = ev.as_object().ok_or_else(|| fail("event_schema", format!("event {seq}")))?;
@@ -357,12 +387,29 @@ pub fn verify_log(events: &[Value], trust: &TrustConfig) -> Result<RegistryView,
         let mut msg = OP_DOMAIN.to_vec();
         msg.extend_from_slice(canonical_json(&Value::Object(payload.clone())).as_bytes());
         vk.verify(&msg, &sig).map_err(|_| fail("request_signature_invalid", format!("event {seq}")))?;
-        transition(&mut keys, &mut operators, seq, op, actor, payload, &issued)?;
+        if op == "trust_anchor" {
+            // Mirrors keys.py: the version must increase and the digest must be well formed. The trust file itself is
+            // checked against this value by check_trust_binding.
+            let v = payload
+                .get("trust_version")
+                .and_then(Value::as_u64)
+                .filter(|v| *v > trust_version)
+                .ok_or_else(|| fail("trust_version_not_increasing", format!("event {seq}")))?;
+            let d = payload
+                .get("trust_digest")
+                .and_then(Value::as_str)
+                .filter(|d| is_trust_digest(d))
+                .ok_or_else(|| fail("trust_digest_invalid", format!("event {seq}")))?;
+            trust_version = v;
+            trust_digest = Some(d.to_string());
+        } else {
+            transition(&mut keys, &mut operators, seq, op, actor, payload, &issued)?;
+        }
         prev = Some(claimed.clone());
         head = claimed;
     }
     let version = events.len() as u64;
-    Ok(RegistryView { version, head_hash: head, keys, operators })
+    Ok(RegistryView { version, head_hash: head, keys, operators, trust_version, trust_digest })
 }
 
 fn operator_role_for(op: &str) -> Option<&'static str> {
@@ -555,6 +602,28 @@ pub fn check_anchor(view: &RegistryView, anchor: Option<&AnchorState>, log_len: 
     Ok(())
 }
 
+/// The trust file must be the one the anchor records, and the log must record the same trust fields. Mirrors
+/// `check_anchor` in keys.py, with the same refusal codes. A legacy anchor (version 0, no digest) accepts a version-0 file.
+pub fn check_trust_binding(view: &RegistryView, anchor: Option<&AnchorState>, trust: &TrustConfig) -> Result<(), String> {
+    let a = anchor.ok_or_else(|| fail("anchor_missing", "the registry anchor is not initialized"))?;
+    if (view.trust_version, view.trust_digest.as_deref()) != (a.trust_version, a.trust_digest.as_deref()) {
+        return Err(fail("anchor_trust_mismatch", "the log's trust anchor differs from the anchor row"));
+    }
+    let Some(anchored_digest) = a.trust_digest.as_deref() else {
+        if trust.version != 0 {
+            return Err(fail("trust_unanchored", format!("trust version {} has not been anchored", trust.version)));
+        }
+        return Ok(());
+    };
+    if trust.version < a.trust_version {
+        return Err(fail("trust_rollback", format!("trust version {} is below the anchored {}", trust.version, a.trust_version)));
+    }
+    if trust.version != a.trust_version || trust.digest != anchored_digest {
+        return Err(fail("trust_file_not_anchored", "the trust file differs from the anchored trust (digest or version)"));
+    }
+    Ok(())
+}
+
 /// Read the log, verify it from genesis, and check it against the anchor. The only way Core decides on keys.
 ///
 /// The log and the anchor are read without a lock, so a commit that lands between the two reads looks like a mismatch. A
@@ -582,7 +651,10 @@ pub async fn load_verified(snapshot: &Path, trust: &TrustConfig, anchor: &Anchor
         };
         let anchored = anchor.current().await?;
         match check_anchor(&view, anchored.as_ref(), events.len()) {
-            Ok(()) => return Ok(view),
+            Ok(()) => {
+                check_trust_binding(&view, anchored.as_ref(), trust)?;
+                return Ok(view);
+            }
             Err(e) if (e.starts_with("anchor_log_behind") || e.starts_with("anchor_log_ahead")) && !last => {
                 tokio::time::sleep(std::time::Duration::from_millis(50)).await;
             }
@@ -647,6 +719,8 @@ pub(crate) mod test_support {
 
     pub fn trust_for(root_kid: &str, root: &SigningKey) -> TrustConfig {
         TrustConfig {
+            version: 0,
+            digest: String::new(),
             registry_id: "test-registry".into(),
             roots: vec![RootKey {
                 kid: root_kid.into(),
@@ -675,7 +749,7 @@ mod tests {
 
     fn fixture_anchor() -> AnchorState {
         let a: Value = serde_json::from_str(ANCHOR).unwrap();
-        AnchorState { seq: a["seq"].as_u64().unwrap(), head_hash: a["head_hash"].as_str().unwrap().into() }
+        AnchorState { seq: a["seq"].as_u64().unwrap(), head_hash: a["head_hash"].as_str().unwrap().into(), trust_version: 0, trust_digest: None }
     }
 
     #[test]
@@ -717,7 +791,7 @@ mod tests {
         let events = fixture_events(FIXTURE);
         let view = verify_log(&events, &trust).unwrap();
         // The anchor is one event ahead of the log: the log was truncated.
-        let ahead = AnchorState { seq: fixture_anchor().seq + 1, head_hash: fixture_anchor().head_hash };
+        let ahead = AnchorState { seq: fixture_anchor().seq + 1, head_hash: fixture_anchor().head_hash, trust_version: 0, trust_digest: None };
         let err = check_anchor(&view, Some(&ahead), events.len()).unwrap_err();
         assert!(err.starts_with("anchor_log_behind"), "{err}");
     }
@@ -914,5 +988,73 @@ mod tests {
             {"kid": "root-a", "public_key_b64": base64::engine::general_purpose::STANDARD.encode([7u8; 32]),
              "status": "retired", "retired_after_seq": 3}]});
         assert!(TrustConfig::from_value(&retired_only).unwrap_err().contains("at least one current root"));
+    }
+}
+
+#[cfg(test)]
+mod trust_digest_fixture {
+    use super::*;
+
+    /// The same file the Python test reads: its digest was produced by Python's canonical JSON. Both must agree (R-7).
+    #[test]
+    fn rust_reproduces_the_python_trust_digest_and_version() {
+        let text = include_str!("../tests/fixtures/trust_digest_fixture.json");
+        let fixture: Value = serde_json::from_str(text).unwrap();
+        let document = &fixture["document"];
+        let expected = fixture["sha256"].as_str().unwrap();
+        let trust = TrustConfig::from_value(document).expect("the fixture is a valid trust document");
+        assert_eq!(trust.digest, expected);
+        assert_eq!(trust.version, 2);
+        assert!(is_trust_digest(expected));
+    }
+
+    /// A log written by Python with a root-signed trust_anchor event. Rust must verify it and agree on the anchor binding.
+    #[test]
+    fn rust_verifies_a_python_log_with_an_anchored_trust_file() {
+        let events: Vec<Value> = include_str!("../tests/fixtures/key_registry_trust_anchor/registry.json.events.jsonl")
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        let doc: Value = serde_json::from_str(include_str!("../tests/fixtures/key_registry_trust_anchor/trust.json")).unwrap();
+        let anchor_doc: Value = serde_json::from_str(include_str!("../tests/fixtures/key_registry_trust_anchor/anchor.json")).unwrap();
+        let expected: Value = serde_json::from_str(include_str!("../tests/fixtures/key_registry_trust_anchor/expected.json")).unwrap();
+        let trust = TrustConfig::from_value(&doc).unwrap();
+        let view = verify_log(&events, &trust).expect("the Python log verifies in Rust");
+        let anchor = AnchorState {
+            seq: anchor_doc["seq"].as_u64().unwrap(),
+            head_hash: anchor_doc["head_hash"].as_str().unwrap().into(),
+            trust_version: anchor_doc["trust_version"].as_u64().unwrap(),
+            trust_digest: anchor_doc["trust_digest"].as_str().map(str::to_string),
+        };
+        check_anchor(&view, Some(&anchor), events.len()).expect("the log matches its anchor");
+        check_trust_binding(&view, Some(&anchor), &trust).expect("the anchored trust file is accepted");
+        assert_eq!(view.version, expected["version"].as_u64().unwrap());
+        assert_eq!(view.head_hash, expected["head_hash"].as_str().unwrap());
+        assert_eq!(view.trust_version, expected["trust_version"].as_u64().unwrap());
+        assert_eq!(view.trust_digest.as_deref(), expected["trust_digest"].as_str());
+
+        // A trust file of version 0 is a rollback against the anchored version 1.
+        let mut older = doc.clone();
+        older.as_object_mut().unwrap().remove("trust_version");
+        let older = TrustConfig::from_value(&older).unwrap();
+        assert!(check_trust_binding(&view, Some(&anchor), &older).unwrap_err().starts_with("trust_rollback"));
+
+        // The same version with an edited root is a file that was not anchored.
+        let mut edited = doc.clone();
+        edited["roots"].as_array_mut().unwrap().push(serde_json::json!({
+            "kid": "root-b", "public_key_b64": doc["roots"][0]["public_key_b64"], "status": "retired", "retired_after_seq": 5
+        }));
+        let edited = TrustConfig::from_value(&edited).unwrap();
+        assert!(check_trust_binding(&view, Some(&anchor), &edited).unwrap_err().starts_with("trust_file_not_anchored"));
+    }
+
+    #[test]
+    fn a_non_integer_trust_version_is_refused() {
+        let mut doc = serde_json::json!({"schema": TRUST_SCHEMA, "registry_id": "r", "trust_version": "2",
+            "roots": [{"kid": "root-a", "public_key_b64": base64::engine::general_purpose::STANDARD.encode([7u8; 32]), "status": "current"}]});
+        assert!(TrustConfig::from_value(&doc).unwrap_err().contains("trust_version"));
+        doc["trust_version"] = serde_json::json!(-1);
+        assert!(TrustConfig::from_value(&doc).is_err());
     }
 }

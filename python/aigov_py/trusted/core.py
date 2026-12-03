@@ -148,9 +148,10 @@ class CoreClient:
                     exc.status_code,
                     latency,
                 )
+            # The server's error code is kept in the reason, so that an unexpected status is diagnosable from the evidence alone.
             return CoreDecision(
                 Decision.INDETERMINATE,
-                f"core_http_{exc.status_code}",
+                f"core_http_{exc.status_code}" + (f":{code}" if code else ""),
                 None,
                 None,
                 exc.status_code,

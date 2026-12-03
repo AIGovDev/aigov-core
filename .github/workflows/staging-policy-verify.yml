@@ -124,6 +124,7 @@ jobs:
         env:
           AIGOV_STAGING_BASE_URL: ${{ vars.AIGOV_STAGING_BASE_URL }}
           AIGOV_STAGING_API_KEY: ${{ secrets.AIGOV_STAGING_API_KEY }}
+          AIGOV_STAGING_EXPECTED_REVISION: ${{ vars.AIGOV_STAGING_EXPECTED_REVISION }}
         run: |
           set -euo pipefail
           python scripts/staging_policy_verify.py \

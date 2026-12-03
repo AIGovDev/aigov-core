@@ -1,5 +1,7 @@
 # base image rust:1-bookworm pinned by digest; refresh deliberately (Dependabot or manual review)
 FROM rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS builder
+ARG AIGOV_BUILD_REVISION=unknown
+ENV AIGOV_BUILD_REVISION=${AIGOV_BUILD_REVISION}
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -37,6 +39,8 @@ COPY --from=builder /app/target/release/aigov_audit /app/aigov_audit
 
 # Listen on all interfaces inside the container's own network namespace. Only a published port reaches the service, so a
 # host or network exposes it only where the operator publishes it. Outside a container the default stays loopback.
+ARG AIGOV_BUILD_REVISION=unknown
+LABEL org.opencontainers.image.revision="${AIGOV_BUILD_REVISION}"
 ENV AIGOV_LEDGER_DIR=/var/lib/aigov/ledger \
     AIGOV_ENVIRONMENT=prod \
     AIGOV_BIND=0.0.0.0:8088 \

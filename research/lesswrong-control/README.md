@@ -4,11 +4,11 @@ This study compares a deliberately naive *agent-self-report* baseline with a cal
 
 ## Run locally
 
-Start a dedicated **disposable** `aigov_audit` server following `docs/quickstart-runtime.md`. Set `GOVAI_LEDGER_DIR` to a new temporary directory and configure `GOVAI_API_KEYS` and `GOVAI_API_KEYS_JSON` with a dedicated tenant. Never run this study against production evidence.
+Start a dedicated **disposable** `aigov_audit` server following `docs/quickstart-runtime.md`. Set `AIGOV_LEDGER_DIR` to a new temporary directory and configure `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` with a dedicated tenant. Never run this study against production evidence.
 
 ```bash
-export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8088
-export GOVAI_API_KEY='<dedicated benchmark key>'
+export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088
+export AIGOV_API_KEY='<dedicated benchmark key>'
 python3 research/lesswrong-control/control_benchmark.py --trials-per-scenario 10 --output /tmp/aigov-control-results.json
 ```
 

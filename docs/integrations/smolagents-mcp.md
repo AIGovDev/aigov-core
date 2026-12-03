@@ -38,8 +38,8 @@ server = StdioServerParameters(
 )
 read_only_names = {
     "installation_check",
-    "govai_gate_reports",
-    "govai_verify_evidence_pack",
+    "aigov_gate_reports",
+    "aigov_verify_evidence_pack",
 }
 
 with MCPClient(server, structured_output=True) as tools:
@@ -58,5 +58,5 @@ Define `model` using the smolagents model provider appropriate for your environm
 
 - The AIGov MCP server is a local stdio bridge, not a hosted or remote MCP endpoint.
 - Tool behavior is limited to the commands documented by the checked-out AIGov Core version.
-- `govai_generate_audit_report_template` writes a file when invoked without `dry_run=True`; do not expose it to an agent unless that write behavior is intended.
+- `aigov_generate_audit_report_template` writes a file when invoked without `dry_run=True`; do not expose it to an agent unless that write behavior is intended.
 - This example demonstrates the smolagents MCP client interface. It does not claim that AIGov Core makes legal-compliance determinations.

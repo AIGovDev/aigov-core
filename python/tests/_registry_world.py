@@ -141,3 +141,18 @@ def _commit_worker(args: tuple[str, str, str, str, str, str]) -> str:
         return "applied"
     except _K.KeyRegistryError as exc:
         return exc.code
+
+
+def _verify_worker(args: tuple[str, str, dict]) -> str:
+    """Process-pool worker: a separate process opens the registry and verifies one authorization. Returns the verdict or refusal code."""
+    root, registry_id, auth = args
+    from aigov_py.trusted import keys as _K
+    from aigov_py.trusted.authorization import verify_authorization_with_registry as _verify
+    from _sqlite_anchor import SqliteAnchor as _A
+
+    try:
+        reg = _K.KeyRegistry(Path(root) / "registry.json", trust=_K.TrustConfig.load(Path(root) / "trust.json"),
+                             anchor=_A(Path(root) / "anchor.sqlite", registry_id))
+        return _verify(auth, reg)
+    except _K.KeyRegistryError as exc:
+        return exc.code

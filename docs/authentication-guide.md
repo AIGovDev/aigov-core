@@ -35,6 +35,8 @@ Optional: `AIGOV_OIDC_LEEWAY_SECONDS` (0–60, default 30), `AIGOV_OIDC_JWKS_MAX
 ```
 
 - `kind: human` matches a token's `sub`. A human token is one that is not issued to a workload client.
+  Outside the dev environment (`AIGOV_ENVIRONMENT=staging` or `prod`) every human rule must also name a `client`; Core refuses
+  to start otherwise. This closes residual R-6: an issuer-wide human rule would accept a token from any client the issuer serves.
 - `kind: workload` matches a token whose client (`client_id`, else `azp`) equals `sub` and equals `match`. This is the
   client-credentials shape.
 - `role` is one of `agent`, `approver`, `executor`. **A workload rule may not carry `approver`.** Configuration refuses it.
