@@ -1,7 +1,27 @@
 name: Formal invariants
+# TLC evidence is required for changes that can alter authorization, fencing, durability or ledger semantics, and for the models
+# and their checks themselves. Other changes do not run it. The model checks are not a refinement proof.
 on:
   pull_request:
     branches: [staging]
+    paths:
+      - "formal/**"
+      - "scripts/formal/**"
+      - "scripts/render_approval_ledger_tlc.py"
+      - "scripts/check_pg_refinement_map.py"
+      - "scripts/check_pg_schema_invariants.py"
+      - "python/tests/test_pg_refinement_map.py"
+      - "rust/src/pg_ledger.rs"
+      - "rust/src/fencing.rs"
+      - "rust/src/execution_authorization.rs"
+      - "rust/src/aigov_api.rs"
+      - "rust/src/policy_*.rs"
+      - "rust/migrations/**"
+      - "python/aigov_py/fencing_authority.py"
+      - "python/aigov_py/failover.py"
+      - "python/aigov_py/fenced_target.py"
+      - "python/aigov_py/trusted/**"
+      - ".github/workflows/formal-invariants.yml"
   workflow_dispatch:
 permissions:
   contents: read

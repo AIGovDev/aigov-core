@@ -39,6 +39,14 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
+      # Cargo cache for the PR build. Keyed on Cargo.lock and the toolchain. Not used by release, attestation or
+      # reproducibility jobs, which must build from source and must not restore a cached artefact.
+      - name: Cache Cargo build state
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+          cache-on-failure: false
+
       - name: Build audit runtime and portable digest helper
         run: |
           set -euo pipefail

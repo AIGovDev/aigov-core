@@ -18,12 +18,9 @@ on:
       - "python/tests/shared_trace_replay.py"
       - "python/pyproject.toml"
       - ".github/workflows/concurrent-isolation-ci.yml"
-  push:
-    branches: [feat/multi-host-core-integration]
-    paths:
-      - "python/tests/conftest.py"
-      - "python/tests/pg_guard.py"
-      - ".github/workflows/concurrent-isolation-ci.yml"
+  # Full stress runs daily, off-peak. A scheduled workflow runs from the default branch, so this takes effect once this file is on main.
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
