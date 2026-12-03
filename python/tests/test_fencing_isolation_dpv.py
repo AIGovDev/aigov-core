@@ -60,6 +60,16 @@ def _readiness_report(directory: Path, base: int) -> str:
     for port in [base + i for i in range(3)] + [base + 10 + i for i in range(3)]:
         lsof = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.strip()
         lines.append(f"  port {port} ({'client' if port - base < 10 else 'peer'}) listeners: {lsof.splitlines()[-1] if lsof else 'none'}")
+    endpoints = ",".join(f"http://127.0.0.1:{base + i}" for i in range(3))
+    started = time.time()
+    probe = subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "endpoint", "health"],
+                           env={"ETCDCTL_API": "3", "PATH": os.environ["PATH"]}, capture_output=True, text=True, timeout=30)
+    lines.append(f"  probe endpoint health: exit={probe.returncode} took={time.time() - started:.1f}s is_healthy_count={probe.stdout.count('is healthy')}")
+    lines.extend("    out: " + t[:240] for t in probe.stdout.splitlines()[:6])
+    lines.extend("    err: " + t[:240] for t in probe.stderr.splitlines()[:6])
+    status = subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "endpoint", "status", "--write-out=table"],
+                            env={"ETCDCTL_API": "3", "PATH": os.environ["PATH"]}, capture_output=True, text=True, timeout=30)
+    lines.extend("    status: " + t[:240] for t in (status.stdout + status.stderr).splitlines()[:12])
     ps = subprocess.run(["ps", "-ww", "-axo", "pid,stat,pcpu,etime,command"], capture_output=True, text=True).stdout
     for line in ps.splitlines():
         if f"{ETCD} --name m" in line and f"--data-dir {directory}/" in line:
