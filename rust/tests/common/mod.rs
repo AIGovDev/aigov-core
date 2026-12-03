@@ -186,24 +186,149 @@ pub fn past() -> &'static str {
     "2020-01-01T00:00:00Z"
 }
 
-/// A fresh, empty PostgreSQL database for one test, created on the server named by `AIGOV_TEST_PG_ADMIN_URL`.
-/// Returns `None` when the variable is unset, so PostgreSQL-backed tests are ignored rather than passed.
-/// Used only with throwaway test servers. Never point it at a shared or production server.
+/// Markers of a non-test environment. A URL containing one is refused, even when it is local.
+const FORBIDDEN_MARKERS: &[&str] = &[
+    "staging",
+    "prod",
+    "production",
+    "railway",
+    "supabase",
+    "neon.tech",
+    "rds.amazonaws",
+    "azure",
+    "googleapis",
+];
+
+/// Refuse an admin URL that is not a local PostgreSQL server on the maintenance database. See python/tests/pg_guard.py: the two
+/// implementations apply the same rules.
+pub fn check_admin_url(url: &str) -> Result<(), String> {
+    let lowered = url.to_ascii_lowercase();
+    if !(lowered.starts_with("postgresql://") || lowered.starts_with("postgres://")) {
+        return Err("not a PostgreSQL URL".to_string());
+    }
+    for marker in FORBIDDEN_MARKERS {
+        if lowered.contains(marker) {
+            return Err(format!("refusing the admin URL: it contains {marker:?}, which marks a non-test environment"));
+        }
+    }
+    let rest = lowered.split_once("://").map(|(_, r)| r).unwrap_or("");
+    let authority_and_path = rest.rsplit_once('@').map(|(_, r)| r).unwrap_or(rest);
+    let (host_port, path) = authority_and_path
+        .split_once('/')
+        .unwrap_or((authority_and_path, ""));
+    let host = if let Some(stripped) = host_port.strip_prefix('[') {
+        stripped.split(']').next().unwrap_or("").to_string()
+    } else {
+        host_port.split(':').next().unwrap_or("").to_string()
+    };
+    if !matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1") {
+        return Err(format!("refusing a non-local admin host {host:?}"));
+    }
+    let database = path.split('?').next().unwrap_or("");
+    if database != "postgres" {
+        return Err(format!(
+            "the admin URL must name the maintenance database 'postgres', not {database:?}"
+        ));
+    }
+    Ok(())
+}
+
+/// The owner of this test run, from AIGOV_TEST_OWNER_ID. Refused when unset: an unowned database cannot be cleaned up safely.
+pub fn owner_id() -> Result<String, String> {
+    let owner = std::env::var("AIGOV_TEST_OWNER_ID")
+        .map_err(|_| "AIGOV_TEST_OWNER_ID is not set; the test run has no owner".to_string())?;
+    let valid = (6..=16).contains(&owner.len())
+        && owner
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    if !valid {
+        return Err(format!(
+            "AIGOV_TEST_OWNER_ID {owner:?} must be 6 to 16 lowercase letters or digits"
+        ));
+    }
+    Ok(owner)
+}
+
+/// The name of a database this run creates: `aigov_test_<owner>_rs_<random>`. Only names with this owner's prefix are dropped.
+pub fn owned_database_name(owner: &str) -> String {
+    format!(
+        "aigov_test_{owner}_rs_{}",
+        secrets_hex().chars().take(8).collect::<String>()
+    )
+}
+
+/// A fresh, empty PostgreSQL database for one test, created on the server named by `AIGOV_TEST_PG_ADMIN_URL`, which must be a
+/// local test server (see `check_admin_url`). Returns `None` when the variable is unset, so PostgreSQL-backed tests are ignored.
+/// The name is recorded in `AIGOV_TEST_RUN_DIR/databases.txt`, when set, so the run's cleanup can drop exactly these databases.
 pub async fn fresh_database_url() -> Option<String> {
     let admin = std::env::var("AIGOV_TEST_PG_ADMIN_URL").ok()?;
-    let name = format!("aigov_anchor_{}", secrets_hex());
+    check_admin_url(&admin).expect("AIGOV_TEST_PG_ADMIN_URL refused by the test guard");
+    let owner = owner_id().expect("the test guard needs an owner");
+    let name = owned_database_name(&owner);
+    if let Ok(dir) = std::env::var("AIGOV_TEST_RUN_DIR") {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(std::path::Path::new(&dir).join("databases.txt"))
+            .expect("run manifest");
+        writeln!(f, "{name}").expect("run manifest write");
+    }
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
         .connect(&admin)
         .await
         .ok()?;
-    // `name` is built from hex digits only, so the statement is safe to assemble.
+    // `name` is built from lowercase letters, digits, and underscores only, so the statement is safe to assemble.
     sqlx::query(sqlx::AssertSqlSafe(format!("create database \"{name}\"")))
         .execute(&pool)
         .await
         .ok()?;
     pool.close().await;
     Some(replace_database(&admin, &name))
+}
+
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    #[test]
+    fn local_maintenance_urls_are_accepted() {
+        assert!(check_admin_url("postgresql://postgres:postgres@127.0.0.1:54609/postgres").is_ok());
+        assert!(check_admin_url("postgres://u@localhost/postgres").is_ok());
+    }
+
+    #[test]
+    fn unsafe_urls_are_refused() {
+        for url in [
+            "mysql://u@127.0.0.1/postgres",
+            "postgresql://u@10.0.0.5/postgres",
+            "postgresql://u@db.example.com/postgres",
+            "postgresql://u@127.0.0.1/app",
+            "postgresql://u@127.0.0.1/aigov_staging",
+            "postgresql://u@prod-db.internal/postgres",
+        ] {
+            assert!(check_admin_url(url).is_err(), "{url} must be refused");
+        }
+    }
+
+    #[test]
+    fn owner_is_required_and_validated() {
+        std::env::remove_var("AIGOV_TEST_OWNER_ID");
+        assert!(owner_id().is_err());
+        std::env::set_var("AIGOV_TEST_OWNER_ID", "BAD OWNER");
+        assert!(owner_id().is_err());
+        std::env::set_var("AIGOV_TEST_OWNER_ID", "ab12cd34");
+        assert_eq!(owner_id().unwrap(), "ab12cd34");
+        std::env::remove_var("AIGOV_TEST_OWNER_ID");
+    }
+
+    #[test]
+    fn generated_names_carry_the_owner_prefix() {
+        let name = owned_database_name("ab12cd34");
+        assert!(name.starts_with("aigov_test_ab12cd34_rs_"), "{name}");
+        assert!(name.len() <= 63);
+    }
 }
 
 fn secrets_hex() -> String {

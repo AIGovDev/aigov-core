@@ -1,0 +1,177 @@
+name: Reproducibility (two independent clean runners)
+
+# Builds the same source commit twice, on two separate fresh GitHub runners, with pinned toolchains, and compares:
+#   - the Core binary (built inside the digest-pinned rust image, locked dependencies),
+#   - the wheel and the sdist (built with a pinned build frontend and SOURCE_DATE_EPOCH),
+#   - the container image ID (built with --no-cache and rewrite-timestamp).
+# A mismatch fails the job and prints the first differing bytes or members. This is reproducibility evidence between two
+# runners of this repository. It is not an independent third-party audit, and it proves nothing about the source's correctness.
+# Nothing is published.
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - "rust/**"
+      - "python/**"
+      - "scripts/repack_sdist_deterministic.py"
+      - "Dockerfile"
+      - ".github/workflows/reproducibility-ci.yml"
+  push:
+    branches: [feat/multi-host-core-integration]
+    paths:
+      - ".github/workflows/reproducibility-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_IMAGE: rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+  BUILD_PYTHON_VERSION: "1.2.2.post1"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [a, b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Source date and revision
+        run: |
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)" >> "$GITHUB_ENV"
+          echo "SOURCE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Core binary in the pinned Rust image (run ${{ matrix.run }})
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out-${{ matrix.run }}"
+          mkdir -p "$RUNNER_TEMP/out-${{ matrix.run }}"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE":/src \
+            -v "$RUNNER_TEMP/out-${{ matrix.run }}":/out \
+            -w /src/rust \
+            -e CARGO_TARGET_DIR=/tmp/target \
+            -e AIGOV_BUILD_REVISION="$SOURCE_REVISION" \
+            -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            -e RUSTFLAGS="--remap-path-prefix=/src=/src --remap-path-prefix=/usr/local/cargo=/cargo" \
+            "$RUST_IMAGE" sh -c 'cargo build --locked --release --bin aigov_audit && cp /tmp/target/release/aigov_audit /out/aigov_audit'
+          sha256sum "$RUNNER_TEMP/out-${{ matrix.run }}/aigov_audit"
+
+      - name: Wheel and sdist (pinned build frontend, run ${{ matrix.run }})
+        working-directory: python
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/build-venv"
+          "$RUNNER_TEMP/build-venv/bin/pip" install "build==${BUILD_PYTHON_VERSION}"
+          rm -rf dist
+          "$RUNNER_TEMP/build-venv/bin/python" -m build --wheel --sdist --outdir dist .
+          python3 ../scripts/repack_sdist_deterministic.py dist/*.tar.gz
+          mkdir -p "$RUNNER_TEMP/out-${{ matrix.run }}"
+          cp dist/*.whl dist/*.tar.gz "$RUNNER_TEMP/out-${{ matrix.run }}/"
+          sha256sum "$RUNNER_TEMP/out-${{ matrix.run }}"/*.whl "$RUNNER_TEMP/out-${{ matrix.run }}"/*.tar.gz
+
+      - name: Container image (no cache, OCI export, normalized timestamps, run ${{ matrix.run }})
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/out-${{ matrix.run }}"
+          mkdir -p "$OUT"
+          docker buildx version | tee "$OUT/buildx-version.txt"
+          # A docker-container builder, not the docker driver: the timestamp rewrite is applied by BuildKit at export. Exporting
+          # an OCI layout avoids loading into the daemon, and the manifest digest is what is compared.
+          docker buildx create --name repro --driver docker-container --use
+          docker buildx inspect --bootstrap
+          docker buildx build --no-cache --provenance=false --sbom=false \
+            --build-arg AIGOV_BUILD_REVISION="$SOURCE_REVISION" \
+            --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            --output "type=oci,dest=$OUT/image.oci.tar,rewrite-timestamp=true" .
+          python3 scripts/repro/image_forensics.py describe "$OUT/image.oci.tar" "$OUT/forensics"
+          python3 - "$OUT/image.oci.tar" > "$OUT/image-id.txt" <<'PY'
+          import json, sys, tarfile
+          with tarfile.open(sys.argv[1]) as t:
+              index = json.loads(t.extractfile("index.json").read())
+          print(index["manifests"][0]["digest"])
+          PY
+          cat "$OUT/image-id.txt"
+          cat "$OUT/forensics/layers.json" | python3 -c "import json,sys;print('\n'.join(l['digest'] for l in json.load(sys.stdin)))" > "$OUT/layers.txt"
+          cp "$OUT/forensics/config.json" "$OUT/config.json"
+
+      - name: Upload this run's outputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: repro-${{ matrix.run }}
+          path: ${{ runner.temp }}/out-${{ matrix.run }}
+          retention-days: 3
+
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout (for the comparison script)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download run a
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: repro-a
+          path: a
+      - name: Download run b
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: repro-b
+          path: b
+      - name: Compare every output and investigate any mismatch
+        run: |
+          set -uo pipefail
+          status=0
+          {
+            echo "## Reproducibility: two independent runners, same commit"
+            echo "| output | run a | run b | result |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          names=(aigov_audit image-id.txt)
+          for f in ./a/*.whl ./a/*.tar.gz; do
+            [ -e "$f" ] && names+=("$(basename "$f")")
+          done
+          for f in "${names[@]}"; do
+            if [ ! -f "a/$f" ] || [ ! -f "b/$f" ]; then
+              echo "| $f | missing | missing | MISSING |" >> "$GITHUB_STEP_SUMMARY"; status=1; continue
+            fi
+            ha=$(sha256sum "a/$f" | cut -d' ' -f1); hb=$(sha256sum "b/$f" | cut -d' ' -f1)
+            if [ "$ha" = "$hb" ]; then
+              echo "| $f | ${ha:0:16} | ${hb:0:16} | identical |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| $f | ${ha:0:16} | ${hb:0:16} | MISMATCH |" >> "$GITHUB_STEP_SUMMARY"
+              status=1
+              echo "--- mismatch in $f: first differing bytes"
+              cmp -l "a/$f" "b/$f" 2>&1 | head -20 || true
+              case "$f" in
+                *.whl|*.tar.gz)
+                  mkdir -p /tmp/ex/a /tmp/ex/b
+                  if [[ "$f" == *.whl ]]; then unzip -q -o "a/$f" -d /tmp/ex/a; unzip -q -o "b/$f" -d /tmp/ex/b; else tar -xzf "a/$f" -C /tmp/ex/a; tar -xzf "b/$f" -C /tmp/ex/b; fi
+                  diff -rq /tmp/ex/a /tmp/ex/b || true ;;
+              esac
+            fi
+          done
+          # Investigate the image: compare the layer digests and the build history of the two images.
+          if [ -f a/layers.txt ] && [ -f b/layers.txt ] && ! cmp -s a/layers.txt b/layers.txt; then
+            echo "--- layer digests differ (first difference by position):"
+            diff a/layers.txt b/layers.txt | head -20 || true
+            echo "--- build history that differs (a vs b):"
+            diff a/history.txt b/history.txt | head -40 || true
+          fi
+          if [ -d a/forensics ] && [ -d b/forensics ]; then
+            echo "--- forensic comparison of the two images (per layer, per entry)"
+            python3 scripts/repro/image_forensics.py compare a/forensics b/forensics || true
+          fi
+          # Image digests are the ones recorded above; print them for the record.
+          echo "image a: $(cat a/image-id.txt 2>/dev/null)"
+          echo "image b: $(cat b/image-id.txt 2>/dev/null)"
+          exit $status

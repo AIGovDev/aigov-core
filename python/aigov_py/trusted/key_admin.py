@@ -69,6 +69,11 @@ def _request_fields(args: argparse.Namespace) -> dict:
         return {"identity": args.identity, "public_key_b64": args.public_key_b64, "roles": args.roles}
     if args.op == "operator_revoke":
         return {"identity": args.identity, "reason": args.reason or ""}
+    if args.op == "trust_anchor":
+        if args.new_trust is None:
+            raise SystemExit("trust_anchor needs --new-trust FILE")
+        new = K.TrustConfig.load(args.new_trust)
+        return {"trust_version": new.version, "trust_digest": new.digest}
     if args.op == "register":
         return {"kid": args.kid, "purpose": args.purpose, "public_key_b64": args.public_key_b64,
                 "owner": args.owner or args.actor}
@@ -84,6 +89,8 @@ def main(argv: list[str] | None = None, *, anchor_factory: Any = None) -> int:
     parser.add_argument("--registry", required=True, type=Path)
     parser.add_argument("--trust", required=True, type=Path)
     parser.add_argument("--anchor-url", default=None)
+    parser.add_argument("--require-trust-anchor", action="store_true",
+                        help="refuse a legacy trust file: the trust file must have been anchored by a trust_anchor event")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("inspect")
     sub.add_parser("anchor-init")
@@ -103,6 +110,7 @@ def main(argv: list[str] | None = None, *, anchor_factory: Any = None) -> int:
     p.add_argument("--successor-kid")
     p.add_argument("--reason")
     p.add_argument("--compromised-from")
+    p.add_argument("--new-trust", type=Path, help="trust_anchor: the new trust file whose version and digest are anchored")
     p = sub.add_parser("apply")
     p.add_argument("request_file")
     p = sub.add_parser("migrate-v1")
@@ -129,7 +137,8 @@ def main(argv: list[str] | None = None, *, anchor_factory: Any = None) -> int:
                                   root_seed_b64=_load_seed(args.root_seed_file))
             print(json.dumps({"migrated": True, **result}, sort_keys=True))
             return 0
-        reg = K.KeyRegistry(args.registry, trust=trust, anchor=anchor)
+        reg = K.KeyRegistry(args.registry, trust=trust, anchor=anchor, require_trust_anchor=args.require_trust_anchor,
+                            verify=args.cmd != "reconcile")
         if args.cmd == "inspect":
             print(json.dumps(cmd_inspect(reg), indent=2, sort_keys=True))
             return 0

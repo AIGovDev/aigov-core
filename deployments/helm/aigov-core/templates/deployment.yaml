@@ -1,6 +1,20 @@
-{{- if ne (toString .Values.replicaCount) "1" }}
-{{- fail "AIGov Core requires exactly one replica until multi-host ledger consistency is supported" }}
-{{- end }}
+{{- /* Validation: a render that would start an unsupported Core fails here, before anything reaches the cluster. */ -}}
+{{- $replicas := int .Values.replicaCount -}}
+{{- $env := default "" .Values.env.AIGOV_ENVIRONMENT -}}
+{{- $backend := default "" (index .Values.env "AIGOV_LEDGER_BACKEND") -}}
+{{- $revision := default "" .Values.image.revision -}}
+{{- if lt $replicas 1 -}}
+{{- fail "replicaCount must be at least 1" -}}
+{{- end -}}
+{{- if and (gt $replicas 1) (or (ne $backend "postgres") .Values.persistence.enabled) -}}
+{{- fail "replicaCount > 1 requires env.AIGOV_LEDGER_BACKEND=postgres and persistence.enabled=false: a ReadWriteOnce ledger volume cannot be shared by replicas on different nodes" -}}
+{{- end -}}
+{{- if not (has $env (list "dev" "staging" "prod")) -}}
+{{- fail (printf "env.AIGOV_ENVIRONMENT must be one of dev, staging, prod; got %q" $env) -}}
+{{- end -}}
+{{- if and $revision (not (regexMatch "^[0-9a-f]{40}$" $revision)) -}}
+{{- fail (printf "image.revision must be a full 40-character commit SHA; got %q" $revision) -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,6 +32,8 @@ spec:
     metadata:
       labels:
         {{- include "aigov-core.selectorLabels" . | nindent 8 }}
+      annotations:
+        aigov.dev/source-revision: {{ $revision | quote }}
     spec:
       securityContext:
         runAsNonRoot: true
@@ -42,10 +58,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- if or .Values.secrets.DATABASE_URL .Values.secrets.AIGOV_API_KEYS .Values.secrets.AIGOV_API_KEYS_JSON }}
             - secretRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- end }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp

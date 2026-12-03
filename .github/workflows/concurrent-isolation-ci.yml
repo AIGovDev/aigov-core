@@ -1,0 +1,381 @@
+name: Concurrent test isolation (stress)
+
+# Runs the concurrent-invocation stress on a clean GitHub runner, not on a developer machine. It measures storage first,
+# runs repeated concurrent invocations of the suites that share PostgreSQL and etcd, and checks ownership, cleanup and
+# refusal. Every invocation gets its own owner token and its own temporary directory. The job creates no persistent
+# credentials and publishes nothing.
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - "python/tests/conftest.py"
+      - "python/tests/pg_guard.py"
+      - "python/tests/test_test_owner_isolation.py"
+      - "python/tests/test_fencing_etcd_dpv.py"
+      - "python/tests/test_fencing_isolation_dpv.py"
+      - "python/tests/test_shared_traces_*.py"
+      - "python/tests/shared_trace_replay.py"
+      - "python/pyproject.toml"
+      - ".github/workflows/concurrent-isolation-ci.yml"
+  push:
+    branches: [feat/multi-host-core-integration]
+    paths:
+      - "python/tests/conftest.py"
+      - "python/tests/pg_guard.py"
+      - ".github/workflows/concurrent-isolation-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: Concurrent isolation on a clean runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      AIGOV_TEST_PG_ADMIN_URL: postgresql://postgres:aigov_ci_test_only@127.0.0.1:5432/postgres
+      AIGOV_TEST_CORE_BIN: ${{ github.workspace }}/rust/target/release/aigov_audit
+      AIGOV_TEST_MIGRATE_BIN: ${{ github.workspace }}/rust/target/release/migrate_ledger_to_postgres
+      DPV_PG_BIN: /usr/lib/postgresql/16/bin
+      ETCD_BIN: /usr/local/bin/etcd
+      ETCDCTL_BIN: /usr/local/bin/etcdctl
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Measure storage before any test
+        run: |
+          set -euo pipefail
+          echo "STRESS=$RUNNER_TEMP/stress" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/stress"
+          {
+            echo "## Storage before tests"
+            echo '```'
+            df -h "$RUNNER_TEMP" /
+            df -i "$RUNNER_TEMP" /
+            echo "temp dir: $RUNNER_TEMP"
+            echo "free bytes on temp volume: $(df -B1 --output=avail "$RUNNER_TEMP" | tail -1)"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL 16 (disposable local server)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-client-16
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'aigov_ci_test_only'"
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres
+          echo "PostgreSQL storage: $(sudo -u postgres du -sh /var/lib/postgresql/16/main | cut -f1) before tests" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install etcd 3.4.30 (verified against its published SHA-256)
+        run: |
+          set -euo pipefail
+          ETCD_VERSION=v3.4.30
+          ETCD_SHA256=4149d0eadc74da8b4fda5384ea4498763f24d31631c966ca2d6446cc1ba9c1c5
+          curl --fail --location --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/etcd.tar.gz" \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz"
+          echo "${ETCD_SHA256}  $RUNNER_TEMP/etcd.tar.gz" | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/etcd.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcd" /usr/local/bin/etcd
+          sudo install -m 0755 "$RUNNER_TEMP/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/etcdctl
+          etcd --version
+
+      - name: Build the Core and migration binaries
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path rust/Cargo.toml --release --locked --bin aigov_audit --bin migrate_ledger_to_postgres
+
+      - name: Install test dependencies
+        run: python -m pip install 'psycopg[binary]>=3.3.9' PyNaCl requests cryptography pytest pytest-timeout
+
+      - name: Refusal when storage is insufficient (small tmpfs as the temporary directory)
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/aigov-small
+          sudo mount -t tmpfs -o size=256m tmpfs /mnt/aigov-small
+          set +e
+          TMPDIR=/mnt/aigov-small AIGOV_TEST_OWNER_ID=smallrefuse1 python -m pytest python/tests/test_test_owner_isolation.py -q -p no:cacheprovider > "$STRESS/refusal.log" 2>&1
+          rc=$?
+          set -e
+          sudo umount /mnt/aigov-small
+          echo "refusal exit code: $rc"
+          grep -E "ERROR: only .* free" "$STRESS/refusal.log" || { echo "expected a storage refusal message"; cat "$STRESS/refusal.log" | tail -20; exit 1; }
+          test "$rc" -ne 0
+          echo "Refused safely on insufficient storage (exit $rc)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Sentinel owned by another session (must survive every cleanup below)
+        run: |
+          set -euo pipefail
+          AIGOV_TEST_OWNER_ID=sentinelx1 nohup sleep 3600 > /dev/null 2>&1 &
+          echo $! > "$STRESS/sentinel.pid"
+          echo "sentinel pid $(cat "$STRESS/sentinel.pid")"
+
+      - name: Repeated concurrent invocations (3 rounds of 4 parallel, then 12 parallel)
+        working-directory: python
+        run: |
+          set -uo pipefail
+          SUITES=(tests/test_test_owner_isolation.py tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py tests/test_shared_traces_approval_dpv.py)
+          run_round() {
+            local round=$1 width=$2
+            local pids=() owners=()
+            for k in $(seq 1 "$width"); do
+              owner="s${round}x${k}$(openssl rand -hex 2)"
+              owners+=("$owner")
+              (
+                # Record how this invocation ended, including a signal, so that a missing exit code is explained by the log.
+                trap 'echo "subshell $BASHPID received a signal" >> "$STRESS/r${round}-k${k}.log"' TERM INT HUP
+                export AIGOV_TEST_OWNER_ID="$owner"
+                export AIGOV_PG_STARTUP_LOG="$STRESS/startup.jsonl"
+                # The run step uses `bash -e`: a failing pytest must not end this subshell before its exit code is recorded.
+                rc=0
+                python -m pytest "${SUITES[@]}" -q -p no:cacheprovider -rfEs --timeout=900 \
+                  --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1 || rc=$?
+                echo "$rc" > "$STRESS/r${round}-k${k}.rc"
+                echo "invocation ended with exit $rc (subshell $BASHPID)" >> "$STRESS/r${round}-k${k}.log"
+              ) &
+              pids+=($!)
+            done
+            # The parent records the wait status of every invocation. An invocation that was ended before it could write its own
+            # exit code is then still counted with the status it ended with, and its log says so; it is never silently absent.
+            for i in "${!pids[@]}"; do
+              st=0; wait "${pids[$i]}" || st=$?
+              k=$((i + 1)); rcf="$STRESS/r${round}-k${k}.rc"
+              if [ ! -s "$rcf" ]; then
+                # No exit code was written by the invocation: it was interrupted or lost. It is NOT given an exit code here; the
+                # gate counts it as a failure. The parent's wait status is recorded only as evidence.
+                echo "$st" > "$STRESS/r${round}-k${k}.lost"
+                echo "invocation ended without its own exit record; parent wait status $st (counted as a failure)" >> "$STRESS/r${round}-k${k}.log"
+              fi
+            done
+            printf '%s\n' "${owners[@]}" > "$STRESS/round${round}.owners"
+            { echo "round $round width $width"; cat /proc/loadavg; free -m | head -2; df -h "$RUNNER_TEMP" | tail -1; } >> "$STRESS/load.txt"
+          }
+          # Ordinary concurrency: one invocation per CPU, bounded by memory (scripts/ci/resource_width.sh).
+          W=$(bash ../scripts/ci/resource_width.sh)
+          echo "ordinary width: $W (nproc=$(nproc))" | tee -a "$STRESS/load.txt"
+          run_round 1 "$W"
+          run_round 2 "$W"
+          run_round 3 "$W"
+          # Deliberate oversubscription: three times the ordinary width. Failures here are reported as such, and they gate the job.
+          run_round 4 $((3 * W))
+          find "$STRESS" -maxdepth 1 -name '*.rc' | wc -l > "$STRESS/invocations.count"
+
+      - name: Interrupted execution (SIGINT mid-run must leave nothing running)
+        working-directory: python
+        run: |
+          set -uo pipefail
+          owner="sint$(openssl rand -hex 3)"
+          echo "$owner" > "$STRESS/interrupted.owner"
+          # The signal must arrive while the suites are still running. The previous version used a 120 s timeout, and the run
+          # finished in about 70 s with exit 0, so it was never interrupted. A run that exits 0 here is therefore a failure.
+          set +e
+          AIGOV_TEST_OWNER_ID="$owner" timeout --preserve-status -s INT 20 python -m pytest tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py -q -p no:cacheprovider --basetemp="$STRESS/interrupted" > "$STRESS/interrupted.log" 2>&1
+          rc=$?
+          set -e
+          echo "interrupted exit: $rc" | tee -a "$STRESS/interrupted.log"
+          if [ "$rc" -eq 0 ]; then echo "the run finished before the interruption; the interruption was not exercised"; exit 1; fi
+          sleep 5
+
+      - name: Failed setup (unreachable PostgreSQL admin server)
+        working-directory: python
+        run: |
+          set -uo pipefail
+          owner="fail$(openssl rand -hex 3)"
+          echo "$owner" > "$STRESS/failed-setup.owner"
+          set +e
+          AIGOV_TEST_OWNER_ID="$owner" AIGOV_TEST_PG_ADMIN_URL="postgresql://postgres:x@127.0.0.1:1/postgres" \
+            python -m pytest tests/test_test_owner_isolation.py -q -p no:cacheprovider --basetemp="$STRESS/failed-setup" > "$STRESS/failed-setup.log" 2>&1
+          rc=$?
+          set -e
+          echo "failed-setup exit: $rc"
+          # The setup must fail; a pass here would mean the unreachable server was not used.
+          if [ "$rc" -eq 0 ]; then echo "a run with an unreachable server passed"; exit 1; fi
+
+      - name: Classify every failure and check cleanup
+        if: always()
+        run: |
+          set -uo pipefail
+          python3 - "$STRESS" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, os, re, sys
+          stress = sys.argv[1]
+          RESOURCE = re.compile(r"No space left on device|DiskFull|ENOSPC|no space left|ERROR: only \d+ MiB free|DiskFull", re.I)
+          print("## Concurrent invocations")
+          print("| invocation | exit | failure class |")
+          print("|---|---|---|")
+          ok = failed = resource = defect = 0
+          # Every invocation that was launched is counted, from the owner lists. An invocation with no exit code is a failure,
+          # not an absence: earlier runs dropped such invocations from the total.
+          expected = []
+          for owners_file in sorted(glob.glob(os.path.join(stress, "round*.owners"))):
+              rnd = os.path.basename(owners_file)[len("round"):-len(".owners")]
+              for k in range(1, sum(1 for _ in open(owners_file) if _.strip()) + 1):
+                  expected.append(f"r{rnd}-k{k}")
+          # The matrix is three rounds at width W and one round at 3W: 6W invocations, exactly. Anything else is a failure of the gate.
+          round1 = [l for l in open(os.path.join(stress, "round1.owners")) if l.strip()]
+          round4 = [l for l in open(os.path.join(stress, "round4.owners")) if l.strip()]
+          W = len(round1)
+          if len(expected) != 6 * W or len(round4) != 3 * W:
+              failed += 1
+              print(f"| matrix | - | ACCOUNTING MISMATCH: {len(expected)} accounted, expected {6 * W} (W={W}) |")
+          for name in expected:
+              rc_file = os.path.join(stress, name + ".rc")
+              if not os.path.exists(rc_file) or os.path.exists(os.path.join(stress, name + ".lost")):
+                  failed += 1
+                  defect += 1
+                  print(f"| {name} | none | NO EXIT CODE RECORDED (see its log) |")
+          for rc_file in sorted(glob.glob(os.path.join(stress, "r*-k*.rc"))):
+              name = os.path.basename(rc_file)[:-3]
+              rc = open(rc_file).read().strip()
+              log = open(os.path.join(stress, name + ".log"), errors="replace").read()
+              if rc == "0":
+                  ok += 1
+                  print(f"| {name} | 0 | passed |")
+                  continue
+              failed += 1
+              if RESOURCE.search(log):
+                  resource += 1
+                  cls = "resource exhaustion (storage)"
+              else:
+                  defect += 1
+                  m = re.search(r"^(FAILED|ERROR) (\S+)", log, re.M)
+                  cls = "NOT storage: " + (m.group(2) if m else "unclassified, see log")
+              print(f"| {name} | {rc} | {cls} |")
+          print()
+          print(f"Totals: {ok} passed, {failed} failed ({resource} storage exhaustion, {defect} other).")
+          # A failed invocation fails the job. Earlier runs reported success while two invocations had failed.
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: PostgreSQL startup readiness (duration, load, deadline)
+        if: always()
+        run: |
+          set -uo pipefail
+          python3 - "$STRESS" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, statistics, sys
+          path = os.path.join(sys.argv[1], "startup.jsonl")
+          print("## PostgreSQL startup readiness")
+          if not os.path.exists(path):
+              print("no startups recorded")
+              raise SystemExit(0)
+          rows = [json.loads(l) for l in open(path) if l.strip()]
+          secs = sorted(r["seconds"] for r in rows)
+          def pct(p):
+              return secs[min(len(secs) - 1, int(round(p * (len(secs) - 1))))]
+          print(f"starts: {len(secs)}, median {statistics.median(secs):.2f} s, p95 {pct(0.95):.2f} s, max {secs[-1]:.2f} s, "
+                f"deadline {rows[0]['deadline_seconds']:.0f} s")
+          print(f"load average before starts: max {max(r['load_before'] for r in rows):.2f}; after: max {max(r['load_after'] for r in rows):.2f}")
+          print("Startups that took longer than 60 s (the previous fixed wait):", sum(1 for x in secs if x > 60))
+          PY
+
+      - name: Check ownership and cleanup
+        if: always()
+        run: |
+          set -uo pipefail
+          STRESS_DIR="$STRESS" python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, os, re, subprocess
+          stress = os.environ["STRESS_DIR"]
+          owners = set()
+          for f in glob.glob(os.path.join(stress, "round*.owners")):
+              owners.update(x.strip() for x in open(f) if x.strip())
+          for name in ("interrupted.owner", "failed-setup.owner"):
+              p = os.path.join(stress, name)
+              if os.path.exists(p):
+                  owners.add(open(p).read().strip())
+          owners.add("sentinelx1")
+          print("## Ownership and cleanup")
+          # 3 rounds x 4 + 1 round x 12 = 24 concurrent invocations, plus the interrupted and failed-setup runs and the sentinel.
+          print(f"distinct owner tokens: {len(owners)} (expected 24 + 2 + 1 = 27)")
+          if len(owners) != 27:
+              raise SystemExit("owner tokens were not unique per invocation")
+
+          def proc_table():
+              table = []
+              for pid in os.listdir("/proc"):
+                  if not pid.isdigit():
+                      continue
+                  try:
+                      env = open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
+                      cmd = open(f"/proc/{pid}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace")
+                      comm = open(f"/proc/{pid}/comm").read().strip()
+                  except OSError:
+                      continue
+                  table.append((int(pid), env, cmd, comm))
+              return table
+
+          table = proc_table()
+          me = os.getpid()
+          leaks = []
+          for pid, env, cmd, comm in table:
+              if pid == me:
+                  continue
+              tokens = [e.split(b"=", 1)[1].decode() for e in env if e.startswith(b"AIGOV_TEST_OWNER_ID=")]
+              if any(t in owners for t in tokens):
+                  leaks.append((pid, comm, tokens, cmd[:120]))
+              elif stress.encode() in cmd.encode() and comm in ("postgres", "etcd", "aigov_audit", "python3", "python"):
+                  leaks.append((pid, comm, tokens, cmd[:120]))
+          sentinel = open(os.path.join(stress, "sentinel.pid")).read().strip()
+          sentinel_alive = os.path.exists(f"/proc/{sentinel}")
+          print(f"sentinel (owner sentinelx1) still running: {sentinel_alive}")
+          print(f"processes left by any invocation (excluding the sentinel): {len([l for l in leaks if str(l[0]) != sentinel])}")
+          for l in leaks:
+              print(f"  LEAK pid={l[0]} comm={l[1]} owner={l[2]} cmd={l[3]}")
+          if not sentinel_alive:
+              raise SystemExit("sentinel was killed by another session's cleanup")
+          retained = []
+          for d in sorted(glob.glob(os.path.join(stress, "*"))):
+              if os.path.isdir(d):
+                  size = subprocess.run(["du", "-sk", d], capture_output=True, text=True).stdout.split()[0]
+                  retained.append((os.path.basename(d), int(size)))
+          print("temporary directories still present (failed invocations keep theirs for diagnosis):")
+          for name, kb in retained:
+              print(f"  {name}: {kb} KB")
+          leaks = [l for l in leaks if str(l[0]) != sentinel]
+          if leaks:
+              raise SystemExit(1)
+          PY
+
+      - name: Kill sentinel
+        if: always()
+        run: |
+          set -uo pipefail
+          kill "$(cat "$STRESS/sentinel.pid")" 2>/dev/null || true
+
+      - name: Collect etcd member logs into the evidence directory
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p "$STRESS/etcd-logs"
+          for d in /tmp/aigov-fencing-*; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            for m in "$d"/m*/etcd.log; do
+              [ -f "$m" ] && cp "$m" "$STRESS/etcd-logs/${name}-$(basename "$(dirname "$m")").log"
+            done
+          done
+          ls "$STRESS/etcd-logs" | wc -l
+
+      - name: Upload stress evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: concurrent-isolation-evidence
+          path: |
+            ${{ runner.temp }}/stress/**/*.log
+            ${{ runner.temp }}/stress/**/*.rc
+            ${{ runner.temp }}/stress/*.owners
+            ${{ runner.temp }}/stress/load.txt
+            ${{ runner.temp }}/stress/etcd-logs/**
+          if-no-files-found: ignore
+          retention-days: 14

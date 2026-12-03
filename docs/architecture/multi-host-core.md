@@ -41,7 +41,7 @@ the DB-issued API keys (`aigov_issued_api_keys`).
 |---|---|---|---|---|
 | A. Keep file ledgers; copy files between hosts | No: a copy can be used on two hosts | Forks under concurrent writers | Per host | Rejected |
 | B. Shared filesystem (NFS) with `flock` | Only if the lock works on the mount | Yes, if the lock holds | Single writer | Rejected: `flock` over NFS is not a guarantee the requirements can rely on |
-| C. One active Core (leader) per tenant, failover by a PostgreSQL advisory lease with fencing | Yes (one writer) | Yes | Single writer per tenant | **Accepted as the intermediate multi-host mode** (standby hosts, no concurrent writers) |
+| C. One active Core (leader) per tenant, failover by a PostgreSQL advisory lease with fencing | Yes (one writer) | Yes | Single writer per tenant | **Not implemented. Not a safe mode.** A lease held in the same PostgreSQL cluster that can diverge does not prevent split brain (demonstrated by `test_stale_primary_must_not_authorize_after_promotion`, open). Fencing needs an external quorum-backed authority and fencing tokens checked by the store; see section 7. |
 | D. PostgreSQL-authoritative ledger; every instance writes through transactions | Yes (unique row in the same transaction) | Yes (row lock on the tenant head) | Concurrent writers, bounded by the database | **Chosen target.** Phase 1 prototype in `rust/src/pg_ledger.rs` |
 | E. Event sourcing with a consensus log outside PostgreSQL | Yes | Yes | High | Rejected for now: a new service and key custody, which the pilot cannot justify |
 
@@ -155,3 +155,17 @@ database cannot make an external action exactly-once. This is residual R-9 and i
 - Multi-host verification on separate containers with separate filesystems and network identities is phase 3. Until it runs, no multi-host guarantee
   in this document is verified end to end.
 - Benchmarks of mode D against the single-host implementation are phase 3.
+
+## 7. Reconciliation with the implementation (2026-11-29)
+
+- **Durability.** Every database append verifies, on the primary and in its transaction, that the server is not a standby, that
+  `synchronous_commit` waits for a standby, and that (default `AIGOV_DB_DURABILITY=sync`) a synchronous standby is streaming. Otherwise the
+  append is refused with `DURABILITY_UNVERIFIED` and nothing is recorded. There is no fallback to asynchronous commits. `single_node` is an
+  explicit opt-in with no standby; it is not zero-loss high availability. This is the availability-versus-durability trade-off: after a
+  failover that leaves one server, issuance stops until a standby is attached or the operator chooses `single_node`.
+- **Fencing.** Not implemented. Option C above is withdrawn. Split-brain prevention requires an authority outside the database cluster that
+  can be unreachable without granting authority, plus fencing tokens validated at the store and infrastructure fencing of the old primary.
+  Until that exists, operators must fence the old primary; Core does not detect a stale primary.
+- **Event identifiers.** Unique per tenant (`UNIQUE (tenant_id, event_id)`, migration 0005). Migration 0009 removed the global index that
+  migration 0007 had added. Duplicate lookups are tenant-scoped.
+

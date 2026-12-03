@@ -21,6 +21,10 @@ name = "aigov_audit"
 path = "src/main.rs"
 
 [[bin]]
+name = "migrate_ledger_to_postgres"
+path = "src/bin/migrate_ledger_to_postgres.rs"
+
+[[bin]]
 name = "portable_evidence_digest_once"
 path = "src/bin/portable_evidence_digest_once.rs"
 

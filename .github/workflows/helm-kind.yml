@@ -1,0 +1,125 @@
+# Helm chart validation in an isolated kind cluster (T08). Runs in CI on this branch; it deploys nothing outside the runner.
+# Secrets are generated per run and exist only in the runner's kind cluster. No production values, keys or endpoints are used.
+name: Helm chart on kind
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "deployments/helm/**"
+      - "scripts/helm/**"
+      - "Dockerfile"
+      - "rust/**"
+      - ".github/workflows/helm-kind.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Helm version
+        run: helm version --short
+
+      - name: Lint, render, and refuse unsupported configurations
+        run: scripts/helm/validate_chart.sh deployments/helm/aigov-core "$GITHUB_SHA"
+
+      - name: Build the Core image from the repository Dockerfile
+        run: docker build --build-arg AIGOV_BUILD_REVISION="$GITHUB_SHA" -t aigov-core:kind .
+
+      - name: Create an isolated kind cluster
+        uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72  # v1.0.0
+        with:
+          version: v0.33.0
+          # Pinned by digest. The action's default node image (v1.18.2) is too old for current runner kernels and does not start kubelet.
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-chart
+          wait: 120s
+
+      - name: Load the image into the cluster
+        run: kind load docker-image aigov-core:kind --name aigov-chart
+
+      - name: Generate per-run secrets (never stored)
+        run: |
+          seed="$(openssl rand -hex 32)"
+          agent="$(openssl rand -hex 24)"
+          approver="$(openssl rand -hex 24)"
+          executor="$(openssl rand -hex 24)"
+          for v in "$seed" "$agent" "$approver" "$executor"; do echo "::add-mask::$v"; done
+          python3 scripts/helm/write_ci_values.py "$RUNNER_TEMP" "$agent" "$approver" "$executor"
+          echo "CI_SEED=$seed" >> "$GITHUB_ENV"
+
+      - name: Install the chart
+        run: |
+          helm install aigov deployments/helm/aigov-core --namespace aigov --create-namespace \
+            --set image.repository=aigov-core --set image.tag=kind --set image.pullPolicy=Never \
+            --set image.revision="$GITHUB_SHA" \
+            --set env.AIGOV_ENVIRONMENT=dev \
+            --set env.AIGOV_EXECUTION_AUTH_KEY_ID=ci-ephemeral-1 \
+            --set-string secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX="$CI_SEED" \
+            --set-file secrets.AIGOV_API_KEYS_JSON="$RUNNER_TEMP/api-keys.json" \
+            --set-file secrets.AIGOV_PRINCIPALS_JSON="$RUNNER_TEMP/principals.json" \
+            --wait --timeout 4m
+
+      - name: Rollout and readiness
+        run: |
+          kubectl -n aigov rollout status deployment/aigov-aigov-core --timeout=120s
+          kubectl -n aigov get pods -o wide
+
+      - name: Health, readiness, and reported revision
+        run: |
+          kubectl -n aigov port-forward svc/aigov-aigov-core 18088:8088 >/tmp/pf.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18088/health >/dev/null 2>&1 && break; sleep 2; done
+          health="$(curl -fsS http://127.0.0.1:18088/health)"
+          echo "$health"
+          python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["build_revision"]==sys.argv[2], d' "$health" "$GITHUB_SHA"
+          curl -fsS -o /dev/null -w "ready %{http_code}\n" http://127.0.0.1:18088/ready
+          rev="$(kubectl -n aigov get deploy aigov-aigov-core -o jsonpath='{.spec.template.metadata.annotations.aigov\.dev/source-revision}')"
+          test "$rev" = "$GITHUB_SHA"
+          echo "pod annotation source-revision = $rev"
+
+      - name: Protected endpoints refuse an unauthenticated request in the cluster
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18088/bundle/run-x)"
+          echo "unauthenticated /bundle -> $code"
+          test "$code" = "401" -o "$code" = "403"
+
+      - name: Refuse an unsupported replica count against the live release
+        run: |
+          set +e
+          helm upgrade aigov deployments/helm/aigov-core --namespace aigov --reuse-values --set replicaCount=2 --wait --timeout 60s
+          rc=$?
+          set -e
+          echo "helm upgrade replicaCount=2 exit code: $rc"
+          test "$rc" -ne 0
+          replicas="$(kubectl -n aigov get deploy aigov-aigov-core -o jsonpath='{.spec.replicas}')"
+          echo "deployment replicas after refusal: $replicas"
+          test "$replicas" = "1"
+
+      - name: Refuse an unknown environment against the live release
+        run: |
+          set +e
+          helm upgrade aigov deployments/helm/aigov-core --namespace aigov --reuse-values --set env.AIGOV_ENVIRONMENT=production --wait --timeout 60s
+          rc=$?
+          set -e
+          echo "helm upgrade environment=production exit code: $rc"
+          test "$rc" -ne 0
+
+      - name: Uninstall and confirm nothing remains
+        run: |
+          helm uninstall aigov --namespace aigov --wait
+          left="$(kubectl -n aigov get all --no-headers 2>/dev/null | wc -l)"
+          echo "resources left: $left"
+          test "$left" = "0"
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl -n aigov get all || true
+          kubectl -n aigov describe pods || true
+          kubectl -n aigov logs -l app.kubernetes.io/name=aigov-core --tail=200 || true

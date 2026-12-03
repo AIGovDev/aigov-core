@@ -507,7 +507,7 @@ fn extract_risk_register(events: &[EvidenceEvent]) -> Option<serde_json::Value> 
     Some(serde_json::json!({ "risks": risks }))
 }
 
-fn stable_event_order(a: &EvidenceEvent, b: &EvidenceEvent) -> Ordering {
+pub fn stable_event_order(a: &EvidenceEvent, b: &EvidenceEvent) -> Ordering {
     // primary timestamp
     let t = a.ts_utc.cmp(&b.ts_utc);
     if t != Ordering::Equal {

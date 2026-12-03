@@ -17,11 +17,20 @@ rolls the transaction back and leaves the log one event ahead of the anchor. Rea
 from __future__ import annotations
 
 import contextlib
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
 GENESIS = "GENESIS"
+TRUST_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
+
+def _from_row(row: Any) -> AnchorState | None:
+    if not row:
+        return None
+    digest = None if row[3] is None else str(row[3])
+    return AnchorState(int(row[0]), str(row[1]), int(row[2]), digest)
+
 
 class AnchorError(Exception):
     """The anchor could not be read or written. Callers treat this as a refusal."""
@@ -34,8 +43,33 @@ class AnchorError(Exception):
 
 @dataclass(frozen=True)
 class AnchorState:
+    """The anchored registry head and the anchored trust file.
+
+    ``trust_version`` and ``trust_digest`` bind the trust file (roots and retirement cutoffs) to the authenticated log: the
+    digest is set only by a root-signed ``trust_anchor`` event. A legacy anchor has version 0 and no digest; it is accepted
+    until the owner anchors the trust file (see ``check_anchor`` in ``keys.py``).
+    """
+
     seq: int
     head_hash: str
+    trust_version: int = 0
+    trust_digest: str | None = None
+
+
+def check_trust_transition(expected: AnchorState, new: AnchorState) -> None:
+    """The trust fields of an anchor only move forward. Anything else is refused before the row is written.
+
+    A write that carries no trust change must repeat the expected trust fields. Silently dropping them would roll the trust
+    file back to the legacy state, so a lower version, or a different digest at the same version, is refused.
+    """
+    if new.trust_digest is not None and not TRUST_DIGEST_RE.match(new.trust_digest):
+        raise AnchorError("trust_digest_invalid", "a trust digest is 64 lowercase hex characters")
+    if new.trust_version < expected.trust_version:
+        raise AnchorError("trust_rollback", f"trust version {new.trust_version} is below the anchored {expected.trust_version}")
+    if new.trust_version == expected.trust_version and new.trust_digest != expected.trust_digest:
+        raise AnchorError("trust_substitution", "the trust digest changed without a new trust version")
+    if new.trust_version > expected.trust_version and new.trust_digest is None:
+        raise AnchorError("trust_digest_missing", "a new trust version must carry its digest")
 
 
 class _Tx:
@@ -49,21 +83,25 @@ class _Tx:
     def current(self) -> AnchorState | None:
         cur = self._conn.cursor()
         cur.execute(
-            f"SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = {self._ph} "
+            f"SELECT seq, head_hash, trust_version, trust_digest FROM key_registry_anchor WHERE registry_id = {self._ph} "
             + ("FOR UPDATE" if self._ph == "%s" else ""),
             (self._id,),
         )
         row = cur.fetchone()
-        return AnchorState(int(row[0]), str(row[1])) if row else None
+        return _from_row(row)
 
     def set(self, new: AnchorState, *, expected: AnchorState | None) -> None:
         cur = self._conn.cursor()
         if expected is None:
             raise AnchorError("anchor_missing", "the anchor must be initialized before it is advanced")
+        check_trust_transition(expected, new)
         cur.execute(
-            f"UPDATE key_registry_anchor SET seq = {self._ph}, head_hash = {self._ph} "
-            f"WHERE registry_id = {self._ph} AND seq = {self._ph} AND head_hash = {self._ph}",
-            (new.seq, new.head_hash, self._id, expected.seq, expected.head_hash),
+            f"UPDATE key_registry_anchor SET seq = {self._ph}, head_hash = {self._ph}, "
+            f"trust_version = {self._ph}, trust_digest = {self._ph} "
+            f"WHERE registry_id = {self._ph} AND seq = {self._ph} AND head_hash = {self._ph} "
+            f"AND trust_version = {self._ph} AND trust_digest IS NOT DISTINCT FROM {self._ph}",
+            (new.seq, new.head_hash, new.trust_version, new.trust_digest, self._id,
+             expected.seq, expected.head_hash, expected.trust_version, expected.trust_digest),
         )
         if cur.rowcount != 1:
             raise AnchorError("anchor_conflict", "the anchor moved since it was read; nothing was committed")
@@ -92,10 +130,13 @@ class PostgresAnchor:
         conn = self._connect()
         try:
             with conn.cursor() as cur:
-                cur.execute("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = %s", (self._id,))
+                cur.execute(
+                    "SELECT seq, head_hash, trust_version, trust_digest FROM key_registry_anchor WHERE registry_id = %s",
+                    (self._id,),
+                )
                 row = cur.fetchone()
             conn.commit()
-            return AnchorState(int(row[0]), str(row[1])) if row else None
+            return _from_row(row)
         finally:
             conn.close()
 

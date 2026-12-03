@@ -13,17 +13,55 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Fetch versioned TLC release
         run: curl --fail --location --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o "$RUNNER_TEMP/tla2tools.jar"
+      - name: Verify TLC tool checksum
+        run: echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --status
       - name: Render model constants from the shared PostgreSQL regression scenario
         run: python3 scripts/render_approval_ledger_tlc.py formal/approval-ledger-scenario.json "$RUNNER_TEMP/ApprovalLedger.cfg"
-      - name: Check bounded safety invariants
+      - name: Check the reviewed operation-to-model map against the Rust transaction
+        run: python3 scripts/check_pg_refinement_map.py
+      - name: Mutation tests for the refinement map (each mutant must be rejected)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/pytest-venv"
+          "$RUNNER_TEMP/pytest-venv/bin/python" -m pip install --quiet pytest
+          "$RUNNER_TEMP/pytest-venv/bin/python" -m pytest python/tests/test_pg_refinement_map.py -q -p no:cacheprovider
+      - name: Check bounded safety and PostgreSQL transaction refinement
         shell: bash
         run: |
           set -euo pipefail
           cd formal
-          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$RUNNER_TEMP/ApprovalLedger.cfg" ApprovalLedger.tla | tee "$RUNNER_TEMP/tlc.log"
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$RUNNER_TEMP/ApprovalLedger.cfg" ApprovalLedger.tla | tee "$RUNNER_TEMP/tlc-abstract.log"
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config PgAuthorizationTransaction.cfg PgAuthorizationTransaction.tla | tee "$RUNNER_TEMP/tlc-postgres-transaction.log"
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config FencedAuthority.cfg FencedAuthority.tla | tee "$RUNNER_TEMP/tlc-fenced-procedure.log"
+          if java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config FencedAuthority-negative.cfg FencedAuthority.tla > "$RUNNER_TEMP/tlc-fenced-negative-control.log" 2>&1; then
+            echo "negative control did not violate AtMostOneWritablePrimary"; exit 1
+          fi
+          grep -q "AtMostOneWritablePrimary is violated" "$RUNNER_TEMP/tlc-fenced-negative-control.log"
+          # R-10: the fence record alone does not protect a primary that never held the authority; promotion keeps its procedural guard.
+          # R-10, per-node record: a promotion is refused while any other primary is not recorded as fenced. The three-node check covers
+          # concurrent promotions of two standbys.
+          java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config FencedAuthority-3node.cfg FencedAuthority.tla | tee "$RUNNER_TEMP/tlc-fenced-3node.log"
+          # Negative controls: each must violate AtMostOneWritablePrimary. Promotion without the record (M3), and a record without a
+          # physical stop (M4), are both unsafe. The epoch guard removed (M1) violates MonotoneApply, checked below.
+          for cfg in FencedAuthority-mechanical.cfg FencedAuthority-record-control.cfg; do
+            log="$RUNNER_TEMP/tlc-fenced-control-${cfg%.cfg}.log"
+            if java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config "$cfg" FencedAuthority.tla > "$log" 2>&1; then
+              echo "control $cfg did not violate AtMostOneWritablePrimary"; exit 1
+            fi
+            grep -q "AtMostOneWritablePrimary is violated" "$log"
+          done
+          for m in M1-no-epoch-guard; do
+            d="$RUNNER_TEMP/mutant-$m"; mkdir -p "$d"
+            cp "../docs/evidence/formal/2026-12-02/mutants/$m.tla" "$d/FencedAuthority.tla"
+            cp "../docs/evidence/formal/2026-12-02/mutants/$m.cfg" "$d/cfg.cfg"
+            if (cd "$d" && java -cp "$RUNNER_TEMP/tla2tools.jar" tlc2.TLC -workers 2 -deadlock -config cfg.cfg FencedAuthority.tla > "$RUNNER_TEMP/tlc-fenced-$m.log" 2>&1); then
+              echo "mutant $m was not detected"; exit 1
+            fi
+            grep -q "MonotoneApply is violated" "$RUNNER_TEMP/tlc-fenced-$m.log"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: formal-invariants-evidence
-          path: ${{ runner.temp }}/tlc.log
+          path: ${{ runner.temp }}/tlc-*.log
           if-no-files-found: error

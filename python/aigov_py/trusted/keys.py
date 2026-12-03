@@ -53,7 +53,7 @@ from nacl.exceptions import BadSignatureError
 from nacl.signing import SigningKey, VerifyKey
 
 from aigov_py.canonical_json import canonical_bytes
-from aigov_py.trusted.registry_anchor import GENESIS, AnchorError, AnchorState
+from aigov_py.trusted.registry_anchor import GENESIS, TRUST_DIGEST_RE, AnchorError, AnchorState, check_trust_transition
 
 REGISTRY_SCHEMA = "aigov.key_registry.v2"
 EVENT_SCHEMA = "aigov.key_event.v2"
@@ -80,7 +80,7 @@ DOMAINS: dict[str, bytes] = {
 PURPOSES: tuple[str, ...] = tuple(DOMAINS)
 STATUSES = ("pending", "active", "retired", "revoked")
 OPERATOR_ROLES = ("keyadmin", "revoker", "reconciler")
-ROOT_OPS = ("legacy_import", "operator_install", "operator_revoke")
+ROOT_OPS = ("legacy_import", "operator_install", "operator_revoke", "trust_anchor")
 OPERATOR_OP_ROLE = {"register": "keyadmin", "activate": "keyadmin", "retire": "keyadmin", "rotate": "keyadmin", "revoke": "revoker"}
 OPS = ROOT_OPS + tuple(OPERATOR_OP_ROLE)
 _KID_OK = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")
@@ -149,10 +149,16 @@ class RootKey:
 
 @dataclass(frozen=True)
 class TrustConfig:
-    """The pinned roots of trust for one registry. Loaded from a file the registry cannot change."""
+    """The pinned roots of trust for one registry. Loaded from a file the registry cannot change.
+
+    ``version`` is the trust document's ``trust_version`` (0 when absent: a legacy file). ``digest`` is the SHA-256 of the
+    canonical JSON of the whole document. The log anchors both through a root-signed ``trust_anchor`` event (R-7).
+    """
 
     registry_id: str
     roots: tuple[RootKey, ...]
+    version: int = 0
+    digest: str = ""
 
     @classmethod
     def load(cls, path: Path | str) -> TrustConfig:
@@ -203,7 +209,11 @@ class TrustConfig:
                 raise KeyRegistryError("trust_config_invalid", f"root {kid} status")
         if not any(r.status == "current" for r in roots):
             raise KeyRegistryError("trust_config_invalid", "at least one current root is required")
-        return cls(registry_id=rid, roots=tuple(roots))
+        version = doc.get("trust_version", 0)
+        if not isinstance(version, int) or isinstance(version, bool) or version < 0:
+            raise KeyRegistryError("trust_config_invalid", "trust_version must be a non-negative integer")
+        digest = hashlib.sha256(canonical_bytes(doc)).hexdigest()
+        return cls(registry_id=rid, roots=tuple(roots), version=version, digest=digest)
 
     def root(self, kid: str) -> RootKey | None:
         return next((r for r in self.roots if r.kid == kid), None)
@@ -261,6 +271,8 @@ class State:
     operators: dict[str, dict[str, Any]] = field(default_factory=dict)
     nonces: set[str] = field(default_factory=set)
     legacy_imported: bool = False
+    trust_version: int = 0
+    trust_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -360,6 +372,13 @@ def _transition(state: State, seq: int, payload: dict[str, Any]) -> None:
         if not _public_key_ok(payload["public_key_b64"]):
             raise RegistryIntegrityError("operator_key_invalid", f"event {seq}")
         state.operators[identity] = {"public_key_b64": payload["public_key_b64"], "roles": list(roles), "status": "active"}
+    elif op == "trust_anchor":
+        version, digest = payload["trust_version"], payload["trust_digest"]
+        if not isinstance(version, int) or isinstance(version, bool) or version <= state.trust_version:
+            raise RegistryIntegrityError("trust_version_not_increasing", f"event {seq}: {version!r} after {state.trust_version}")
+        if not isinstance(digest, str) or not TRUST_DIGEST_RE.match(digest):
+            raise RegistryIntegrityError("trust_digest_invalid", f"event {seq}")
+        state.trust_version, state.trust_digest = version, digest
     elif op == "operator_revoke":
         identity = payload["identity"]
         rec = state.operators.get(identity)
@@ -437,8 +456,23 @@ def verify_log(events: list[dict[str, Any]], trust: TrustConfig) -> State:
     return state
 
 
-def check_anchor(events: list[dict[str, Any]], anchor: AnchorState | None) -> None:
-    """Refuse unless the log is exactly the state the anchor records."""
+def check_anchor(
+    events: list[dict[str, Any]],
+    anchor: AnchorState | None,
+    *,
+    state: State | None = None,
+    trust: TrustConfig | None = None,
+    require_trust_anchor: bool = False,
+) -> None:
+    """Refuse unless the log is exactly the state the anchor records, and the trust file is the anchored one.
+
+    With ``state`` and ``trust`` (the verified log and the trust file in use) the trust binding is checked too:
+    - the log's last trust_anchor event must equal the anchored trust fields;
+    - a trust file is accepted only if its version and digest equal the anchored ones. A lower version is a rollback; a
+      different digest or a higher version is a file that was not anchored (substitution or an out-of-band change);
+    - before any trust file has been anchored (legacy), a trust file of version 0 is accepted, unless the caller requires
+      an anchored trust file (``require_trust_anchor``).
+    """
     if anchor is None:
         raise KeyRegistryError("anchor_missing", "the registry anchor is not initialized")
     if len(events) < anchor.seq:
@@ -447,6 +481,20 @@ def check_anchor(events: list[dict[str, Any]], anchor: AnchorState | None) -> No
         raise KeyRegistryError("anchor_log_ahead", "the log has events the anchor does not record: reconcile or investigate")
     if head_hash(events) != anchor.head_hash:
         raise KeyRegistryError("anchor_head_mismatch", "the log head is not the anchored head: substitution")
+    if state is None or trust is None:
+        return
+    if (state.trust_version, state.trust_digest) != (anchor.trust_version, anchor.trust_digest):
+        raise KeyRegistryError("anchor_trust_mismatch", "the log's trust anchor differs from the anchor row")
+    if anchor.trust_digest is None:
+        if trust.version != 0:
+            raise KeyRegistryError("trust_unanchored", f"trust version {trust.version} has not been anchored")
+        if require_trust_anchor:
+            raise KeyRegistryError("trust_unanchored", "this registry requires an anchored trust file")
+        return
+    if trust.version < anchor.trust_version:
+        raise KeyRegistryError("trust_rollback", f"trust version {trust.version} is below the anchored {anchor.trust_version}")
+    if (trust.version, trust.digest) != (anchor.trust_version, anchor.trust_digest):
+        raise KeyRegistryError("trust_file_not_anchored", "the trust file differs from the anchored trust (digest or version)")
 
 
 # --- the registry ------------------------------------------------------------------------------------------------------
@@ -459,15 +507,21 @@ class KeyRegistry:
     the whole append and commit. ``path`` (the snapshot) is a view for people and is never read for decisions.
     """
 
-    def __init__(self, path: Path | str, *, trust: TrustConfig, anchor: Any) -> None:
+    def __init__(
+        self, path: Path | str, *, trust: TrustConfig, anchor: Any, require_trust_anchor: bool = False, verify: bool = True
+    ) -> None:
+        """``verify=False`` opens the registry without reading it. Only reconciliation needs that: it is the one operation
+        that must open a log which is one event ahead of the anchor, and it verifies that log itself."""
         self._path = Path(path)
         self._events_path = self._path.with_name(self._path.name + ".events.jsonl")
         self._lock_path = self._path.with_name(self._path.name + ".lock")
         self._trust = trust
         self._anchor = anchor
+        self._require_trust_anchor = require_trust_anchor
         self.events: list[dict[str, Any]] = []
         self.state = State()
-        self.refresh()
+        if verify:
+            self.refresh()
 
     @classmethod
     def load(cls, path: Path | str, *, trust: TrustConfig, anchor: Any) -> KeyRegistry:
@@ -509,7 +563,7 @@ class KeyRegistry:
             except AnchorError as exc:
                 raise KeyRegistryError(exc.code, exc.detail) from exc
             try:
-                check_anchor(events, anchored)
+                check_anchor(events, anchored, state=state, trust=self._trust, require_trust_anchor=self._require_trust_anchor)
             except KeyRegistryError as exc:
                 if exc.code in ("anchor_log_behind", "anchor_log_ahead") and attempt < READ_ATTEMPTS - 1:
                     time.sleep(READ_RETRY_SECONDS)
@@ -576,7 +630,7 @@ class KeyRegistry:
             anchored = tx.current()
             events = self._read_events()
             state = verify_log(events, self._trust)
-            check_anchor(events, anchored)
+            check_anchor(events, anchored, state=state, trust=self._trust, require_trust_anchor=self._require_trust_anchor)
             payload = request["payload"]
             if abs(now - _parse(payload["issued_at_utc"])) > MAX_CLOCK_SKEW:
                 raise KeyRegistryError("request_not_fresh", "issued_at_utc is outside the allowed window")
@@ -600,7 +654,7 @@ class KeyRegistry:
                 os.fsync(fh.fileno())
             if hook is not None:
                 hook()
-            tx.set(AnchorState(seq, ev["hash"]), expected=anchored)
+            tx.set(AnchorState(seq, ev["hash"], state.trust_version, state.trust_digest), expected=anchored)
         self.events = events + [ev]
         self.state = state
         self._write_snapshot()
@@ -619,11 +673,11 @@ class KeyRegistry:
             events = self._read_events()
             if len(events) != anchored.seq + 1:
                 raise KeyRegistryError("nothing_to_reconcile", f"log has {len(events)} events, anchor {anchored.seq}")
-            verify_log(events, self._trust)
+            verified = verify_log(events, self._trust)
             before = head_hash(events[: anchored.seq])
             if before != anchored.head_hash:
                 raise KeyRegistryError("anchor_head_mismatch", "the event before the extra one is not the anchored head")
-            new = AnchorState(len(events), events[-1]["hash"])
+            new = AnchorState(len(events), events[-1]["hash"], verified.trust_version, verified.trust_digest)
             tx.set(new, expected=anchored)
         self.refresh()
         return new

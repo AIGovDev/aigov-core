@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -1139,6 +1140,9 @@ def test_an_edited_execution_row_disagrees_with_its_history():
 
 
 def _cli(*args: str) -> tuple[int, dict]:
+    # The package is imported from the repository's python/ directory, as the parent process does; it need not be installed.
+    package_root = str(Path(__file__).resolve().parents[1])
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [package_root, os.environ.get("PYTHONPATH", "")]))}
     proc = subprocess.run(
         [sys.executable, "-m", "aigov_py.trusted.store_admin", *args],
         capture_output=True,
@@ -1146,6 +1150,7 @@ def _cli(*args: str) -> tuple[int, dict]:
         timeout=120,
         check=False,
         cwd=tempfile.gettempdir(),
+        env=env,
     )
     body = proc.stdout.strip()
     return proc.returncode, (

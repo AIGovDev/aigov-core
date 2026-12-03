@@ -11,7 +11,7 @@ def test_repository_contains_no_retired_brand_token() -> None:
     violations: list[str] = []
     for path in root.rglob("*"):
         relative = path.relative_to(root)
-        if any(part in excluded for part in relative.parts):
+        if any(part in excluded or part.startswith("target") for part in relative.parts):
             continue
         if forbidden in str(relative).lower().encode("utf-8"):
             violations.append(f"path:{relative}")

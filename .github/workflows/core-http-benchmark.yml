@@ -50,6 +50,9 @@ jobs:
       - name: Test database-authoritative ledger against PostgreSQL
         env:
           AIGOV_TEST_PG_ADMIN_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov
+          # This job runs a disposable PostgreSQL service with no synchronous standby. The default (sync) durability mode refuses
+          # writes there by design, so the test run declares single_node explicitly. That is not zero-loss HA and is not a failover claim.
+          AIGOV_DB_DURABILITY: single_node
         run: |
           set -euo pipefail
           export AIGOV_RUSTC_VERSION="$(rustc --version)"

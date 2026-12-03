@@ -1,0 +1,389 @@
+{
+  "model": "FencedAuthority",
+  "constants": {
+    "Nodes": [
+      "n1",
+      "n2"
+    ],
+    "Ids": [
+      "a",
+      "b",
+      "c"
+    ],
+    "MaxEpoch": 2,
+    "RequireFence": true,
+    "RequirePromoteFence": true,
+    "RecordRequiresFence": true
+  },
+  "scenarios": [
+    {
+      "name": "authority_transfer_and_stale_refusal",
+      "purpose": "Acquisition, the fence of the former holder (physical stop, record, lease fence), promotion through the gate, transfer to a second holder, and refusal of the former holder's issuance and of a stale mutation",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "probe": "Issue(n1,c)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "probe": "Issue(n1,c)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Advance(2)"
+        },
+        {
+          "do": "Issue(n2,b)"
+        },
+        {
+          "do": "Apply(b,2)"
+        },
+        {
+          "probe": "Apply(a,1)"
+        }
+      ]
+    },
+    {
+      "name": "stale_mutation_refused_at_the_target",
+      "purpose": "Target-side atomic fencing: after the accepted epoch moves to 2, a mutation carrying epoch 1 is refused",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Issue(n1,b)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Advance(2)"
+        },
+        {
+          "probe": "Apply(b,1)"
+        },
+        {
+          "do": "Issue(n2,c)"
+        },
+        {
+          "do": "Apply(c,2)"
+        }
+      ]
+    },
+    {
+      "name": "duplicate_authorization_is_applied_once",
+      "purpose": "A duplicate mutation for an applied authorization, and a re-advance to the same epoch, are refused",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "probe": "Apply(a,1)"
+        },
+        {
+          "probe": "Advance(1)"
+        }
+      ]
+    },
+    {
+      "name": "interrupted_promotion_resumes_without_two_writers",
+      "purpose": "A promotion is refused until the former primary is recorded as fenced. An interruption after the physical fence and before its record, and an interruption after the record and before the lease fence, each leave the state unchanged; the procedure then resumes and the promotion goes through the gate",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "probe": "Promote(n2)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "crash": "after the former primary is fenced, before its record"
+        },
+        {
+          "probe": "Promote(n2)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "crash": "after the record is written, before the lease fence completes"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Issue(n2,a)"
+        },
+        {
+          "do": "Apply(a,2)"
+        }
+      ]
+    },
+    {
+      "name": "former_primary_recovers_as_standby",
+      "purpose": "A fenced former primary rejoins only while another node is writable, and its record is cleared by the rejoin; a second rejoin of the same node is refused",
+      "steps": [
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "probe": "Rejoin(n2)"
+        },
+        {
+          "do": "Rejoin(n1)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Issue(n2,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "probe": "Rejoin(n1)"
+        }
+      ]
+    },
+    {
+      "name": "stale_primary_refused_after_revocation_without_fencing",
+      "purpose": "The former holder's Core is still running after its authority is revoked. It must refuse to issue on its own, and a takeover waits for the fence record",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Apply(a,1)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "probe": "Issue(n1,b)"
+        },
+        {
+          "probe": "Apply(a,1)"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Issue(n2,b)"
+        },
+        {
+          "do": "Apply(b,2)"
+        }
+      ]
+    },
+    {
+      "name": "promotion_without_record_is_refused",
+      "purpose": "Negative control for the promotion gate: a physically stopped former primary that is not recorded as fenced blocks the promotion",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "probe": "Promote(n2)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        }
+      ]
+    },
+    {
+      "name": "record_without_physical_fence_is_refused",
+      "purpose": "Negative control for the record: a node that is still running cannot be recorded as fenced",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "probe": "RecordFence(n1)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Acquire(n2)"
+        }
+      ]
+    },
+    {
+      "name": "takeover_before_the_lease_fence_is_refused",
+      "purpose": "Negative control for the lease fence: the former holder is stopped and recorded and the new primary is promoted, but the lease fence is not complete (the lease is revoked, the record still held). No takeover is allowed until the fence ends",
+      "steps": [
+        {
+          "do": "Acquire(n1)"
+        },
+        {
+          "do": "Issue(n1,a)"
+        },
+        {
+          "do": "Fence(n1)"
+        },
+        {
+          "do": "RecordFence(n1)"
+        },
+        {
+          "do": "Promote(n2)"
+        },
+        {
+          "do": "Revoke"
+        },
+        {
+          "probe": "Acquire(n2)"
+        },
+        {
+          "do": "FenceBegin"
+        },
+        {
+          "probe": "Acquire(n2)"
+        },
+        {
+          "do": "FenceEnd"
+        },
+        {
+          "do": "Acquire(n2)"
+        },
+        {
+          "do": "Advance(2)"
+        },
+        {
+          "do": "Issue(n2,b)"
+        },
+        {
+          "do": "Apply(b,2)"
+        }
+      ]
+    }
+  ]
+}

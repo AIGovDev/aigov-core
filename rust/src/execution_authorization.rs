@@ -42,6 +42,11 @@ pub struct AuthorizationPayload {
     /// existed, which keeps their signed bytes unchanged. Executors use it to find the key in their trusted registry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signing_key_id: Option<String>,
+    /// The fencing epoch the signing node held when it issued this authorization (see `fencing.rs`). Absent when fencing is not
+    /// configured, and on authorizations issued before fencing existed, which keeps their signed bytes unchanged. An executor accepts
+    /// the authorization only while this epoch is the current authority epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fencing_epoch: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -416,6 +421,8 @@ async fn sign_prepared_with(
     prepared: &Prepared,
     call: &CallBinding<'_>,
 ) -> Result<Option<SignedAuthorization>, String> {
+    // Fail closed: when fencing is configured, no authorization is signed unless this node still holds the authority.
+    let fencing_epoch = crate::fencing::epoch_for_issuance().await?;
     let build = |audience: &str, key_id: Option<String>| AuthorizationPayload {
         schema: SCHEMA.to_string(),
         authorization_id: prepared.authorization_id.clone(),
@@ -429,6 +436,7 @@ async fn sign_prepared_with(
         issued_at_utc: prepared.issued_at.to_rfc3339(),
         expires_at_utc: prepared.expires_at.to_rfc3339(),
         signing_key_id: key_id,
+        fencing_epoch,
     };
     match mode {
         None => Ok(None),
@@ -469,6 +477,7 @@ mod tests {
             issued_at_utc: "2026-11-25T10:00:00+00:00".into(),
             expires_at_utc: "2026-11-25T10:01:00+00:00".into(),
             signing_key_id: None,
+            fencing_epoch: None,
         }
     }
 
@@ -590,7 +599,7 @@ mod registry_issuance_tests {
     fn anchor_to_log(snapshot: &Path, anchor: &AnchorSource) {
         let events = events_of(snapshot);
         let head = events.last().map(|e| e["hash"].as_str().unwrap().to_string()).unwrap_or_else(|| GENESIS.into());
-        set_anchor(anchor, Some(AnchorState { seq: events.len() as u64, head_hash: head }));
+        set_anchor(anchor, Some(AnchorState { seq: events.len() as u64, head_hash: head, trust_version: 0, trust_digest: None }));
     }
 
     /// Append a request and anchor the result, as a successful Python writer does.
@@ -615,7 +624,7 @@ mod registry_issuance_tests {
         std::fs::create_dir_all(&seeds).unwrap();
         let root = key(1);
         let trust = trust_for("root-a", &root);
-        let anchor = AnchorSource::memory(Some(AnchorState { seq: 0, head_hash: GENESIS.into() }));
+        let anchor = AnchorSource::memory(Some(AnchorState { seq: 0, head_hash: GENESIS.into(), trust_version: 0, trust_digest: None }));
         World { _dir: dir, snap, seeds, root, trust, anchor }
     }
 
@@ -1048,5 +1057,113 @@ mod approval_tests {
             approval_refusal(&[approval("approve", "tc-1"), earlier], &call("appr-1", "tc-1")),
             Some("approval_already_consumed")
         );
+    }
+}
+
+/// The signing material for one consequential ingest, read before its database transaction. The transaction pins the registry
+/// head this plan was built from, so the key is still the active one when the authorization is signed (see `pg_ledger::append`).
+pub struct IssuancePlan {
+    pub prepared: Prepared,
+    /// The validity period, in seconds, applied to the database issue time.
+    pub ttl_seconds: i64,
+    pub audience: String,
+    pub signer: PlannedSigner,
+    /// Registry mode: the registry the key was verified against. `None` in environment-seed mode.
+    pub registry: Option<PlannedRegistry>,
+}
+
+pub enum PlannedSigner {
+    Env { key: SigningKey, key_id: Option<String> },
+    Registry { kid: String, key: SigningKey },
+}
+
+pub struct PlannedRegistry {
+    pub registry_id: String,
+    pub version: u64,
+    pub head_hash: String,
+}
+
+/// Build the issuance plan for the configured mode. `None` when execution authorization is not enabled.
+pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<IssuancePlan>, String> {
+    match mode() {
+        None => Ok(None),
+        Some(Mode::EnvKey(cfg)) => Ok(Some(IssuancePlan {
+            ttl_seconds: cfg.ttl_seconds,
+            prepared: Prepared {
+                authorization_id: format!("auth_{}", uuid::Uuid::new_v4().simple()),
+                issued_at: now,
+                expires_at: now + chrono::Duration::seconds(cfg.ttl_seconds),
+                signing_kid: None,
+            },
+            audience: cfg.executor_audience.clone(),
+            signer: PlannedSigner::Env { key: cfg.key.clone(), key_id: cfg.key_id.clone() },
+            registry: None,
+        })),
+        Some(Mode::Registry(r)) => {
+            let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
+            let active = crate::key_registry::active_for(&view, crate::key_registry::PURPOSE_EXECUTION_AUTHORIZATION)
+                .cloned()
+                .ok_or_else(|| "no active execution authorization key in the trusted key registry".to_string())?;
+            let key = signing_key_for(r, &active.kid).await?;
+            Ok(Some(IssuancePlan {
+                ttl_seconds: r.ttl_seconds,
+                prepared: Prepared {
+                    authorization_id: format!("auth_{}", uuid::Uuid::new_v4().simple()),
+                    issued_at: now,
+                    expires_at: now + chrono::Duration::seconds(r.ttl_seconds),
+                    signing_kid: Some(active.kid.clone()),
+                },
+                audience: r.executor_audience.clone(),
+                signer: PlannedSigner::Registry { kid: active.kid.clone(), key },
+                registry: Some(PlannedRegistry {
+                    registry_id: r.trust.registry_id.clone(),
+                    version: view.version,
+                    head_hash: view.head_hash.clone(),
+                }),
+            }))
+        }
+    }
+}
+
+/// Sign a planned authorization for a call the transaction has recorded, with the database issue time. The validity period is
+/// applied to that time, so a host clock cannot move the issue time or the expiry. Returns the authorization and its expiry.
+pub fn sign_planned_at(
+    plan: &IssuancePlan,
+    call: &CallBinding<'_>,
+    issued_at: chrono::DateTime<chrono::Utc>,
+    fencing_epoch: Option<u64>,
+) -> (SignedAuthorization, chrono::DateTime<chrono::Utc>) {
+    let expires_at = issued_at + chrono::Duration::seconds(plan.ttl_seconds);
+    let (key, key_id) = match &plan.signer {
+        PlannedSigner::Env { key, key_id } => (key, key_id.clone()),
+        PlannedSigner::Registry { kid, key } => (key, Some(kid.clone())),
+    };
+    let payload = AuthorizationPayload {
+        schema: SCHEMA.to_string(),
+        authorization_id: plan.prepared.authorization_id.clone(),
+        run_id: call.run_id.to_string(),
+        tool_name: call.tool_name.to_string(),
+        args_binding_hash: call.args_binding_hash.to_string(),
+        policy_revision: call.policy_revision.to_string(),
+        executor_audience: plan.audience.clone(),
+        approval_event_id: call.approval_event_id.to_string(),
+        consequential_record_hash: call.consequential_record_hash.to_string(),
+        issued_at_utc: issued_at.to_rfc3339(),
+        expires_at_utc: expires_at.to_rfc3339(),
+        signing_key_id: key_id,
+        fencing_epoch,
+    };
+    (sign(key, payload), expires_at)
+}
+
+/// The registry's record of a key, in registry mode. `Ok(None)` when execution authorization is not in registry mode, or the key is
+/// not in the registry. An unverifiable registry is an error: a status check must not answer from an unverified registry.
+pub async fn registry_key_record(kid: &str) -> Result<Option<crate::key_registry::RegistryKey>, String> {
+    match mode() {
+        Some(Mode::Registry(r)) => {
+            let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
+            Ok(view.keys.get(kid).cloned())
+        }
+        _ => Ok(None),
     }
 }

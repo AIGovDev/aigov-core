@@ -25,7 +25,7 @@ fn fixture_copy(dir: &Path, registry_id: &str) -> (PathBuf, TrustConfig, AnchorS
     let trust = TrustConfig::from_value(&trust).unwrap();
     let anchor: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(Path::new(FIXTURE).join("anchor.json")).unwrap()).unwrap();
-    let state = AnchorState { seq: anchor["seq"].as_u64().unwrap(), head_hash: anchor["head_hash"].as_str().unwrap().into() };
+    let state = AnchorState { seq: anchor["seq"].as_u64().unwrap(), head_hash: anchor["head_hash"].as_str().unwrap().into(), trust_version: 0, trust_digest: None };
     (snap, trust, state)
 }
 
@@ -61,11 +61,11 @@ async fn core_reads_the_fixture_against_the_postgres_anchor() {
     assert_eq!(view.version, state.seq);
 
     // The anchor is one event further on than the log: the log was rolled back. Refused.
-    set_row(&pool, &id, Some(&AnchorState { seq: state.seq + 1, head_hash: state.head_hash.clone() })).await;
+    set_row(&pool, &id, Some(&AnchorState { seq: state.seq + 1, head_hash: state.head_hash.clone(), trust_version: 0, trust_digest: None })).await;
     assert!(load_verified(&snap, &trust, &anchor).await.unwrap_err().starts_with("anchor_log_behind"));
 
     // The anchor records a different head at the same length: substitution. Refused.
-    set_row(&pool, &id, Some(&AnchorState { seq: state.seq, head_hash: "0".repeat(64) })).await;
+    set_row(&pool, &id, Some(&AnchorState { seq: state.seq, head_hash: "0".repeat(64), trust_version: 0, trust_digest: None })).await;
     assert!(load_verified(&snap, &trust, &anchor).await.unwrap_err().starts_with("anchor_head_mismatch"));
 
     sqlx::query("DELETE FROM key_registry_anchor WHERE registry_id = $1").bind(&id).execute(&pool).await.unwrap();
