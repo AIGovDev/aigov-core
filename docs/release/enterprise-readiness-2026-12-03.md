@@ -26,14 +26,13 @@ Checklist counts (81 rows): 66 locally verified (including CI-verified), 1 compl
 
 ## 3. Failed checks and their causes
 
-### 3a. The isolation test (`test_fencing_isolation_dpv.py`, CI on `5bb1367`)
+### 3a. The isolation test (`test_fencing_isolation_dpv.py`): root cause found
 
-- Failure: line 68, `assert _healthy(base_a) and _healthy(base_b)`: two etcd clusters, started together, were not both healthy within the 40 s bound.
-- Tested locally: alone, 1 of 1 passed (13 s); under eight CPU-bound processes, 3 of 3 passed (19 to 25 s); in a sequence of seven related etcd test files, it passed.
-- Not determined: the CI runner's member logs and timing are not captured by that job. The most plausible mechanism (not proven) is slower etcd election on a loaded 4-vCPU runner with etcd 3.4.30, which the local tests (a different etcd binary on macOS) do not reproduce.
-- What was **not** done: the assertion, the 40 s bound and the wait loop were not changed. No retry was added.
-- Added locally (not pushed): on timeout the test now reports each cluster's member count, port listeners (`lsof`) and log tails, so the next failure is diagnosable. This changes only the failure message.
-- Decision needed: whether to push the diagnostic change and rerun the job, or to accept the failure as a known open item for T12 (T12 is blocked in any case; see section 4).
+- Failure on CI (runs 47130078119, 47130078119's successors, 47138436110): line 68, the readiness check, after 40 s.
+- Evidence from run 47138436110: the readiness report printed the probe's own output. Each cluster had three members, all peer and client ports owned by etcd, a leader elected at term 2 within 1 s of start, and `endpoint status` showing `IS LEADER` and equal raft indexes. The probe `etcdctl endpoint health` exited 0 and printed three `is healthy` lines, **on stderr** (etcdctl 3.4.30, CI).
+- Root cause: the test counted `is healthy` on stdout only. etcdctl 3.4 writes the per-endpoint verdicts to stderr; 3.5 and later write them to stdout. Locally (etcdctl 3.7.4) the lines are on stdout, which is why the test passed on the development host and failed only on the runners.
+- Fix (test probe only): the probe reads both streams and requires exit code 0 and three healthy endpoints. The 40 s bound, the wait loop and the assertion are unchanged. No retry was added. Verified locally: the isolation file passes (2 of 2).
+- Diagnostic iterations used: 3 (the failing run and its report, the local stream check, the corrected probe).
 
 ### 3b. The "newly failed" checks on the merged revision
 

@@ -50,7 +50,8 @@ def _healthy(base: int) -> bool:
     endpoints = ",".join(f"http://127.0.0.1:{base + i}" for i in range(3))
     r = subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "endpoint", "health"], env={"ETCDCTL_API": "3", "PATH": os.environ["PATH"]},
                        capture_output=True, text=True, timeout=30)
-    return r.stdout.count("is healthy") == 3
+    # etcdctl 3.4 writes its per-endpoint verdicts to stderr; 3.5 and later write them to stdout. Read both, and require exit 0.
+    return r.returncode == 0 and (r.stdout + r.stderr).count("is healthy") == 3
 
 
 def _readiness_report(directory: Path, base: int) -> str:
