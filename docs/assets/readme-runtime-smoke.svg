@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610" role="img" aria-labelledby="title desc">
+  <title id="title">AIGov Core local runtime smoke</title>
+  <desc id="desc">Illustrative terminal view of the documented smoke flow: post evidence, read a BLOCKED compliance summary for the intentionally incomplete sample, export the run, and verify the hash chain.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#172033"/></linearGradient>
+    <linearGradient id="green" x1="0" x2="1"><stop stop-color="#34d399"/><stop offset="1" stop-color="#6ee7b7"/></linearGradient>
+  </defs>
+  <rect width="1200" height="610" rx="22" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="608" rx="21" fill="none" stroke="#334155" stroke-width="2"/>
+  <path d="M22 0h1156a22 22 0 0 1 22 22v53H0V22A22 22 0 0 1 22 0Z" fill="#202b3d"/>
+  <circle cx="34" cy="38" r="8" fill="#fb7185"/><circle cx="61" cy="38" r="8" fill="#fbbf24"/><circle cx="88" cy="38" r="8" fill="#34d399"/>
+  <text x="600" y="44" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">AIGov Core · local runtime smoke</text>
+  <text x="42" y="118" fill="#a5b4fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">$ ./examples/basic-runtime-client/smoke-runtime.sh</text>
+  <text x="42" y="157" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">base_url=http://127.0.0.1:8088</text>
+  <text x="42" y="184" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">run_id=smoke-173326</text>
+  <line x1="42" y1="210" x2="1158" y2="210" stroke="#334155"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">
+    <text x="44" y="250" fill="#67e8f9">→ POST /evidence</text>
+    <text x="1090" y="250" text-anchor="end" fill="#86efac">evidence appended</text>
+    <text x="44" y="305" fill="#67e8f9">→ GET /compliance-summary/smoke-173326</text>
+    <rect x="1008" y="278" width="150" height="38" rx="19" fill="#78350f"/>
+    <text x="1083" y="303" text-anchor="middle" fill="#fde68a" font-weight="700">BLOCKED</text>
+    <text x="44" y="330" fill="#94a3b8" font-size="14">Expected for one discovery event: required lifecycle evidence is still missing.</text>
+    <text x="44" y="385" fill="#67e8f9">→ GET /api/export/smoke-173326</text>
+    <text x="1090" y="385" text-anchor="end" fill="#86efac">audit export returned</text>
+    <text x="44" y="440" fill="#67e8f9">→ GET /verify/smoke-173326</text>
+    <text x="1090" y="440" text-anchor="end" fill="#86efac">hash chain verified</text>
+  </g>
+  <line x1="42" y1="476" x2="1158" y2="476" stroke="#334155"/>
+  <circle cx="53" cy="526" r="9" fill="url(#green)"/>
+  <text x="75" y="532" fill="#a7f3d0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">Smoke finished successfully.</text>
+  <text x="1158" y="574" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Illustrative preview · see docs/quickstart-runtime.md to run it</text>
+</svg>
