@@ -2,7 +2,10 @@
 
 use crate::bundle::portable_evidence_digest_v1;
 use crate::canonical_json::{canonical_json_bytes, sha256_hex_bytes, sort_json_value};
-use crate::policy_signing::PolicyTrustStore;
+use crate::policy_signing::{
+    check_not_expired, check_not_revoked, is_kid, kid_for_verifying_key, parse_rfc3339_utc,
+    PolicyTrustStore, ALG_ED25519, ALLOWED_SIGNATURE_ALGS,
+};
 use crate::replay_validation::{export_run_id, EXPORT_SCHEMA_V1};
 use crate::schema::EvidenceEvent;
 use base64::Engine;
@@ -103,6 +106,41 @@ pub fn audit_export_signing_digest_v2(
     let document_sha256 = document_digest_sha256(export)?;
     if let Some(map) = obj.as_object_mut() {
         map.insert("payload_version".to_string(), json!(PAYLOAD_VERSION_V2));
+        map.insert("issuer_id".to_string(), json!(issuer_id.trim()));
+        map.insert("signer".to_string(), json!(signer.trim()));
+        map.insert("created_at_utc".to_string(), json!(created_at_utc.trim()));
+        map.insert(
+            "expires_at_utc".to_string(),
+            match expires_at_utc {
+                Some(e) => json!(e.trim()),
+                None => Value::Null,
+            },
+        );
+        map.insert("document_sha256".to_string(), json!(document_sha256));
+    }
+    Ok(sha256_hex_bytes(&canonical_json_bytes(&obj)))
+}
+
+/// Payload version of records that also bind `alg` and `kid` (the key identifier).
+pub const PAYLOAD_VERSION_V3: u64 = 3;
+
+/// v3 digest: the v2 binding plus `alg` and `kid`. Mirrors python `audit_export_signing_digest_v3`.
+pub fn audit_export_signing_digest_v3(
+    export: &Value,
+    issuer_id: &str,
+    signer: &str,
+    created_at_utc: &str,
+    expires_at_utc: Option<&str>,
+    alg: &str,
+    kid: &str,
+) -> Result<String, String> {
+    let payload = canonical_audit_export_signing_payload(export);
+    let mut obj = serde_json::to_value(&payload).expect("payload json");
+    let document_sha256 = document_digest_sha256(export)?;
+    if let Some(map) = obj.as_object_mut() {
+        map.insert("payload_version".to_string(), json!(PAYLOAD_VERSION_V3));
+        map.insert("alg".to_string(), json!(alg));
+        map.insert("kid".to_string(), json!(kid));
         map.insert("issuer_id".to_string(), json!(issuer_id.trim()));
         map.insert("signer".to_string(), json!(signer.trim()));
         map.insert("created_at_utc".to_string(), json!(created_at_utc.trim()));
@@ -244,10 +282,12 @@ pub fn validate_signed_audit_export_integrity(export: &Value) -> Result<AuditExp
     Ok(payload)
 }
 
-pub fn verify_audit_export_ed25519_signature(
+/// Legacy (v1/v2) verification of the single record in `export["signatures"]`. Key found by trial.
+fn verify_legacy_export_records(
     export: &Value,
     trust: &PolicyTrustStore,
     expected_issuer_id: Option<&str>,
+    now: chrono::DateTime<chrono::Utc>,
 ) -> Result<String, String> {
     validate_signed_audit_export_integrity(export)?;
 
@@ -257,7 +297,6 @@ pub fn verify_audit_export_ed25519_signature(
         .filter(|a| !a.is_empty())
         .ok_or_else(|| "export is unsigned (signatures missing or empty)".to_string())?;
 
-    let now = chrono::Utc::now();
     let mut last_err = "no valid export signature found".to_string();
     for s in sigs {
         let Some(sig_obj) = s.as_object() else {
@@ -369,14 +408,34 @@ pub fn verify_audit_export_ed25519_signature(
             }
         };
         let mut signature_ok = false;
+        let mut kid_found = String::new();
         for vk in keys {
             if vk.verify(expected_digest.as_bytes(), &signature).is_ok() {
                 signature_ok = true;
+                kid_found = kid_for_verifying_key(vk);
                 break;
             }
         }
         if !signature_ok {
             last_err = "ed25519 verify failed".to_string();
+            continue;
+        }
+        // Revocation is judged on the key that verified the record. v2 records carry a creation
+        // time; a v1 record carries none, so it is refused for a revoked key.
+        let created_for_revocation = match version {
+            Some(PAYLOAD_VERSION_V2) => {
+                match parse_rfc3339_utc(sig_obj.get("created_at_utc").and_then(|v| v.as_str()).unwrap_or("")) {
+                    Ok(t) => Some(t),
+                    Err(e) => {
+                        last_err = e;
+                        continue;
+                    }
+                }
+            }
+            _ => None,
+        };
+        if let Err(e) = check_not_revoked(trust, issuer_id, &kid_found, created_for_revocation) {
+            last_err = e;
             continue;
         }
 
@@ -398,6 +457,165 @@ pub fn verify_audit_export_ed25519_signature(
     Err(last_err)
 }
 
+/// Verify an export at the current time (live use). Returns the verified issuer id.
+pub fn verify_audit_export_ed25519_signature(
+    export: &Value,
+    trust: &PolicyTrustStore,
+    expected_issuer_id: Option<&str>,
+) -> Result<String, String> {
+    verify_audit_export_ed25519_signature_as_of(export, trust, expected_issuer_id, chrono::Utc::now())
+}
+
+/// Verify an export with an explicit reference time for expiry. Archival verification passes the
+/// record's creation time: the question is whether the signature was valid when it was made.
+pub fn verify_audit_export_ed25519_signature_as_of(
+    export: &Value,
+    trust: &PolicyTrustStore,
+    expected_issuer_id: Option<&str>,
+    as_of: chrono::DateTime<chrono::Utc>,
+) -> Result<String, String> {
+    validate_signed_audit_export_integrity(export)?;
+    let sigs = export
+        .get("signatures")
+        .and_then(|v| v.as_array())
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| "export is unsigned (signatures missing or empty)".to_string())?;
+
+    let mut last_err = "no valid export signature found".to_string();
+    for s in sigs {
+        let result = if s.get("payload_version").and_then(|v| v.as_u64()) == Some(PAYLOAD_VERSION_V3) {
+            verify_v3_export_record(export, s, trust, expected_issuer_id, as_of)
+        } else {
+            let mut single = export.clone();
+            if let Some(obj) = single.as_object_mut() {
+                obj.insert("signatures".to_string(), json!([s]));
+            }
+            verify_legacy_export_records(&single, trust, expected_issuer_id, as_of)
+        };
+        match result {
+            Ok(issuer) => return Ok(issuer),
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
+}
+
+/// Strict v3 path: the record names its algorithm and key id; exactly that key verifies it.
+fn verify_v3_export_record(
+    export: &Value,
+    record: &Value,
+    trust: &PolicyTrustStore,
+    expected_issuer_id: Option<&str>,
+    as_of: chrono::DateTime<chrono::Utc>,
+) -> Result<String, String> {
+    let sig_obj = record
+        .as_object()
+        .ok_or_else(|| "signature record must be an object".to_string())?;
+    if sig_obj.get("kind").and_then(|v| v.as_str()) != Some(SIGNATURE_KIND_ED25519) {
+        return Err("unsupported signature kind".to_string());
+    }
+    let issuer_id = sig_obj
+        .get("issuer_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if issuer_id.is_empty() {
+        return Err("signature issuer_id missing".to_string());
+    }
+    if let Some(expected) = expected_issuer_id {
+        if expected.trim() != issuer_id {
+            return Err(format!(
+                "signature issuer_id {issuer_id} does not match expected {expected}"
+            ));
+        }
+    }
+    let alg = sig_obj.get("alg").and_then(|v| v.as_str()).unwrap_or("");
+    if !ALLOWED_SIGNATURE_ALGS.contains(&alg) {
+        return Err(format!("unsupported signature alg {alg:?}"));
+    }
+    let kid = sig_obj
+        .get("kid")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if !is_kid(&kid) {
+        return Err("signature kid must be 64 lowercase hex chars".to_string());
+    }
+    let signer = sig_obj.get("signer").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let created_raw = sig_obj
+        .get("created_at_utc")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    if signer.is_empty() || created_raw.is_empty() {
+        return Err("signature signer and created_at_utc are required".to_string());
+    }
+    let created = parse_rfc3339_utc(created_raw)?;
+    let expires: Option<String> = match sig_obj.get("expires_at_utc") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        Some(_) => return Err("signature expires_at_utc must be a non-empty string or null".to_string()),
+    };
+
+    let expected = audit_export_signing_digest_v3(
+        export,
+        &issuer_id,
+        signer,
+        created_raw,
+        expires.as_deref(),
+        alg,
+        &kid,
+    )?;
+    let recorded = sig_obj
+        .get("payload_digest_sha256")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if recorded != expected {
+        return Err("payload digest mismatch".to_string());
+    }
+
+    check_not_expired(expires.as_deref(), as_of)?;
+    check_not_revoked(trust, &issuer_id, &kid, Some(created))?;
+
+    let sig = sig_obj
+        .get("signature")
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| "signature object missing".to_string())?;
+    if sig.get("encoding").and_then(|v| v.as_str()) != Some("base64") {
+        return Err("unsupported signature encoding".to_string());
+    }
+    let sig_b64 = sig.get("value").and_then(|v| v.as_str()).unwrap_or("").trim();
+    if sig_b64.is_empty() {
+        return Err("signature value empty".to_string());
+    }
+    let sig_bytes = base64::engine::general_purpose::STANDARD
+        .decode(sig_b64)
+        .map_err(|e| format!("invalid signature base64: {e}"))?;
+    let signature = Signature::from_slice(sig_bytes.as_slice())
+        .map_err(|e| format!("invalid ed25519 signature bytes: {e}"))?;
+
+    let keys = trust
+        .ed25519_pubkeys
+        .get(&issuer_id)
+        .ok_or_else(|| format!("no trusted keys for issuer_id={issuer_id}"))?;
+    let matching: Vec<&VerifyingKey> = keys
+        .iter()
+        .filter(|vk| kid_for_verifying_key(vk) == kid)
+        .collect();
+    let vk = match matching.as_slice() {
+        [one] => *one,
+        [] => return Err(format!("no trusted key with kid {kid} for issuer_id={issuer_id}")),
+        _ => return Err(format!("ambiguous trusted keys for kid {kid}")),
+    };
+    vk.verify_strict(expected.as_bytes(), &signature)
+        .map_err(|_| "ed25519 signature verification failed for the record's key".to_string())?;
+    Ok(issuer_id)
+}
+
 pub fn sign_audit_export_ed25519(
     export: &mut Value,
     issuer_id: &str,
@@ -407,12 +625,19 @@ pub fn sign_audit_export_ed25519(
     expires_at_utc: Option<&str>,
 ) -> Result<(), String> {
     validate_signed_audit_export_integrity(export)?;
-    let digest = audit_export_signing_digest_v2(
+    parse_rfc3339_utc(created_at_utc)?;
+    if let Some(e) = expires_at_utc {
+        parse_rfc3339_utc(e)?;
+    }
+    let kid = kid_for_verifying_key(&signing_key.verifying_key());
+    let digest = audit_export_signing_digest_v3(
         export,
         issuer_id,
         signer,
         created_at_utc,
         expires_at_utc,
+        ALG_ED25519,
+        &kid,
     )?;
     let payload = canonical_audit_export_signing_payload(export);
     let sig_bytes = signing_key.sign(digest.as_bytes());
@@ -420,7 +645,9 @@ pub fn sign_audit_export_ed25519(
 
     let sig_record = json!({
         "kind": SIGNATURE_KIND_ED25519,
-        "payload_version": PAYLOAD_VERSION_V2,
+        "payload_version": PAYLOAD_VERSION_V3,
+        "alg": ALG_ED25519,
+        "kid": kid,
         "issuer_id": issuer_id.trim(),
         "signer": signer.trim(),
         "created_at_utc": created_at_utc.trim(),
@@ -544,6 +771,7 @@ mod tests {
         let _ = pk_b64;
         PolicyTrustStore {
             ed25519_pubkeys: map,
+            revoked_keys: Default::default(),
         }
     }
 

@@ -52,7 +52,7 @@ fn export(run_id: &str) -> Value {
 fn trust() -> PolicyTrustStore {
     let mut map = BTreeMap::new();
     map.insert(ISSUER.to_string(), vec![verifying_key_from_seed(&SEED)]);
-    PolicyTrustStore { ed25519_pubkeys: map }
+    PolicyTrustStore { ed25519_pubkeys: map, revoked_keys: Default::default() }
 }
 
 fn signed(run_id: &str, expires: Option<&str>) -> Value {

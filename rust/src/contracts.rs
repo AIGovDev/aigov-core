@@ -81,9 +81,16 @@ pub struct InvalidConditionV1 {
 #[serde(deny_unknown_fields)]
 pub struct PolicySignatureV1 {
     pub kind: String,
-    /// `2` binds signer, creation time and expiry into the signed digest. Absent means legacy (v1).
+    /// `2` binds signer, creation time and expiry into the signed digest. `3` also binds `alg` and `kid`.
+    /// Absent means legacy (v1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload_version: Option<u64>,
+    /// Signature algorithm (v3 only). Allowlisted; bound into the signed digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alg: Option<String>,
+    /// Key identifier (v3 only): lowercase hex SHA-256 of the raw Ed25519 public key. Bound into the digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kid: Option<String>,
     pub signer: String,
     pub created_at_utc: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
