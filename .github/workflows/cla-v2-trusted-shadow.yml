@@ -24,12 +24,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout trusted staging code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-        with:
-          ref: staging
-          persist-credentials: false
+      # First-party checkout of the protected staging branch only (no third-party action; see cla-v2-production.yml).
+      - name: Fetch trusted staging code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
+            clone --depth 1 --single-branch --branch staging \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/staging"
       - name: Execute trusted read-only audit
+        working-directory: ${{ runner.temp }}/staging
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

@@ -38,12 +38,20 @@ jobs:
       issues: read
       statuses: write
     steps:
-      - name: Checkout protected staging code only
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-        with:
-          ref: staging
-          persist-credentials: false
+      # First-party checkout of the protected staging branch only. No third-party action is used here, so this privileged
+      # job depends on no mutable or third-party code. The PR head is never fetched. Credentials are passed per command and
+      # are not persisted in the clone's configuration.
+      - name: Fetch protected staging code only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" \
+            clone --depth 1 --single-branch --branch staging \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/staging"
       - name: Execute first-party CLA v2
+        working-directory: ${{ runner.temp }}/staging
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
