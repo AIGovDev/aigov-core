@@ -122,7 +122,7 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | ID | Requirement | Status | Evidence path | Verified commit | Test coverage | Remaining limitations |
 |---|---|---|---|---|---|---|
 | L01 | Complete PR #553 | Complete within the defined PR #553 scope (2026-12-02); external and enterprise blockers remain open | this checklist | c89f777 (code); cbd55b6 (CI) | PR #553 scope complete: every locally and CI-executable item is verified or explicitly classified. Verified on the code head: full local Python regression (1690 passed, 107 skipped, 0 failed, 0 errors, exit 0), stress 24 of 24 on each run, multi-host, formal invariants, python-aigov, reproducibility, container scan, keyless signing, and the rerun security scan (attempt 2, success) | Blocked items remain and are not internal work: G15 (independent audit, not commissioned), T09 (Docker recovery, not authorized), T12 and T13 (VM and multi-machine validation, not authorized), T14 (live staging provenance; Railway not to be touched), L09 (production signing key, owner decision). L01 is complete for PR #553 scope. The blocked items above remain open and gate L06, L02, L05 and L10 |
-| L02 | Merge PR #553 into staging | Not started (decision: NO-GO) | — | — | — | Not to be merged in this pass |
+| L02 | Merge PR #553 into staging | Complete | this checklist | 9318231 (merged as c43c1cb, 2026-12-03 12:55Z) | Merge commit c43c1cb on staging; the post-merge follow-up is a separate PR | Merged once; do not merge again |
 | L03 | Update PR #537 | Not started | — | — | — | Out of scope for this pass |
 | L04 | Integrated validation of both PRs | Not started | — | — | — | Depends on L03 |
 | L05 | Merge PR #537 | Not started (not authorized) | — | — | — | Not to be merged |
@@ -221,12 +221,12 @@ stamp to exist; it needs owner approval and is not performed here.
 | Status | Count |
 |---|---|
 | Locally verified (includes "CI-verified" and qualified items; see each row) | 66 |
-| Complete within the PR #553 scope (L01) | 1 |
+| Complete (L01 within the PR #553 scope; L02 merged) | 2 |
 | Implemented (not verified end to end) | 0 |
 | Blocked | 6 |
 | Incomplete (L06) | 1 |
 | Pending | 0 |
-| Not started | 7 |
+| Not started | 6 |
 | **Total** | **81** |
 
 Each "locally verified" item states its own qualifier in the Status column. "CI-verified" means a GitHub Actions run on a clean runner passed for the named commit. It is not an independent audit.
