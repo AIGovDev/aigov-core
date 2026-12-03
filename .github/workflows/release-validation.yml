@@ -49,6 +49,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/aigov_integration
       # Ephemeral service container dedicated to tests; destructive DROP TABLE is allowed only here.
       AIGOV_PG_TEST_DESTRUCTIVE: "1"
+      # The service database starts empty; the repository migrations are applied by the Core on start (ephemeral database only).
+      AIGOV_AUTO_MIGRATE: "true"
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
