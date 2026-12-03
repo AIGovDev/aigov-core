@@ -53,6 +53,19 @@ def _healthy(base: int) -> bool:
     return r.stdout.count("is healthy") == 3
 
 
+def _readiness_report(directory: Path, base: int) -> str:
+    """What a cluster looked like when it did not become healthy: member processes, health per member, log tails, and port owners."""
+    lines = [f"cluster base={base} dir={directory} members={_members(directory)}"]
+    for i in range(3):
+        port = base + i
+        lsof = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.strip()
+        lines.append(f"  port {port} listeners: {lsof.splitlines()[-1] if lsof else 'none'}")
+    for log in sorted(directory.rglob("*.log"))[:6]:
+        tail = log.read_text(errors="replace").splitlines()[-3:]
+        lines.append(f"  log {log.name}: " + " | ".join(t[:160] for t in tail))
+    return "\n".join(lines)
+
+
 def test_killing_or_stopping_one_cluster_leaves_the_other_intact(tmp_path):
     base_a, base_b = _free_etcd_port_base(), _free_etcd_port_base()
     if base_a == base_b:
@@ -65,7 +78,9 @@ def test_killing_or_stopping_one_cluster_leaves_the_other_intact(tmp_path):
         deadline = time.time() + 40
         while time.time() < deadline and not (_healthy(base_a) and _healthy(base_b)):
             time.sleep(0.5)
-        assert _healthy(base_a) and _healthy(base_b)
+        if not (_healthy(base_a) and _healthy(base_b)):
+            # Diagnostics only (the bound and the assertion are unchanged): which members exist, what their logs say, and who listens on the ports.
+            raise AssertionError(_readiness_report(dir_a, base_a) + "\n" + _readiness_report(dir_b, base_b))
         assert _members(dir_a) == 3 and _members(dir_b) == 3
 
         _script(env_a, "kill", "m1")
