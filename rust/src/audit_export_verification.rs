@@ -483,7 +483,7 @@ mod tests {
         map.insert("aigov-export-signer".to_string(), vec![vk]);
         PolicyTrustStore {
             ed25519_pubkeys: map,
-            revoked_keys: Default::default(),
+            revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default(),
         }
     }
 

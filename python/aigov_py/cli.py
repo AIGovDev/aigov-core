@@ -2079,6 +2079,19 @@ def build_parser() -> AIGovArgumentParser:
     return p
 
 
+def _trust_for_signing():
+    """Trust configuration used for signing-time lifecycle checks, or None when none is configured.
+
+    Without a configured trust store there is no key lifecycle data to enforce, so no check runs.
+    """
+    raw = os.environ.get("AIGOV_POLICY_TRUST_ED25519_JSON", "").strip()
+    if not raw:
+        return None
+    from aigov_py.policy_bundle_signing import load_trust_from_env_json
+
+    return load_trust_from_env_json(raw)
+
+
 def _resolve_private_key_base64(args: Any) -> str:
     """Return the Ed25519 seed (base64) from exactly one source.
 
@@ -2169,6 +2182,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 private_key_base64=_resolve_private_key_base64(args),
                 created_at_utc=str(getattr(args, "created_at_utc")),
                 expires_at_utc=getattr(args, "expires_at_utc"),
+                trust=_trust_for_signing(),
             )
         except Exception as e:  # noqa: BLE001
             print(f"error: policy sign failed: {e}", file=sys.stderr)
@@ -3142,6 +3156,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 private_key_base64=_resolve_private_key_base64(args),
                 created_at_utc=str(getattr(args, "created_at_utc")),
                 expires_at_utc=getattr(args, "expires_at_utc"),
+                trust=_trust_for_signing(),
             )
         except Exception as e:  # noqa: BLE001
             print(f"error: sign-audit-export failed: {e}", file=sys.stderr)

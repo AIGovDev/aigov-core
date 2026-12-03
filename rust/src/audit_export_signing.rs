@@ -3,8 +3,9 @@
 use crate::bundle::portable_evidence_digest_v1;
 use crate::canonical_json::{canonical_json_bytes, sha256_hex_bytes, sort_json_value};
 use crate::policy_signing::{
-    expired_at, is_key_revoked, is_kid, kid_for_verifying_key, parse_rfc3339_utc, PolicyTrustStore,
-    RecordFacts, RecordReport, ALG_ED25519, ALLOWED_SIGNATURE_ALGS,
+    canonical_utc_timestamp, enforce_key_window, expired_at, is_key_revoked, is_kid, kid_for_verifying_key,
+    parse_rfc3339_utc, require_canonical_timestamp, PolicyTrustStore, RecordFacts, RecordReport,
+    ALG_ED25519, ALLOWED_SIGNATURE_ALGS,
 };
 use crate::replay_validation::{export_run_id, EXPORT_SCHEMA_V1};
 use crate::schema::EvidenceEvent;
@@ -372,7 +373,10 @@ fn check_export_record(
             if signer.is_empty() || created_raw.is_empty() {
                 return Err("signature signer and created_at_utc are required".to_string());
             }
-            parse_rfc3339_utc(created_raw)?;
+            require_canonical_timestamp(created_raw, "created_at_utc")?;
+            if let Some(e) = expires.as_deref() {
+                require_canonical_timestamp(e, "expires_at_utc")?;
+            }
             let expected = audit_export_signing_digest_v3(
                 export,
                 &issuer_id,
@@ -505,6 +509,10 @@ pub fn verify_audit_export_ed25519_signature(
                         }
                     }
                 }
+                if let Err(e) = enforce_key_window(trust, &issuer, &facts.kid, now) {
+                    last_err = e;
+                    continue;
+                }
                 if is_key_revoked(trust, &issuer, &facts.kid) {
                     last_err = format!(
                         "key {} is revoked; signatures by this key are refused",
@@ -536,32 +544,12 @@ pub fn check_audit_export_archival(
         .iter()
         .enumerate()
         .map(|(index, s)| match check_export_record(export, s, trust, None) {
-            Ok((issuer, facts)) => RecordReport {
-                index,
-                version: facts.version,
-                key_revoked: is_key_revoked(trust, &issuer, &facts.kid),
-                issuer_id: issuer,
-                kid: Some(facts.kid),
-                signature_valid: true,
-                claimed_created_at_utc: facts.claimed_created_at_utc,
-                claimed_expires_at_utc: facts.claimed_expires_at_utc,
-                error: None,
-            },
-            Err(e) => RecordReport {
-                index,
-                version: None,
-                issuer_id: s
-                    .get("issuer_id")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                kid: None,
-                signature_valid: false,
-                key_revoked: false,
-                claimed_created_at_utc: None,
-                claimed_expires_at_utc: None,
-                error: Some(e),
-            },
+            Ok((issuer, facts)) => RecordReport::from_facts(index, &issuer, facts, trust),
+            Err(e) => {
+                let issuer = s.get("issuer_id").and_then(|v| v.as_str()).unwrap_or("");
+                let version = s.get("payload_version").and_then(|v| v.as_u64());
+                RecordReport::invalid(index, version, issuer, e)
+            }
         })
         .collect())
 }
@@ -575,17 +563,19 @@ pub fn sign_audit_export_ed25519(
     expires_at_utc: Option<&str>,
 ) -> Result<(), String> {
     validate_signed_audit_export_integrity(export)?;
-    parse_rfc3339_utc(created_at_utc)?;
-    if let Some(e) = expires_at_utc {
-        parse_rfc3339_utc(e)?;
-    }
+    // Signing normalizes the times to the canonical UTC form; verification accepts only that form.
+    let created_c = canonical_utc_timestamp(created_at_utc)?;
+    let expires_c = match expires_at_utc {
+        Some(e) => Some(canonical_utc_timestamp(e)?),
+        None => None,
+    };
     let kid = kid_for_verifying_key(&signing_key.verifying_key());
     let digest = audit_export_signing_digest_v3(
         export,
         issuer_id,
         signer,
-        created_at_utc,
-        expires_at_utc,
+        &created_c,
+        expires_c.as_deref(),
         ALG_ED25519,
         &kid,
     )?;
@@ -600,8 +590,8 @@ pub fn sign_audit_export_ed25519(
         "kid": kid,
         "issuer_id": issuer_id.trim(),
         "signer": signer.trim(),
-        "created_at_utc": created_at_utc.trim(),
-        "expires_at_utc": expires_at_utc.map(|e| e.trim()),
+        "created_at_utc": created_c,
+        "expires_at_utc": expires_c,
         "payload_digest_sha256": digest,
         "canonical_payload": sort_json_value(serde_json::to_value(&payload).expect("payload json")),
         "signature": {"encoding": "base64", "value": sig_b64},
@@ -721,7 +711,7 @@ mod tests {
         let _ = pk_b64;
         PolicyTrustStore {
             ed25519_pubkeys: map,
-            revoked_keys: Default::default(),
+            revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default(),
         }
     }
 

@@ -53,7 +53,7 @@ fn main() {
     pubkeys.insert(issuer_id.clone(), vec![verifying_key]);
     let trust = PolicyTrustStore {
         ed25519_pubkeys: pubkeys,
-        revoked_keys: Default::default(),
+        revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default(),
     };
 
     match verify_audit_export_ed25519_signature(&export, &trust, Some(issuer_id)) {

@@ -18,6 +18,10 @@ pub struct PolicyTrustStore {
     /// issuer_id -> kid -> claimed revocation time. The time is an operator-supplied claim, kept
     /// for audit. Live verification refuses every signature by a listed key.
     pub revoked_keys: BTreeMap<String, BTreeMap<String, DateTime<Utc>>>,
+    /// issuer_id -> maximum active period of a signing key in days (trust configuration only).
+    pub max_active_days: BTreeMap<String, i64>,
+    /// issuer_id -> kid -> operator-recorded activation time (trust configuration only).
+    pub activations: BTreeMap<String, BTreeMap<String, DateTime<Utc>>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -26,6 +30,16 @@ struct TrustConfigEd25519 {
     pubkeys_base64: Vec<String>,
     #[serde(default)]
     revoked_keys: Vec<TrustRevocationConfig>,
+    #[serde(default)]
+    max_active_signing_key_days: Option<i64>,
+    #[serde(default)]
+    key_activations: Vec<KeyActivationConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct KeyActivationConfig {
+    kid: String,
+    activated_at_utc: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -50,6 +64,23 @@ pub fn parse_rfc3339_utc(s: &str) -> Result<DateTime<Utc>, String> {
         .map_err(|_| format!("not an RFC 3339 timestamp with offset: {}", s.trim()))
 }
 
+/// Canonical v3 timestamp: UTC, whole seconds, literal `Z` (`YYYY-MM-DDTHH:MM:SSZ`).
+pub fn canonical_utc_timestamp(s: &str) -> Result<String, String> {
+    Ok(parse_rfc3339_utc(s)?.format("%Y-%m-%dT%H:%M:%SZ").to_string())
+}
+
+/// Refuse any other spelling of a v3 timestamp (equal instants must not yield different digests).
+pub fn require_canonical_timestamp(s: &str, label: &str) -> Result<(), String> {
+    let canonical = canonical_utc_timestamp(s)?;
+    if s.trim() != canonical {
+        return Err(format!(
+            "{label} must be canonical UTC 'YYYY-MM-DDTHH:MM:SSZ' (got {:?})",
+            s.trim()
+        ));
+    }
+    Ok(())
+}
+
 /// True when `now` is at or after the claimed expiry.
 pub(crate) fn expired_at(expires: &str, now: DateTime<Utc>) -> Result<bool, String> {
     Ok(now >= parse_rfc3339_utc(expires)?)
@@ -61,6 +92,72 @@ pub fn is_key_revoked(trust: &PolicyTrustStore, issuer_id: &str, kid: &str) -> b
         .revoked_keys
         .get(issuer_id)
         .map_or(false, |m| m.contains_key(kid))
+}
+
+/// (activated_at_utc, max_active_signing_key_days) from the trust configuration.
+pub fn lifecycle_for(trust: &PolicyTrustStore, issuer_id: &str, kid: &str) -> (Option<String>, Option<i64>) {
+    let activated = trust
+        .activations
+        .get(issuer_id)
+        .and_then(|m| m.get(kid))
+        .map(|t| t.to_rfc3339());
+    (activated, trust.max_active_days.get(issuer_id).copied())
+}
+
+/// Active-period status at `when`: `no_limit`, `active`, `not_yet_active`, `max_age_exceeded`,
+/// or `no_activation_record`. Only `no_limit` and `active` allow use.
+pub fn key_window_status(
+    trust: &PolicyTrustStore,
+    issuer_id: &str,
+    kid: &str,
+    when: DateTime<Utc>,
+) -> &'static str {
+    let Some(days) = trust.max_active_days.get(issuer_id) else {
+        return "no_limit";
+    };
+    let Some(activated) = trust.activations.get(issuer_id).and_then(|m| m.get(kid)) else {
+        return "no_activation_record";
+    };
+    if when < *activated {
+        "not_yet_active"
+    } else if when >= *activated + chrono::Duration::days(*days) {
+        "max_age_exceeded"
+    } else {
+        "active"
+    }
+}
+
+pub fn enforce_key_window(
+    trust: &PolicyTrustStore,
+    issuer_id: &str,
+    kid: &str,
+    when: DateTime<Utc>,
+) -> Result<(), String> {
+    match key_window_status(trust, issuer_id, kid, when) {
+        "no_limit" | "active" => Ok(()),
+        status => Err(format!("signing key {kid} is not usable: {status}")),
+    }
+}
+
+/// Signing-time check for callers that hold the trust configuration: the key must be listed for
+/// the issuer, not revoked, and inside its active period now.
+pub fn check_signing_key(
+    trust: &PolicyTrustStore,
+    issuer_id: &str,
+    kid: &str,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    let listed = trust
+        .ed25519_pubkeys
+        .get(issuer_id)
+        .map_or(false, |keys| keys.iter().any(|vk| kid_for_verifying_key(vk) == kid));
+    if !listed {
+        return Err(format!("signing key {kid} is not listed in the trust configuration for issuer {issuer_id}"));
+    }
+    if is_key_revoked(trust, issuer_id, kid) {
+        return Err(format!("signing key {kid} is revoked and must not sign"));
+    }
+    enforce_key_window(trust, issuer_id, kid, now)
 }
 
 /// Load trusted policy signing keys.
@@ -77,12 +174,16 @@ pub fn load_trust_store_from_env() -> Result<PolicyTrustStore, String> {
         return Ok(PolicyTrustStore {
             ed25519_pubkeys: Default::default(),
             revoked_keys: Default::default(),
+            max_active_days: Default::default(),
+            activations: Default::default(),
         });
     }
     let items: Vec<TrustConfigEd25519> = serde_json::from_str(t)
         .map_err(|e| format!("invalid AIGOV_POLICY_TRUST_ED25519_JSON: {e}"))?;
     let mut out: BTreeMap<String, Vec<VerifyingKey>> = Default::default();
     let mut revoked: BTreeMap<String, BTreeMap<String, DateTime<Utc>>> = Default::default();
+    let mut max_days: BTreeMap<String, i64> = Default::default();
+    let mut activations: BTreeMap<String, BTreeMap<String, DateTime<Utc>>> = Default::default();
     for it in items {
         if it.issuer_id.trim().is_empty() {
             return Err("invalid AIGOV_POLICY_TRUST_ED25519_JSON: issuer_id empty".to_string());
@@ -120,11 +221,29 @@ pub fn load_trust_store_from_env() -> Result<PolicyTrustStore, String> {
                 *slot = at;
             }
         }
+        if let Some(days) = it.max_active_signing_key_days {
+            if days < 1 {
+                return Err(format!(
+                    "invalid max_active_signing_key_days for issuer_id={issuer}: must be a positive integer"
+                ));
+            }
+            max_days.insert(issuer.clone(), days);
+        }
+        for a in it.key_activations {
+            let kid = a.kid.trim().to_ascii_lowercase();
+            if !is_kid(&kid) {
+                return Err(format!("invalid key_activations kid for issuer_id={issuer}"));
+            }
+            let at = parse_rfc3339_utc(&a.activated_at_utc)?;
+            activations.entry(issuer.clone()).or_default().insert(kid, at);
+        }
         out.insert(issuer, keys);
     }
     Ok(PolicyTrustStore {
         ed25519_pubkeys: out,
         revoked_keys: revoked,
+        max_active_days: max_days,
+        activations,
     })
 }
 
@@ -227,9 +346,49 @@ pub struct RecordReport {
     pub claimed_created_at_utc: Option<String>,
     pub claimed_expires_at_utc: Option<String>,
     pub error: Option<String>,
+    /// Key lifecycle as configured in the trust store. Not evidence of the signing time.
+    pub key_activated_at_utc: Option<String>,
+    pub max_active_signing_key_days: Option<i64>,
+    /// Always false until a trusted timestamp mechanism is implemented.
+    pub signing_time_verified: bool,
 }
 
 impl RecordReport {
+    pub fn invalid(index: usize, version: Option<u64>, issuer_id: &str, error: String) -> Self {
+        RecordReport {
+            index,
+            version,
+            issuer_id: issuer_id.to_string(),
+            kid: None,
+            signature_valid: false,
+            key_revoked: false,
+            claimed_created_at_utc: None,
+            claimed_expires_at_utc: None,
+            error: Some(error),
+            key_activated_at_utc: None,
+            max_active_signing_key_days: None,
+            signing_time_verified: false,
+        }
+    }
+
+    pub fn from_facts(index: usize, issuer_id: &str, facts: RecordFacts, trust: &PolicyTrustStore) -> Self {
+        let (activated, max_days) = lifecycle_for(trust, issuer_id, &facts.kid);
+        RecordReport {
+            index,
+            version: facts.version,
+            issuer_id: issuer_id.to_string(),
+            key_revoked: is_key_revoked(trust, issuer_id, &facts.kid),
+            kid: Some(facts.kid),
+            signature_valid: true,
+            claimed_created_at_utc: facts.claimed_created_at_utc,
+            claimed_expires_at_utc: facts.claimed_expires_at_utc,
+            error: None,
+            key_activated_at_utc: activated,
+            max_active_signing_key_days: max_days,
+            signing_time_verified: false,
+        }
+    }
+
     /// `invalid`, `key_revoked_time_unverified`, or `signature_valid_time_unverified`.
     pub fn status(&self) -> &'static str {
         if !self.signature_valid {
@@ -283,10 +442,10 @@ fn check_policy_record_crypto(
             if signer.is_empty() || created_raw.is_empty() {
                 return Err("policy signature signer and created_at_utc are required".to_string());
             }
-            parse_rfc3339_utc(created_raw)?;
+            require_canonical_timestamp(created_raw, "created_at_utc")?;
             let expires = sig.expires_at_utc.as_deref().map(str::trim);
             if let Some(e) = expires {
-                parse_rfc3339_utc(e)?;
+                require_canonical_timestamp(e, "expires_at_utc")?;
             }
             let expected = policy_signature_digest_v3(
                 payload_digest,
@@ -402,6 +561,10 @@ pub fn verify_policy_signatures(
                             continue;
                         }
                     }
+                    if let Err(e) = enforce_key_window(trust, issuer_id, &facts.kid, now) {
+                        last_err = Some(e);
+                        continue;
+                    }
                     if is_key_revoked(trust, issuer_id, &facts.kid) {
                         last_err = Some(format!(
                             "key {} is revoked; signatures by this key are refused",
@@ -441,41 +604,16 @@ pub fn check_policy_signatures_archival(
         .enumerate()
         .map(|(index, sig)| {
             if sig.kind != "ed25519" {
-                return RecordReport {
+                return RecordReport::invalid(
                     index,
-                    version: sig.payload_version,
-                    issuer_id: issuer_id.clone(),
-                    kid: None,
-                    signature_valid: false,
-                    key_revoked: false,
-                    claimed_created_at_utc: None,
-                    claimed_expires_at_utc: None,
-                    error: Some(format!("unsupported policy signature kind: {}", sig.kind)),
-                };
+                    sig.payload_version,
+                    &issuer_id,
+                    format!("unsupported policy signature kind: {}", sig.kind),
+                );
             }
             match check_policy_record_crypto(trust, policy, &payload_digest, sig) {
-                Ok(f) => RecordReport {
-                    index,
-                    version: f.version,
-                    issuer_id: issuer_id.clone(),
-                    key_revoked: is_key_revoked(trust, &issuer_id, &f.kid),
-                    kid: Some(f.kid),
-                    signature_valid: true,
-                    claimed_created_at_utc: f.claimed_created_at_utc,
-                    claimed_expires_at_utc: f.claimed_expires_at_utc,
-                    error: None,
-                },
-                Err(e) => RecordReport {
-                    index,
-                    version: sig.payload_version,
-                    issuer_id: issuer_id.clone(),
-                    kid: None,
-                    signature_valid: false,
-                    key_revoked: false,
-                    claimed_created_at_utc: None,
-                    claimed_expires_at_utc: None,
-                    error: Some(e),
-                },
+                Ok(facts) => RecordReport::from_facts(index, &issuer_id, facts, trust),
+                Err(e) => RecordReport::invalid(index, sig.payload_version, &issuer_id, e),
             }
         })
         .collect()

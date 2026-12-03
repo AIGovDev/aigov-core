@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -80,6 +80,19 @@ def parse_rfc3339_utc(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def canonical_utc_timestamp(value: str) -> str:
+    """Canonical form used in v3 digests: UTC, whole seconds, literal 'Z' (YYYY-MM-DDTHH:MM:SSZ)."""
+    return parse_rfc3339_utc(value).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def require_canonical_timestamp(value: str, label: str) -> str:
+    """Refuse any other spelling of a v3 timestamp. Equal instants must not give different digests."""
+    canonical = canonical_utc_timestamp(value)
+    if str(value).strip() != canonical:
+        raise ValueError(f"{label} must be canonical UTC 'YYYY-MM-DDTHH:MM:SSZ' (got {value!r})")
+    return canonical
+
+
 def is_expired_at(expires_raw: str, when: datetime) -> bool:
     """True when ``when`` is at or after the claimed expiry."""
     return when >= parse_rfc3339_utc(expires_raw)
@@ -143,10 +156,22 @@ class TrustRevocation:
 
 
 @dataclass(frozen=True)
+class KeyActivation:
+    """Operator-recorded activation time of a key (trust configuration, not signer data)."""
+
+    kid: str
+    activated_at_utc: str
+
+
+@dataclass(frozen=True)
 class TrustEd25519:
     issuer_id: str
     pubkeys_base64: tuple[str, ...]
     revoked_keys: tuple[TrustRevocation, ...] = ()
+    # Maximum active period of a signing key, in days. None means no limit is configured.
+    # Enforced from the trust configuration only; the signer cannot change it.
+    max_active_signing_key_days: Optional[int] = None
+    key_activations: tuple[KeyActivation, ...] = ()
 
 
 def load_trust_from_env_json(raw: str) -> list[TrustEd25519]:
@@ -179,11 +204,36 @@ def load_trust_from_env_json(raw: str) -> list[TrustEd25519]:
             revoked_at = str(r.get("revoked_at_utc") or "").strip()
             parse_rfc3339_utc(revoked_at)  # validates the timestamp
             revoked.append(TrustRevocation(kid=kid, revoked_at_utc=revoked_at))
+        max_days_raw = it.get("max_active_signing_key_days")
+        max_days: Optional[int] = None
+        if max_days_raw is not None:
+            if isinstance(max_days_raw, bool) or not isinstance(max_days_raw, int) or max_days_raw < 1:
+                raise ValueError(f"trust[{i}].max_active_signing_key_days must be a positive integer")
+            max_days = max_days_raw
+        pubkeys = tuple(str(x).strip() for x in pks)
+        known_kids = {key_id_for_public_key(base64.b64decode(k)) for k in pubkeys}
+        activations: list[KeyActivation] = []
+        raw_acts = it.get("key_activations", [])
+        if not isinstance(raw_acts, list):
+            raise ValueError(f"trust[{i}].key_activations must be a list when present")
+        for j, a in enumerate(raw_acts):
+            if not isinstance(a, dict):
+                raise ValueError(f"trust[{i}].key_activations[{j}] must be an object")
+            kid = str(a.get("kid") or "").strip().lower()
+            if not _KID_RE.match(kid):
+                raise ValueError(f"trust[{i}].key_activations[{j}].kid must be 64 lowercase hex chars")
+            if kid not in known_kids:
+                raise ValueError(f"trust[{i}].key_activations[{j}].kid is not a listed public key")
+            activated = str(a.get("activated_at_utc") or "").strip()
+            parse_rfc3339_utc(activated)
+            activations.append(KeyActivation(kid=kid, activated_at_utc=activated))
         out.append(
             TrustEd25519(
                 issuer_id=issuer_id,
-                pubkeys_base64=tuple(str(x).strip() for x in pks),
+                pubkeys_base64=pubkeys,
                 revoked_keys=tuple(revoked),
+                max_active_signing_key_days=max_days,
+                key_activations=tuple(activations),
             )
         )
     return out
@@ -222,6 +272,38 @@ def is_key_revoked(trust: Iterable[TrustEd25519], issuer_id: str, kid: str) -> b
     )
 
 
+def key_window_status(trust: Iterable[TrustEd25519], issuer_id: str, kid: str, when: datetime) -> str:
+    """Active-period status of a key at reference time ``when`` (current time for live use).
+
+    Returns one of: ``no_limit``, ``active``, ``not_yet_active``, ``max_age_exceeded``,
+    ``no_activation_record``. Only ``no_limit`` and ``active`` allow use.
+    """
+    max_days: Optional[int] = None
+    activations: List[KeyActivation] = []
+    for t in trust:
+        if t.issuer_id != issuer_id:
+            continue
+        if t.max_active_signing_key_days is not None:
+            max_days = t.max_active_signing_key_days
+        activations.extend(a for a in t.key_activations if a.kid == kid)
+    if max_days is None:
+        return "no_limit"
+    if not activations:
+        return "no_activation_record"
+    activated = min(parse_rfc3339_utc(a.activated_at_utc) for a in activations)
+    if when < activated:
+        return "not_yet_active"
+    if when >= activated + timedelta(days=max_days):
+        return "max_age_exceeded"
+    return "active"
+
+
+def enforce_key_window(trust: Iterable[TrustEd25519], issuer_id: str, kid: str, when: datetime) -> None:
+    status = key_window_status(list(trust), issuer_id, kid, when)
+    if status not in ("no_limit", "active"):
+        raise ValueError(f"signing key {kid} is not usable: {status}")
+
+
 def sign_policy_bundle_ed25519(
     policy_path: str | Path,
     *,
@@ -231,8 +313,14 @@ def sign_policy_bundle_ed25519(
     private_key_base64: str,
     created_at_utc: str,
     expires_at_utc: Optional[str] = None,
+    trust: Optional[Iterable[TrustEd25519]] = None,
 ) -> None:
-    """Sign a policy bundle and write a v3 record (alg and kid bound into the signed digest)."""
+    """Sign a policy bundle and write a v3 record (alg and kid bound into the signed digest).
+
+    When ``trust`` is given, the signing key must be listed for the issuer, not revoked, and inside
+    its configured active period at the current time. Without ``trust`` no key-lifecycle check runs;
+    the CLI always passes the trust configuration.
+    """
     p = Path(policy_path)
     doc = json.loads(p.read_text(encoding="utf-8"))
     if not isinstance(doc, dict):
@@ -242,12 +330,19 @@ def sign_policy_bundle_ed25519(
     issuer_obj = doc.get("issuer")
     if not isinstance(issuer_obj, dict) or str(issuer_obj.get("issuer_id") or "").strip() != issuer_id:
         raise ValueError("policy.issuer.issuer_id does not match --issuer-id")
-    parse_rfc3339_utc(created_at_utc)
+    created_at_utc = canonical_utc_timestamp(created_at_utc)
     if expires_at_utc is not None:
-        parse_rfc3339_utc(expires_at_utc)
+        expires_at_utc = canonical_utc_timestamp(expires_at_utc)
 
     sk = SigningKey(base64.b64decode(private_key_base64.strip()))
     kid = key_id_for_public_key(bytes(sk.verify_key))
+    if trust is not None:
+        trust_list = list(trust)
+        if not any(kid == key_id_for_public_key(base64.b64decode(k)) for t in trust_list if t.issuer_id == issuer_id for k in t.pubkeys_base64):
+            raise ValueError(f"signing key {kid} is not listed in the trust configuration for issuer {issuer_id}")
+        if is_key_revoked(trust_list, issuer_id, kid):
+            raise ValueError(f"signing key {kid} is revoked and must not sign")
+        enforce_key_window(trust_list, issuer_id, kid, datetime.now(timezone.utc))
 
     doc_digest = policy_payload_digest_sha256_hex(doc)
     record_digest = policy_signature_digest_v3(
@@ -303,14 +398,97 @@ class RecordCheck:
     claimed_created_at_utc: Optional[str]
     claimed_expires_at_utc: Optional[str]
     error: Optional[str] = None
+    # Key lifecycle as configured in the trust store (operator data). Whether the signature was
+    # made inside the window is NOT established unless signing_time_verified is True.
+    key_activated_at_utc: Optional[str] = None
+    max_active_signing_key_days: Optional[int] = None
+    # Set only from a verified RFC 3161 token (see aigov_py.rfc3161). Empty otherwise.
+    verified_signing_time_utc: Optional[str] = None
+    timestamp_reason: Optional[str] = None
+    window_at_verified_time: Optional[str] = None
+    revoked_at_utc: Optional[str] = None
+
+    @property
+    def signing_time_verified(self) -> bool:
+        return self.verified_signing_time_utc is not None
 
     @property
     def status(self) -> str:
-        if not self.signature_valid:
-            return "invalid"
-        if self.key_revoked:
-            return "key_revoked_time_unverified"
-        return "signature_valid_time_unverified"
+        return archival_status(
+            signature_valid=self.signature_valid,
+            key_revoked=self.key_revoked,
+            verified_time=parse_rfc3339_utc(self.verified_signing_time_utc) if self.verified_signing_time_utc else None,
+            revoked_at=parse_rfc3339_utc(self.revoked_at_utc) if self.revoked_at_utc else None,
+            window_at_verified_time=self.window_at_verified_time,
+        )
+
+
+def archival_status(*, signature_valid, key_revoked, verified_time, revoked_at, window_at_verified_time) -> str:
+    """Status vocabulary shared by policy and export archival reports.
+
+    Time-based statuses appear only when ``verified_time`` comes from a verified timestamp.
+    """
+    if not signature_valid:
+        return "invalid"
+    if verified_time is not None:
+        if revoked_at is not None and verified_time >= revoked_at:
+            return "signed_after_revocation"
+        if window_at_verified_time not in (None, "no_limit", "active"):
+            return "signed_outside_active_period"
+        return "signature_valid_time_verified"
+    if key_revoked:
+        return "key_revoked_time_unverified"
+    return "signature_valid_time_unverified"
+
+
+def revocation_time(trust: Iterable[TrustEd25519], issuer_id: str, kid: str) -> Optional[datetime]:
+    times = [
+        parse_rfc3339_utc(r.revoked_at_utc)
+        for t in trust
+        if t.issuer_id == issuer_id
+        for r in t.revoked_keys
+        if r.kid == kid
+    ]
+    return min(times) if times else None
+
+
+def timestamp_outcome(record: Dict[str, Any], *, ca_file: Optional[str], untrusted_file: Optional[str] = None):
+    """(verified_time_or_None, reason). Only a verified RFC 3161 token yields a time."""
+    ts = record.get("timestamp")
+    if ts is None:
+        return None, "no timestamp"
+    if not isinstance(ts, dict) or ts.get("type") != "rfc3161":
+        return None, "unsupported timestamp type"
+    if ca_file is None:
+        return None, "no timestamp trust root configured"
+    from .rfc3161 import verify_signature_timestamp
+
+    try:
+        sig_value = str(record["signature"]["value"])
+        result = verify_signature_timestamp(
+            sig_value,
+            str(ts["token_base64"]),
+            int(ts["nonce"]),
+            ca_file=ca_file,
+            untrusted_file=untrusted_file,
+        )
+    except (KeyError, TypeError, ValueError) as e:
+        return None, f"timestamp malformed: {e}"
+    return (result.gen_time_utc if result.verified else None), result.reason
+
+
+def key_lifecycle_fields(trust: Iterable[TrustEd25519], issuer_id: str, kid: Optional[str]) -> Tuple[Optional[str], Optional[int]]:
+    """(activated_at_utc, max_active_signing_key_days) recorded in trust for this issuer and key."""
+    trust_list = list(trust)
+    max_days = None
+    activated: List[str] = []
+    for t in trust_list:
+        if t.issuer_id != issuer_id:
+            continue
+        if t.max_active_signing_key_days is not None:
+            max_days = t.max_active_signing_key_days
+        activated.extend(a.activated_at_utc for a in t.key_activations if a.kid == kid)
+    return (min(activated, key=parse_rfc3339_utc) if activated else None), max_days
 
 
 def _check_policy_record_signature(
@@ -350,9 +528,9 @@ def _check_policy_record_signature(
         created_raw = str(s.get("created_at_utc") or "").strip()
         if not signer or not created_raw:
             raise ValueError("signature signer and created_at_utc are required")
-        parse_rfc3339_utc(created_raw)
+        require_canonical_timestamp(created_raw, "created_at_utc")
         if expires_raw is not None:
-            parse_rfc3339_utc(expires_raw)
+            require_canonical_timestamp(expires_raw, "expires_at_utc")
         expected = policy_signature_digest_v3(
             policy_digest_sha256=doc_digest,
             issuer_id=issuer_id,
@@ -432,6 +610,7 @@ def verify_policy_bundle_ed25519(
             )
             if expires is not None and is_expired_at(expires, now):
                 raise ValueError(f"policy signature expired at {expires}")
+            enforce_key_window(trust_list, issuer_id, kid, now)
             if is_key_revoked(trust_list, issuer_id, kid):
                 raise ValueError(f"key {kid} is revoked; signatures by this key are refused")
             return
@@ -444,6 +623,8 @@ def check_policy_bundle_archival(
     policy_doc: Dict[str, Any],
     *,
     trust: Iterable[TrustEd25519],
+    timestamp_ca_file: Optional[str] = None,
+    timestamp_untrusted_file: Optional[str] = None,
 ) -> List[RecordCheck]:
     """Archival check: report per record, do not decide.
 
@@ -462,6 +643,12 @@ def check_policy_bundle_archival(
             version, kid, created, expires = _check_policy_record_signature(
                 s, doc_digest=doc_digest, issuer_id=issuer_id, trust=trust_list
             )
+            activated, max_days = key_lifecycle_fields(trust_list, issuer_id, kid)
+            verified_time, ts_reason = timestamp_outcome(
+                s, ca_file=timestamp_ca_file, untrusted_file=timestamp_untrusted_file
+            )
+            revoked_at = revocation_time(trust_list, issuer_id, kid)
+            window = key_window_status(trust_list, issuer_id, kid, verified_time) if verified_time else None
             reports.append(
                 RecordCheck(
                     index=index,
@@ -472,6 +659,12 @@ def check_policy_bundle_archival(
                     key_revoked=is_key_revoked(trust_list, issuer_id, kid),
                     claimed_created_at_utc=created,
                     claimed_expires_at_utc=expires,
+                    key_activated_at_utc=activated,
+                    max_active_signing_key_days=max_days,
+                    verified_signing_time_utc=verified_time.strftime("%Y-%m-%dT%H:%M:%SZ") if verified_time else None,
+                    timestamp_reason=ts_reason,
+                    window_at_verified_time=window,
+                    revoked_at_utc=revoked_at.strftime("%Y-%m-%dT%H:%M:%SZ") if revoked_at else None,
                 )
             )
         except ValueError as e:

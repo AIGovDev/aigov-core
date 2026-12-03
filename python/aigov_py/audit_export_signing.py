@@ -25,8 +25,16 @@ from aigov_py.policy_bundle_signing import (
     _iter_keys_with_ids,
     is_expired_at,
     is_key_revoked,
+    canonical_utc_timestamp,
+    archival_status,
+    enforce_key_window,
     key_id_for_public_key,
+    key_lifecycle_fields,
+    key_window_status,
+    revocation_time,
+    timestamp_outcome,
     load_trust_from_env_json,
+    require_canonical_timestamp,
     parse_rfc3339_utc,
     select_verify_key_by_kid,
 )
@@ -267,8 +275,13 @@ def sign_audit_export_ed25519(
     private_key_base64: str,
     created_at_utc: str,
     expires_at_utc: str | None = None,
+    trust: Iterable[TrustEd25519] | None = None,
 ) -> dict[str, Any]:
-    """Sign an audit export JSON file and write the document with a ``signatures`` array."""
+    """Sign an audit export JSON file and write the document with a ``signatures`` array.
+
+    With ``trust``, the signing key must be listed for the issuer, not revoked, and inside its
+    configured active period now (same rule as policy signing).
+    """
 
     p = Path(export_path)
     doc = json.loads(p.read_text(encoding="utf-8"))
@@ -276,11 +289,18 @@ def sign_audit_export_ed25519(
         raise ValueError("audit export must be a JSON object")
     validate_signed_audit_export_integrity(doc)
 
-    parse_rfc3339_utc(created_at_utc)
+    created_at_utc = canonical_utc_timestamp(created_at_utc)
     if expires_at_utc is not None:
-        parse_rfc3339_utc(expires_at_utc)
+        expires_at_utc = canonical_utc_timestamp(expires_at_utc)
     sk = SigningKey(base64.b64decode(private_key_base64.strip()))
     kid = key_id_for_public_key(bytes(sk.verify_key))
+    if trust is not None:
+        trust_list = list(trust)
+        if not any(kid == key_id_for_public_key(base64.b64decode(k)) for t in trust_list if t.issuer_id == issuer_id for k in t.pubkeys_base64):
+            raise ValueError(f"signing key {kid} is not listed in the trust configuration for issuer {issuer_id}")
+        if is_key_revoked(trust_list, issuer_id, kid):
+            raise ValueError(f"signing key {kid} is revoked and must not sign")
+        enforce_key_window(trust_list, issuer_id, kid, datetime.now(timezone.utc))
     digest = audit_export_signing_digest_v3(
         doc,
         issuer_id=issuer_id,
@@ -337,14 +357,26 @@ class ExportRecordCheck:
     claimed_created_at_utc: Optional[str]
     claimed_expires_at_utc: Optional[str]
     error: Optional[str] = None
+    key_activated_at_utc: Optional[str] = None
+    max_active_signing_key_days: Optional[int] = None
+    verified_signing_time_utc: Optional[str] = None
+    timestamp_reason: Optional[str] = None
+    window_at_verified_time: Optional[str] = None
+    revoked_at_utc: Optional[str] = None
+
+    @property
+    def signing_time_verified(self) -> bool:
+        return self.verified_signing_time_utc is not None
 
     @property
     def status(self) -> str:
-        if not self.signature_valid:
-            return "invalid"
-        if self.key_revoked:
-            return "key_revoked_time_unverified"
-        return "signature_valid_time_unverified"
+        return archival_status(
+            signature_valid=self.signature_valid,
+            key_revoked=self.key_revoked,
+            verified_time=parse_rfc3339_utc(self.verified_signing_time_utc) if self.verified_signing_time_utc else None,
+            revoked_at=parse_rfc3339_utc(self.revoked_at_utc) if self.revoked_at_utc else None,
+            window_at_verified_time=self.window_at_verified_time,
+        )
 
 
 def _check_export_v3_record(
@@ -368,13 +400,13 @@ def _check_export_v3_record(
     created_raw = str(s.get("created_at_utc") or "").strip()
     if not signer or not created_raw:
         raise ValueError("signature signer and created_at_utc are required")
-    parse_rfc3339_utc(created_raw)
+    require_canonical_timestamp(created_raw, "created_at_utc")
     expires_field = s.get("expires_at_utc")
     if expires_field is not None and (not isinstance(expires_field, str) or not expires_field.strip()):
         raise ValueError("signature expires_at_utc must be a non-empty string or null")
     expires_raw = expires_field.strip() if isinstance(expires_field, str) else None
     if expires_raw is not None:
-        parse_rfc3339_utc(expires_raw)
+        require_canonical_timestamp(expires_raw, "expires_at_utc")
 
     expected = audit_export_signing_digest_v3(
         export_doc,
@@ -505,6 +537,7 @@ def verify_audit_export_ed25519_signature(
             _version, _issuer, kid, _created, expires = _check_export_record(export_doc, s, trust_list)
             if expires is not None and is_expired_at(expires, now):
                 raise ValueError(f"signature expired at {expires}")
+            enforce_key_window(trust_list, _issuer, kid, now)
             if is_key_revoked(trust_list, _issuer, kid):
                 raise ValueError(f"key {kid} is revoked; signatures by this key are refused")
             return
@@ -517,6 +550,8 @@ def check_audit_export_archival(
     export_doc: dict[str, Any],
     *,
     trust: Iterable[TrustEd25519],
+    timestamp_ca_file: str | None = None,
+    timestamp_untrusted_file: str | None = None,
 ) -> list[ExportRecordCheck]:
     """Archival check: report per record, do not decide.
 
@@ -535,6 +570,12 @@ def check_audit_export_archival(
             continue
         try:
             version, issuer_id, kid, created, expires = _check_export_record(export_doc, s, trust_list)
+            activated, max_days = key_lifecycle_fields(trust_list, issuer_id, kid)
+            verified_time, ts_reason = timestamp_outcome(
+                s, ca_file=timestamp_ca_file, untrusted_file=timestamp_untrusted_file
+            )
+            revoked_at = revocation_time(trust_list, issuer_id, kid)
+            window = key_window_status(trust_list, issuer_id, kid, verified_time) if verified_time else None
             reports.append(
                 ExportRecordCheck(
                     index=index,
@@ -545,6 +586,12 @@ def check_audit_export_archival(
                     key_revoked=is_key_revoked(trust_list, issuer_id, kid),
                     claimed_created_at_utc=created,
                     claimed_expires_at_utc=expires,
+                    key_activated_at_utc=activated,
+                    max_active_signing_key_days=max_days,
+                    verified_signing_time_utc=verified_time.strftime("%Y-%m-%dT%H:%M:%SZ") if verified_time else None,
+                    timestamp_reason=ts_reason,
+                    window_at_verified_time=window,
+                    revoked_at_utc=revoked_at.strftime("%Y-%m-%dT%H:%M:%SZ") if revoked_at else None,
                 )
             )
         except ValueError as e:
