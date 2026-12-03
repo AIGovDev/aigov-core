@@ -51,6 +51,8 @@ jobs:
         env:
           # The test guard requires the maintenance database 'postgres'; each test creates its own disposable database on this server.
           AIGOV_TEST_PG_ADMIN_URL: postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/postgres
+          # The test guard requires a 6 to 16 character owner id (lowercase letters or digits) for the databases this run creates.
+          AIGOV_TEST_OWNER_ID: corebench
           # This job runs a disposable PostgreSQL service with no synchronous standby. The default (sync) durability mode refuses
           # writes there by design, so the test run declares single_node explicitly. That is not zero-loss HA and is not a failover claim.
           AIGOV_DB_DURABILITY: single_node
