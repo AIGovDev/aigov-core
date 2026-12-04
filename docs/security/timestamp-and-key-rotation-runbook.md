@@ -28,7 +28,8 @@ Audience: the operator who runs AIGov Core. This describes what the code does an
 - A token whose TSA certificate was not yet valid at its genTime is refused.
 - genTime is read from the TSA-signed TSTInfo, and the CMS signature is verified with that time. A different time cannot be substituted without breaking the signature.
 - **Policy OID (optional, operator-configured).** If you set an expected TSA policy OID, the TSTInfo policy must equal it, otherwise the token is `rejected`. If you do not set one, the policy is `not_configured` and the time is at most `partially_verified`. Nothing claims a policy was verified unless you configured it.
-- **TSA certificate revocation (optional, operator-supplied PEM CRLs).** Pass the CRL files you trust for the TSA's CA. Each CRL must verify against the configured CA. A CRL covers genTime only if its `Last Update` is at or after genTime. A serial listed with a revocation date at or before genTime means `rejected`. Missing, unverifiable, or non-covering CRLs mean revocation is `unknown`, and the time is at most `partially_verified`. OCSP is not implemented.
+- **Revocation is implemented only through CRLs.** OCSP is not implemented, and no OCSP responder, response-signing rule, or trust source is chosen by the code. The revocation path is:
+  - **TSA certificate revocation (optional, operator-supplied PEM CRLs).** Pass the CRL files you trust for the TSA's CA. Each CRL must verify against the configured CA. A CRL covers genTime only if its `Last Update` is at or after genTime. A serial listed with a revocation date at or before genTime means `rejected`. Missing, unverifiable, or non-covering CRLs mean revocation is `unknown`, and the time is at most `partially_verified`. OCSP is not implemented.
 - **Who supplies the CRLs and the expected policy** is an operator decision. The code does not choose a source.
 
 ### Statuses to expect
