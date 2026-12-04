@@ -101,7 +101,9 @@ Archival statuses (`archival_status`):
 - `invalid`: the signature or digest does not verify.
 - `signature_valid_time_unverified`: valid, key not revoked, no verified timestamp.
 - `key_revoked_time_unverified`: valid, key revoked, no verified timestamp. Not trusted for time-based conclusions.
-- `signature_valid_time_verified`: a verified timestamp exists; not after a revocation; inside the window at that time.
+- `signature_valid_time_verified`: a fully verified timestamp (expected policy matched and TSA certificate not revoked at genTime), inside the window, not after a revocation.
+- `signature_valid_time_partially_verified`: token verified, but policy not configured or revocation unknown. Never reported as fully verified.
+- `timestamp_rejected`: token verified but TSA certificate revoked at genTime or policy mismatched; no time is established.
 - `signed_after_revocation`: verified time is at or after the operator's revocation time.
 - `signed_outside_active_period`: verified time is outside the key's configured window.
 
@@ -239,12 +241,21 @@ Not run: `cargo test` integration tests that need PostgreSQL or the release bina
 - **`AIGOV_TEST_PG_ADMIN_URL`** is not set. The 18 database-backed tests need a dedicated test PostgreSQL. Only the operator can say which instance is safe to use. Not connected here.
 - **`pytest-timeout`** is needed by the etcd-suite test's nested run and is not declared. Owner decision.
 - **TSA provider and trust root** are not chosen by the repository (runbook, section A).
-- **Expired TSA certificate and long-term archival** is an open question that has not been tested (runbook, section A).
+- **Long-term archival** is only partly covered: expired TSA certificates are handled (chain at genTime), but OCSP is not implemented and CRL sources are operator-supplied (runbook, section A).
 - **Checkpoint key rotation schedule and revocation policy** are owner decisions (runbook, section B).
 
 ## 14. Iteration 6
 
 - **pytest-timeout**: declared as `pytest-timeout==2.4.0` in the `dev` extra of `python/pyproject.toml` (the version recorded in the SBOM, `docs/release/sbom/python-aigov.cdx.json`). The repository has no Python lockfile; the CI workflows install `pytest-timeout` unpinned and were not changed. The etcd-suite test (`test_fencing_isolation_dpv.py::test_two_complete_etcd_suites_run_concurrently_and_both_pass`) passes with the timeout protection kept (1 passed, 83 s).
 - **RFC 3161 long-term validation, a real defect fixed**: `openssl ts -verify` without `-attime` checks the TSA certificate at the current time. A token issued while the certificate was valid was therefore rejected after the certificate expired ("certificate has expired"). Reproduced with a certificate valid for a 15-second window. Both implementations now read genTime from the TSA-signed TSTInfo and verify with `-attime <genTime>`. Regression tests pass in both languages (Python 18, Rust 8).
-- **Limits that remain** (not claimed as solved): revocation (CRL/OCSP) is not checked; TSA policy OID is not compared; long-term evidence depends on the TSA's continued key and revocation practice. See the runbook, section A.
+- **Limits that remain** (not claimed as solved): OCSP is not implemented; CRL sources and the expected TSA policy are operator decisions, and without them the time is at most partially verified. See the runbook, section A.
 - **Database-backed tests**: still blocked. The only running PostgreSQL service on this machine (PostgreSQL 17, data directory `/Library/PostgreSQL/17/data`) is an installed server whose purpose is not documented here. Nothing in the repository designates it as a test instance, so it was not used and no connection was made. `AIGOV_TEST_PG_ADMIN_URL` is not set.
+
+## 15. Iteration 7
+
+- **TSA policy OID**: optional `expected_policy_oid` (Python `verify_signature_timestamp`, Rust `verify_signature_timestamp`). The TSTInfo policy is compared with it. Match gives `policy: matched`; mismatch gives `rejected`; absence gives `not_configured` and never a claim that a policy was verified.
+- **TSA certificate revocation**: optional `crl_files` (operator-supplied PEM CRLs). Each CRL must verify against the configured CA with `openssl crl`. Outcomes: `not_revoked` (CRL issued at or after genTime without the serial, or the serial revoked only after genTime), `revoked` (serial revoked at or before genTime, so the time is `rejected`), `unknown` (no data, unverifiable CRL, stale CRL issued before genTime, or unreadable serial). OCSP is not implemented.
+- **Trust levels**: `verified` (policy matched and not revoked), `partially_verified` (token ok, policy or revocation not established), `rejected`, `not_verified`. Archival statuses follow the same vocabulary in Python and Rust (`timestamp_rejected`, `signature_valid_time_partially_verified`).
+- **Tests run (local, no CI)**: Python `test_tsa_policy_and_revocation.py` 10 passed (9 scenario tests plus the status vocabulary); Python `test_rfc3161_timestamps.py` and `test_key_lifecycle.py` 26 passed after the update. Rust `tsa_policy_and_revocation.rs` 10 passed; `rfc3161_vectors_and_tsa.rs` 8 passed; `archival_timestamps_policy.rs` 5 passed.
+- **Stale expectations updated**: two Python and the corresponding Rust archival expectations now say `partially_verified` where no policy and no revocation data are configured.
+- **Not claimed**: this does not make long-term timestamps fully verified by default. Full verification requires the operator to configure an expected policy and current CRL data.

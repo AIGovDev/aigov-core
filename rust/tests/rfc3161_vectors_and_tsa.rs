@@ -88,7 +88,7 @@ fn valid_token_verifies_with_gen_time() {
     let p = pki();
     let s = sig(7);
     let t = token(&p, &s, 424242);
-    let r = verify_signature_timestamp(&s, &t, 424242, &ca(&p), None);
+    let r = verify_signature_timestamp(&s, &t, 424242, &ca(&p), None, None, &[]);
     assert!(r.verified(), "{}", r.reason);
     assert!(r.gen_time_utc.is_some());
 }
@@ -98,7 +98,7 @@ fn token_for_another_signature_is_not_verified() {
     if !openssl_ok() { return; }
     let p = pki();
     let t = token(&p, &sig(7), 555);
-    assert!(!verify_signature_timestamp(&sig(9), &t, 555, &ca(&p), None).verified());
+    assert!(!verify_signature_timestamp(&sig(9), &t, 555, &ca(&p), None, None, &[]).verified());
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn wrong_nonce_is_not_verified() {
     if !openssl_ok() { return; }
     let p = pki();
     let t = token(&p, &sig(7), 777);
-    assert!(!verify_signature_timestamp(&sig(7), &t, 778, &ca(&p), None).verified());
+    assert!(!verify_signature_timestamp(&sig(7), &t, 778, &ca(&p), None, None, &[]).verified());
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn untrusted_root_is_not_verified_and_gives_no_time() {
     let p = pki();
     let s = sig(7);
     let t = token(&p, &s, 888);
-    let r = verify_signature_timestamp(&s, &t, 888, &p.dir.path().join("other.pem"), None);
+    let r = verify_signature_timestamp(&s, &t, 888, &p.dir.path().join("other.pem"), None, None, &[]);
     assert!(!r.verified());
     assert!(r.gen_time_utc.is_none());
 }
@@ -126,12 +126,12 @@ fn missing_ca_file_is_not_verified() {
     let p = pki();
     let s = sig(7);
     let t = token(&p, &s, 999);
-    let r = verify_signature_timestamp(&s, &t, 999, &p.dir.path().join("no-such.pem"), None);
+    let r = verify_signature_timestamp(&s, &t, 999, &p.dir.path().join("no-such.pem"), None, None, &[]);
     assert!(!r.verified());
     // response-level check too
     let req = build_timestamp_request(&aigov_audit::rfc3161::signature_imprint(&[7u8; 64]), 999).unwrap();
     let resp = base64::engine::general_purpose::STANDARD.decode(&t).unwrap();
-    assert!(!verify_timestamp_response(&resp, &req, &p.dir.path().join("no-such.pem"), None).verified());
+    assert!(!verify_timestamp_response(&resp, &req, &p.dir.path().join("no-such.pem"), None, None, &[]).verified());
 }
 
 // --- Long-term validation: the TSA certificate expires after the token's genTime ----------------
@@ -166,7 +166,7 @@ fn token_stays_verifiable_after_tsa_certificate_expires() {
     x509_window(&p, "tsa_short.pem", now - Duration::seconds(60), now + Duration::seconds(12));
     let s = sig(21);
     let t = token_with_signer(&p, &s, 31337, "tsa_short.pem");
-    assert!(verify_signature_timestamp(&s, &t, 31337, &ca(&p), None).verified());
+    assert!(verify_signature_timestamp(&s, &t, 31337, &ca(&p), None, None, &[]).verified());
     // Wait until the certificate has expired at the current time.
     let wait = (now + Duration::seconds(15) - Utc::now()).to_std().unwrap_or_default();
     std::thread::sleep(wait);
@@ -179,7 +179,7 @@ fn token_stays_verifiable_after_tsa_certificate_expires() {
     let text = format!("{}{}", String::from_utf8_lossy(&raw.stdout), String::from_utf8_lossy(&raw.stderr));
     assert!(!text.contains("Verification: OK"));
     // The archival check at genTime still verifies.
-    let r = verify_signature_timestamp(&s, &t, 31337, &ca(&p), None);
+    let r = verify_signature_timestamp(&s, &t, 31337, &ca(&p), None, None, &[]);
     assert!(r.verified(), "{}", r.reason);
 }
 
@@ -192,7 +192,7 @@ fn token_from_certificate_not_yet_valid_at_gen_time_is_refused() {
     x509_window(&p, "tsa_future.pem", now + Duration::hours(1), now + Duration::hours(2));
     let s = sig(22);
     let t = token_with_signer(&p, &s, 4711, "tsa_future.pem");
-    let r = verify_signature_timestamp(&s, &t, 4711, &ca(&p), None);
+    let r = verify_signature_timestamp(&s, &t, 4711, &ca(&p), None, None, &[]);
     assert!(!r.verified());
     assert!(r.gen_time_utc.is_none());
 }

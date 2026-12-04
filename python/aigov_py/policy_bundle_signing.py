@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from nacl.signing import SigningKey, VerifyKey
 
@@ -407,6 +407,10 @@ class RecordCheck:
     timestamp_reason: Optional[str] = None
     window_at_verified_time: Optional[str] = None
     revoked_at_utc: Optional[str] = None
+    # none | not_verified | partially_verified | verified | rejected (see aigov_py.rfc3161)
+    time_trust: str = "none"
+    revocation_status: Optional[str] = None
+    policy_status: Optional[str] = None
 
     @property
     def signing_time_verified(self) -> bool:
@@ -420,21 +424,30 @@ class RecordCheck:
             verified_time=parse_rfc3339_utc(self.verified_signing_time_utc) if self.verified_signing_time_utc else None,
             revoked_at=parse_rfc3339_utc(self.revoked_at_utc) if self.revoked_at_utc else None,
             window_at_verified_time=self.window_at_verified_time,
+            time_trust=self.time_trust,
         )
 
 
-def archival_status(*, signature_valid, key_revoked, verified_time, revoked_at, window_at_verified_time) -> str:
+def archival_status(*, signature_valid, key_revoked, verified_time, revoked_at, window_at_verified_time,
+                    time_trust: str = "none") -> str:
     """Status vocabulary shared by policy and export archival reports.
 
-    Time-based statuses appear only when ``verified_time`` comes from a verified timestamp.
+    Time-based statuses appear only when ``verified_time`` comes from a verified timestamp. A
+    ``partially_verified`` timestamp (revocation unknown, or no policy configured) is never reported as
+    fully verified. A ``rejected`` timestamp (TSA certificate revoked at genTime, or policy mismatch)
+    establishes no time at all.
     """
     if not signature_valid:
         return "invalid"
+    if time_trust == "rejected":
+        return "timestamp_rejected"
     if verified_time is not None:
         if revoked_at is not None and verified_time >= revoked_at:
             return "signed_after_revocation"
         if window_at_verified_time not in (None, "no_limit", "active"):
             return "signed_outside_active_period"
+        if time_trust == "partially_verified":
+            return "signature_valid_time_partially_verified"
         return "signature_valid_time_verified"
     if key_revoked:
         return "key_revoked_time_unverified"
@@ -452,29 +465,48 @@ def revocation_time(trust: Iterable[TrustEd25519], issuer_id: str, kid: str) -> 
     return min(times) if times else None
 
 
-def timestamp_outcome(record: Dict[str, Any], *, ca_file: Optional[str], untrusted_file: Optional[str] = None):
-    """(verified_time_or_None, reason). Only a verified RFC 3161 token yields a time."""
+@dataclass(frozen=True)
+class TimeOutcome:
+    verified_time: Optional[datetime]
+    time_trust: str
+    reason: str
+    revocation_status: Optional[str] = None
+    policy_status: Optional[str] = None
+
+
+def timestamp_outcome(
+    record: Dict[str, Any],
+    *,
+    ca_file: Optional[str],
+    untrusted_file: Optional[str] = None,
+    expected_policy_oid: Optional[str] = None,
+    crl_files: Sequence[str] = (),
+) -> TimeOutcome:
+    """Outcome of a record's RFC 3161 timestamp. Only a verified token (fully or partially) yields a time."""
     ts = record.get("timestamp")
     if ts is None:
-        return None, "no timestamp"
+        return TimeOutcome(None, "none", "no timestamp")
     if not isinstance(ts, dict) or ts.get("type") != "rfc3161":
-        return None, "unsupported timestamp type"
+        return TimeOutcome(None, "not_verified", "unsupported timestamp type")
     if ca_file is None:
-        return None, "no timestamp trust root configured"
+        return TimeOutcome(None, "not_verified", "no timestamp trust root configured")
     from .rfc3161 import verify_signature_timestamp
 
     try:
-        sig_value = str(record["signature"]["value"])
         result = verify_signature_timestamp(
-            sig_value,
+            str(record["signature"]["value"]),
             str(ts["token_base64"]),
             int(ts["nonce"]),
             ca_file=ca_file,
             untrusted_file=untrusted_file,
+            expected_policy_oid=expected_policy_oid,
+            crl_files=crl_files,
         )
     except (KeyError, TypeError, ValueError) as e:
-        return None, f"timestamp malformed: {e}"
-    return (result.gen_time_utc if result.verified else None), result.reason
+        return TimeOutcome(None, "not_verified", f"timestamp malformed: {e}")
+    time_trust = result.time_trust
+    verified_time = result.gen_time_utc if result.verified else None
+    return TimeOutcome(verified_time, time_trust, result.reason, result.revocation_status, result.policy_status)
 
 
 def key_lifecycle_fields(trust: Iterable[TrustEd25519], issuer_id: str, kid: Optional[str]) -> Tuple[Optional[str], Optional[int]]:
@@ -625,6 +657,8 @@ def check_policy_bundle_archival(
     trust: Iterable[TrustEd25519],
     timestamp_ca_file: Optional[str] = None,
     timestamp_untrusted_file: Optional[str] = None,
+    timestamp_policy_oid: Optional[str] = None,
+    timestamp_crl_files: Sequence[str] = (),
 ) -> List[RecordCheck]:
     """Archival check: report per record, do not decide.
 
@@ -644,9 +678,14 @@ def check_policy_bundle_archival(
                 s, doc_digest=doc_digest, issuer_id=issuer_id, trust=trust_list
             )
             activated, max_days = key_lifecycle_fields(trust_list, issuer_id, kid)
-            verified_time, ts_reason = timestamp_outcome(
-                s, ca_file=timestamp_ca_file, untrusted_file=timestamp_untrusted_file
+            outcome = timestamp_outcome(
+                s,
+                ca_file=timestamp_ca_file,
+                untrusted_file=timestamp_untrusted_file,
+                expected_policy_oid=timestamp_policy_oid,
+                crl_files=timestamp_crl_files,
             )
+            verified_time = outcome.verified_time
             revoked_at = revocation_time(trust_list, issuer_id, kid)
             window = key_window_status(trust_list, issuer_id, kid, verified_time) if verified_time else None
             reports.append(
@@ -662,8 +701,11 @@ def check_policy_bundle_archival(
                     key_activated_at_utc=activated,
                     max_active_signing_key_days=max_days,
                     verified_signing_time_utc=verified_time.strftime("%Y-%m-%dT%H:%M:%SZ") if verified_time else None,
-                    timestamp_reason=ts_reason,
+                    timestamp_reason=outcome.reason,
                     window_at_verified_time=window,
+                    time_trust=outcome.time_trust,
+                    revocation_status=outcome.revocation_status,
+                    policy_status=outcome.policy_status,
                     revoked_at_utc=revoked_at.strftime("%Y-%m-%dT%H:%M:%SZ") if revoked_at else None,
                 )
             )

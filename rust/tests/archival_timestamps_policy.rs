@@ -36,6 +36,15 @@ fn make_tsa(dir: &Path) {
     std::fs::write(dir.join("tsa_serial"), "01\n").unwrap();
 }
 
+fn cfg(ca: &Path) -> aigov_audit::policy_signing::TimestampTrustConfig<'_> {
+    aigov_audit::policy_signing::TimestampTrustConfig {
+        ca_file: ca,
+        untrusted_file: None,
+        expected_policy_oid: None,
+        crl_files: &[],
+    }
+}
+
 fn token(dir: &Path, sig_bytes: &[u8], nonce: u64) -> String {
     let imprint = aigov_audit::rfc3161::signature_imprint(sig_bytes);
     std::fs::write(dir.join("req.tsq"), build_timestamp_request(&imprint, nonce).unwrap()).unwrap();
@@ -104,8 +113,9 @@ fn verified_timestamp_yields_time_verified_status() {
     let policy = signed_policy(&mut sig_b64, &mut sig_bytes, Some((tok, 4242)));
     let ca = dir.path().join("ca.pem");
     let t = trust(&unsigned_policy.issuer.issuer_id, 10, 90, None);
-    let r = &check_policy_signatures_archival(&t, &policy, Some(&ca), None)[0];
-    assert_eq!(r.status(), "signature_valid_time_verified", "{:?}", r.timestamp_reason);
+    let r = &check_policy_signatures_archival(&t, &policy, Some(&cfg(&ca)))[0];
+    // No expected TSA policy and no revocation data configured: partially verified, never fully verified.
+    assert_eq!(r.status(), "signature_valid_time_partially_verified", "{:?}", r.timestamp_reason);
     assert!(r.signing_time_verified());
     assert_eq!(r.window_at_verified_time.as_deref(), Some("active"));
 }
@@ -121,7 +131,7 @@ fn verified_time_after_revocation_is_reported() {
     let tok = token(dir.path(), &sig_bytes, 5151);
     let policy = signed_policy(&mut sig_b64, &mut sig_bytes, Some((tok, 5151)));
     let t = trust(&unsigned.issuer.issuer_id, 10, 90, Some(Utc::now() - Duration::days(1)));
-    let r = &check_policy_signatures_archival(&t, &policy, Some(&dir.path().join("ca.pem")), None)[0];
+    let r = &check_policy_signatures_archival(&t, &policy, Some(&cfg(&dir.path().join("ca.pem"))))[0];
     assert_eq!(r.status(), "signed_after_revocation");
 }
 
@@ -136,7 +146,7 @@ fn outside_active_period_at_verified_time_is_reported() {
     let tok = token(dir.path(), &sig_bytes, 6161);
     let policy = signed_policy(&mut sig_b64, &mut sig_bytes, Some((tok, 6161)));
     let t = trust(&unsigned.issuer.issuer_id, 200, 90, None);
-    let r = &check_policy_signatures_archival(&t, &policy, Some(&dir.path().join("ca.pem")), None)[0];
+    let r = &check_policy_signatures_archival(&t, &policy, Some(&cfg(&dir.path().join("ca.pem"))))[0];
     assert_eq!(r.status(), "signed_outside_active_period");
 }
 
@@ -146,7 +156,7 @@ fn without_timestamp_the_time_stays_unverified() {
     let mut sig_bytes = Vec::new();
     let policy = signed_policy(&mut sig_b64, &mut sig_bytes, None);
     let t = trust(&policy.issuer.issuer_id, 10, 90, None);
-    let r = &check_policy_signatures_archival(&t, &policy, None, None)[0];
+    let r = &check_policy_signatures_archival(&t, &policy, None)[0];
     assert_eq!(r.status(), "signature_valid_time_unverified");
     assert!(!r.signing_time_verified());
 }
@@ -162,7 +172,7 @@ fn timestamp_with_wrong_nonce_gives_no_time() {
     let tok = token(dir.path(), &sig_bytes, 7000);
     let policy = signed_policy(&mut sig_b64, &mut sig_bytes, Some((tok, 7001)));
     let t = trust(&unsigned.issuer.issuer_id, 10, 90, None);
-    let r = &check_policy_signatures_archival(&t, &policy, Some(&dir.path().join("ca.pem")), None)[0];
+    let r = &check_policy_signatures_archival(&t, &policy, Some(&cfg(&dir.path().join("ca.pem"))))[0];
     assert!(!r.signing_time_verified());
     assert_eq!(r.status(), "signature_valid_time_unverified");
 }

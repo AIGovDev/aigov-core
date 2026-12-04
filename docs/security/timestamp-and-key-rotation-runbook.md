@@ -27,12 +27,15 @@ Audience: the operator who runs AIGov Core. This describes what the code does an
 - A token is verified with the TSA certificate and chain checked **at its genTime** (`openssl ts -verify -attime`), not at the current time. Checked in both Python and Rust with a locally generated certificate whose validity ended seconds after the token was issued: the plain check fails with "certificate has expired"; the genTime check passes (`python/tests/test_rfc3161_timestamps.py`, `rust/tests/rfc3161_vectors_and_tsa.rs`).
 - A token whose TSA certificate was not yet valid at its genTime is refused.
 - genTime is read from the TSA-signed TSTInfo, and the CMS signature is verified with that time. A different time cannot be substituted without breaking the signature.
-- **Not checked:** certificate revocation (no CRL or OCSP configured). A TSA key compromised before the token was issued is not detected by this code. Decide whether CRL or OCSP checking is required and, if so, who provides the revocation data. Until then, long-term evidence relies on the TSA's own revocation practice.
-- **Not checked:** whether the TSA's signing policy meets your requirements (the `default_policy`/policy OID is not compared against a configured value).
+- **Policy OID (optional, operator-configured).** If you set an expected TSA policy OID, the TSTInfo policy must equal it, otherwise the token is `rejected`. If you do not set one, the policy is `not_configured` and the time is at most `partially_verified`. Nothing claims a policy was verified unless you configured it.
+- **TSA certificate revocation (optional, operator-supplied PEM CRLs).** Pass the CRL files you trust for the TSA's CA. Each CRL must verify against the configured CA. A CRL covers genTime only if its `Last Update` is at or after genTime. A serial listed with a revocation date at or before genTime means `rejected`. Missing, unverifiable, or non-covering CRLs mean revocation is `unknown`, and the time is at most `partially_verified`. OCSP is not implemented.
+- **Who supplies the CRLs and the expected policy** is an operator decision. The code does not choose a source.
 
 ### Statuses to expect
-- `signature_valid_time_verified`: a verified token; the time is trusted to the extent the CA chain is.
-- `signed_after_revocation`, `signed_outside_active_period`: derived only from a verified token.
+- `signature_valid_time_verified`: token verified, policy matched, TSA certificate not revoked at genTime. The only fully verified time.
+- `signature_valid_time_partially_verified`: token verified, but the policy is not configured or the revocation state is unknown. Usable, but not fully verified.
+- `timestamp_rejected`: token verified, but the TSA certificate was revoked at genTime or the policy did not match. No time is established.
+- `signed_after_revocation`, `signed_outside_active_period`: derived from a verified or partially verified token only.
 - `signature_valid_time_unverified`: no token, or the token did not verify. The signing time is not established.
 
 ## B. Checkpoint attestation keys (rotation and revocation)

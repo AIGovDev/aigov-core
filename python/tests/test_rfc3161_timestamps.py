@@ -160,9 +160,11 @@ def test_verified_timestamp_gives_verified_status(tmp_path, pki):
     (r,) = check_policy_bundle_archival(
         doc, trust=_trust_cfg(activated_days_ago=10), timestamp_ca_file=str(pki / "ca.pem")
     )
-    assert r.status == "signature_valid_time_verified"
+    # No expected TSA policy and no revocation data are configured: the time is only partially verified.
+    assert r.status == "signature_valid_time_partially_verified"
     assert r.signing_time_verified is True
     assert r.window_at_verified_time == "active"
+    assert r.time_trust == "partially_verified"
 
 
 def test_verified_time_after_revocation_is_reported(tmp_path, pki):
@@ -178,7 +180,8 @@ def test_verified_time_before_future_revocation_is_not_after_revocation(tmp_path
     (r,) = check_policy_bundle_archival(
         doc, trust=_trust_cfg(activated_days_ago=10, revoked_days_from_now=1), timestamp_ca_file=str(pki / "ca.pem")
     )
-    assert r.status == "signature_valid_time_verified"
+    # Not after the (operator-claimed) key revocation, but the TSA policy and TSA revocation are unconfirmed.
+    assert r.status == "signature_valid_time_partially_verified"
 
 
 def test_verified_time_outside_active_period_is_reported(tmp_path, pki):

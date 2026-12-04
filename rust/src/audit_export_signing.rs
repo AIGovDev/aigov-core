@@ -533,8 +533,7 @@ pub fn verify_audit_export_ed25519_signature(
 pub fn check_audit_export_archival(
     export: &Value,
     trust: &PolicyTrustStore,
-    timestamp_ca_file: Option<&std::path::Path>,
-    timestamp_untrusted_file: Option<&std::path::Path>,
+    timestamp: Option<&crate::policy_signing::TimestampTrustConfig>,
 ) -> Result<Vec<RecordReport>, String> {
     validate_signed_audit_export_integrity(export)?;
     let sigs = export
@@ -561,14 +560,7 @@ pub fn check_audit_export_archival(
                         .map_err(|e| format!("timestamp malformed: {e}")),
                 };
                 match ts {
-                    Ok(ts) => apply_timestamp(
-                        &mut report,
-                        trust,
-                        sig_value,
-                        ts.as_ref(),
-                        timestamp_ca_file,
-                        timestamp_untrusted_file,
-                    ),
+                    Ok(ts) => apply_timestamp(&mut report, trust, sig_value, ts.as_ref(), timestamp),
                     Err(e) => report.timestamp_reason = Some(e),
                 }
                 report

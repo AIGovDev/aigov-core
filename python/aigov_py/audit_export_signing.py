@@ -363,6 +363,9 @@ class ExportRecordCheck:
     timestamp_reason: Optional[str] = None
     window_at_verified_time: Optional[str] = None
     revoked_at_utc: Optional[str] = None
+    time_trust: str = "none"
+    revocation_status: Optional[str] = None
+    policy_status: Optional[str] = None
 
     @property
     def signing_time_verified(self) -> bool:
@@ -376,6 +379,7 @@ class ExportRecordCheck:
             verified_time=parse_rfc3339_utc(self.verified_signing_time_utc) if self.verified_signing_time_utc else None,
             revoked_at=parse_rfc3339_utc(self.revoked_at_utc) if self.revoked_at_utc else None,
             window_at_verified_time=self.window_at_verified_time,
+            time_trust=self.time_trust,
         )
 
 
@@ -552,6 +556,8 @@ def check_audit_export_archival(
     trust: Iterable[TrustEd25519],
     timestamp_ca_file: str | None = None,
     timestamp_untrusted_file: str | None = None,
+    timestamp_policy_oid: str | None = None,
+    timestamp_crl_files: tuple[str, ...] = (),
 ) -> list[ExportRecordCheck]:
     """Archival check: report per record, do not decide.
 
@@ -571,9 +577,14 @@ def check_audit_export_archival(
         try:
             version, issuer_id, kid, created, expires = _check_export_record(export_doc, s, trust_list)
             activated, max_days = key_lifecycle_fields(trust_list, issuer_id, kid)
-            verified_time, ts_reason = timestamp_outcome(
-                s, ca_file=timestamp_ca_file, untrusted_file=timestamp_untrusted_file
+            outcome = timestamp_outcome(
+                s,
+                ca_file=timestamp_ca_file,
+                untrusted_file=timestamp_untrusted_file,
+                expected_policy_oid=timestamp_policy_oid,
+                crl_files=timestamp_crl_files,
             )
+            verified_time = outcome.verified_time
             revoked_at = revocation_time(trust_list, issuer_id, kid)
             window = key_window_status(trust_list, issuer_id, kid, verified_time) if verified_time else None
             reports.append(
@@ -589,9 +600,12 @@ def check_audit_export_archival(
                     key_activated_at_utc=activated,
                     max_active_signing_key_days=max_days,
                     verified_signing_time_utc=verified_time.strftime("%Y-%m-%dT%H:%M:%SZ") if verified_time else None,
-                    timestamp_reason=ts_reason,
+                    timestamp_reason=outcome.reason,
                     window_at_verified_time=window,
                     revoked_at_utc=revoked_at.strftime("%Y-%m-%dT%H:%M:%SZ") if revoked_at else None,
+                    time_trust=outcome.time_trust,
+                    revocation_status=outcome.revocation_status,
+                    policy_status=outcome.policy_status,
                 )
             )
         except ValueError as e:
