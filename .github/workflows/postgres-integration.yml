@@ -1,8 +1,9 @@
 name: PostgreSQL Integration
 
 on:
+  # Push triggers only on protected branches. Feature-branch pushes are covered by the pull_request trigger on the PR itself.
   push:
-    branches: [feat/agent-tool-hardening, main, develop, staging]
+    branches: [main, staging]
     paths:
       - 'benchmarks/agent-verification/**'
       - 'benchmarks/openai-agents-integration/**'
@@ -10,7 +11,7 @@ on:
       - 'python/tests/test_distributed_safety.py'
       - '.github/workflows/postgres-integration.yml'
   pull_request:
-    branches: [main, develop, staging]
+    branches: [main, staging]
     paths:
       - 'benchmarks/agent-verification/**'
       - 'benchmarks/openai-agents-integration/**'
@@ -77,6 +78,7 @@ jobs:
             -v \
             --timeout=120 \
             --tb=short \
+            --junitxml="${RUNNER_TEMP}/pg-integration.xml" \
             -x
 
       - name: Run distributed safety tests (SQLite backends)
@@ -108,31 +110,36 @@ jobs:
             -v \
             --timeout=120 \
             --tb=short \
+            --junitxml="${RUNNER_TEMP}/sdk-production.xml" \
             -x
 
-      - name: Verify no DB tests are silently skipped
-        # This step catches the case where DATABASE_URL is unset and tests would pass by skipping.
-        # It fails if any postgres test was collected but skipped.
+      - name: Verify the PostgreSQL suites ran and none were skipped
+        # Reads the JUnit reports written by the run steps. Fails when no test was collected (a collection error, which the
+        # previous check hid with '|| echo 0'), or when any PostgreSQL test was skipped because DATABASE_URL or TEST_PG_DSN was unset.
         run: |
-          cd python
-          SKIP_COUNT=$(python -m pytest tests/test_postgres_integration.py --collect-only -q 2>/dev/null | grep "skip" | wc -l || echo 0)
-          echo "Skipped: $SKIP_COUNT"
-          if [ "$SKIP_COUNT" -gt "0" ]; then
-            echo "ERROR: PostgreSQL tests were skipped. DATABASE_URL may not be set." >&2
-            exit 1
-          fi
-          echo "All PostgreSQL tests ran (none silently skipped)."
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
 
-      - name: Verify no SDK PG tests are silently skipped
-        run: |
-          cd benchmarks/openai-agents-integration
-          SKIP_COUNT=$(python -m pytest tests/test_sdk_production.py --collect-only -q 2>/dev/null | grep "skip" | wc -l || echo 0)
-          echo "SDK PG tests skipped: $SKIP_COUNT"
-          if [ "$SKIP_COUNT" -gt "0" ]; then
-            echo "ERROR: SDK PostgreSQL tests were skipped. TEST_PG_DSN may not be set." >&2
-            exit 1
-          fi
-          echo "All SDK PostgreSQL tests ran (none silently skipped)."
+          for name in ["pg-integration.xml", "sdk-production.xml"]:
+              path = os.path.join(os.environ["RUNNER_TEMP"], name)
+              if not os.path.exists(path):
+                  sys.exit(f"{name}: report missing; the suite did not run")
+              root = ET.parse(path).getroot()
+              suites = root.findall(".//testsuite") or [root]
+              tests = sum(int(s.get("tests", 0)) for s in suites)
+              skipped = sum(int(s.get("skipped", 0)) for s in suites)
+              failed = sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for s in suites)
+              if tests == 0:
+                  sys.exit(f"{name}: no tests were collected")
+              if failed:
+                  sys.exit(f"{name}: {failed} failed of {tests}")
+              if skipped:
+                  sys.exit(f"{name}: {skipped} of {tests} PostgreSQL tests were skipped; DATABASE_URL or TEST_PG_DSN may be unset")
+              print(f"{name}: {tests} tests, 0 skipped, 0 failed")
+          PY
 
   security-lint:
     name: Security and type checks

@@ -50,22 +50,37 @@ jobs:
             exit 1
           fi
 
+      - name: Negative controls for the change-flag gate
+        # The gate below is mandatory. These controls prove it fails on a broken diff, a missing base and a core change without a report.
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet 'PyYAML>=6.0.4'
+          python3 scripts/ci/test_compliance_change_flags.py
+
       - id: diff
         name: Compute change flags
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          BEFORE_EVENT: ${{ github.event.before }}
+          EVENT_ACTOR: ${{ github.actor }}
+          EVENT_PR_USER: ${{ github.event.pull_request.user.login }}
+          EVENT_PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
 
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
-            git fetch origin "${{ github.base_ref }}"
-            BASE_SHA="$(git merge-base HEAD "origin/${{ github.base_ref }}")"
+            git fetch origin "${BASE_REF}"
+            BASE_SHA="$(git merge-base HEAD "origin/${BASE_REF}")"
             HEAD_SHA="$(git rev-parse HEAD)"
-            REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**' || true)"
-            CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" || true)"
+            # A failing diff must fail this step. An empty result is not "no core changes".
+            REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**')"
+            CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"
           elif [ "${GITHUB_EVENT_NAME}" = "push" ]; then
             # Push to main/staging: diff github.event.before..after so merge commits list all touched paths
             # (HEAD^..HEAD alone can miss report files touched only via the merged parent).
             HEAD_SHA="${GITHUB_SHA:?}"
-            BEFORE_RAW="${{ github.event.before }}"
+            BEFORE_RAW="${BEFORE_EVENT}"
             if [ -n "${BEFORE_RAW}" ] && [ "${BEFORE_RAW}" != "0000000000000000000000000000000000000000" ]; then
               BASE_SHA="${BEFORE_RAW}"
             elif git rev-parse --verify "${HEAD_SHA}^" >/dev/null 2>&1; then
@@ -73,14 +88,14 @@ jobs:
             else
               BASE_SHA="${HEAD_SHA}"
             fi
-            REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**' || true)"
-            CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" || true)"
+            REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**')"
+            CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"
           else
             HEAD_SHA="$(git rev-parse HEAD)"
             if git rev-parse --verify HEAD^ >/dev/null 2>&1; then
               BASE_SHA="$(git rev-parse HEAD^)"
-              REPORTS_CHANGED="$(git diff --name-only HEAD^ HEAD -- 'docs/reports/**' || true)"
-              CHANGED_FILES="$(git diff --name-only HEAD^ HEAD || true)"
+              REPORTS_CHANGED="$(git diff --name-only HEAD^ HEAD -- 'docs/reports/**')"
+              CHANGED_FILES="$(git diff --name-only HEAD^ HEAD)"
             else
               BASE_SHA="${HEAD_SHA}"
               REPORTS_CHANGED=""
@@ -93,7 +108,8 @@ jobs:
 
           # "Core-affecting" means changes that can modify compliance logic, audit behavior,
           # evidence-pack shape, or production gate semantics.
-          CORE_CHANGED="$(printf '%s\n' "${CHANGED_FILES}" | grep -E '^(\.github/workflows/|rust/|python/|scripts/|Makefile$|Cargo\.(lock|toml)$|pyproject\.toml$|docs/strong-core-contract-note\.md$|ARCHITECTURE\.md$)' || true)"
+          # grep exits 1 when nothing matches (not core); any other grep failure must fail the step.
+          CORE_CHANGED="$(printf '%s\n' "${CHANGED_FILES}" | { grep -E '^(\.github/workflows/|rust/|python/|scripts/|Makefile$|Cargo\.(lock|toml)$|pyproject\.toml$|docs/strong-core-contract-note\.md$|ARCHITECTURE\.md$)' || test $? -eq 1; })"
 
           if [ -n "${REPORTS_CHANGED}" ]; then
             echo "reports_changed=true" >> "${GITHUB_OUTPUT}"
@@ -117,8 +133,8 @@ jobs:
           # require a duplicate docs/reports/*.md change in the promotion PR.
           IS_RELEASE_PROMOTION="false"
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] \
-            && [ "${{ github.base_ref }}" = "main" ] \
-            && [ "${{ github.head_ref }}" = "staging" ]; then
+            && [ "${BASE_REF}" = "main" ] \
+            && [ "${HEAD_REF}" = "staging" ]; then
             IS_RELEASE_PROMOTION="true"
             NEEDS_REPORT="false"
           fi
@@ -148,10 +164,10 @@ jobs:
             esac
           }
 
-          GITHUB_ACTOR="${{ github.actor }}"
-          PR_USER="${{ github.event.pull_request.user.login }}"
-          PR_HEAD_REF="${{ github.event.pull_request.head.ref }}"
-          WORKFLOW_HEAD_REF="${{ github.head_ref }}"
+          GITHUB_ACTOR="${EVENT_ACTOR}"
+          PR_USER="${EVENT_PR_USER}"
+          PR_HEAD_REF="${EVENT_PR_HEAD_REF}"
+          WORKFLOW_HEAD_REF="${HEAD_REF}"
 
           IS_DEPENDABOT_PR="false"
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
@@ -355,15 +371,19 @@ jobs:
 
       - name: Write PR gate summary
         if: always()
+        env:
+          SUMMARY_REF_NAME: ${{ github.ref_name }}
+          SUMMARY_REPO: ${{ github.repository }}
+          SUMMARY_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
           {
             echo "# AIGov PR verification"
             echo
             echo "Status: ${{ job.status }}"
-            echo "Repository: ${{ github.repository }}"
-            echo "Branch: ${{ github.ref_name }}"
-            echo "Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Repository: ${SUMMARY_REPO}"
+            echo "Branch: ${SUMMARY_REF_NAME}"
+            echo "Run: https://github.com/${SUMMARY_REPO}/actions/runs/${SUMMARY_RUN_ID}"
             echo
             echo "Executed checks:"
             echo
