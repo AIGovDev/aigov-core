@@ -29,6 +29,9 @@ pub fn build_audit_export_v1(
 }
 
 /// The export of one run from events that were already read (any backend). `label` is the ledger identity the bundle records.
+// Eight inputs are each required by the export (the run, the tenant, the ledger label, the policy, the environment, the verdict policy,
+// the events, and the chain). Bundling them into a struct would change this function's callers without changing behaviour.
+#[allow(clippy::too_many_arguments)]
 pub fn build_audit_export_v1_from_events(
     run_id: &str,
     ledger_tenant_id: &str,
@@ -44,19 +47,19 @@ pub fn build_audit_export_v1_from_events(
     }
     let log_path = label;
 
-    let artifact = find_model_artifact_path(&events);
+    let artifact = find_model_artifact_path(events);
     let bundle_sha = bundle_sha256(
         run_id,
         policy_version,
         log_path,
         artifact.as_deref(),
-        &events,
+        events,
     );
-    let events_content_sha256 = portable_evidence_digest_v1(run_id, &events);
+    let events_content_sha256 = portable_evidence_digest_v1(run_id, events);
     let exported_at = events.last().map(|e| e.ts_utc.clone());
     let state = derive_current_state_from_events_with_context(
         run_id,
-        &events,
+        events,
         Some(bundle_sha.clone()),
         exported_at.clone(),
     );
@@ -70,14 +73,14 @@ pub fn build_audit_export_v1_from_events(
         .map(|s| s.to_string());
 
     let discovery = discovery_section(&state);
-    let discovery_findings = discovery_findings_from_events(&events);
-    let human_approval = human_approval_json(&events);
-    let promotion = promotion_json(&events);
-    let timestamps = export_timestamps(&events);
+    let discovery_findings = discovery_findings_from_events(events);
+    let human_approval = human_approval_json(events);
+    let promotion = promotion_json(events);
+    let timestamps = export_timestamps(events);
 
     let identifiers = serde_json::to_value(&state.identifiers).unwrap_or(json!({}));
     let requirements = export_requirements(&state);
-    let graph_doc = build_governance_graph(run_id, &events);
+    let graph_doc = build_governance_graph(run_id, events);
     let lineage = lineage_block_from_graph(&graph_doc);
 
     let mut doc = json!({

@@ -56,6 +56,7 @@ RUN apt-get update \
     ca-certificates \
     libssl3 \
     libpq5 \
+  && apt-get install -y --no-install-recommends --only-upgrade libpam0g libpam-modules libpam-modules-bin libpam-runtime \
   && rm -rf /var/lib/apt/lists/* /var/log/apt /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old \
   && groupadd --system --gid 1000 aigov \
   && useradd --system --uid 1000 --gid aigov --home-dir /nonexistent --shell /usr/sbin/nologin aigov \

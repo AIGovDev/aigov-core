@@ -1,7 +1,7 @@
 # Independent security audit preparation
 
-**Prepared:** 2026-11-27  
-**Purpose:** scope and evidence package for a future independent review.  
+**Prepared:** 2026-11-27\
+**Purpose:** scope and evidence package for a future independent review.\
 **Status:** internal preparation; no external audit has been commissioned or completed.
 
 ## Product boundary and architecture

@@ -23,6 +23,8 @@ metadata:
     {{- include "aigov-core.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "aigov-core.selectorLabels" . | nindent 6 }}

@@ -296,7 +296,7 @@ pub fn graph_to_mermaid(doc: &GovernanceGraphDocument) -> String {
 }
 
 fn mermaid_id(id: &str) -> String {
-    id.replace(':', "_").replace('-', "_")
+    id.replace([':', '-'], "_")
 }
 
 fn escape_mermaid(s: &str) -> String {

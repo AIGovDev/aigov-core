@@ -1,7 +1,7 @@
 # Product Hunt draft
 
-**Name:** AIGov Core  
-**Tagline:** Policy-gated evidence and audit exports for AI systems  
+**Name:** AIGov Core\
+**Tagline:** Policy-gated evidence and audit exports for AI systems\
 **Topics:** Developer Tools, Artificial Intelligence, Open Source; confirm current taxonomy.
 
 **Description:** AIGov Core is an AGPL-3.0 Rust audit runtime with Python tooling. It records supplied evidence in tenant-scoped ledgers, applies configured policy, derives VALID / INVALID / BLOCKED, and exports records for review. It complements observability and experiment tooling; it does not prove the truth of inputs, external action occurrence, or legal compliance.

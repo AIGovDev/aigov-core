@@ -10,7 +10,7 @@ I am looking for a small number of engineering or governance teams to critique t
 
 Would a short technical review be useful? I can share the local quickstart and the current security review scope. This is a request for feedback, not an offer of legal certification or a claim of a production-ready managed service.
 
-Best,  
+Best,\
 AIGov Core team
 
 **Send status:** draft only. Log any actual outreach and response in the private acquisition tracker; do not publish recipient details.
