@@ -59,9 +59,10 @@ Existing engine tests (`tests/test_cla_v2_production.py`, `tests/test_cla_v2_evi
 unsigned contributor is blocked; an API failure posts an `error` status; tampered stored evidence is rejected; a wrong bot identity and a
 cross-paired bot identity are not exempt; a concurrent writer must produce a verified winner. All 46 pass with this change.
 
-A `workflow_dispatch` of the enforcement engine on this branch, with the earlier clone step, published `CLA v2 / agreement` = success
-on the PR head (run 47142382392). The new fetch on the real repository was not run from this environment: running it needs the real
-token, and that action was refused by the environment's policy. It must be run by CI.
+A `workflow_dispatch` of the enforcement engine on this branch, run in GitHub Actions, published `CLA v2 / agreement` = success on the
+PR head `405f7330ae8cf2e9e520823bcd32a40c43e6372a` (run 47378603416). In that run the step "Fetch the protected staging commit
+(first-party, fail-closed)" succeeded against the real repository, and the engine step succeeded after it. The earlier run 47142382392
+exercised the earlier clone step on the previous head.
 
 ## Automatic execution
 
@@ -72,6 +73,8 @@ event policy that allows `pull_request_target` for this repository, or the trigg
 ## Evaluation gate
 
 - Guard: `python3 scripts/check_cla_workflow_security.py` passes on the current workflows; 13 adversarial mutations are rejected.
+- Hosted: the fetch step and the engine step succeed in GitHub Actions (run 47378603416). The automatic `pull_request_target` runs still
+  fail at startup because of the repository policy above; that is not a fault in the fetch.
 - Tests: 72 CLA tests pass locally (engine, evidence, shadow, presentation, trusted-fetch security).
 - `actionlint` on the two privileged workflows: no findings beyond shellcheck warnings that already exist on `staging`.
 
