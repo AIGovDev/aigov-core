@@ -132,6 +132,35 @@ def fetch_violations(label: str, text: str) -> list[str]:
     return out
 
 
+def pinned_checkout_violations(label: str, text: str, mark: str = "Checkout protected staging code only") -> list[str]:
+    """Restored form (approved): the protected staging branch is checked out with actions/checkout pinned by full commit SHA,
+    ref fixed to staging, credentials not persisted, and nothing from the event or an input reaches the step."""
+    block = step_block(text, mark)
+    if block is None:
+        return [f"{label}: the protected staging checkout step is missing"]
+    code = strip_comments(block)
+    out: list[str] = []
+    if not re.search(r"(?m)^\s*uses:\s*actions/checkout@[0-9a-f]{40}\b", code):
+        out.append(f"{label}: the protected checkout must use actions/checkout pinned by a full commit SHA")
+    if not re.search(r"(?m)^\s*ref:\s*staging\s*$", code):
+        out.append(f"{label}: the protected checkout must fix ref to staging")
+    if not re.search(r"(?m)^\s*persist-credentials:\s*false\s*$", code):
+        out.append(f"{label}: the protected checkout must set persist-credentials: false")
+    if "github.event" in code or "inputs." in code or "pull_request" in code:
+        out.append(f"{label}: no event, input or pull request value may reach the protected checkout")
+    return out
+
+
+def protected_staging_violations(label: str, text: str) -> list[str]:
+    """Either the custom first-party fetch (earlier form) or the restored SHA-pinned checkout must be present, and must pass."""
+    if step_block(text, "Fetch the protected staging") is not None:
+        return fetch_violations(label, text)
+    for mark in ("Checkout protected staging code only", "Checkout trusted staging code"):
+        if step_block(text, mark) is not None:
+            return pinned_checkout_violations(label, text, mark)
+    return [f"{label}: the protected staging checkout step is missing"]
+
+
 def engine_violations(label: str, text: str) -> list[str]:
     out: list[str] = []
     stripped = strip_comments(text)
@@ -175,7 +204,7 @@ def violations(root: Path) -> list[str]:
         out.append(f"{PRODUCTION}: serialize writes with the cla-v2-signatures-global concurrency group")
     if "${{ github.token }}" not in prod and "secrets.GITHUB_TOKEN" not in prod:
         out.append(f"{PRODUCTION}: use the ephemeral GitHub token only")
-    out += fetch_violations(PRODUCTION, prod)
+    out += protected_staging_violations(PRODUCTION, prod)
     out += engine_violations(PRODUCTION, prod)
 
     # ── CLA v2 trusted audit (read-only) ────────────────────────────────────────
@@ -189,7 +218,7 @@ def violations(root: Path) -> list[str]:
             out.append(f"{TRUSTED}: never interpolate the untrusted PR head")
         if not re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\s*\n", tr):
             out.append(f"{TRUSTED}: default permissions must be contents: read")
-        out += fetch_violations(TRUSTED, tr)
+        out += protected_staging_violations(TRUSTED, tr)
         out += engine_violations(TRUSTED, tr)
 
     return out
