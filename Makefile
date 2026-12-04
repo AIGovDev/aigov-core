@@ -351,7 +351,7 @@ validate-changelog:
 	@python3 scripts/validate_changelog.py
 
 generate-release-notes:
-	@python3 scripts/generate_release_notes.py --version $(or $(VERSION),0.2.1) $(if $(OUT),--out $(OUT),)
+	@python3 scripts/generate_release_notes.py --version $(or $(VERSION),0.4.0-rc.1) $(if $(OUT),--out $(OUT),)
 
 release-readiness-report:
 	@python3 scripts/release_readiness_report.py --json
