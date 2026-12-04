@@ -85,8 +85,11 @@ def test_staging_to_main_release_promotion_skips_duplicate_report_requirement() 
     lines = _compliance_yml().splitlines()
     body = _workflow_job_declaration_body(lines, "changes")
     assert 'IS_RELEASE_PROMOTION="false"' in body
-    assert '[ "${{ github.base_ref }}" = "main" ]' in body
-    assert '[ "${{ github.head_ref }}" = "staging" ]' in body
+    # The refs reach the shell through env (script-injection hardening, audit S-14), so the predicate reads the variables.
+    assert "BASE_REF: ${{ github.base_ref }}" in body
+    assert "HEAD_REF: ${{ github.head_ref }}" in body
+    assert '[ "${BASE_REF}" = "main" ]' in body
+    assert '[ "${HEAD_REF}" = "staging" ]' in body
     assert 'IS_RELEASE_PROMOTION="true"' in body
     assert 'NEEDS_REPORT="false"' in body
     assert 'RUN_ARTIFACT_GATE="true"' in body

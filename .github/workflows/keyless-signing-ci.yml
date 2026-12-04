@@ -18,11 +18,6 @@ on:
       - "scripts/sbom/**"
       - "scripts/repack_sdist_deterministic.py"
       - ".github/workflows/keyless-signing-ci.yml"
-  push:
-    branches: [feat/multi-host-core-integration]
-    paths:
-      - ".github/workflows/keyless-signing-ci.yml"
-      - "scripts/release/**"
   workflow_dispatch:
 
 permissions:

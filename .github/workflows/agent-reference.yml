@@ -5,6 +5,7 @@
 #   - customer-pilot: the customer pilot end to end (synthetic data) against a release Core, with its own PostgreSQL 18
 #     service. It must pass every check and produce its report. It also runs the executor recovery validation.
 #
+# The release Core is built once (build-release-core) and digest-verified in each consumer.
 # Both jobs fail if a test is skipped or missing: the JUnit counts are checked against the expected numbers.
 
 name: agent-reference
@@ -18,6 +19,38 @@ permissions:
   contents: read
 
 jobs:
+  # One release Core, built once and shared by the jobs below. The binary is digest-verified before every use. A dependent job
+  # runs with if: always() and checks this job's result explicitly, so a failed or cancelled build fails its consumers
+  # rather than letting them be skipped (a skipped required check would otherwise look like a pass).
+  build-release-core:
+    name: build-release-core
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Build the release Core once
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --bin aigov_audit
+          mkdir -p "$GITHUB_WORKSPACE/core-release"
+          cp target/release/aigov_audit "$GITHUB_WORKSPACE/core-release/aigov_audit"
+          cd "$GITHUB_WORKSPACE/core-release"
+          sha256sum aigov_audit > aigov_audit.sha256
+
+      - name: Upload the release Core with its digest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aigov-audit-release
+          path: core-release/
+          retention-days: 1
+          if-no-files-found: error
+
   in-process:
     name: agent-reference-in-process
     runs-on: ubuntu-latest
@@ -146,6 +179,8 @@ jobs:
     name: agent-reference-core-service
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    needs: build-release-core
+    if: always()
     services:
       postgres:
         image: postgres:18-alpine
@@ -180,11 +215,28 @@ jobs:
           python -m pip install -U pip
           python -m pip install -e "./python[dev,agent-reference]"
 
-      - name: Build the release Core
-        working-directory: rust
+      - name: Require the shared release Core build to have succeeded
+        env:
+          BUILD_RESULT: ${{ needs.build-release-core.result }}
         run: |
           set -euo pipefail
-          cargo build --locked --release --bin aigov_audit
+          if [ "${BUILD_RESULT}" != "success" ]; then
+            echo "::error::build-release-core result is '${BUILD_RESULT}'; the Core under test does not exist." >&2
+            exit 1
+          fi
+
+      - name: Download the shared release Core
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aigov-audit-release
+          path: core-release
+
+      - name: Verify the release Core digest and install it where the tests expect it
+        run: |
+          set -euo pipefail
+          (cd core-release && sha256sum -c aigov_audit.sha256)
+          mkdir -p rust/target/release
+          install -m 0755 core-release/aigov_audit rust/target/release/aigov_audit
 
       - name: Start Core with the signed reference policy
         run: |
@@ -234,6 +286,8 @@ jobs:
     name: customer-pilot-end-to-end
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    needs: build-release-core
+    if: always()
     services:
       postgres:
         image: postgres:18-alpine
@@ -268,11 +322,28 @@ jobs:
           python -m pip install -U pip
           python -m pip install -e "./python[dev,agent-reference,runs-postgres]"
 
-      - name: Build the release Core
-        working-directory: rust
+      - name: Require the shared release Core build to have succeeded
+        env:
+          BUILD_RESULT: ${{ needs.build-release-core.result }}
         run: |
           set -euo pipefail
-          cargo build --locked --release --bin aigov_audit
+          if [ "${BUILD_RESULT}" != "success" ]; then
+            echo "::error::build-release-core result is '${BUILD_RESULT}'; the Core under test does not exist." >&2
+            exit 1
+          fi
+
+      - name: Download the shared release Core
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aigov-audit-release
+          path: core-release
+
+      - name: Verify the release Core digest and install it where the tests expect it
+        run: |
+          set -euo pipefail
+          (cd core-release && sha256sum -c aigov_audit.sha256)
+          mkdir -p rust/target/release
+          install -m 0755 core-release/aigov_audit rust/target/release/aigov_audit
 
       - name: Run the customer pilot end to end (synthetic data, release Core, no Docker)
         run: |
@@ -457,6 +528,8 @@ jobs:
     name: sdk-wheel-downstream
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    needs: build-release-core
+    if: always()
     services:
       postgres:
         image: postgres:18-alpine
@@ -526,11 +599,28 @@ jobs:
           cd "${RUNNER_TEMP}/downstream"
           "${RUNNER_TEMP}/clean-venv/bin/python" trusted_sdk_downstream_check.py offline
 
-      - name: Build the release Core
-        working-directory: rust
+      - name: Require the shared release Core build to have succeeded
+        env:
+          BUILD_RESULT: ${{ needs.build-release-core.result }}
         run: |
           set -euo pipefail
-          cargo build --locked --release --bin aigov_audit
+          if [ "${BUILD_RESULT}" != "success" ]; then
+            echo "::error::build-release-core result is '${BUILD_RESULT}'; the Core under test does not exist." >&2
+            exit 1
+          fi
+
+      - name: Download the shared release Core
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aigov-audit-release
+          path: core-release
+
+      - name: Verify the release Core digest and install it where the tests expect it
+        run: |
+          set -euo pipefail
+          (cd core-release && sha256sum -c aigov_audit.sha256)
+          mkdir -p rust/target/release
+          install -m 0755 core-release/aigov_audit rust/target/release/aigov_audit
 
       - name: Downstream check, live against a release Core (installed wheel, its own database)
         env:

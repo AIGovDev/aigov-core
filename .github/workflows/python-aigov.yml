@@ -1,14 +1,10 @@
 name: python-aigov
 
 on:
+  # No path filter: python-smoke is a required status on staging and main. A path filter lets a PR that touches none of
+  # these paths finish without ever reporting it, which leaves the requirement Expected indefinitely. The job is short.
   pull_request:
     branches: [main, staging]
-    paths:
-      - "python/**"
-      - "scripts/**"
-      - "examples/reconstructible-agent-demo/viewer/**"
-      - "spaces/aigov-core-evidence-viewer/**"
-      - ".github/workflows/python-aigov.yml"
   workflow_dispatch:
 
 permissions:

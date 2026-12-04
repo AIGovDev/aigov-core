@@ -7,6 +7,8 @@ and this project adheres to the [versioning policy](docs/releases/versioning-pol
 
 ## [Unreleased]
 
+## [0.4.0-rc.1] - 2026-12-04
+
 ### Security
 
 - Staging refuses to start without authenticated principals, as production does.

@@ -1,11 +1,8 @@
 name: Hugging Face live validation
+# External integration demo, not a merge gate. Runs weekly and on demand.
 on:
-  pull_request:
-    branches: [staging]
-    paths:
-      - 'examples/integrations/huggingface/**'
-      - 'python/aigov_py/huggingface_*.py'
-      - '.github/workflows/huggingface-live.yml'
+  schedule:
+    - cron: "41 6 * * 1"
   workflow_dispatch:
 permissions:
   contents: read

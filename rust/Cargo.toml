@@ -1,6 +1,6 @@
 [package]
 name = "aigov_audit"
-version = "0.2.1"
+version = "0.4.0-rc.1"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "Ledger-authoritative AI governance audit runtime for AIGov Core"

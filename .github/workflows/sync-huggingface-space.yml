@@ -1,16 +1,8 @@
 name: Sync static evidence viewer to Hugging Face
 
+# Publication to an external Space is a release action. It runs only when dispatched by an owner, never on a push.
+# (It previously ran on every push to staging that touched the viewer paths.)
 on:
-  push:
-    branches:
-      - staging
-    paths:
-      - ".github/workflows/sync-huggingface-space.yml"
-      - "spaces/aigov-core-evidence-viewer/**"
-      - "examples/reconstructible-agent-demo/viewer/**"
-      - "scripts/prepare_hf_space.py"
-      - "scripts/generate_hf_space_sample.py"
-      - "python/tests/test_hf_space_package.py"
   workflow_dispatch:
     inputs:
       space_id:
