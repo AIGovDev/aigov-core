@@ -38,60 +38,12 @@ jobs:
       issues: read
       statuses: write
     steps:
-      # First-party checkout of the protected staging branch only. No third-party action is used here, so this privileged
-      # job depends on no mutable or third-party code. The PR head is never fetched. Credentials are passed per command and
-      # are not persisted in the clone's configuration.
-      # Trusted, first-party fetch of the protected staging commit. Nothing here comes from the event or from an input:
-      # the repository, the branch and the protocol are constants of this file. The commit is resolved from the protected
-      # branch, fetched by its full SHA and verified before use. No pull request ref is fetched, and no PR-head code runs.
-      # The token exists only in the environment of the two git commands that contact GitHub. It is never written to git
-      # configuration or a file, and never appears in a command line, a log or the workspace. Any failure stops the job.
-      - name: Fetch the protected staging commit (first-party, fail-closed)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          expected_repository="AIGovDev/aigov-core"
-          if [ "${GITHUB_REPOSITORY}" != "${expected_repository}" ]; then
-            echo "::error::Refusing to run: repository '${GITHUB_REPOSITORY}' is not '${expected_repository}'." >&2
-            exit 1
-          fi
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::No token available for the protected fetch." >&2
-            exit 1
-          fi
-          echo "::add-mask::${GH_TOKEN}"
-          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
-          echo "::add-mask::${auth_header}"
-          remote="https://github.com/${expected_repository}.git"
-          dest="${RUNNER_TEMP}/trusted-staging"
-          rm -rf "${dest}"
-          mkdir -p "${dest}"
-          cd "${dest}"
-          # Isolation: no system or global git configuration, no templates (so no hooks), no prompts, no submodules.
-          isolate=(env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0)
-          gitc=(git -c core.hooksPath=/dev/null -c protocol.file.allow=never -c credential.helper= --no-replace-objects)
-          # Resolve the commit from the protected branch only. The token is passed as an environment variable, not as an argument.
-          staging_sha="$("${isolate[@]}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="${auth_header}" "${gitc[@]}" ls-remote --heads "${remote}" refs/heads/staging | awk 'NR==1{print $1}')"
-          if ! printf '%s' "${staging_sha}" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "::error::The protected staging branch could not be resolved to a commit." >&2
-            exit 1
-          fi
-          "${gitc[@]}" init --quiet --template= .
-          "${isolate[@]}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="${auth_header}" "${gitc[@]}" fetch --quiet --no-tags --no-recurse-submodules --depth 1 "${remote}" "${staging_sha}"
-          "${gitc[@]}" -c advice.detachedHead=false checkout --quiet --detach "${staging_sha}"
-          if [ "$("${gitc[@]}" rev-parse HEAD)" != "${staging_sha}" ]; then
-            echo "::error::Checked-out commit does not match the protected staging commit." >&2
-            exit 1
-          fi
-          if [ -e .gitmodules ]; then
-            echo "::error::The protected staging commit declares submodules; refusing to run." >&2
-            exit 1
-          fi
-          # The verified tree is all the engine needs. Drop git metadata so nothing can be read back from it.
-          rm -rf .git
+      - name: Checkout protected staging code only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: staging
+          persist-credentials: false
       - name: Execute first-party CLA v2
-        working-directory: ${{ runner.temp }}/trusted-staging
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

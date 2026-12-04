@@ -77,14 +77,10 @@ class SingleAgreementGateTests(unittest.TestCase):
         self.assertEqual(triggers, {PRODUCTION})
 
     def test_enforcement_still_gated_by_staging_code_and_no_credentials(self):
-        # The property guard (scripts/check_cla_workflow_security.py) verifies the protected-staging fetch: the trusted
-        # repository, the staging ref only, a verified commit, isolation, no credential persistence, and fail-closed.
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("guard", ROOT / "scripts" / "check_cla_workflow_security.py")
-        guard = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(guard)
-        self.assertEqual([v for v in guard.violations(ROOT) if v.startswith(PRODUCTION)], [])
-        self.assertNotIn("github.event.pull_request.head", read(PRODUCTION))
+        text = read(PRODUCTION)
+        self.assertRegex(text, r"(?m)^\s*ref:\s*staging\s*$")
+        self.assertIn("persist-credentials: false", text)
+        self.assertNotIn("github.event.pull_request.head", text)
 
 
 class PresentationTests(unittest.TestCase):
@@ -104,12 +100,8 @@ class PresentationTests(unittest.TestCase):
 
 class TrustedAuditTests(unittest.TestCase):
     def test_trusted_audit_runs_only_protected_code_without_write_scopes(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("guard", ROOT / "scripts" / "check_cla_workflow_security.py")
-        guard = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(guard)
-        self.assertEqual([v for v in guard.violations(ROOT) if v.startswith("cla-v2-trusted-shadow.yml")], [])
         text = read("cla-v2-trusted-shadow.yml")
+        self.assertRegex(text, r"(?m)^\s*ref:\s*staging\s*$")
         self.assertNotIn("github.event.pull_request.head", text)
         self.assertNotIn("statuses: write", text)
         self.assertIn("contents: read", text)

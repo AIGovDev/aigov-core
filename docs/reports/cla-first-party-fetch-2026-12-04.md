@@ -1,86 +1,69 @@
-# CLA v2 first-party protected fetch, and the confirmed startup root cause (2026-12-04)
+# CLA v2: root cause, reverted checkout, and App-bound publication (2026-12-04)
 
-Scope: PR #564 (`fix/cla-pt-checkout`). Changes the two privileged CLA workflows, the CLA security guard, and the CLA tests.
+Scope: PR #564 (`fix/cla-pt-checkout`). The two privileged CLA workflows are restored to the staging version, which uses the
+immutable SHA-pinned `actions/checkout`. The guard and the engine gained the properties below.
 
 ## Confirmed startup root cause
 
-The exact validation message was obtained from the public run page of `CLA v2 production` (run 47128049485, `pull_request_target`,
-`startup_failure`):
+The public run page for `CLA v2 production` (run 47128049485, `pull_request_target`, `startup_failure`) gives the validation message:
 
 > GitHub restricts `pull_request_target` on public repositories by default. To allow the event trigger, configure an Actions policy.
 
-GitHub's documentation describes a default event policy that blocks `pull_request_target` in public repositories. It runs in evaluate
-mode and was scheduled for enforcement on 2026-12-02. The repository is public. The last successful `pull_request_target` CLA run was
-2026-12-02 21:09 UTC; the first failure was 2026-12-03 12:55 UTC. The earlier hypothesis (the SHA-pinned checkout) is refuted: the pinned
-commit is the same commit `@v4` resolved to on the successful run.
+GitHub's default event policy blocks `pull_request_target` in public repositories. It was scheduled for enforcement on 2026-12-02.
+The repository is public, and it has no Actions policies (`GET /repos/AIGovDev/aigov-core/actions/policies` returns zero). The last
+successful run was 2026-12-02 21:09 UTC. The first failure was 2026-12-03 12:55 UTC.
 
-So automatic `pull_request_target` execution is blocked by a repository setting that only an administrator can change. No workflow
-change can fix that setting. The protected first-party fetch below reduces the privileged surface either way.
+Refuted: the SHA-pinned checkout was never the cause. The pinned commit `11d5960a326750d5838078e36cf38b85af677262` is the same commit
+`@v4` resolved to on the successful run.
 
-## Security comparison: before and after
+Administrative step required: the repository's Actions policy must allow `pull_request_target` for the two CLA workflows (documented
+in the Actions policy guide, scoped to those workflow files).
 
-| Property | Before (actions/checkout, PR #564 first version) | After (first-party fetch) |
-|---|---|---|
-| Repository identity | implied by `${GITHUB_REPOSITORY}` | constant `AIGovDev/aigov-core`; any other repository refused before any git call |
-| Ref | `ref: staging` | `refs/heads/staging` only; no event or input reaches a command |
-| Commit | branch tip at checkout time | resolved, fetched by full SHA, and HEAD verified equal to it |
-| PR head | never fetched | never fetched (no `refs/pull`, no head ref or SHA in any command) |
-| Token in process arguments | the earlier clone passed a basic-auth header in argv | the header is passed only through `GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` in the environment of the two network commands |
-| Persistent credentials | `persist-credentials: false` (action) | no git configuration written; no credential helper; no remote added; `.git` removed after verification |
-| Submodules and hooks | not controlled by the clone | `--no-recurse-submodules`; `core.hooksPath=/dev/null`; empty template; a commit that declares submodules is refused |
-| External git configuration | not controlled | `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `credential.helper=` cleared, `protocol.file.allow=never` |
-| Failure handling | action failure stops the job | strict shell; every check exits non-zero; no `|| true`, no `continue-on-error` |
-| Tracing and logs | not controlled | `set -x` forbidden (guard checks every shell-option form); the token and header are masked |
-| Token permissions | job-level `contents: write`, `statuses: write` (unchanged) | unchanged for the enforcement job; the trusted audit keeps `contents: read` and no statuses |
-| Third-party code in the privileged job | `actions/checkout` pinned by SHA | none for the fetch; the immutable SHA pins elsewhere are unchanged |
+## Decision: the custom fetch is reverted
 
-## What the guard now checks
+The first-party `git clone` fetch was removed. It added about 80 lines of security-sensitive shell that solved no confirmed problem,
+and the SHA-pinned checkout with `persist-credentials: false` is the simpler secure option. The adversarial tests for the fetch
+were removed with it. The checkout properties they guarded are kept, in the guard and in `tests/test_cla_checkout_security.py`.
 
-`scripts/check_cla_workflow_security.py` verifies properties, not a particular action. All original assertions that still apply are kept:
-triggers, `permissions: {}`, `cancel-in-progress: false`, no PAT, no PR-head interpolation, ephemeral `github.token`, and the
-`cla-v2-signatures-global` concurrency group. Any `actions/checkout` step must set `persist-credentials: false`.
+## Security properties now enforced
 
-## Adversarial and runtime tests
+`scripts/check_cla_workflow_security.py` keeps every original assertion and adds, for every checkout step in the CLA workflows:
+- the action is pinned to a full commit SHA (no tag, no branch);
+- the ref is the literal `staging` or `main`, never an expression;
+- `persist-credentials: false` is set;
+- no `repository:`, `token:`, `submodules:` or `fetch-ref:` key is set;
+- no workflow references the PR head or a PAT;
+- the trusted audit holds no `statuses: write` and defaults to `contents: read`.
 
-`tests/test_cla_trusted_fetch_security.py` (24 tests, no network, no real credential):
+`tests/test_cla_checkout_security.py` applies 15 adversarial mutations to a copy of the real workflows (repository substitution, a ref from
+the event, a PR merge ref, a tag instead of a SHA, persisted credentials, a custom token, submodules, PR-head interpolation, a PAT, a write
+scope on the trusted audit, an unprotected signing group, cancellable signature writes, and a reintroduced CLA Assistant). The guard
+rejects every one, and it passes on the real workflows.
 
-- Guard mutations (13): repository substitution; branch interpolated from the event; PR ref fetch; PR head SHA as an input; token in a
-  command line; credential persistence through `git config --global`; remote added; tolerated failure (`|| true`); submodules not refused;
-  shell tracing via `set -euxo`; `.git` retained; engine run outside the verified tree; checkout without `persist-credentials: false`;
-  missing fetch step; a trusted audit with `statuses: write`.
-- Runtime (the real step script under bash, with a recording fake `git`): repository substitution refused before any git call; missing
-  token refused; unresolvable branch fails closed; failed fetch fails closed; HEAD mismatch fails closed; a submodule declaration fails
-  closed; the token never appears in any git argument or in the output (the `::add-mask::` runner command is excluded from the check);
-  the positive path fetches from a local fixture, verifies HEAD, and leaves no git metadata.
+## App-bound publication (prepared, default unchanged)
 
-## Verification of the agreement gate
+The engine can publish the result as a check run named `CLA v2 / agreement`, created with a GitHub App installation token
+(`CLA_PUBLISH=check` or `both`, `CLA_CHECK_TOKEN`). The default remains the commit status, so nothing changes until the owner creates the
+App. Without the token the engine stops; an `error` result is published as failure. `tests/test_cla_app_check.py` covers 8 cases.
+The administrative steps are in `docs/ci/cla-app-configuration.md`.
 
-Existing engine tests (`tests/test_cla_v2_production.py`, `tests/test_cla_v2_evidence.py`) cover: a verified contributor is approved; an
-unsigned contributor is blocked; an API failure posts an `error` status; tampered stored evidence is rejected; a wrong bot identity and a
-cross-paired bot identity are not exempt; a concurrent writer must produce a verified winner. All 46 pass with this change.
+## Verification
 
-A `workflow_dispatch` of the enforcement engine on this branch, run in GitHub Actions, published `CLA v2 / agreement` = success on the
-PR head `405f7330ae8cf2e9e520823bcd32a40c43e6372a` (run 47378603416). In that run the step "Fetch the protected staging commit
-(first-party, fail-closed)" succeeded against the real repository, and the engine step succeeded after it. The earlier run 47142382392
-exercised the earlier clone step on the previous head.
-
-## Automatic execution
-
-Automatic `pull_request_target` execution is not fixed by this change. It stays blocked until an administrator configures an Actions
-event policy that allows `pull_request_target` for this repository, or the trigger model is changed (see the proposal document in PR
-#565). This will be verified only after a `pull_request_target` run starts on the corrected base branch.
+- Hosted, enforcement job (dispatch run 47378603416, head `405f733`): the protected fetch step and the engine step succeeded, and
+  `CLA v2 / agreement` = success. That run used the earlier fetch implementation.
+- Local: guard passes; 71 CLA tests pass (engine, evidence, shadow, presentation, checkout security, App publication).
+- Automatic `pull_request_target` execution is not verified: it fails at startup until the repository policy above is set.
 
 ## Evaluation gate
 
-- Guard: `python3 scripts/check_cla_workflow_security.py` passes on the current workflows; 13 adversarial mutations are rejected.
-- Hosted: the fetch step and the engine step succeed in GitHub Actions (run 47378603416). The automatic `pull_request_target` runs still
-  fail at startup because of the repository policy above; that is not a fault in the fetch.
-- Tests: 72 CLA tests pass locally (engine, evidence, shadow, presentation, trusted-fetch security).
-- `actionlint` on the two privileged workflows: no findings beyond shellcheck warnings that already exist on `staging`.
+- The engine's agreement tests pass: a verified contributor is approved, an unsigned contributor is blocked, tampered evidence is
+  rejected, and an API failure posts an error status.
+- The App-bound publication tests pass: the default channel is the status; the check channel posts a check run named like the
+  required context; `error` maps to failure; a missing App token stops the job; the token never appears in the payload.
 
 ## Human approval gate
 
-Pending. No approval is claimed by this report. The owner decides:
-1. Whether to configure the Actions event policy that allows `pull_request_target` for this repository (an administrator action).
-2. Whether to change the trigger model to `workflow_run` (a change on `main`).
-3. The status of the branch protection changes in the proposal document, which are not applied here.
+Pending. No approval is claimed. The owner decides:
+1. The repository Actions policy that allows `pull_request_target` for the two CLA workflows (administrator action).
+2. Whether to create the App and enable `CLA_PUBLISH=both`, per `docs/ci/cla-app-configuration.md`.
+3. Whether the ruleset binds `CLA v2 / agreement` to the App (not applied here).
