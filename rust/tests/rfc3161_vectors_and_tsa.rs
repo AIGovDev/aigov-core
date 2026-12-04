@@ -133,3 +133,66 @@ fn missing_ca_file_is_not_verified() {
     let resp = base64::engine::general_purpose::STANDARD.decode(&t).unwrap();
     assert!(!verify_timestamp_response(&resp, &req, &p.dir.path().join("no-such.pem"), None).verified());
 }
+
+// --- Long-term validation: the TSA certificate expires after the token's genTime ----------------
+
+fn x509_window(p: &Pki, name: &str, not_before: chrono::DateTime<chrono::Utc>, not_after: chrono::DateTime<chrono::Utc>) {
+    let fmt = "%Y%m%d%H%M%SZ";
+    run(
+        p.dir.path(),
+        &["x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
+          "-out", name, "-extfile", "tsa.ext",
+          "-not_before", &not_before.format(fmt).to_string(),
+          "-not_after", &not_after.format(fmt).to_string()],
+    );
+}
+
+fn token_with_signer(p: &Pki, sig_b64: &str, nonce: u64, signer: &str) -> String {
+    let sig = base64::engine::general_purpose::STANDARD.decode(sig_b64).unwrap();
+    let req = build_timestamp_request(&aigov_audit::rfc3161::signature_imprint(&sig), nonce).unwrap();
+    let d = p.dir.path();
+    std::fs::write(d.join("w.tsq"), &req).unwrap();
+    run(d, &["ts", "-reply", "-config", "tsa.cnf", "-queryfile", "w.tsq", "-signer", signer,
+        "-inkey", "tsa.key", "-chain", "ca.pem", "-out", "w.tsr"]);
+    base64::engine::general_purpose::STANDARD.encode(std::fs::read(d.join("w.tsr")).unwrap())
+}
+
+#[test]
+fn token_stays_verifiable_after_tsa_certificate_expires() {
+    if !openssl_ok() { return; }
+    use chrono::{Duration, Utc};
+    let p = pki();
+    let now = Utc::now();
+    x509_window(&p, "tsa_short.pem", now - Duration::seconds(60), now + Duration::seconds(12));
+    let s = sig(21);
+    let t = token_with_signer(&p, &s, 31337, "tsa_short.pem");
+    assert!(verify_signature_timestamp(&s, &t, 31337, &ca(&p), None).verified());
+    // Wait until the certificate has expired at the current time.
+    let wait = (now + Duration::seconds(15) - Utc::now()).to_std().unwrap_or_default();
+    std::thread::sleep(wait);
+    // The plain check at the current time fails: this is the limit the code avoids.
+    let raw = Command::new("openssl")
+        .args(["ts", "-verify", "-in", "w.tsr", "-queryfile", "w.tsq", "-CAfile", "ca.pem"])
+        .current_dir(p.dir.path())
+        .output()
+        .unwrap();
+    let text = format!("{}{}", String::from_utf8_lossy(&raw.stdout), String::from_utf8_lossy(&raw.stderr));
+    assert!(!text.contains("Verification: OK"));
+    // The archival check at genTime still verifies.
+    let r = verify_signature_timestamp(&s, &t, 31337, &ca(&p), None);
+    assert!(r.verified(), "{}", r.reason);
+}
+
+#[test]
+fn token_from_certificate_not_yet_valid_at_gen_time_is_refused() {
+    if !openssl_ok() { return; }
+    use chrono::{Duration, Utc};
+    let p = pki();
+    let now = Utc::now();
+    x509_window(&p, "tsa_future.pem", now + Duration::hours(1), now + Duration::hours(2));
+    let s = sig(22);
+    let t = token_with_signer(&p, &s, 4711, "tsa_future.pem");
+    let r = verify_signature_timestamp(&s, &t, 4711, &ca(&p), None);
+    assert!(!r.verified());
+    assert!(r.gen_time_utc.is_none());
+}

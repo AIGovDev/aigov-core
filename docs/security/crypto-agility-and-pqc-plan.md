@@ -241,3 +241,10 @@ Not run: `cargo test` integration tests that need PostgreSQL or the release bina
 - **TSA provider and trust root** are not chosen by the repository (runbook, section A).
 - **Expired TSA certificate and long-term archival** is an open question that has not been tested (runbook, section A).
 - **Checkpoint key rotation schedule and revocation policy** are owner decisions (runbook, section B).
+
+## 14. Iteration 6
+
+- **pytest-timeout**: declared as `pytest-timeout==2.4.0` in the `dev` extra of `python/pyproject.toml` (the version recorded in the SBOM, `docs/release/sbom/python-aigov.cdx.json`). The repository has no Python lockfile; the CI workflows install `pytest-timeout` unpinned and were not changed. The etcd-suite test (`test_fencing_isolation_dpv.py::test_two_complete_etcd_suites_run_concurrently_and_both_pass`) passes with the timeout protection kept (1 passed, 83 s).
+- **RFC 3161 long-term validation, a real defect fixed**: `openssl ts -verify` without `-attime` checks the TSA certificate at the current time. A token issued while the certificate was valid was therefore rejected after the certificate expired ("certificate has expired"). Reproduced with a certificate valid for a 15-second window. Both implementations now read genTime from the TSA-signed TSTInfo and verify with `-attime <genTime>`. Regression tests pass in both languages (Python 18, Rust 8).
+- **Limits that remain** (not claimed as solved): revocation (CRL/OCSP) is not checked; TSA policy OID is not compared; long-term evidence depends on the TSA's continued key and revocation practice. See the runbook, section A.
+- **Database-backed tests**: still blocked. The only running PostgreSQL service on this machine (PostgreSQL 17, data directory `/Library/PostgreSQL/17/data`) is an installed server whose purpose is not documented here. Nothing in the repository designates it as a test instance, so it was not used and no connection was made. `AIGOV_TEST_PG_ADMIN_URL` is not set.

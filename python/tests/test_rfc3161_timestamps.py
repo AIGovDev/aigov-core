@@ -213,3 +213,56 @@ REQUEST_VECTORS = json.loads(
 def test_request_der_matches_shared_fixture(vector):
     der = rfc3161.build_timestamp_request(bytes.fromhex(vector["message_sha256_hex"]), vector["nonce"])
     assert der.hex() == vector["expected_request_der_hex"]
+
+
+# --- Long-term validation: TSA certificate expires after the token's genTime -------------------
+
+from datetime import timedelta as _timedelta  # noqa: E402
+
+
+def _openssl_x509_window(pki_dir: Path, name: str, not_before: datetime, not_after: datetime) -> Path:
+    fmt = "%Y%m%d%H%M%SZ"
+    _run("openssl", "x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
+         "-out", name, "-extfile", "tsa.ext", "-not_before", not_before.strftime(fmt),
+         "-not_after", not_after.strftime(fmt), cwd=pki_dir)
+    return pki_dir / name
+
+
+def _token_with_signer(pki_dir: Path, signature_b64: str, nonce: int, signer: str) -> str:
+    req = rfc3161.build_timestamp_request(rfc3161.signature_imprint(base64.b64decode(signature_b64)), nonce)
+    (pki_dir / "w.tsq").write_bytes(req)
+    _run("openssl", "ts", "-reply", "-config", "tsa.cnf", "-queryfile", "w.tsq", "-signer", signer,
+         "-inkey", "tsa.key", "-chain", "ca.pem", "-out", "w.tsr", cwd=pki_dir)
+    return base64.b64encode((pki_dir / "w.tsr").read_bytes()).decode("ascii")
+
+
+def test_token_stays_verifiable_after_tsa_certificate_expires(pki):
+    now = datetime.now(timezone.utc)
+    short = _openssl_x509_window(pki, "tsa_short.pem", now - _timedelta(seconds=60), now + _timedelta(seconds=12))
+    sig, nonce = _signature(11), 31337
+    token = _token_with_signer(pki, sig, nonce, short.name)
+    # Verified now, inside the window: the baseline.
+    assert rfc3161.verify_signature_timestamp(sig, token, nonce, ca_file=pki / "ca.pem").verified
+    # Wait until the TSA certificate has expired at the current time.
+    import time as _time
+
+    _time.sleep(max(0.0, (now + _timedelta(seconds=15) - datetime.now(timezone.utc)).total_seconds()))
+    # The plain OpenSSL check at the current time fails: this is the limit the code now avoids.
+    raw = subprocess.run(
+        ["openssl", "ts", "-verify", "-in", "w.tsr", "-queryfile", "w.tsq", "-CAfile", "ca.pem"],
+        cwd=pki, capture_output=True, text=True,
+    )
+    assert "Verification: OK" not in raw.stdout + raw.stderr
+    # The archival check at genTime still verifies, because the signature and chain were valid then.
+    result = rfc3161.verify_signature_timestamp(sig, token, nonce, ca_file=pki / "ca.pem")
+    assert result.verified, result.reason
+
+
+def test_token_from_certificate_not_yet_valid_at_gen_time_is_refused(pki):
+    now = datetime.now(timezone.utc)
+    future = _openssl_x509_window(pki, "tsa_future.pem", now + _timedelta(hours=1), now + _timedelta(hours=2))
+    sig, nonce = _signature(12), 4711
+    token = _token_with_signer(pki, sig, nonce, future.name)
+    result = rfc3161.verify_signature_timestamp(sig, token, nonce, ca_file=pki / "ca.pem")
+    assert not result.verified
+    assert result.gen_time_utc is None

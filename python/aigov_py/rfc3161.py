@@ -100,6 +100,19 @@ def _openssl() -> Optional[str]:
     return shutil.which("openssl")
 
 
+def _gen_time_from_text(text: str) -> Optional[datetime]:
+    """genTime from `openssl ts -reply -text`. The value is inside the TSA-signed TSTInfo."""
+    for line in text.splitlines():
+        if line.strip().startswith("Time stamp:"):
+            # OpenSSL pads single-digit days with a space ("Dec  3"); normalise whitespace first.
+            raw = " ".join(line.split("Time stamp:", 1)[1].split())
+            try:
+                return datetime.strptime(raw.removesuffix(" GMT"), "%b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
+            except ValueError:
+                return None
+    return None
+
+
 def verify_timestamp_response(
     response_der: bytes,
     request_der: bytes,
@@ -107,7 +120,14 @@ def verify_timestamp_response(
     ca_file: str | Path,
     untrusted_file: str | Path | None = None,
 ) -> TimestampResult:
-    """Verify a TimeStampResp against the request and an explicitly configured CA file."""
+    """Verify a TimeStampResp against the request and an explicitly configured CA file.
+
+    The TSA certificate and chain are checked at the token's genTime (`-attime`), not at the current
+    time. A token issued while the TSA certificate was valid therefore stays verifiable after that
+    certificate has expired. Without this, `openssl ts -verify` reports "certificate has expired".
+    The genTime is read from the TSA-signed TSTInfo; the CMS signature is verified with that time, so a
+    different time cannot be substituted without breaking the signature. Revocation is not checked here.
+    """
     exe = _openssl()
     if exe is None:
         return TimestampResult(STATUS_NOT_VERIFIED, None, "openssl not available: cannot verify TSA signature")
@@ -117,26 +137,20 @@ def verify_timestamp_response(
         q, r = Path(tmp, "req.tsq"), Path(tmp, "resp.tsr")
         q.write_bytes(request_der)
         r.write_bytes(response_der)
-        cmd = [exe, "ts", "-verify", "-in", str(r), "-queryfile", str(q), "-CAfile", str(ca_file)]
+        shown = subprocess.run([exe, "ts", "-reply", "-in", str(r), "-text"], capture_output=True, text=True, check=False)
+        gen = _gen_time_from_text(shown.stdout)
+        if gen is None:
+            return TimestampResult(STATUS_NOT_VERIFIED, None, "verified token has no readable genTime")
+        cmd = [
+            exe, "ts", "-verify", "-in", str(r), "-queryfile", str(q), "-CAfile", str(ca_file),
+            "-attime", str(int(gen.timestamp())),
+        ]
         if untrusted_file is not None:
             cmd += ["-untrusted", str(untrusted_file)]
         ok = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if ok.returncode != 0 or "Verification: OK" not in (ok.stdout + ok.stderr):
-            return TimestampResult(STATUS_NOT_VERIFIED, None, "TSA response did not verify against the configured CA")
-        shown = subprocess.run([exe, "ts", "-reply", "-in", str(r), "-text"], capture_output=True, text=True, check=False)
-    gen = None
-    for line in shown.stdout.splitlines():
-        if line.strip().startswith("Time stamp:"):
-            # OpenSSL pads single-digit days with a space ("Dec  3"); normalise whitespace first.
-            raw = " ".join(line.split("Time stamp:", 1)[1].split())
-            try:
-                gen = datetime.strptime(raw.removesuffix(" GMT"), "%b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
-            except ValueError:
-                gen = None
-            break
-    if gen is None:
-        return TimestampResult(STATUS_NOT_VERIFIED, None, "verified token has no readable genTime")
-    return TimestampResult(STATUS_VERIFIED, gen, "TSA token verified against configured CA")
+            return TimestampResult(STATUS_NOT_VERIFIED, None, "TSA response did not verify against the configured CA at its genTime")
+    return TimestampResult(STATUS_VERIFIED, gen, "TSA token verified against configured CA at its genTime")
 
 
 def new_timestamp_request(signature_value_b64: str) -> dict:

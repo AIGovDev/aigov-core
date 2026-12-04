@@ -23,8 +23,12 @@ Audience: the operator who runs AIGov Core. This describes what the code does an
 4. Attach tokens to records only after the verification above passes for the provider.
 5. To rotate the TSA's signing certificate: the provider issues a new signing certificate under the same CA. No change is needed if the CA chain still verifies it. If the CA changes, add the new root alongside the old one only when the operator decides both must be accepted.
 
-### Known limitation (not verified here)
-`openssl ts -verify` checks certificate validity at the time of verification, not at `genTime`. A TSA signing certificate that has expired since issuance may therefore fail verification of an old but valid token. Whether this happens in the installed OpenSSL, and how to handle it for long-term archival (for example by re-timestamping before expiry), is **not tested in this repository**. Treat it as an open operational question before relying on tokens for long periods.
+### Expired TSA certificates (checked, with a limit)
+- A token is verified with the TSA certificate and chain checked **at its genTime** (`openssl ts -verify -attime`), not at the current time. Checked in both Python and Rust with a locally generated certificate whose validity ended seconds after the token was issued: the plain check fails with "certificate has expired"; the genTime check passes (`python/tests/test_rfc3161_timestamps.py`, `rust/tests/rfc3161_vectors_and_tsa.rs`).
+- A token whose TSA certificate was not yet valid at its genTime is refused.
+- genTime is read from the TSA-signed TSTInfo, and the CMS signature is verified with that time. A different time cannot be substituted without breaking the signature.
+- **Not checked:** certificate revocation (no CRL or OCSP configured). A TSA key compromised before the token was issued is not detected by this code. Decide whether CRL or OCSP checking is required and, if so, who provides the revocation data. Until then, long-term evidence relies on the TSA's own revocation practice.
+- **Not checked:** whether the TSA's signing policy meets your requirements (the `default_policy`/policy OID is not compared against a configured value).
 
 ### Statuses to expect
 - `signature_valid_time_verified`: a verified token; the time is trusted to the extent the CA chain is.

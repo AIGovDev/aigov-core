@@ -167,13 +167,26 @@ fn verify_in_dir(
     if std::fs::write(&q, request_der).is_err() || std::fs::write(&r, response_der).is_err() {
         return TimestampResult::not_verified("could not write scratch files");
     }
+    // genTime comes from the TSA-signed TSTInfo. It is read first so that the chain can be checked at
+    // that time (`-attime`), not at the current time: a token issued while the TSA certificate was valid
+    // stays verifiable after that certificate expires. Same rule as the Python implementation.
+    let shown = match Command::new("openssl").args(["ts", "-reply", "-in"]).arg(&r).arg("-text").output() {
+        Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
+        Err(_) => return TimestampResult::not_verified("openssl not available: cannot read genTime"),
+    };
+    let gen = match parse_gen_time(&shown) {
+        Some(t) => t,
+        None => return TimestampResult::not_verified("verified token has no readable genTime"),
+    };
     let mut cmd = Command::new("openssl");
     cmd.args(["ts", "-verify", "-in"])
         .arg(&r)
         .arg("-queryfile")
         .arg(&q)
         .arg("-CAfile")
-        .arg(ca_file);
+        .arg(ca_file)
+        .arg("-attime")
+        .arg(gen.timestamp().to_string());
     if let Some(u) = untrusted_file {
         cmd.arg("-untrusted").arg(u);
     }
@@ -187,24 +200,14 @@ fn verify_in_dir(
         String::from_utf8_lossy(&out.stderr)
     );
     if !out.status.success() || !text.contains("Verification: OK") {
-        return TimestampResult::not_verified("TSA response did not verify against the configured CA");
+        return TimestampResult::not_verified(
+            "TSA response did not verify against the configured CA at its genTime",
+        );
     }
-    let shown = match Command::new("openssl")
-        .args(["ts", "-reply", "-in"])
-        .arg(&r)
-        .args(["-text"])
-        .output()
-    {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
-        Err(_) => String::new(),
-    };
-    match parse_gen_time(&shown) {
-        Some(t) => TimestampResult {
-            status: STATUS_VERIFIED,
-            gen_time_utc: Some(t),
-            reason: "TSA token verified against configured CA".to_string(),
-        },
-        None => TimestampResult::not_verified("verified token has no readable genTime"),
+    TimestampResult {
+        status: STATUS_VERIFIED,
+        gen_time_utc: Some(gen),
+        reason: "TSA token verified against configured CA at its genTime".to_string(),
     }
 }
 
