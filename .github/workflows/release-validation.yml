@@ -1,6 +1,9 @@
 name: release-validation
 
 on:
+  # Nightly full validation (replaces nightly-full-validation.yml, whose self-hosted runner was never registered).
+  schedule:
+    - cron: "17 2 * * *"
   pull_request:
     branches: [main]
     paths:
@@ -9,7 +12,6 @@ on:
       - "python/**"
       - "scripts/**"
       - "dashboard/**"
-      - "docs/**"
       - "Makefile"
       - "CHANGELOG.md"
       - "Dockerfile"

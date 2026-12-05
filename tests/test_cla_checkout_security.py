@@ -14,8 +14,8 @@ _spec = importlib.util.spec_from_file_location("guard", ROOT / "scripts" / "chec
 guard = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(guard)
 
-PROD = "cla-v2-production.yml"
-TRUSTED = "cla-v2-trusted-shadow.yml"
+PROD = "cla-enforcement.yml"
+TRUSTED = "cla-audit.yml"
 CHECKOUT_LINE = "uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4"
 
 
@@ -96,8 +96,8 @@ class AdversarialCheckout(unittest.TestCase):
         self.assert_rejected(found, "default permissions must be contents: read")
 
     def test_unprotected_signing_concurrency_is_rejected(self):
-        found = mutate(PROD, "group: cla-v2-signatures-global", "group: per-pr")
-        self.assert_rejected(found, "cla-v2-signatures-global")
+        found = mutate(PROD, "group: cla-signatures-global", "group: per-pr")
+        self.assert_rejected(found, "cla-signatures-global")
 
     def test_cancellable_signature_writes_are_rejected(self):
         found = mutate(PROD, "cancel-in-progress: false", "cancel-in-progress: true")

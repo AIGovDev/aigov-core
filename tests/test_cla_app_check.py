@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(ROOT))
-spec = importlib.util.spec_from_file_location("cla_v2_production", ROOT / "cla_v2_production.py")
+spec = importlib.util.spec_from_file_location("cla_enforcement", ROOT / "cla_enforcement.py")
 cla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cla)
 
@@ -64,14 +64,14 @@ class PublicationChannel(unittest.TestCase):
         os.environ["CLA_PUBLISH"] = "check"
         os.environ.pop("CLA_CHECK_TOKEN", None)
         with patch.object(cla, "request") as req, patch.object(cla, "set_status") as status:
-            with self.assertRaises(cla.legacy.AuditError):
+            with self.assertRaises(cla.trusted_audit.AuditError):
                 cla.publish("owner/repo", SHA, "success", "ok")
             req.assert_not_called()
             status.assert_not_called()
 
     def test_unknown_channel_is_refused(self):
         os.environ["CLA_PUBLISH"] = "everywhere"
-        with self.assertRaises(cla.legacy.AuditError):
+        with self.assertRaises(cla.trusted_audit.AuditError):
             cla.publish("owner/repo", SHA, "success", "ok")
 
     def test_app_token_never_appears_in_the_payload(self):
@@ -84,7 +84,7 @@ class PublicationChannel(unittest.TestCase):
     def test_invalid_head_sha_is_refused(self):
         os.environ["CLA_PUBLISH"] = "check"
         os.environ["CLA_CHECK_TOKEN"] = APP_TOKEN
-        with self.assertRaises(cla.legacy.AuditError):
+        with self.assertRaises(cla.trusted_audit.AuditError):
             cla.publish("owner/repo", "not-a-sha", "success", "ok")
 
 

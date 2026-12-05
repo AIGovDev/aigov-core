@@ -6,19 +6,11 @@ name: Concurrent test isolation (stress)
 # credentials and publishes nothing.
 
 on:
+  # Every pull request runs the smoke matrix (one round); schedule, manual and release tags run the full matrix.
   pull_request:
     branches: [staging]
-    paths:
-      - "python/tests/conftest.py"
-      - "python/tests/pg_guard.py"
-      - "python/tests/test_test_owner_isolation.py"
-      - "python/tests/test_fencing_etcd_dpv.py"
-      - "python/tests/test_fencing_isolation_dpv.py"
-      - "python/tests/test_shared_traces_*.py"
-      - "python/tests/shared_trace_replay.py"
-      - "python/pyproject.toml"
-      - ".github/workflows/concurrent-isolation-ci.yml"
-  # Full stress runs daily, off-peak. A scheduled workflow runs from the default branch, so this takes effect once this file is on main.
+  push:
+    tags: ['v*']
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:

@@ -10,24 +10,51 @@ name: container-runtime
 on:
   pull_request:
     branches: [staging]
-    paths:
-      - "Dockerfile"
-      - "rust/src/**"
-      - "rust/migrations/**"
-      - "rust/Cargo.toml"
-      - "rust/Cargo.lock"
-      - "deployments/**"
-      - "scripts/staging_policy_verify.py"
-      - "python/tests/test_container_runtime.py"
-      - "python/aigov_py/policy_bundle_signing.py"
-      - ".github/workflows/container-runtime.yml"
+  push:
+    branches: [main, staging]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  scope:
+    # Component: the container image and its runtime configuration. Fail-closed: no base, a failed diff, or a non-pull-request event runs the component.
+    name: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.detect.outputs.run }}
+    steps:
+      - name: Checkout (history for the change set)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          if [ "${EVENT_NAME}" != "pull_request" ] || [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "scope: run (event ${EVENT_NAME})"; exit 0
+          fi
+          if ! changed="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "::warning::change detection failed; running the component"; exit 0
+          fi
+          if printf '%s\n' "${changed}" | grep -Eq '^(Dockerfile$|rust/src/|rust/migrations/|rust/Cargo\.(toml|lock)$|deployments/|scripts/staging_policy_verify\.py$|python/tests/test_container_runtime\.py$|python/aigov_py/policy_bundle_signing\.py$|\.github/workflows/container-runtime\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   container-runtime:
+    needs: [scope]
+    if: needs.scope.outputs.run == 'true'
     name: container-runtime
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -102,3 +129,29 @@ jobs:
           name: container-runtime-evidence
           path: artifacts/container-tests/
           if-no-files-found: ignore
+
+  container-gate:
+    # Fail closed: the component must succeed when the scope says run; a skip is a pass only when the scope succeeded and said false.
+    name: container-gate
+    if: always()
+    needs: [scope, container-runtime]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed on unexpected skips, failures and missing scope
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          scope_result="$(jq -r '.scope.result // "missing"' <<<"${NEEDS}")"
+          scope_run="$(jq -r '.scope.outputs.run // "missing"' <<<"${NEEDS}")"
+          r="$(jq -r '."container-runtime".result // "missing"' <<<"${NEEDS}")"
+          if [ "$scope_result" != "success" ]; then echo "FAIL: scope result is $scope_result" >&2; exit 1; fi
+          if [ "$scope_run" = "true" ]; then
+            if [ "$r" = "success" ]; then echo "PASS: container-runtime ran and succeeded"; exit 0; fi
+            echo "FAIL: scope requires container-runtime, result is $r" >&2; exit 1
+          fi
+          if [ "$scope_run" = "false" ] && [ "$r" = "skipped" ]; then echo "PASS: container-runtime not applicable to this change"; exit 0; fi
+          if [ "$scope_run" = "false" ] && [ "$r" = "success" ]; then echo "PASS: container-runtime ran and succeeded (extra validation)"; exit 0; fi
+          echo "FAIL: scope output is $scope_run and container-runtime result is $r" >&2; exit 1

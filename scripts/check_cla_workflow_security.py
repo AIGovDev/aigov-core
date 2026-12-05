@@ -14,8 +14,8 @@ import sys
 from pathlib import Path
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
-PRODUCTION = "cla-v2-production.yml"
-TRUSTED = "cla-v2-trusted-shadow.yml"
+PRODUCTION = "cla-enforcement.yml"
+TRUSTED = "cla-audit.yml"
 # The checkout must be the immutable, SHA-pinned action. A tag or a branch is refused.
 CHECKOUT_PIN = re.compile(r"uses:\s*actions/checkout@[0-9a-f]{40}\b")
 
@@ -59,7 +59,7 @@ def violations(root: Path) -> list[str]:
     prod = prod_path.read_text(encoding="utf-8")
     prod_s = strip_comments(prod)
 
-    # CLA v2 enforcement: the privileged job that writes the required status.
+    # CLA enforcement: the privileged job that writes the required status.
     if not re.search(r"(?m)^permissions:\s*\{\}\s*$", prod):
         out.append(f"{PRODUCTION}: workflow must deny permissions by default")
     if "pull_request_target:" not in prod or "issue_comment:" not in prod:
@@ -72,15 +72,15 @@ def violations(root: Path) -> list[str]:
         out.append(f"{PRODUCTION}: never interpolate the untrusted PR head")
     if "${{ github.token }}" not in prod and "secrets.GITHUB_TOKEN" not in prod:
         out.append(f"{PRODUCTION}: use the ephemeral GitHub token only")
-    if not re.search(r"(?m)^\s*group:\s*cla-v2-signatures-global\s*$", prod):
-        out.append(f"{PRODUCTION}: serialize writes with the cla-v2-signatures-global concurrency group")
+    if not re.search(r"(?m)^\s*group:\s*cla-signatures-global\s*$", prod):
+        out.append(f"{PRODUCTION}: serialize writes with the cla-signatures-global concurrency group")
     if not re.search(r"(?m)^\s*ref:\s*(staging|main)\s*$", prod):
         out.append(f"{PRODUCTION}: must check out protected branch code (staging or main)")
     if "persist-credentials: false" not in prod:
         out.append(f"{PRODUCTION}: must not persist credentials after checkout")
     out += checkout_violations(PRODUCTION, prod)
 
-    # CLA v2 trusted audit: read-only, protected code only.
+    # CLA audit: read-only, protected code only.
     trusted_path = wf / TRUSTED
     if trusted_path.exists():
         tr = trusted_path.read_text(encoding="utf-8")
