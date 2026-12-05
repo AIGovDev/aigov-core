@@ -27,9 +27,24 @@ event() {
   mkdir -p "$DIR"
   printf '%s %s %s pids=[%s]\n' "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "$(member_pids "$2" | tr '\n' ' ')" >> "$DIR/cluster-events.log"
 }
+# Returns when the member's process has exited and neither of its ports accepts connections. SIGKILL returns before the kernel releases
+# the sockets, so a restart issued at once can fail to bind and die with "address already in use" (observed in the fencing suite).
+wait_member_gone() {
+  local m=$1 i
+  for i in $(seq 1 100); do
+    if [ -z "$(member_pids "$m")" ] && ! port_busy "$(client_port "$m")" && ! port_busy "$(peer_port "$m")"; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
 start_member() {
   local m=$1
   if [ -n "$(member_pids "$m")" ]; then echo "$m is already running" >&2; event already-running "$m"; return 0; fi
+  if ! wait_member_gone "$m"; then
+    # Record who holds the ports before starting, so a bind failure can be explained from the event log.
+    event port-busy "$m"
+    lsof -nP -iTCP:"$(client_port "$m")" -iTCP:"$(peer_port "$m")" -sTCP:LISTEN >> "$DIR/cluster-events.log" 2>&1 || true
+  fi
   event start "$m"
   mkdir -p "$DIR/$m"
   nohup "$ETCD" --name "$m" --data-dir "$DIR/$m/data" \
@@ -79,7 +94,7 @@ case "${1:-}" in
       exit 1
     fi
     ;;
-  kill)  m=${2:?member}; event kill "$m"; for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done; echo "killed $m" ;;
+  kill)  m=${2:?member}; event kill "$m"; for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done; wait_member_gone "$m" || event kill-not-released "$m"; echo "killed $m" ;;
   restart) m=${2:?member}; start_member "$m"; echo "restarted $m" ;;
   # Graceful stop of one member: SIGTERM, wait for the process to exit (its WAL is then closed cleanly), SIGKILL only as a last resort.
   stop-member)
