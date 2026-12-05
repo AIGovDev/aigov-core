@@ -4,8 +4,8 @@ import pathlib
 import unittest
 from unittest.mock import patch
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "cla_v2_shadow.py"
-spec = importlib.util.spec_from_file_location("cla_v2_shadow", SCRIPT)
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "cla_audit.py"
+spec = importlib.util.spec_from_file_location("cla_audit", SCRIPT)
 cla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cla)
 

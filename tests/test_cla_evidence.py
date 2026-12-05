@@ -3,8 +3,8 @@ import importlib.util
 import pathlib
 import unittest
 
-path = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "cla_v2_evidence.py"
-spec = importlib.util.spec_from_file_location("cla_v2_evidence", path)
+path = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "cla_evidence.py"
+spec = importlib.util.spec_from_file_location("cla_evidence", path)
 evidence = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(evidence)
 

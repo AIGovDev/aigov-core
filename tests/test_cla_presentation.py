@@ -9,20 +9,18 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-PRODUCTION = "cla-v2-production.yml"
+PRODUCTION = "cla-enforcement.yml"
 CLA_WORKFLOWS = {
     PRODUCTION,
-    "cla-v2-shadow.yml",
-    "cla-v2-trusted-shadow.yml",
-    "cla-security-guard.yml",
+    "cla-audit.yml",
+    "cla-security.yml",
 }
-# Only the commit status published by scripts/cla_v2_production.py is required.
-REQUIRED_CONTEXT = "CLA v2 / agreement"
+# Only the commit status published by scripts/cla_enforcement.py is required.
+REQUIRED_CONTEXT = "CLA / agreement"
 # Visible job names. Anything else on a CLA workflow is a new check and must be reviewed.
 EXPECTED_JOB_NAMES = {
     "CLA enforcement engine (posts agreement status)",
     "CLA independent audit (not a required status)",
-    "CLA unit tests (not a required status)",
     "CLA workflow security guard (not a required status)",
 }
 
@@ -64,7 +62,7 @@ class SingleAgreementGateTests(unittest.TestCase):
         self.assertEqual(writers, [PRODUCTION])
 
     def test_required_context_is_published_only_by_enforcement_script(self):
-        script = (ROOT / "scripts" / "cla_v2_production.py").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "cla_enforcement.py").read_text(encoding="utf-8")
         self.assertIn(f'CONTEXT = "{REQUIRED_CONTEXT}"', script)
         for name in CLA_WORKFLOWS - {PRODUCTION}:
             self.assertNotIn("/statuses/", strip_comments(read(name)), f"{name} must not post commit statuses")
@@ -98,9 +96,23 @@ class PresentationTests(unittest.TestCase):
                 self.assertNotEqual(job, REQUIRED_CONTEXT)
 
 
+class NamingAndPlacementTests(unittest.TestCase):
+    def test_public_names_carry_no_version_suffix(self):
+        self.assertNotIn("v2", REQUIRED_CONTEXT.lower())
+        for name in CLA_WORKFLOWS:
+            self.assertNotIn("v2", name.lower(), f"{name} carries a version suffix")
+            self.assertNotRegex(read(name), r"(?m)^name: .*\bv2\b", f"{name} display name carries a version suffix")
+
+    def test_cla_unit_tests_run_in_the_required_portable_job(self):
+        text = read("aigov-ci.yml")
+        job = text.split("  aigov-core-portable:", 1)[1]
+        self.assertIn("test_cla_*.py", job, "CLA tests must run in the required aigov-core-portable job")
+        self.assertNotIn("discover", text.split("  aigov-core-portable:", 1)[0])
+
+
 class TrustedAuditTests(unittest.TestCase):
     def test_trusted_audit_runs_only_protected_code_without_write_scopes(self):
-        text = read("cla-v2-trusted-shadow.yml")
+        text = read("cla-audit.yml")
         self.assertRegex(text, r"(?m)^\s*ref:\s*staging\s*$")
         self.assertNotIn("github.event.pull_request.head", text)
         self.assertNotIn("statuses: write", text)

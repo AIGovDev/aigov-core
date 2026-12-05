@@ -1,7 +1,7 @@
 # Trusted checker: always load executable code from protected staging, never PR head.
 # Activate only after this workflow is reviewed and merged to staging.
 # Never check out or execute PR-head code in this privileged event.
-name: CLA v2 — Audit
+name: CLA — Audit
 
 on:
   pull_request_target:
@@ -34,4 +34,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || github.event.pull_request.number }}
-        run: python3 scripts/cla_v2_shadow.py
+        run: python3 scripts/cla_audit.py

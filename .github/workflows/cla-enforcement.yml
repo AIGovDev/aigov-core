@@ -1,7 +1,7 @@
-# First-party CLA v2. Never execute PR-head code in this privileged workflow.
-# Required status: "CLA v2 / agreement" (published by scripts/cla_v2_production.py).
+# First-party CLA enforcement. Never execute PR-head code in this privileged workflow.
+# Required status: "CLA / agreement" (published by scripts/cla_enforcement.py).
 # The retired CLA Assistant workflow (cla.yml) has been deleted.
-name: CLA v2 — Enforcement
+name: CLA — Enforcement
 
 on:
   pull_request_target:
@@ -17,13 +17,13 @@ on:
         type: number
 
 concurrency:
-  group: cla-v2-signatures-global
+  group: cla-signatures-global
   cancel-in-progress: false
 
 permissions: {}
 
 jobs:
-  cla-v2:
+  cla:
     name: CLA enforcement engine (posts agreement status)
     if: >-
       github.event_name != 'issue_comment' ||
@@ -43,11 +43,11 @@ jobs:
         with:
           ref: staging
           persist-credentials: false
-      - name: Execute first-party CLA v2
+      - name: Execute first-party CLA
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ inputs.pr_number }}
-        run: python3 scripts/cla_v2_production.py
+        run: python3 scripts/cla_enforcement.py

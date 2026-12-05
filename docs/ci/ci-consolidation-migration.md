@@ -8,7 +8,7 @@ merges are owner actions.
 | # | Required status | Produced by | Covers |
 |---|---|---|---|
 | 1 | `aigov-core-portable` | `aigov-ci.yml` | Rust portable build (unchanged) |
-| 2 | `CLA v2 / agreement` | `cla-v2-production.yml` (commit status) | CLA enforcement engine (unchanged) |
+| 2 | `CLA / agreement` | `cla-enforcement.yml` (commit status) | CLA enforcement engine (renamed from `CLA v2 / agreement`, see `docs/ci/cla-consolidation.md`) |
 | 3 | `python-smoke` | `python-aigov.yml` | Python smoke (unchanged) |
 | 4 | `oss-developer-experience-checks` | `oss-developer-experience.yml` | OSS checks (unchanged) |
 | 5 | `enforce-branch-policy` | `enforce-branch-policy.yml` | Branch policy (unchanged) |
@@ -43,9 +43,9 @@ Keep every existing required status functional during the migration; nothing is 
    Negative control: on a throwaway branch, make one covered job fail and confirm the aggregate turns red.
 3. **Phase 1:** remove the 17 covered contexts from the staging ruleset. Required afterwards: exactly the 9 contexts above.
 4. **Phase 2:** remove the retired `CLA Assistant` check and its GitHub App installation (external, owner). Verify that
-   `CLA v2 / agreement` is the only CLA gate on a new pull request first (verified on PR #567 and PR #563: success on the exact head,
+   `CLA v2 / agreement` was the only CLA gate on a new pull request before the rename (verified on PR #567 and PR #563: success on the exact head,
    created automatically).
-5. **Retained:** `cla-v2-trusted-shadow.yml` (read-only audit, not a required status) stays until live acceptance and rejection of an
+5. **Retained:** `cla-audit.yml` (formerly `cla-v2-trusted-shadow.yml`) (read-only audit, not a required status) stays until live acceptance and rejection of an
    unsigned contributor are verified with a real test account (owner action; not verified here).
 
 ## Not changed by this PR

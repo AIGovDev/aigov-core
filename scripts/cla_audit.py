@@ -36,7 +36,7 @@ def get(path):
         "Authorization": "Bearer " + os.environ["GH_TOKEN"],
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "aigov-cla-v2-shadow",
+        "User-Agent": "aigov-cla-audit",
     })
     try:
         with urllib.request.urlopen(req, timeout=20) as response:
@@ -156,7 +156,7 @@ def main():
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
-            f.write("### CLA v2 shadow (not a required gate)\n\n```json\n" + json.dumps(result, indent=2) + "\n```\n")
+            f.write("### CLA audit (not a required gate)\n\n```json\n" + json.dumps(result, indent=2) + "\n```\n")
     # The shadow job is deliberately informational until rollout review.
     return 0
 

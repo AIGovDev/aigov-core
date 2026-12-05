@@ -1,4 +1,4 @@
-name: CLA v2 — Security
+name: CLA — Security
 
 on:
   pull_request:
