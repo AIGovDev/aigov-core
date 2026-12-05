@@ -84,7 +84,8 @@ class AggregateConfigNegativeControls(unittest.TestCase):
                 self.assertIn(job_id, jobs, f"{name} has no aggregate job {job_id}")
                 needs = jobs[job_id].get("needs")
                 needs = [needs] if isinstance(needs, str) else list(needs or [])
-                self.assertEqual(sorted(needs), sorted(expect), "needs must equal the expected jobs (no drift)")
+                extra = ["scope"] if job_id == "integration-gate" else []  # the change scope is a dependency, not a covered job
+                self.assertEqual(sorted(needs), sorted(expect + extra), "needs must equal the expected jobs (no drift)")
 
     def test_each_aggregate_runs_always_and_receives_needs_and_expectation(self):
         for name, job_id, expect in AGGREGATES:

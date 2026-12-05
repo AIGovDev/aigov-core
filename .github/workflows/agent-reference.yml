@@ -19,11 +19,67 @@ permissions:
   contents: read
 
 jobs:
+  scope:
+    # Component-sensitive scope with fail-closed detection. A pull request runs a component job only when the change set touches
+    # its component; any doubt (no base, a failed diff, an unknown event) runs every component. Other events run everything.
+    name: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      build-release-core: ${{ steps.detect.outputs.build-release-core }}
+      in-process: ${{ steps.detect.outputs.in-process }}
+      core-service: ${{ steps.detect.outputs.core-service }}
+      customer-pilot: ${{ steps.detect.outputs.customer-pilot }}
+      crash-consistency: ${{ steps.detect.outputs.crash-consistency }}
+      sdk-wheel: ${{ steps.detect.outputs.sdk-wheel }}
+    steps:
+      - name: Checkout (history for the change set)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          components="build-release-core in-process core-service customer-pilot crash-consistency sdk-wheel"
+          set_all() { for c in $components; do echo "$c=true" >> "$GITHUB_OUTPUT"; done; }
+          if [ "${EVENT_NAME}" != "pull_request" ] || [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
+            set_all; echo "scope: every component (event ${EVENT_NAME})"; exit 0
+          fi
+          if ! changed="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"; then
+            set_all; echo "::warning::change detection failed; running every component"; exit 0
+          fi
+          core='^(rust/|python/|examples/|scripts/|formal/|Makefile$|Cargo\.(toml|lock)$|\.github/workflows/agent-reference\.yml$)'
+          sdk='^(python/|examples/|scripts/|\.github/workflows/agent-reference\.yml$)'
+          rust='^(rust/|Cargo\.(toml|lock)$|Makefile$|\.github/workflows/agent-reference\.yml$)'
+          any_core=false; any_sdk=false; any_rust=false
+          if printf '%s\n' "${changed}" | grep -Eq "${core}"; then any_core=true; fi
+          if printf '%s\n' "${changed}" | grep -Eq "${sdk}"; then any_sdk=true; fi
+          if printf '%s\n' "${changed}" | grep -Eq "${rust}"; then any_rust=true; fi
+          echo "in-process=${any_core}" >> "$GITHUB_OUTPUT"
+          echo "core-service=${any_core}" >> "$GITHUB_OUTPUT"
+          echo "customer-pilot=${any_core}" >> "$GITHUB_OUTPUT"
+          echo "crash-consistency=${any_core}" >> "$GITHUB_OUTPUT"
+          echo "sdk-wheel=${any_sdk}" >> "$GITHUB_OUTPUT"
+          # the release Core is needed by any consumer; it is built only when a consumer or the Rust tree changed
+          build=$any_rust
+          if [ "${any_core}" = "true" ] || [ "${any_sdk}" = "true" ]; then build=true; fi
+          echo "build-release-core=${build}" >> "$GITHUB_OUTPUT"
+          echo "changed files: $(printf '%s\n' "${changed}" | grep -c .)"
+
   # One release Core, built once and shared by the jobs below. The binary is digest-verified before every use. A dependent job
   # runs with if: always() and checks this job's result explicitly, so a failed or cancelled build fails its consumers
   # rather than letting them be skipped (a skipped required check would otherwise look like a pass).
   build-release-core:
     name: build-release-core
+    needs: [scope]
+    if: needs.scope.outputs.build-release-core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,6 +109,8 @@ jobs:
 
   in-process:
     name: agent-reference-in-process
+    needs: [scope]
+    if: needs.scope.outputs.in-process == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -177,10 +235,10 @@ jobs:
 
   core-service:
     name: agent-reference-core-service
+    needs: [scope, build-release-core]
+    if: always() && needs.scope.outputs.core-service == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: build-release-core
-    if: always()
     services:
       postgres:
         image: postgres:18-alpine
@@ -284,10 +342,10 @@ jobs:
 
   customer-pilot:
     name: customer-pilot-end-to-end
+    needs: [scope, build-release-core]
+    if: always() && needs.scope.outputs.customer-pilot == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: build-release-core
-    if: always()
     services:
       postgres:
         image: postgres:18-alpine
@@ -494,6 +552,8 @@ jobs:
 
   crash-consistency:
     name: crash-consistency-gate
+    needs: [scope]
+    if: needs.scope.outputs.crash-consistency == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -526,10 +586,10 @@ jobs:
 
   sdk-wheel:
     name: sdk-wheel-downstream
+    needs: [scope, build-release-core]
+    if: always() && needs.scope.outputs.sdk-wheel == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: build-release-core
-    if: always()
     services:
       postgres:
         image: postgres:18-alpine
@@ -645,8 +705,8 @@ jobs:
 
   integration-gate:
     name: integration-gate
+    needs: [scope, in-process, core-service, customer-pilot, crash-consistency, sdk-wheel]
     if: always()
-    needs: [in-process, core-service, customer-pilot, crash-consistency, sdk-wheel]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -659,8 +719,17 @@ jobs:
           set -euo pipefail
           if [ -z "${EXPECT}" ]; then echo "FAIL: no expected jobs" >&2; exit 1; fi
           fail=0
+          scope_result="$(jq -r '.scope.result // "missing"' <<<"${NEEDS}")"
           for job in $(echo "${EXPECT}" | tr ',' ' '); do
             r="$(jq -r --arg j "$job" '.[$j].result // "missing"' <<<"${NEEDS}")"
-            if [ "$r" != "success" ]; then echo "FAIL $job: result=$r" >&2; fail=1; fi
+            if [ "$r" = "success" ]; then continue; fi
+            scope_out="$(jq -r --arg j "$job" '.scope.outputs[$j] // "missing"' <<<"${NEEDS}")"
+            # A skip is a pass only when the change scope itself succeeded and declared the component not applicable.
+            if [ "$r" = "skipped" ] && [ "$scope_result" = "success" ] && [ "$scope_out" = "false" ]; then
+              echo "scope: $job not applicable to this change (scope succeeded, output false)"
+              continue
+            fi
+            echo "FAIL $job: result=$r (scope result=$scope_result, scope output=$scope_out)" >&2
+            fail=1
           done
           exit "$fail"
