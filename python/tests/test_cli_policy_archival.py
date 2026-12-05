@@ -145,3 +145,12 @@ def test_timestamp_options_take_explicit_values_only(flag, tmp_path):
     bundle = _signed_bundle(tmp_path)
     proc = _run(["policy", "verify-bundle", "--path", str(bundle), "--archival", flag, "x"], trust_json=_trust_json())
     assert proc.returncode == 0, proc.stderr
+
+@pytest.mark.parametrize("flag", ["--timestamp-ca-file", "--timestamp-untrusted-file", "--timestamp-policy-oid", "--timestamp-crl"])
+def test_timestamp_options_without_archival_fail_closed(flag, tmp_path):
+    """A live check must never silently discard operator-supplied timestamp inputs."""
+    bundle = _signed_bundle(tmp_path)
+    proc = _run(["policy", "verify-bundle", "--path", str(bundle), flag, "x"], trust_json=_trust_json())
+    assert proc.returncode != 0
+    assert "--timestamp-* options require --archival" in proc.stderr
+    assert proc.stdout.strip() == ""
