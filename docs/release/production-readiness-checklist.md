@@ -123,12 +123,12 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 |---|---|---|---|---|---|---|
 | L01 | Complete PR #553 | Complete within the defined PR #553 scope (2026-12-02); external and enterprise blockers remain open | this checklist | c89f777 (code); cbd55b6 (CI) | PR #553 scope complete: every locally and CI-executable item is verified or explicitly classified. Verified on the code head: full local Python regression (1690 passed, 107 skipped, 0 failed, 0 errors, exit 0), stress 24 of 24 on each run, multi-host, formal invariants, python-aigov, reproducibility, container scan, keyless signing, and the rerun security scan (attempt 2, success) | Blocked items remain and are not internal work: G15 (independent audit, not commissioned), T09 (Docker recovery, not authorized), T12 and T13 (VM and multi-machine validation, not authorized), T14 (live staging provenance; Railway not to be touched), L09 (production signing key, owner decision). L01 is complete for PR #553 scope. The blocked items above remain open and gate L06, L02, L05 and L10 |
 | L02 | Merge PR #553 into staging | Complete | this checklist | 9318231 (merged as c43c1cb, 2026-12-03 12:55Z) | Merge commit c43c1cb on staging; the post-merge follow-up is a separate PR | Merged once; do not merge again |
-| L03 | Update PR #537 | Locally verified; CI-verified on the head (Pass 14) | merge `ef8e23c` (staging `c43c1cb` merged into the PR head `4e24317`), fixes up to `74486cb` | 74486cb | Local: Rust 525 passed; ledger PostgreSQL 22/22 in `single_node` and in sync mode against a synchronous standby; Python 1632 passed, 0 failed, 165 skipped; TLC all steps; Helm render checks. CI on 74486cb: 40 check runs success, 1 skipped by design, 18 workflow runs success, 3 CLA workflow runs `startup_failure` (see Pass 14) | Not merged. The CLA v2 workflows did not start on the head, so the required `CLA v2 / agreement` status is absent. Replica policy is an owner decision (see Pass 14) |
-| L04 | Integrated validation of both PRs | Locally verified (Pass 14) | the validation run list in "Pass 14 (2026-12-03)" below | 74486cb | The Pass 14 run list. The validations above were run on the merged tree, with the #553 tree unchanged | Environment-gated tests were skipped (Docker, external hosts, cloud providers). Not run: two-volume rollback (macOS disk images), cross-runner reproducibility, long benchmark |
+| L03 | Update PR #537 | Locally verified | `feat/production-readiness-hardening` (PR #537): staging after PR #563 merged, PR #565 (08f694a) and PR #564 (e68221d) integrated, conflicts resolved (CLA: PR 564's newer guard and tests; checklist; integration report). Change set vs staging: one report file, no deletions | final head recorded in the PR #537 body | Final CI for the head is recorded in the PR body; the merge sequence is in docs/release/integration-sequence-2026-12-04.md |
+| L04 | Integrated validation of both PRs | Locally verified | Integrated tree checked locally: CLA guard and CLA test modules (pass), compliance workflow contract (12 pass), release version consistency (3 pass), staging provenance verifier (8 pass), junit skip gate (pass). Earlier integration runs on 918085e/e9272f5 succeeded (9 workflow runs and 18 check-runs green on e9272f5) | final head recorded in the PR #537 body | Final CI on the head is in the PR body |
 | L05 | Merge PR #537 | Not started (not authorized) | — | — | — | Not to be merged |
 | L06 | Final enterprise acceptance | Incomplete (evaluated: NO-GO) | `docs/release/enterprise-readiness-2026-12-03.md` | — | — | See the evaluation. Open blockers: G15, T12, T13, T14, L09, T09; not started: L02 to L05, L07, L08, L10 |
 | L07 | Owner-approved closure of issue #501 | Not started (issue stays open) | — | — | — | Owner decision |
-| L08 | Release candidate 0.4.0-rc.1 | Not started | — | — | — | Depends on L01 to L06 |
+| L08 | Release candidate 0.4.0-rc.1 | Locally verified (not tagged, not published) | Version 0.4.0-rc.1 in Cargo, Cargo.lock, pyproject, CITATION, Makefile default and Helm appVersion; changelog section; consistency test (3 pass). Wheel, sdist, Core binary (embeds the final source revision) and SBOMs rebuilt against the final head and checked offline (exit 0) | final source revision (see Exact HEAD) | Online attestation needs release-provenance on the default branch (L09) |
 | L09 | Signed release artifacts | Blocked | `docs/release/` verifier `scripts/release/verify_release_provenance.py`; two runners' artifacts of run 46967165109 | cbd55b6 | Verified: two independent runners produced identical digests for all 18 files. The offline verifier fails on these artifacts as expected for a non-release build (no SBOM; the binary does not embed the revision). `release-provenance.yml` cannot run until it is on the default branch. No production signing key exists and none was created. Needs: an owner decision on the production key (its custody and who signs), and merging the prepared workflow to the default branch |
 | L10 | Production deployment | Not started (not authorized) | — | — | — | Not to be deployed |
 
@@ -220,13 +220,13 @@ stamp to exist; it needs owner approval and is not performed here.
 
 | Status | Count |
 |---|---|
-| Locally verified (includes "CI-verified" and qualified items; see each row) | 68 |
+| Locally verified (includes "CI-verified" and qualified items; see each row) | 69 |
 | Complete (L01 within the PR #553 scope; L02 merged) | 2 |
 | Implemented (not verified end to end) | 0 |
 | Blocked | 6 |
 | Incomplete (L06) | 1 |
 | Pending | 0 |
-| Not started | 4 |
+| Not started | 3 |
 | **Total** | **81** |
 
 Each "locally verified" item states its own qualifier in the Status column. "CI-verified" means a GitHub Actions run on a clean runner passed for the named commit. It is not an independent audit.
@@ -360,11 +360,6 @@ Status counts after Pass 14: Locally verified 68 (was 66), Not started 5 (was 7)
 
 ## Exact HEAD
 
-Code head verified in Pass 14: `74486cb`. Its CI results are listed in Pass 14. The commit that records this section changes only documentation.
-
-Previous code head: `c89f777` (the owner's bounded Docker probe, on top of `d639d0d`, which carries the T02 fixes `0735100` and `0c38660`).
-The documentation commit after `c89f777` changes only this file and the report; its code is identical.
-
-Verification on `c89f777` (pull request and dispatched runs): 39 runs, 38 success, `CLA Assistant` skipped by design. Stress job: 18 runs,
-each `Totals: 24 passed, 0 failed`. Multi-host PostgreSQL, formal invariants, reproducibility (two runners), python-aigov, aigov-ci,
-container-runtime, agent-reference, keyless signing, security-scan, compliance, supply-chain-audit: success.
+- Integration vehicle: PR #537 (`feat/production-readiness-hardening`). Its final head is the head recorded in the PR #537 body; the merge operator must match it (see docs/release/integration-sequence-2026-12-04.md).
+- Release artefacts: rebuilt against that head; the Core binary embeds the revision; the offline release verifier passes. Not tagged, not published.
+- CI: the final head's checks are recorded in the PR #537 body. Merges into staging need the owner's approval.

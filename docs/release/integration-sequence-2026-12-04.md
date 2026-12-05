@@ -1,34 +1,47 @@
-# Integration sequence into staging (2026-12-04)
+# Integration sequence into staging (reconciled 2026-12-05)
 
-Status: **prepared; no protected merge performed.** Each merge into `staging` needs the owner's approval. This document records the order, the dependency reasons, the expected heads and the checks that must hold at each step.
+Status: **prepared; no protected merge performed.** Every merge into `staging` and every PR close needs the owner's explicit approval.
 
-## Branches and their verified state
+## Current state (verified on GitHub)
 
-| Branch | Role | Head | Relationship |
-|---|---|---|---|
-| `release/0.4.0-rc.1` (PR #567) | Consolidated integration: #563, #564, #565 and the 0.4.0-rc.1 preparation; restored SHA-pinned CLA checkout | `880deee` (code head; a docs-only commit may follow) | Contains #563, #564 (retired custom fetch replaced by the pinned checkout), #565 |
-| `feat/production-readiness-hardening` (PR #537) | Production readiness hardening | `d5db500` | Contains the integration above (merged, not rebased), so its staging diff is #537-only work plus the integration |
-| `chore/post-merge-553-validation` (PR #563) | Post-merge #553 validation | `55ab575` | Subset of #567 |
-| `fix/cla-pt-checkout` (PR #564) | CLA first-party fetch (superseded by the restored checkout) | `089dd4f` | Subset of #567; its custom fetch is not in the restored form |
-| `ci/remediation-phase1` (PR #565) | CI remediation | `c70743c` | Subset of #567; `aigov-ci.yml` also changed by #537 (merged cleanly, every added line present in the integration) |
+- `staging` is at the merge of PR #563 (merged 2026-12-05 14:00Z). PR #563 is complete; its report is on `staging` and is kept.
+- Single final integration vehicle: **PR #537** (`feat/production-readiness-hardening`). It contains everything that the other open branches contain, verified by ancestry:
+  - staging after #563 (merged in);
+  - PR #565 at 08f694a (remaining remediation items, junit skip gate, caching) (merged in);
+  - PR #564 at e68221d (CLA App-bound publication and pinned checkout) (merged in; conflicts resolved in its favour);
+  - the release candidate 0.4.0-rc.1 preparation and the single consolidated report (`docs/reports/integration-2026-12-04.md`).
+- Its change set against `staging` is: one new report file, no deletions, and the CLA, release and CI changes listed above.
 
-## Order
+## Superseded branches (close only after the merge, owner action)
 
-1. **PR #567 into `staging`** (first). It is the validated consolidated head. It carries the restored CLA checkout, the guard and its tests, the release preparation and the reports required by the compliance gate.
-2. **PR #537 into `staging`** (second). After step 1, `staging` contains the integration; #537 already contains it, so the second merge adds only #537-only changes. The shared files (`docs/release/production-readiness-checklist.md`, `.github/workflows/aigov-ci.yml`) are reconciled in #537's head.
-3. **Close superseded PRs #563, #564, #565** after step 1 (owner action; their content is in #567).
+| PR | Head | Why it is superseded |
+|---|---|---|
+| #567 (`release/0.4.0-rc.1`) | 918085e | Its content is contained in #537 (merged in), but it lacks the newer #564 and #565 commits. Do not merge. |
+| #564 (`fix/cla-pt-checkout`, draft) | e68221d | Contained in #537. Close after #537 merges. |
+| #565 (`ci/remediation-phase1`) | 08f694a | Contained in #537. Close after #537 merges. |
+| #563 | merged | Already on staging. |
 
-Do not merge #537 before #567: #537's staging diff then includes the integration commits as a second copy of the same work.
+## Merge sequence
 
-## Checks required at each step (on the exact head being merged)
+1. **Check #537's final head** (the head recorded in its PR body): every required check green, `CLA v2 / agreement` = success on that head, `compliance` pull_request run passing (one report file in the change set).
+2. **Owner approves and merges PR #537 into `staging`** (a protected merge). Use a merge commit, not a squash, so that the integrated history stays visible.
+3. **Close #564, #565 and #567** with a comment that points to the merge commit on `staging`.
+4. **Post-merge check on `staging`:** release validation (Python, Rust), the CLA engine status on a test pull request, and the artefact rebuild against the staging merge commit (see the release artefact procedure).
 
-- Pull request mode of `compliance` must pass (its report gate compares against the merge base with `staging`, not against `HEAD^`).
-- `CLA v2 / agreement` status must be `success` on that head (the engine runs automatically on pull requests into `staging`; it was verified on #567 and #563).
-- Release validation and the Python suites must pass on that head.
+Do not merge #537 before the checks in step 1 pass; do not merge #567, #564 or #565 separately.
 
-## Expected heads (for the merge operator)
+## Merge commands (for the owner, after approval)
 
-Record the merge commit that lands on `staging` after each step. The heads above are the heads verified in this document's CI, in this order.
+```text
+# 1. Confirm the expected head of PR #537 (the head in its PR body), then:
+gh pr view 537 --repo AIGovDev/aigov-core --json headRefOid,mergeable,mergeStateStatus
+# 2. Merge (owner action; a merge commit):
+gh pr merge 537 --repo AIGovDev/aigov-core --merge --match-head-commit <expected-head-sha>
+# 3. Close the superseded PRs after the merge:
+gh pr close 567 --repo AIGovDev/aigov-core --comment "Superseded by #537 (merged)."
+gh pr close 564 --repo AIGovDev/aigov-core --comment "Superseded by #537 (merged)."
+gh pr close 565 --repo AIGovDev/aigov-core --comment "Superseded by #537 (merged)."
+```
 
 ## Not part of the sequence
 
