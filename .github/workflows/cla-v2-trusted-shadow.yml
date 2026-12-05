@@ -1,4 +1,4 @@
-# Trusted checker: always load executable code from protected staging, never PR head.
+# Trusted checker: always load executable code from protected main, never PR head.
 # Activate only after this workflow is reviewed and merged to staging.
 # Never check out or execute PR-head code in this privileged event.
 name: CLA v2 trusted shadow
@@ -24,10 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout trusted staging code
-        uses: actions/checkout@v4
+      - name: Checkout trusted main code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: staging
+          ref: main
           persist-credentials: false
       - name: Execute trusted read-only audit
         env:

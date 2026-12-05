@@ -38,10 +38,10 @@ jobs:
       issues: read
       statuses: write
     steps:
-      - name: Checkout protected staging code only
-        uses: actions/checkout@v4
+      - name: Checkout protected main code only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: staging
+          ref: main
           persist-credentials: false
       - name: Execute first-party CLA v2
         env:
