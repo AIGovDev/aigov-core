@@ -91,7 +91,7 @@ pub fn is_key_revoked(trust: &PolicyTrustStore, issuer_id: &str, kid: &str) -> b
     trust
         .revoked_keys
         .get(issuer_id)
-        .map_or(false, |m| m.contains_key(kid))
+        .is_some_and(|m| m.contains_key(kid))
 }
 
 /// (activated_at_utc, max_active_signing_key_days) from the trust configuration.
@@ -150,7 +150,7 @@ pub fn check_signing_key(
     let listed = trust
         .ed25519_pubkeys
         .get(issuer_id)
-        .map_or(false, |keys| keys.iter().any(|vk| kid_for_verifying_key(vk) == kid));
+        .is_some_and(|keys| keys.iter().any(|vk| kid_for_verifying_key(vk) == kid));
     if !listed {
         return Err(format!("signing key {kid} is not listed in the trust configuration for issuer {issuer_id}"));
     }

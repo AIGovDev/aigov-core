@@ -235,7 +235,7 @@ fn signer_serial(token_der: &Path) -> Option<String> {
 fn crl_status(crl: &Path, ca_file: &Path, gen: DateTime<Utc>, serial: &str) -> (&'static str, String) {
     let name = crl.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let ver = run_openssl(&[os("crl"), os("-in"), crl.as_os_str(), os("-CAfile"), ca_file.as_os_str(), os("-noout")]);
-    let verified = ver.as_ref().map_or(false, |o| {
+    let verified = ver.as_ref().is_some_and(|o| {
         o.status.success()
             && format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)).contains("verify OK")
     });
