@@ -1,6 +1,6 @@
 [project]
 name = "aigov-py"
-version = "0.2.1"
+version = "0.4.0-rc.1"
 description = "AIGov Python package: audit HTTP client, evidence tooling, and agent verification reference implementation."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -42,6 +42,7 @@ server = [
 ]
 dev = [
   "pytest>=9.2.0",
+  "pytest-timeout==2.4.0",
   "ruff>=0.17.6",
   "mypy>=2.4.1",
   "types-requests>=2.33.0.20261030",

@@ -1,0 +1,92 @@
+{
+  "schema": "aigov.tsa_revocation_fixture.v1",
+  "description": "Test PKI for TSA policy and revocation. Not a production trust root, CA, or CRL source.",
+  "signature_value_b64": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+  "expected_policy_oid": "1.2.3.4.5",
+  "tokens": {
+    "token-valid.tsr": {
+      "nonce": 1002,
+      "signer": "tsa.pem"
+    },
+    "token-stale.tsr": {
+      "nonce": 1001,
+      "signer": "tsa.pem"
+    },
+    "token-revoked.tsr": {
+      "nonce": 1003,
+      "signer": "tsa-rev.pem"
+    }
+  },
+  "scenarios": [
+    {
+      "name": "not_revoked_crl_issued_after_gen_time",
+      "token": "token-valid.tsr",
+      "crls": [
+        "crl-not-revoked.pem"
+      ],
+      "expected_policy": "matched",
+      "expected_revocation": "not_revoked",
+      "expected_time_trust": "verified"
+    },
+    {
+      "name": "revoked_only_after_gen_time",
+      "token": "token-valid.tsr",
+      "crls": [
+        "crl-later.pem"
+      ],
+      "expected_policy": "matched",
+      "expected_revocation": "not_revoked",
+      "expected_time_trust": "verified"
+    },
+    {
+      "name": "revoked_at_or_before_gen_time",
+      "token": "token-revoked.tsr",
+      "crls": [
+        "crl-revoked.pem"
+      ],
+      "expected_policy": "matched",
+      "expected_revocation": "revoked",
+      "expected_time_trust": "rejected"
+    },
+    {
+      "name": "stale_crl_before_gen_time",
+      "token": "token-stale.tsr",
+      "crls": [
+        "crl-stale.pem"
+      ],
+      "expected_policy": "matched",
+      "expected_revocation": "unknown",
+      "expected_time_trust": "partially_verified"
+    },
+    {
+      "name": "no_revocation_data",
+      "token": "token-valid.tsr",
+      "crls": [],
+      "expected_policy": "matched",
+      "expected_revocation": "unknown",
+      "expected_time_trust": "partially_verified"
+    },
+    {
+      "name": "crl_from_other_ca",
+      "token": "token-valid.tsr",
+      "crls": [
+        "crl-other-ca.pem"
+      ],
+      "expected_policy": "matched",
+      "expected_revocation": "unknown",
+      "expected_time_trust": "partially_verified"
+    },
+    {
+      "name": "policy_mismatch",
+      "token": "token-valid.tsr",
+      "crls": [
+        "crl-not-revoked.pem"
+      ],
+      "expected_policy_oid": "9.9.9.9",
+      "expected_policy": "mismatched",
+      "expected_revocation": "not_revoked",
+      "expected_time_trust": "rejected"
+    }
+  ],
+  "generated_at_utc": "2026-12-04T17:12:33Z"
+}

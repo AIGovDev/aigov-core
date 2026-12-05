@@ -244,7 +244,7 @@ fn validate_reasoning(event: &EvidenceEvent, prior: &[EvidenceEvent]) -> Result<
     if let Some(reliance) = p.get("reliance").and_then(Value::as_array) {
         for (index, item) in reliance.iter().enumerate() {
             let id = item.get("source_event_id").and_then(Value::as_str).unwrap_or("");
-            if id.is_empty() || !existing.contains(id) || item.get("use").and_then(Value::as_str).map(|s| !s.trim().is_empty()).unwrap_or(false) == false {
+            if id.is_empty() || !existing.contains(id) || !item.get("use").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()) {
                 return Err(format!("reliance[{index}] needs a prior source_event_id and non-empty use"));
             }
         }
@@ -279,7 +279,7 @@ fn reject_credentials(v: &Value) -> Result<(), String> {
 
 fn uri_has_userinfo(value: &str) -> bool {
     value.split_once("://").map(|(_, rest)| {
-        let authority = rest.split(|ch| matches!(ch, '/' | '?' | '#')).next().unwrap_or("");
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
         authority.contains('@')
     }).unwrap_or(false)
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the per-run API key map and principal map for the kind job. Used only by .github/workflows/helm-kind.yml.
+"""Write the per-run API key map and principal map for the kind jobs. Used by .github/workflows/helm-kind.yml and the aigov-ci portable install.
 
 The keys are random and exist only on the runner, for the lifetime of one kind cluster. Nothing here is a production credential.
 Usage: write_ci_values.py <output-dir> <agent-key> <approver-key> <executor-key>

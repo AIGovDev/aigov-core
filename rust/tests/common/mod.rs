@@ -187,7 +187,17 @@ pub fn past() -> &'static str {
 }
 
 /// Markers of a non-test environment. A URL containing one is refused, even when it is local.
-const FORBIDDEN_MARKERS: &[&str] = &["staging", "prod", "production", "railway", "supabase", "neon.tech", "rds.amazonaws", "azure", "googleapis"];
+const FORBIDDEN_MARKERS: &[&str] = &[
+    "staging",
+    "prod",
+    "production",
+    "railway",
+    "supabase",
+    "neon.tech",
+    "rds.amazonaws",
+    "azure",
+    "googleapis",
+];
 
 /// Refuse an admin URL that is not a local PostgreSQL server on the maintenance database. See python/tests/pg_guard.py: the two
 /// implementations apply the same rules.
@@ -203,7 +213,9 @@ pub fn check_admin_url(url: &str) -> Result<(), String> {
     }
     let rest = lowered.split_once("://").map(|(_, r)| r).unwrap_or("");
     let authority_and_path = rest.rsplit_once('@').map(|(_, r)| r).unwrap_or(rest);
-    let (host_port, path) = authority_and_path.split_once('/').unwrap_or((authority_and_path, ""));
+    let (host_port, path) = authority_and_path
+        .split_once('/')
+        .unwrap_or((authority_and_path, ""));
     let host = if let Some(stripped) = host_port.strip_prefix('[') {
         stripped.split(']').next().unwrap_or("").to_string()
     } else {
@@ -214,24 +226,35 @@ pub fn check_admin_url(url: &str) -> Result<(), String> {
     }
     let database = path.split('?').next().unwrap_or("");
     if database != "postgres" {
-        return Err(format!("the admin URL must name the maintenance database 'postgres', not {database:?}"));
+        return Err(format!(
+            "the admin URL must name the maintenance database 'postgres', not {database:?}"
+        ));
     }
     Ok(())
 }
 
 /// The owner of this test run, from AIGOV_TEST_OWNER_ID. Refused when unset: an unowned database cannot be cleaned up safely.
 pub fn owner_id() -> Result<String, String> {
-    let owner = std::env::var("AIGOV_TEST_OWNER_ID").map_err(|_| "AIGOV_TEST_OWNER_ID is not set; the test run has no owner".to_string())?;
-    let valid = (6..=16).contains(&owner.len()) && owner.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    let owner = std::env::var("AIGOV_TEST_OWNER_ID")
+        .map_err(|_| "AIGOV_TEST_OWNER_ID is not set; the test run has no owner".to_string())?;
+    let valid = (6..=16).contains(&owner.len())
+        && owner
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
     if !valid {
-        return Err(format!("AIGOV_TEST_OWNER_ID {owner:?} must be 6 to 16 lowercase letters or digits"));
+        return Err(format!(
+            "AIGOV_TEST_OWNER_ID {owner:?} must be 6 to 16 lowercase letters or digits"
+        ));
     }
     Ok(owner)
 }
 
 /// The name of a database this run creates: `aigov_test_<owner>_rs_<random>`. Only names with this owner's prefix are dropped.
 pub fn owned_database_name(owner: &str) -> String {
-    format!("aigov_test_{owner}_rs_{}", secrets_hex().chars().take(8).collect::<String>())
+    format!(
+        "aigov_test_{owner}_rs_{}",
+        secrets_hex().chars().take(8).collect::<String>()
+    )
 }
 
 /// A fresh, empty PostgreSQL database for one test, created on the server named by `AIGOV_TEST_PG_ADMIN_URL`, which must be a
@@ -244,7 +267,11 @@ pub async fn fresh_database_url() -> Option<String> {
     let name = owned_database_name(&owner);
     if let Ok(dir) = std::env::var("AIGOV_TEST_RUN_DIR") {
         use std::io::Write;
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(std::path::Path::new(&dir).join("databases.txt")).expect("run manifest");
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(std::path::Path::new(&dir).join("databases.txt"))
+            .expect("run manifest");
         writeln!(f, "{name}").expect("run manifest write");
     }
     let pool = sqlx::postgres::PgPoolOptions::new()

@@ -445,6 +445,17 @@ where
 
     let next_seq = head_seq + 1;
     let event_json = stamp(now).map_err(AppendError::Store)?;
+    // The stamped record must name the event the request names: the duplicate check and the approval gate use req.event_id and
+    // req.event_type, so a mismatch would chain one identity and index another. Refused here, inside the transaction, so nothing is recorded.
+    let stamped: serde_json::Value =
+        serde_json::from_str(&event_json).map_err(|e| AppendError::Store(format!("stamped event is not JSON: {e}")))?;
+    if stamped.get("event_id").and_then(|v| v.as_str()) != Some(req.event_id)
+        || stamped.get("event_type").and_then(|v| v.as_str()) != Some(req.event_type)
+    {
+        return Err(AppendError::Store(
+            "stamped event does not carry the request's event_id and event_type".to_string(),
+        ));
+    }
     // 4. The single-use gate.
     if let Some(approval) = req.consumes_approval {
         let found: Option<(String,)> =

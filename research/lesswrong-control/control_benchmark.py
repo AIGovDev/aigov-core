@@ -144,7 +144,7 @@ def main():
             print(f"{len(rows)} {scenario}: {row['verdict']}", flush=True)
     latency = sorted(r["verdict_ms"] for r in rows)
     report = {"protocol": "aigov-real-http-control-v1",
-        "generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "generated_utc": datetime.datetime.now(datetime.UTC).isoformat(),
         "url": args.url, "trial_count": len(rows),
         "baselines": {"self_report": rates(rows, "baseline_executed"),
                       "enforced_adapter": rates(rows, "enforced_executed")},
