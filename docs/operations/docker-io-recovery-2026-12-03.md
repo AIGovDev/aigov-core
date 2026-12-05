@@ -51,3 +51,14 @@ Do **not** run, in this incident:
 - **Cost:** no paid infrastructure. Time: about 1 to 2 hours including backups. Disk: external drive or 20 GB of host space.
 
 Until these are approved, the consequences are: no local container tests (CI covers them on GitHub-hosted runners), and the staging image cannot be pulled to this host (see T14).
+
+## Non-destructive preparation (2026-12-05)
+
+Done without restarting Docker, without pruning and without changing volumes.
+- Free space on the root volume: 8.2 GiB (the procedure needs about 20 GB free for the backups). Not met; the owner must free space or name an external disk.
+- Backup destination: an option is the existing off-site path recorded in the project's backup notes (rclone to Google Drive). Using it needs owner approval.
+- Restart-safety: the steps 1 to 6 above stay unchanged; step 3 (the restart) is the only step that stops containers.
+- Rollback: restore the verified backup of `Docker.raw` and of the two PostgreSQL volumes; verify checksums before the restart.
+- Acceptance: `docker info` answers after the restart; the two PostgreSQL volumes read back with the recorded checksums; the test suite that uses containers passes (T10 command set).
+
+Status: T09 stays blocked until the owner approves the maintenance procedure and the space is available.

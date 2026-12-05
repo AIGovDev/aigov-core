@@ -89,3 +89,25 @@ Expected results at code head `c89f777` (CI): Rust suite passes; Python full sui
 ## 8. What this package does not claim
 
 It does not claim that the code is secure, correct or ready for production. It claims only that the scope, the architecture, the threat model, the reproduction commands and the limitations above are written down and that the reproduction commands were run in CI on the head named in section 1.
+
+## 9. Final owner package for engagement (2026-12-05)
+
+Use this section to start an engagement. Nothing here has been sent to an auditor.
+
+Provide to the auditor, at one exact commit (the one named in the statement of work, not a branch):
+- the repository at that commit, with its `Cargo.lock` and `python/` lock state;
+- the reproduction steps of §4, and the CI run IDs of that commit;
+- `docs/audit/adversarial-review-2026-11-30.md` and `docs/audit/adversarial-review-2026-12-01.md` (the internal review, labelled as internal);
+- the known limitations of §5, unchanged.
+
+Acceptance criteria, which the owner and the auditor must agree in writing before work starts:
+1. The report names the commit audited and every finding with severity, reproduction and status.
+2. Each critical or high finding is either fixed on a later commit that the auditor retests, or accepted by the owner in writing.
+3. The auditor states the scope covered and the scope excluded (in particular: the Python reference executor, the external hosts, the production signing).
+4. The report is delivered in writing, signed by the auditor, and stored with the commit reference in `docs/audit/`.
+
+Owner decisions required before engagement: auditor choice, budget, the commit to audit, and whether the auditor may test against a private
+deployment. Cost: not quoted.
+
+Security: share the repository through read access only; no production credentials, no staging secrets, no signing keys.
+Rollback: the engagement can be stopped at any time; no system state changes.

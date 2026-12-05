@@ -1,0 +1,113 @@
+# Final acceptance matrix, production-readiness checklist (2026-12-05)
+
+Source: the 81 rows of `docs/release/production-readiness-checklist.md`. Each row keeps its ID. The category below is what the
+evidence supports today; it is not a claim of completion for any row marked as not verified.
+
+**Result: 71 of 81 rows complete (70 verified internally, L05 merge complete); 10 not complete. The target 81/81 is NOT met.**
+
+| Category | Count |
+|---|---|
+| Blocked: external resource | 4 |
+| Blocked: owner approval | 1 |
+| Blocked: owner decision | 1 |
+| Complete | 1 |
+| Incomplete | 1 |
+| Owner decision | 2 |
+| Pending candidate run | 1 |
+| Verified (internal) | 70 |
+
+Verified (internal) means: the implementation, its tests and its CI evidence are recorded in the checklist row, with the commit.
+It does not mean an independent audit, an independent machine or a live deployment.
+
+| ID | Requirement | Category | Owner action or note |
+|---|---|---|---|
+| D01 | PostgreSQL ledger | Verified (internal) | None. |
+| D02 | HTTP authorization lifecycle | Verified (internal) | None. |
+| D03 | Independent Core processes | Verified (internal) | None. |
+| D04 | Atomic approval consumption | Verified (internal) | None. |
+| D05 | Idempotent retries | Verified (internal) | None. |
+| D06 | Authoritative database time | Verified (internal) | None. |
+| D07 | Tenant-scoped event IDs | Verified (internal) | None. |
+| D08 | Filesystem-to-PostgreSQL migration | Verified (internal) | None. |
+| D09 | Unsafe rollback prevention | Verified (internal) | None. |
+| D10 | Backup and restore | Verified (internal) | None. |
+| H01 | Pre-commit durability guard | Verified (internal) | None. |
+| H02 | Unsupported asynchronous HA rejection | Verified (internal) | None. |
+| H03 | Post-commit replication acknowledgement barrier | Verified (internal) | None. |
+| H04 | Protection against synchronous configuration changes | Verified (internal) | None. |
+| H05 | Durability across retries and recovery | Verified (internal) | None. |
+| H06 | Safe promotion candidate selection | Verified (internal) | None. |
+| H07 | Preservation of acknowledged transactions during failover | Verified (internal) | None. |
+| F01 | Three-member etcd quorum | Verified (internal) | None. |
+| F02 | Quorum-backed leadership | Verified (internal) | None. |
+| F03 | Monotonic fencing epochs | Verified (internal) | None. |
+| F04 | Stale-primary authorization rejection | Verified (internal) | None. |
+| F05 | Independent executor authority verification | Verified (internal) | None. |
+| F06 | Quorum-loss fail-closed behavior | Verified (internal) | None. |
+| F07 | End-to-end replay protection | Verified (internal) | None. |
+| F08 | Automated safe failover | Verified (internal) | None. |
+| F09 | Safe former-primary rejoin | Verified (internal) | None. |
+| F10 | End-to-end asymmetric partition testing | Verified (internal) | None. |
+| F11 | Infrastructure fencing / STONITH | Verified (internal) | None. |
+| G01 | Ed25519 signed policy bundles | Verified (internal) | None. |
+| G02 | Policy anti-rollback | Verified (internal) | None. |
+| G03 | Independent trust root | Verified (internal) | None. |
+| G04 | Key rotation and revocation | Verified (internal) | None. |
+| G05 | OIDC authentication | Verified (internal) | None. |
+| G06 | Role-based authorization | Verified (internal) | None. |
+| G07 | Human approval enforcement | Verified (internal) | None. |
+| G08 | Trusted Execution SDK | Verified (internal) | None. |
+| G09 | Executor crash recovery | Verified (internal) | None. |
+| G10 | Policy activation crash testing | Verified (internal) | None. |
+| G11 | Release binary fault-injection exclusion | Verified (internal) | None. |
+| G12 | Tenant isolation | Verified (internal) | None. |
+| G13 | Final adversarial security review | Verified (internal) | None. |
+| G14 | Approval revocation and exact action binding | Verified (internal) | None. |
+| G15 | Independent external security audit | Blocked: external resource | Owner: choose an independent auditor and sign a statement of work for `docs/audit/independent-audit-package.md` §6. Cost not quoted. |
+| G16 | Atomic target-side fencing and TOCTOU protection for supported targets | Verified (internal) | None. |
+| T01 | Rust regression suite | Verified (internal) | None. |
+| T02 | Python regression suite | Verified (internal) | None. |
+| T03 | Test database isolation | Verified (internal) | None. |
+| T04 | Concurrent database cleanup isolation | Verified (internal) | None. |
+| T05 | Branding CI check | Verified (internal) | None. |
+| T06 | Local staging simulation | Verified (internal) | None. |
+| T07 | Customer pilot tests | Verified (internal) | None. |
+| T08 | Helm installation validation | Verified (internal) | None. |
+| T09 | Docker I/O recovery | Blocked: owner approval | Owner: approve steps 1 to 6 of `docs/operations/docker-io-recovery-2026-12-03.md` (needs about 20 GB free; 8.2 GiB free now). |
+| T10 | Remaining container-backed Python tests | Verified (internal) | None. |
+| T11 | Resolution of critical strict xfails | Verified (internal) | None. |
+| T12 | Independent Linux VM validation | Blocked: external resource | Owner: provide a provisioned, non-GitHub-hosted Linux VM (spec §1) and approve an ephemeral runner. |
+| T13 | Multi-machine validation | Blocked: external resource | Owner: provide two Core hosts and one managed PostgreSQL (spec §2) and the `AIGOV_TEST_EXTERNAL_*` variables. |
+| T14 | Live staging revision validation | Blocked: external resource | Owner: state the source commit of deployment 02ebb75b, or authorize a redeploy from a recorded commit. |
+| T15 | Final exact-HEAD CI | Verified (internal) | None. |
+| T16 | Concurrent etcd test isolation | Verified (internal) | None. |
+| R01 | Same-host Rust binary reproducibility | Verified (internal) | None. |
+| R02 | Python wheel reproducibility | Verified (internal) | None. |
+| R03 | Deterministic Python sdist | Verified (internal) | None. |
+| R04 | SBOM | Verified (internal) | None. |
+| R05 | TLA+ model checking | Verified (internal) | None. |
+| R06 | Shared Rust/TLA+ scenarios | Verified (internal) | None. |
+| R07 | Persistent raw benchmark evidence | Verified (internal) | None. |
+| R08 | Container reproducibility | Verified (internal) | None. |
+| R09 | Independent-machine reproducibility | Verified (internal) | None. |
+| R10 | Formal implementation correspondence | Verified (internal) | None. |
+| R11 | Signed release provenance | Verified (internal) | None. |
+| L01 | Complete PR #553 | Verified (internal) | None. |
+| L02 | Merge PR #553 into staging | Verified (internal) | None. |
+| L03 | Update PR #537 | Verified (internal) | None. |
+| L04 | Integrated validation of both PRs | Verified (internal) | None. |
+| L05 | Merge PR #537 | Complete | None. Merge verified: ce93a5e85bbd7c68194110fe41cba33b2cd2e132. |
+| L06 | Final enterprise acceptance | Incomplete | Owner: final acceptance decision after the blocked items close. |
+| L07 | Owner-approved closure of issue #501 | Owner decision | Owner: decide closure of issue #501 after L06. Not closed here. |
+| L08 | Release candidate 0.4.0-rc.1 | Pending candidate run | Build and verify the 0.4.0-rc.1 candidate with keyless-signing-ci on the frozen head (see the record below). No tag. |
+| L09 | Signed release artifacts | Blocked: owner decision | Owner: choose keyless signing (merge `release-provenance.yml` to `main`) or a production key; then run the dispatch. Not published here. |
+| L10 | Production deployment | Owner decision | Owner: production deployment is not authorized. Requires G15, T12, T13, T14 and L09 closed. |
+
+## Candidate record (L08, L09)
+
+Recorded when the candidate run completes: run ID, head commit, artefact digests, `gh attestation verify` result and offline
+verifier result. Until then L08 and L09 are not complete.
+
+## What this matrix does not do
+
+It does not close issue #501, tag or publish a release, deploy, change Railway, change rulesets, or merge anything.
