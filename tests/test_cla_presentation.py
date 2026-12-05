@@ -13,7 +13,6 @@ PRODUCTION = "cla-enforcement.yml"
 CLA_WORKFLOWS = {
     PRODUCTION,
     "cla-audit.yml",
-    "cla-security.yml",
 }
 # Only the commit status published by scripts/cla_enforcement.py is required.
 REQUIRED_CONTEXT = "CLA / agreement"
@@ -21,7 +20,6 @@ REQUIRED_CONTEXT = "CLA / agreement"
 EXPECTED_JOB_NAMES = {
     "CLA enforcement engine (posts agreement status)",
     "CLA independent audit (not a required status)",
-    "CLA workflow security guard (not a required status)",
 }
 
 

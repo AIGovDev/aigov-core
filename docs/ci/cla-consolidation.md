@@ -8,7 +8,7 @@ Status: **implemented on `ci/consolidation` (PR #568). Not merged. The rulesets,
 |---|---|---|---|---|
 | `.github/workflows/cla-enforcement.yml` | CLA — Enforcement (job: CLA enforcement engine) | `pull_request_target` (staging, main), `issue_comment` (recheck or the exact signing sentence), `workflow_dispatch` | `contents: write`, `statuses: write`, `pull-requests: read`, `issues: read`; checks out `staging` only | **The only status writer.** Publishes the required commit status `CLA / agreement`. Runs `scripts/cla_enforcement.py`. |
 | `.github/workflows/cla-audit.yml` | CLA — Audit (job: CLA independent audit) | `pull_request_target` (staging), `workflow_dispatch` | `contents: read`, `pull-requests: read`; no status write | Read-only independent audit (`scripts/cla_audit.py`). Not a required status. Retained until live acceptance and rejection are verified (owner action). |
-| `.github/workflows/cla-security.yml` | CLA — Security (job: CLA workflow security guard) | `pull_request` and `push` on CLA paths | `contents: read` | Static invariant guard (`scripts/check_cla_workflow_security.py`). Not a required status. |
+| (removed) `.github/workflows/cla-security.yml` | The guard runs as the step "CLA workflow security guard" in the required job `aigov-core-portable` (`aigov-ci.yml`) | — | — | Same script, same checks. Removed in the second consolidation pass. |
 
 Scripts: `scripts/cla_enforcement.py` (writer), `scripts/cla_audit.py` (read-only audit, imported by the writer for its API helpers), `scripts/cla_evidence.py` (signed-consent record and tamper check), `scripts/check_cla_workflow_security.py` (guard).
 
@@ -24,7 +24,7 @@ Not present: `.github/workflows/cla.yml` (CLA Assistant, retired). The external 
 |---|---|
 | `cla-v2-production.yml` | `cla-enforcement.yml` |
 | `cla-v2-trusted-shadow.yml` | `cla-audit.yml` |
-| `cla-security-guard.yml` | `cla-security.yml` |
+| `cla-security-guard.yml` | removed; folded into `aigov-core-portable` |
 | `cla-v2-shadow.yml` | removed (tests moved to `aigov-core-portable`) |
 | `scripts/cla_v2_production.py` | `scripts/cla_enforcement.py` |
 | `scripts/cla_v2_shadow.py` | `scripts/cla_audit.py` |
@@ -42,7 +42,7 @@ Checked by `scripts/check_cla_workflow_security.py` and `tests/test_cla_presenta
 - The enforcement workflow checks out `staging` only, with `persist-credentials: false`, never interpolates the PR head, denies permissions by default, and serialises writes (`cancel-in-progress: false`).
 - The audit workflow never checks out PR code and has no status write.
 - No CLA Assistant workflow or action reference anywhere; `cla.yml` must not exist.
-- Exactly three CLA workflow files exist; the visible job names are an exact reviewed set.
+- Exactly two CLA workflow files exist (CLA Enforcement and the temporary CLA Audit); the visible job names are an exact reviewed set.
 - Signature behaviour is unchanged: the unsigned-contributor and verified-contributor tests, the wrong-bot and cross-paired-ID tests, the idempotency test, the concurrent-writer test and the tampered-evidence test all still run and pass (50 of 50 CLA unit tests).
 
 New checks added in this change: no version suffix in the required context or in any CLA workflow display name; the CLA unit tests run in the required job.

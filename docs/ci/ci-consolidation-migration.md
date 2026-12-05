@@ -3,7 +3,7 @@
 Status: the workflows are changed in this PR (from `staging`); **no ruleset has been changed.** Rulesets, CLA App configuration and
 merges are owner actions.
 
-## Exact final required statuses (9)
+## Exact final required statuses (8)
 
 | # | Required status | Produced by | Covers |
 |---|---|---|---|
@@ -14,10 +14,9 @@ merges are owner actions.
 | 5 | `enforce-branch-policy` | `enforce-branch-policy.yml` | Branch policy (unchanged) |
 | 6 | `compliance-gate` | `compliance.yml` (new aggregate) | `changes`, `reports_present`, `report_gate`, `report_content`, `make_verify`, `evidence_pack`, `upload_evidence_packs` |
 | 7 | `integration-gate` | `agent-reference.yml` (new aggregate) | `in-process`, `core-service`, `customer-pilot`, `crash-consistency`, `sdk-wheel` |
-| 8 | `supply-chain-gate-a` | `supply-chain-audit.yml` (new aggregate) | `dependabot-config`, `cargo-audit`, `pip-audit` |
-| 9 | `supply-chain-gate-b` | `security-scan.yml` (new aggregate) | `secret-scan`, `dependency-scan` |
+| 8 | `security-gate` | `security.yml` (new aggregate; replaces `supply-chain-gate-a` and `supply-chain-gate-b`) | `secret-scan`, `dependency-scan`, `dependabot-config`, `cargo-audit`, `pip-audit` |
 
-Current staging ruleset (22 contexts) becomes these 9. The 17 removed contexts are the jobs now covered by the aggregates
+Current staging ruleset (22 contexts) becomes these 8. The 17 removed contexts are the jobs now covered by the aggregates
 (`cargo-audit`, `agent-reference-in-process`, `agent-reference-core-service`, `customer-pilot-end-to-end`, `crash-consistency-gate`,
 `sdk-wheel-downstream`, `secret-scan`, `dependency-scan`, `dependabot-config`, `pip-audit`, `changes`, `reports_present`, `report_gate`,
 `report_content`, `make_verify`, `evidence_pack`, `upload_evidence_packs`).
@@ -36,12 +35,11 @@ The compliance workflow no longer has a path filter, so its required checks are 
 
 Keep every existing required status functional during the migration; nothing is removed until the aggregates have passed.
 
-1. **Phase 0 (this PR merged to staging):** the old jobs still run and still emit their statuses; the aggregates emit the four new
-   names. Ruleset change: add `compliance-gate`, `integration-gate`, `supply-chain-gate-a`, `supply-chain-gate-b` as required, keeping
-   all 22 existing contexts.
-2. **Phase 0 check:** on a test pull request into `staging`, all 26 contexts must be `success`; no context may stay `Expected`.
+1. **Phase 0 (this PR merged to staging):** the old jobs still run and still emit their statuses; the aggregates emit the three new
+   names. Ruleset change: add `compliance-gate`, `integration-gate`, `security-gate` as required, keeping all 22 existing contexts.
+2. **Phase 0 check:** on a test pull request into `staging`, all 25 contexts must be `success`; no context may stay `Expected`.
    Negative control: on a throwaway branch, make one covered job fail and confirm the aggregate turns red.
-3. **Phase 1:** remove the 17 covered contexts from the staging ruleset. Required afterwards: exactly the 9 contexts above.
+3. **Phase 1:** remove the 17 covered contexts from the staging ruleset. Required afterwards: exactly the 8 contexts above.
 4. **Phase 2:** remove the retired `CLA Assistant` check and its GitHub App installation (external, owner). Verify that
    `CLA v2 / agreement` was the only CLA gate on a new pull request before the rename (verified on PR #567 and PR #563: success on the exact head,
    created automatically).

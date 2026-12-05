@@ -21,8 +21,7 @@ EXPECT = ["changes", "reports_present", "report_gate", "report_content", "make_v
 AGGREGATES = [
     ("compliance.yml", "compliance-gate", EXPECT),
     ("agent-reference.yml", "integration-gate", ["in-process", "core-service", "customer-pilot", "crash-consistency", "sdk-wheel"]),
-    ("supply-chain-audit.yml", "supply-chain-gate-a", ["dependabot-config", "cargo-audit", "pip-audit"]),
-    ("security-scan.yml", "supply-chain-gate-b", ["secret-scan", "dependency-scan"]),
+    ("security.yml", "security-gate", ["secret-scan", "dependency-scan", "dependabot-config", "cargo-audit", "pip-audit"]),
 ]
 
 

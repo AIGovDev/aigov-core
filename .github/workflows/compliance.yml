@@ -385,7 +385,7 @@ jobs:
             echo "2. Engineering LOC smoke"
             echo "3. Public SDK packages gate"
             echo
-            echo "Full Rust and Python suites run in nightly-full-validation and release-validation."
+            echo "Full Rust and Python suites run in release-validation (nightly schedule, release tags and manual runs)."
           } >> "${GITHUB_STEP_SUMMARY}"
 
   # Portable evidence / artefact gate for AIGov Core (offline bundles). No localhost audit HTTP server.
