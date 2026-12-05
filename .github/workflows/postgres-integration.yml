@@ -113,33 +113,17 @@ jobs:
             --junitxml="${RUNNER_TEMP}/sdk-production.xml" \
             -x
 
-      - name: Verify the PostgreSQL suites ran and none were skipped
-        # Reads the JUnit reports written by the run steps. Fails when no test was collected (a collection error, which the
-        # previous check hid with '|| echo 0'), or when any PostgreSQL test was skipped because DATABASE_URL or TEST_PG_DSN was unset.
+      - name: Negative controls for the skip gate
+        # The gate must fail on each failure mode it claims to catch, before it is trusted with the real reports.
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os
-          import sys
-          import xml.etree.ElementTree as ET
+          python3 tests/test_junit_skip_gate.py
 
-          for name in ["pg-integration.xml", "sdk-production.xml"]:
-              path = os.path.join(os.environ["RUNNER_TEMP"], name)
-              if not os.path.exists(path):
-                  sys.exit(f"{name}: report missing; the suite did not run")
-              root = ET.parse(path).getroot()
-              suites = root.findall(".//testsuite") or [root]
-              tests = sum(int(s.get("tests", 0)) for s in suites)
-              skipped = sum(int(s.get("skipped", 0)) for s in suites)
-              failed = sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for s in suites)
-              if tests == 0:
-                  sys.exit(f"{name}: no tests were collected")
-              if failed:
-                  sys.exit(f"{name}: {failed} failed of {tests}")
-              if skipped:
-                  sys.exit(f"{name}: {skipped} of {tests} PostgreSQL tests were skipped; DATABASE_URL or TEST_PG_DSN may be unset")
-              print(f"{name}: {tests} tests, 0 skipped, 0 failed")
-          PY
+      - name: Verify the PostgreSQL suites ran and none were skipped
+        # The gate and its negative controls are in scripts/ci/junit_skip_gate.py and tests/test_junit_skip_gate.py.
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/junit_skip_gate.py "${RUNNER_TEMP}/pg-integration.xml" "${RUNNER_TEMP}/sdk-production.xml"
 
   security-lint:
     name: Security and type checks

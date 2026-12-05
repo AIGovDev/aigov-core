@@ -41,8 +41,44 @@ start_member() {
     --auto-compaction-mode=periodic --auto-compaction-retention=1m --quota-backend-bytes=536870912 \
     > "$DIR/$m/etcd.log" 2>&1 &
 }
+# A port that accepts a connection is in use. Starting on it would fail inside etcd while this script still reported success
+# (observed: two clusters on one base; the second cluster's members died with "address already in use").
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+# Quorum is the start condition: at least two of three members must answer a health check, or the start fails.
+wait_quorum() {
+  local deadline=$((SECONDS + 40)) healthy m
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    healthy=0
+    for m in m1 m2 m3; do
+      if ETCDCTL_API=3 "$ETCDCTL" --endpoints="http://127.0.0.1:$(client_port "$m")" endpoint health >/dev/null 2>&1; then
+        healthy=$((healthy + 1))
+      fi
+    done
+    [ "$healthy" -ge 2 ] && return 0
+    sleep 1
+  done
+  return 1
+}
 case "${1:-}" in
-  start) for m in m1 m2 m3; do start_member "$m"; done; echo "started base=$BASE dir=$DIR" ;;
+  start)
+    for m in m1 m2 m3; do
+      if [ -n "$(member_pids "$m")" ]; then continue; fi
+      for p in "$(client_port "$m")" "$(peer_port "$m")"; do
+        if port_busy "$p"; then
+          echo "port $p is already in use; refusing to start base=$BASE (choose another FENCING_PORT_BASE)" >&2
+          exit 1
+        fi
+      done
+    done
+    for m in m1 m2 m3; do start_member "$m"; done
+    if wait_quorum; then
+      echo "started base=$BASE dir=$DIR (quorum healthy)"
+    else
+      echo "quorum did not form for base=$BASE; member logs follow" >&2
+      for m in m1 m2 m3; do echo "--- $m" >&2; tail -n 5 "$DIR/$m/etcd.log" >&2 2>/dev/null || true; done
+      exit 1
+    fi
+    ;;
   kill)  m=${2:?member}; event kill "$m"; for pid in $(member_pids "$m"); do kill -9 "$pid" 2>/dev/null || true; done; echo "killed $m" ;;
   restart) m=${2:?member}; start_member "$m"; echo "restarted $m" ;;
   # Graceful stop of one member: SIGTERM, wait for the process to exit (its WAL is then closed cleanly), SIGKILL only as a last resort.

@@ -121,6 +121,9 @@ jobs:
 
       - name: Repeated concurrent invocations (3 rounds of 4 parallel, then 12 parallel)
         working-directory: python
+        env:
+          # Pull requests run the smoke matrix (one ordinary round). Scheduled and manual runs run the full matrix.
+          STRESS_MATRIX: ${{ github.event_name == 'pull_request' && 'smoke' || 'full' }}
         run: |
           set -uo pipefail
           SUITES=(tests/test_test_owner_isolation.py tests/test_fencing_etcd_dpv.py tests/test_shared_traces_fencing_dpv.py tests/test_shared_traces_approval_dpv.py)
@@ -138,6 +141,7 @@ jobs:
                 # The run step uses `bash -e`: a failing pytest must not end this subshell before its exit code is recorded.
                 rc=0
                 python -m pytest "${SUITES[@]}" -q -p no:cacheprovider -rfEs --timeout=900 \
+                  --junitxml="$STRESS/r${round}-k${k}.xml" \
                   --basetemp="$STRESS/r${round}-k${k}" > "$STRESS/r${round}-k${k}.log" 2>&1 || rc=$?
                 echo "$rc" > "$STRESS/r${round}-k${k}.rc"
                 echo "invocation ended with exit $rc (subshell $BASHPID)" >> "$STRESS/r${round}-k${k}.log"
@@ -163,10 +167,12 @@ jobs:
           W=$(bash ../scripts/ci/resource_width.sh)
           echo "ordinary width: $W (nproc=$(nproc))" | tee -a "$STRESS/load.txt"
           run_round 1 "$W"
-          run_round 2 "$W"
-          run_round 3 "$W"
-          # Deliberate oversubscription: three times the ordinary width. Failures here are reported as such, and they gate the job.
-          run_round 4 $((3 * W))
+          if [ "${STRESS_MATRIX}" = "full" ]; then
+            run_round 2 "$W"
+            run_round 3 "$W"
+            # Deliberate oversubscription: three times the ordinary width. Failures here are reported as such, and they gate the job.
+            run_round 4 $((3 * W))
+          fi
           find "$STRESS" -maxdepth 1 -name '*.rc' | wc -l > "$STRESS/invocations.count"
 
       - name: Interrupted execution (SIGINT mid-run must leave nothing running)
@@ -202,12 +208,31 @@ jobs:
 
       - name: Classify every failure and check cleanup
         if: always()
+        env:
+          STRESS_MATRIX: ${{ github.event_name == 'pull_request' && 'smoke' || 'full' }}
         run: |
           set -uo pipefail
           python3 - "$STRESS" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import glob, os, re, sys
           stress = sys.argv[1]
           RESOURCE = re.compile(r"No space left on device|DiskFull|ENOSPC|no space left|ERROR: only \d+ MiB free|DiskFull", re.I)
+          import xml.etree.ElementTree as ET
+
+          def failing_tests(stress, name, log):
+              # The failing test ids come from the invocation's JUnit report. The pytest summary lines are the fallback.
+              names = []
+              xml_path = os.path.join(stress, name + ".xml")
+              if os.path.exists(xml_path):
+                  try:
+                      for case in ET.parse(xml_path).getroot().iter("testcase"):
+                          if case.find("failure") is not None or case.find("error") is not None:
+                              names.append(f"{case.get('classname', '')}::{case.get('name', '')}")
+                  except ET.ParseError:
+                      names.append("unreadable junit report")
+              if not names:
+                  names = [m.group(2) for m in re.finditer(r"^(FAILED|ERROR) (\S+)", log, re.M)]
+              return names[:20]
+
           print("## Concurrent invocations")
           print("| invocation | exit | failure class |")
           print("|---|---|---|")
@@ -221,9 +246,13 @@ jobs:
                   expected.append(f"r{rnd}-k{k}")
           # The matrix is three rounds at width W and one round at 3W: 6W invocations, exactly. Anything else is a failure of the gate.
           round1 = [l for l in open(os.path.join(stress, "round1.owners")) if l.strip()]
-          round4 = [l for l in open(os.path.join(stress, "round4.owners")) if l.strip()]
+          round4_path = os.path.join(stress, "round4.owners")
+          round4 = [l for l in open(round4_path) if l.strip()] if os.path.exists(round4_path) else []
           W = len(round1)
-          if len(expected) != 6 * W or len(round4) != 3 * W:
+          mode = os.environ.get("STRESS_MATRIX", "full")
+          want = 6 * W if mode == "full" else W
+          bad_round4 = (mode == "full" and len(round4) != 3 * W) or (mode == "smoke" and os.path.exists(round4_path))
+          if len(expected) != want or bad_round4:
               failed += 1
               print(f"| matrix | - | ACCOUNTING MISMATCH: {len(expected)} accounted, expected {6 * W} (W={W}) |")
           for name in expected:
@@ -246,8 +275,9 @@ jobs:
                   cls = "resource exhaustion (storage)"
               else:
                   defect += 1
-                  m = re.search(r"^(FAILED|ERROR) (\S+)", log, re.M)
-                  cls = "NOT storage: " + (m.group(2) if m else "unclassified, see log")
+                  names = failing_tests(stress, name, log)
+                  tail = " / ".join(log.strip().splitlines()[-3:])[:300]
+                  cls = "NOT storage: " + (", ".join(names) if names else "unclassified; log tail: " + tail)
               print(f"| {name} | {rc} | {cls} |")
           print()
           print(f"Totals: {ok} passed, {failed} failed ({resource} storage exhaustion, {defect} other).")
