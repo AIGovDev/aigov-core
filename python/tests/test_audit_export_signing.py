@@ -100,16 +100,18 @@ def test_valid_signed_export(tmp_path: Path) -> None:
     assert payload.run_id == "run-sign-test"
     assert payload.decision_verdict == "BLOCKED"
     record = signed["signatures"][0]
-    assert record["payload_version"] == 2
-    # v2 binds issuer, signer, creation time, expiry and the whole document (not only the payload).
-    from aigov_py.audit_export_signing import audit_export_signing_digest_v2
+    # v3 binds issuer, signer, creation time, expiry, the whole document, alg and kid.
+    assert record["payload_version"] == 3
+    from aigov_py.audit_export_signing import audit_export_signing_digest_v3
 
-    digest = audit_export_signing_digest_v2(
+    digest = audit_export_signing_digest_v3(
         signed,
         issuer_id=record["issuer_id"],
         signer=record["signer"],
         created_at_utc=record["created_at_utc"],
         expires_at_utc=record["expires_at_utc"],
+        alg=record["alg"],
+        kid=record["kid"],
     )
     assert record["payload_digest_sha256"] == digest
 

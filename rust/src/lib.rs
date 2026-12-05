@@ -3,6 +3,7 @@ pub mod audit_store;
 pub mod bundle;
 pub mod pg_ledger;
 pub mod request_limits;
+pub mod rfc3161;
 pub mod canonical_json;
 pub mod audit_export_signing;
 pub mod audit_export_bundle;

@@ -222,7 +222,7 @@ fn sign_bin_with_seed_file_produces_signature_that_verifies() {
     let vk = verifying_key_from_seed(&[1u8; 32]);
     let mut map = BTreeMap::new();
     map.insert("aigov-export-signer".to_string(), vec![vk]);
-    let trust = PolicyTrustStore { ed25519_pubkeys: map };
+    let trust = PolicyTrustStore { ed25519_pubkeys: map, revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default() };
     let issuer = verify_audit_export_ed25519_signature(&signed, &trust, None)
         .expect("signature must verify against the public key derived from the seed file");
     assert_eq!(issuer, "aigov-export-signer");

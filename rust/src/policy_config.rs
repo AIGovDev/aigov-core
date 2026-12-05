@@ -12,6 +12,7 @@
 //! - **`AIGOV_POLICY_STRICT=true`** (or `1` / `on` / `yes`): invalid or missing policy always aborts startup.
 //! - **`AIGovEnvironment::Dev`** without strict policy: missing / unreadable / invalid JSON can fall back to
 //!   compiled defaults (**not** allowed in staging or production).
+//!
 //! Staging and production **always** require a resolvable valid policy file (env-specific file or `policy.json`
 //! unless `AIGOV_POLICY_FILE` overrides).
 

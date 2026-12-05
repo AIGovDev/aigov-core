@@ -3,7 +3,7 @@ name: aigov-core
 description: Self-hosted AIGov Core ledger runtime (aigov_audit)
 type: application
 version: 0.1.0
-appVersion: "0.1.0"
+appVersion: "0.4.0-rc.1"
 keywords:
   - aigov
   - audit

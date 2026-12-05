@@ -104,6 +104,9 @@ reconstructible-demo-check:
 runtime-packaging-check:
 	@python3 scripts/check_runtime_packaging.py
 
+helm-chart-check:
+	@bash scripts/verify_helm_chart.sh
+
 runtime-observability-check:
 	@python3 scripts/check_runtime_observability.py
 
@@ -348,7 +351,7 @@ validate-changelog:
 	@python3 scripts/validate_changelog.py
 
 generate-release-notes:
-	@python3 scripts/generate_release_notes.py --version $(or $(VERSION),0.2.1) $(if $(OUT),--out $(OUT),)
+	@python3 scripts/generate_release_notes.py --version $(or $(VERSION),0.4.0-rc.1) $(if $(OUT),--out $(OUT),)
 
 release-readiness-report:
 	@python3 scripts/release_readiness_report.py --json

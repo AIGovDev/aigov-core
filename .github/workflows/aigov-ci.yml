@@ -38,6 +38,11 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt
+
+      - name: Rust formatting check for PostgreSQL regressions
+        run: rustfmt --check --edition 2021 rust/tests/pg_ledger_pg.rs
 
       # Cargo cache for the PR build. Keyed on Cargo.lock and the toolchain. Not used by release, attestation or
       # reproducibility jobs, which must build from source and must not restore a cached artefact.
@@ -54,6 +59,11 @@ jobs:
           cargo build --locked --bin aigov_audit
           cargo build --locked --bin portable_evidence_digest_once
           cargo build --locked --bin verify_audit_export_bundle_once
+
+      - name: Clippy library checks
+        run: |
+          set -euo pipefail
+          cd rust && cargo clippy --locked --lib -- -D warnings
 
       - name: Rust unit and integration tests
         run: |
@@ -100,6 +110,73 @@ jobs:
         run: |
           set -euo pipefail
           make runtime-packaging-check
+
+      - name: Set up Helm
+        run: |
+          set -euo pipefail
+          version="3.17.3"
+          archive="${RUNNER_TEMP}/helm-${version}-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://get.helm.sh/helm-v${version}-linux-amd64.tar.gz" \
+            --output "${archive}"
+          echo "ee88b3c851ae6466a3de507f7be73fe94d54cbf2987cbaa3d1a3832ea331f2cd  ${archive}" | sha256sum --check --status
+          mkdir -p "${RUNNER_TEMP}/helm"
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}/helm"
+          echo "${RUNNER_TEMP}/helm/linux-amd64" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/helm/linux-amd64/helm" version --short
+
+      - name: Render and validate Helm chart
+        run: |
+          set -euo pipefail
+          make helm-chart-check
+
+      - name: Create disposable Kubernetes cluster
+        uses: helm/kind-action@92086f6be054225fa813e0a4b13787fc9088faab # v1.13.0
+        with:
+          version: v0.28.0
+          kubectl_version: v1.32.0
+          cluster_name: aigov-core-ci
+          wait: 120s
+
+      - name: Build and load the runtime image into kind
+        run: |
+          set -euo pipefail
+          docker build --pull=false -t aigov-core:ci .
+          kind load docker-image aigov-core:ci --name aigov-core-ci
+
+      - name: Install chart and verify a live pod
+        run: |
+          set -euo pipefail
+          # The chart refuses to render without API keys and principals. Generate per-run values, as helm-kind.yml does; they never leave the runner.
+          seed="$(openssl rand -hex 32)"
+          agent="$(openssl rand -hex 24)"
+          approver="$(openssl rand -hex 24)"
+          executor="$(openssl rand -hex 24)"
+          for v in "$seed" "$agent" "$approver" "$executor"; do echo "::add-mask::$v"; done
+          python3 scripts/helm/write_ci_values.py "$RUNNER_TEMP" "$agent" "$approver" "$executor"
+          helm upgrade --install aigov-core deployments/helm/aigov-core \
+            --namespace aigov-core-ci --create-namespace \
+            --set image.repository=aigov-core \
+            --set image.tag=ci \
+            --set image.pullPolicy=IfNotPresent \
+            --set persistence.enabled=false \
+            --set env.AIGOV_ENVIRONMENT=dev \
+            --set env.AIGOV_LEDGER_DIR=/tmp/aigov-ledger \
+            --set env.AIGOV_EXECUTION_AUTH_KEY_ID=ci-ephemeral-1 \
+            --set-string secrets.AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX="$seed" \
+            --set-file secrets.AIGOV_API_KEYS_JSON="$RUNNER_TEMP/api-keys.json" \
+            --set-file secrets.AIGOV_PRINCIPALS_JSON="$RUNNER_TEMP/principals.json" \
+            --wait --timeout 180s
+          kubectl rollout status deployment/aigov-core -n aigov-core-ci --timeout=180s
+          kubectl port-forward -n aigov-core-ci svc/aigov-core 18088:8088 >"$RUNNER_TEMP/aigov-port-forward.log" 2>&1 &
+          port_forward_pid=$!
+          trap 'kill "$port_forward_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18088/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18088/health >/dev/null
+          # Readiness is the pod's readinessProbe, already enforced by 'kubectl rollout status' above.
 
       - name: Runtime observability contract
         run: |

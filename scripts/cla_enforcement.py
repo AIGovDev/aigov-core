@@ -17,10 +17,10 @@ CONTEXT = "CLA / agreement"
 STORE = "signatures/version2/users"
 AGREEMENT = "legal/published/individual-contributor-license-agreement.md"
 
-def request(method, path, payload=None, missing_ok=False):
+def request(method, path, payload=None, missing_ok=False, token=None):
     data = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(trusted_audit.API + path, data=data, method=method, headers={
-        "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+        "Authorization": "Bearer " + (token or os.environ["GH_TOKEN"]),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
@@ -151,6 +151,36 @@ def set_status(repo, sha, state, description):
         "state": state, "context": CONTEXT, "description": description[:140],
     })
 
+def set_check_run(repo, sha, state, description):
+    """App-bound result: a check run named like the required context, posted with a GitHub App installation token.
+
+    The App token is supplied only through CLA_CHECK_TOKEN and is never written to output. 'error' is published as
+    failure: an unverified result never becomes a pass.
+    """
+    token = os.environ.get("CLA_CHECK_TOKEN", "")
+    if not token:
+        raise trusted_audit.AuditError("CLA_PUBLISH requires the App installation token (CLA_CHECK_TOKEN)")
+    if not isinstance(sha, str) or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha.lower()):
+        raise trusted_audit.AuditError("Invalid PR head SHA")
+    conclusion = "success" if state == "success" else "failure"
+    request("POST", f"/repos/{repo}/check-runs", {
+        "name": CONTEXT,
+        "head_sha": sha,
+        "status": "completed",
+        "conclusion": conclusion,
+        "output": {"title": CONTEXT, "summary": description[:1000]},
+    }, token=token)
+
+def publish(repo, sha, state, description):
+    """Publish the result. CLA_PUBLISH selects the channel: status (default, unchanged), check (App-bound), or both."""
+    mode = os.environ.get("CLA_PUBLISH", "status")
+    if mode not in ("status", "check", "both"):
+        raise trusted_audit.AuditError("Invalid CLA_PUBLISH mode")
+    if mode in ("status", "both"):
+        set_status(repo, sha, state, description)
+    if mode in ("check", "both"):
+        set_check_run(repo, sha, state, description)
+
 def check(repo, number):
     pr = request("GET", f"/repos/{repo}/pulls/{number}")
     sha = (pr.get("head") or {}).get("sha")
@@ -160,7 +190,7 @@ def check(repo, number):
         desc = "Unsigned contributors: " + ", ".join(missing) if missing else "All contributors have verified CLA evidence"
     except (trusted_audit.AuditError, KeyError, TypeError, ValueError) as exc:
         state, desc = "error", f"CLA verification unavailable: {exc}"
-    set_status(repo, sha, state, desc)
+    publish(repo, sha, state, desc)
     print(json.dumps({"pr": number, "state": state, "description": desc}))
     return state == "success"
 

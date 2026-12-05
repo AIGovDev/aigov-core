@@ -124,7 +124,7 @@ def test_modified_document_invalidates_v2():
 
 def test_unknown_payload_version_is_refused():
     doc = _sign_v2(_doc())
-    doc["signatures"][0]["payload_version"] = 3
+    doc["signatures"][0]["payload_version"] = 4
     with pytest.raises(ValueError, match="unsupported policy signature payload_version"):
         verify_policy_bundle_ed25519(doc, trust=_trust())
 

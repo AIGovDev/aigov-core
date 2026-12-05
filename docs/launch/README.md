@@ -1,6 +1,6 @@
 # AIGov Core public launch materials
 
-**Status:** prepared drafts; no launch post has been published.  
+**Status:** prepared drafts; no launch post has been published.\
 **Launch gate:** do not announce a hosted demo until its public URL and browser behavior have been verified.
 
 AIGov Core is an AGPL-3.0 Rust audit runtime with Python tooling for recording supplied evidence, enforcing configured policy at ingest, deriving VALID / INVALID / BLOCKED from ledger state, exporting evidence and checking ledger integrity. It complements model and agent observability by providing policy-linked evidence records and an explicit promotion gate. It does not establish that the supplied evidence is true or complete, that an external action occurred, or that a system complies with law.

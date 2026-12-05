@@ -1,0 +1,108 @@
+{
+  "schema": "aigov.audit_export_digest_vectors.v1",
+  "description": "Shared audit export v3 digest vectors. Expected values are computed independently of the library code (sorted-key JSON via json.dumps, hashlib SHA-256). Python and Rust must reproduce them. Not the policy vector.",
+  "vectors": [
+    {
+      "name": "export-v3-ascii",
+      "input": {
+        "export": {
+          "schema_version": "aigov.audit_export.v1",
+          "run": {
+            "run_id": "run-001"
+          },
+          "policy_version": "pol-1",
+          "environment": "staging",
+          "evidence_hashes": {
+            "bundle_sha256": "55a8bc23463ded2d1af7de96e1fde32d2f44a9b2309ca691a6a2d2bbead4f7d7",
+            "events_content_sha256": "30085c0a9f727e32f813db8de8e27db215cacb7b5570711c561fe8d7c2380d80",
+            "chain_head_record_sha256": "6d57c5b30a9c699f6669d4d8457370f745564695c14730e95df8310bd915c159"
+          },
+          "decision": {
+            "verdict": "BLOCKED",
+            "notes": "ünïcode ok"
+          },
+          "evidence_events": [
+            {
+              "run_id": "run-001",
+              "n": 1,
+              "flag": true,
+              "missing": null
+            }
+          ]
+        },
+        "issuer_id": "acme-export",
+        "signer": "ci-release",
+        "created_at_utc": "2026-12-01T10:00:00Z",
+        "expires_at_utc": null,
+        "alg": "Ed25519",
+        "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+      },
+      "expected": {
+        "kid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+        "document_sha256": "5dcf3a482e2c917f34a23e3213e63565c079d8ee7cf9ea2c19d9395c33158b29",
+        "payload": {
+          "schema_version": "aigov.audit_export.v1",
+          "run_id": "run-001",
+          "policy_version": "pol-1",
+          "environment": "staging",
+          "bundle_sha256": "55a8bc23463ded2d1af7de96e1fde32d2f44a9b2309ca691a6a2d2bbead4f7d7",
+          "events_content_sha256": "30085c0a9f727e32f813db8de8e27db215cacb7b5570711c561fe8d7c2380d80",
+          "chain_head_record_sha256": "6d57c5b30a9c699f6669d4d8457370f745564695c14730e95df8310bd915c159",
+          "decision_verdict": "BLOCKED"
+        },
+        "digest_sha256": "001a7cdbe79735c2618d8d3cb17057c60a96ce6cb423b7e71ebb31542a75c6d3"
+      }
+    },
+    {
+      "name": "export-v3-unicode-expiry",
+      "input": {
+        "export": {
+          "schema_version": "aigov.audit_export.v1",
+          "run": {
+            "run_id": "run-ßé-2"
+          },
+          "policy_version": "pol-ž",
+          "environment": "prod",
+          "evidence_hashes": {
+            "bundle_sha256": "7b72af8bb8b377025983e3adb0dd2113a2d39a2618e3970617386bb05c67db77",
+            "events_content_sha256": "280553e769b01fb1db7e97d26abd629716f274cbf86ca9cc4f7ca802c642e6c3",
+            "chain_head_record_sha256": "1811f8b75f7f9c54ff9e9bb505cda995b40afb557e077dcc11cdef2d31936b18"
+          },
+          "decision": {
+            "verdict": "PASS",
+            "notes": "ünïcode ok"
+          },
+          "evidence_events": [
+            {
+              "run_id": "run-ßé-2",
+              "n": 1,
+              "flag": true,
+              "missing": null
+            }
+          ]
+        },
+        "issuer_id": "acme-export",
+        "signer": "auditor-ünï",
+        "created_at_utc": "2026-12-02T08:30:00Z",
+        "expires_at_utc": "2999-01-01T00:00:00Z",
+        "alg": "Ed25519",
+        "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+      },
+      "expected": {
+        "kid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+        "document_sha256": "2202bd5ea11746c5a67795243e0e505cb670e3a1ed3bb104a0e26205532ba9cb",
+        "payload": {
+          "schema_version": "aigov.audit_export.v1",
+          "run_id": "run-ßé-2",
+          "policy_version": "pol-ž",
+          "environment": "prod",
+          "bundle_sha256": "7b72af8bb8b377025983e3adb0dd2113a2d39a2618e3970617386bb05c67db77",
+          "events_content_sha256": "280553e769b01fb1db7e97d26abd629716f274cbf86ca9cc4f7ca802c642e6c3",
+          "chain_head_record_sha256": "1811f8b75f7f9c54ff9e9bb505cda995b40afb557e077dcc11cdef2d31936b18",
+          "decision_verdict": "PASS"
+        },
+        "digest_sha256": "0b4ff1f95a40764b6ff39aec8f97ea455400d0f4eb2358b1bcfe6640b97ed1e9"
+      }
+    }
+  ]
+}

@@ -11,8 +11,9 @@ import stat
 import pytest
 from aigov_py.cli import main
 from aigov_py.policy_bundle_signing import (
+    key_id_for_public_key,
     policy_payload_digest_sha256_hex,
-    policy_signature_digest_v2,
+    policy_signature_digest_v3,
 )
 from nacl.signing import SigningKey, VerifyKey
 
@@ -53,13 +54,18 @@ def test_key_file_with_owner_only_mode_signs_and_verifies(tmp_path):
     rec = doc["signatures"][0]
     doc_digest = policy_payload_digest_sha256_hex({"schema": "aigov.policy.v1", "issuer": {"issuer_id": ISSUER}})
     # v2 record: the signed digest binds issuer, signer, creation time and expiry.
-    assert rec["payload_version"] == 2
-    digest = policy_signature_digest_v2(
+    # v3 record: the signed digest binds alg and kid as well.
+    assert rec["payload_version"] == 3
+    assert rec["alg"] == "Ed25519"
+    assert rec["kid"] == key_id_for_public_key(bytes(SigningKey(TEST_SEED).verify_key))
+    digest = policy_signature_digest_v3(
         policy_digest_sha256=doc_digest,
         issuer_id=ISSUER,
         signer="ci-test",
         created_at_utc="2026-11-23T00:00:00Z",
         expires_at_utc=None,
+        alg="Ed25519",
+        kid=rec["kid"],
     )
     assert rec["payload_digest_sha256"] == digest
     VerifyKey(SigningKey(TEST_SEED).verify_key.encode()).verify(

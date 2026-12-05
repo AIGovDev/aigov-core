@@ -1,6 +1,6 @@
 # Independent security review: funding and outreach
 
-**Reviewed:** 2026-11-27  
+**Reviewed:** 2026-11-27\
 **Status:** Eligibility research and message drafts only. No audit is booked and no external application has been submitted.
 
 ## Prioritized routes
@@ -30,7 +30,7 @@ We are preparing for an independent review of the Rust service and ledger, polic
 
 Would OSTIF consider AIGov Core for a funded or subsidized review, and what project maturity, scope, maintainer time, and funding details would you need to assess eligibility? We are seeking a written scope, findings with reproductions, remediation retest, and a public report if disclosure can be coordinated safely. This inquiry does not authorize paid services or commit the project to contractual terms.
 
-Regards,  
+Regards,\
 AIGov Core maintainers
 
 ### Trail of Bits Patch the Planet (application material; not submitted)

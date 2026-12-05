@@ -88,6 +88,20 @@ prefer --seed-file or --seed-stdin"
     let signing_key = signing_key_from_seed(&seed);
     let created_at_utc = chrono::Utc::now().to_rfc3339();
 
+    // With a trust configuration present, the key must be listed, not revoked and inside its active
+    // period now. Without one there is no lifecycle data to enforce.
+    if std::env::var("AIGOV_POLICY_TRUST_ED25519_JSON").map_or(false, |v| !v.trim().is_empty()) {
+        let trust = aigov_audit::policy_signing::load_trust_store_from_env().unwrap_or_else(|e| {
+            eprintln!("trust configuration: {e}");
+            std::process::exit(2);
+        });
+        let kid = aigov_audit::policy_signing::kid_for_verifying_key(&signing_key.verifying_key());
+        if let Err(e) = aigov_audit::policy_signing::check_signing_key(&trust, &issuer_id, &kid, chrono::Utc::now()) {
+            eprintln!("signing refused: {e}");
+            std::process::exit(1);
+        }
+    }
+
     if let Err(e) = sign_audit_export_ed25519(
         &mut export,
         &issuer_id,

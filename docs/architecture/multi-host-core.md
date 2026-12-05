@@ -1,7 +1,8 @@
 # Multi-host Core: architecture, transaction model, and threat model
 
-Status: **design, with a verified dependency inventory and a prototype of the core primitive.** The model is not yet wired into the HTTP
-service by default. The single-host filesystem mode remains the supported deployment until the phases below are complete and verified.
+Status: **design plus a PostgreSQL append primitive with policy and key-registry anchor checks.** The primitive and PostgreSQL integration tests
+are in `rust/src/pg_ledger.rs` and `rust/tests/pg_ledger_pg.rs`; it is not wired into HTTP authorization. The single-host filesystem mode remains the
+supported deployment until the phases below are complete and verified.
 
 ## 1. Dependency inventory (verified in the code at `dd1adb8`)
 
@@ -60,12 +61,13 @@ Append-only: no UPDATE, DELETE, or TRUNCATE on the event table (triggers).
 
 One transaction, in this order of lock acquisition:
 
-1. `SELECT revision, digest FROM policy_revision_anchor WHERE policy_id = $1 FOR SHARE` (policy in force). **Phase 2.**
-2. `SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE` (registry head in force; the registry events are read from the
-   database, not from a file). **Phase 2.**
+1. `SELECT revision, digest FROM policy_revision_anchor WHERE policy_id = $1 FOR SHARE` (compare the caller-verified policy snapshot with the durable
+   anchor; the caller must verify policy content before invoking the primitive).
+2. `SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE` (compare the caller-verified registry snapshot with the durable
+   anchor; registry events and key material are not yet loaded from PostgreSQL by this path).
 3. `SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE` (the tenant's tail; serialises writers of the tenant).
 4. Check the approval: the approval event exists in `ledger_events` for this tenant, is `approve`, is not revoked, and matches the call's tool and
-   argument binding. (The prototype checks existence and type; revocation and the argument binding are phase 2.)
+   argument binding. (The primitive currently checks tenant-scoped existence; revocation and exact action/argument binding are not implemented.)
 5. `INSERT INTO approval_consumptions (...)`: a unique violation means the approval was already consumed: refuse.
 6. `INSERT INTO ledger_events (...)` with `seq = head.seq + 1` and the chained hash; `UPDATE ledger_heads`.
 7. Sign the authorization over the record hash, with the registry key active at the head read in step 2, and the issue time from
@@ -73,9 +75,9 @@ One transaction, in this order of lock acquisition:
 8. `INSERT INTO issued_authorizations (...)`.
 9. `COMMIT`. Only after commit is the signed authorization returned.
 
-Lock ordering is fixed (policy anchor, registry anchor, tenant head). Rotation, revocation, and policy activation take only their own anchor row
-`FOR UPDATE`, so no cycle exists between them and a consequential transaction. Isolation: READ COMMITTED with explicit row locks. The locks, not the
-isolation level, give the linearization.
+The anchored primitive locks in policy-anchor, registry-anchor, tenant-head order. Policy updates take the policy anchor `FOR UPDATE`; any future
+registry update path must take the registry anchor `FOR UPDATE` and must not acquire these locks in reverse order. Isolation: READ COMMITTED with
+explicit row locks. The locks, not the isolation level, give the linearization.
 
 ### 4.3 Linearization points
 
