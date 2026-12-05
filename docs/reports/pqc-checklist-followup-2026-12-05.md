@@ -39,3 +39,14 @@ Status: pending maintainer review. This report was not approved by its author. N
 - `docs/ci/cla-consolidation.md` §4 says the rename takes effect only after the owner edits the `Protect staging` and `Protect main` rulesets. That edit has not been made, and this change does not make it (rulesets are out of scope).
 - Owner action: complete §4 (replace `CLA v2 / agreement` with `CLA / agreement` in both rulesets), or decide to keep the old name, which would mean reverting the rename in `scripts/cla_enforcement.py`, `tests/test_cla_presentation.py`, and the documents. Either way, verify on a test pull request.
 - The `CLA v2 production` and `CLA v2 trusted shadow` failures on the merged head come from the definitions that were active before the merge; they check out `staging` and call scripts that the merge removed. They are not required checks.
+
+## Full Python suite on the current PR head (876a50f1): result, not a pass
+
+- Guard: the suite started after the approved removal of `rust/target/` and `target-fault/` in another worktree (8,537 MiB free, above the 8,192 MiB guard).
+- Result: 1610 passed, 141 skipped, 57 failed, 63 errors (571 s).
+- Causes, from the error lines:
+  - 73 errors and failures: `rust/target/release/aigov_audit` does not exist in this worktree (no release build here). Two further cases: `target-fault/release/aigov_audit` is absent, and two `cargo build` calls failed.
+  - 9 + 4 + 3 + 2 cases: the volume ran out of space during the run (`No space left on device` in the pytest temporary directory). Free space fell from about 8.5 GiB at start to about 4.1 GiB after the run, and the temporary directory held about 2.1 GiB of this run's output.
+  - 10 + 2 + 1 cases: PostgreSQL reported recovery mode after the volume was full.
+- This is therefore not a valid full pass. A valid run needs the release binaries built, and about 4 GiB more free space than is available. Building them needs space that the start guard does not allow. The approved scope does not include further deletions.
+- Owner or external dependency: free roughly 5 GiB on the volume, by an owner decision about what may be removed (candidates outside the approved scope: this session's pytest temporary directories and the stopped PostgreSQL scratch clusters). Or run the full suite in the existing nightly or release-validation workflow, which GitHub runs and which this task does not dispatch.
