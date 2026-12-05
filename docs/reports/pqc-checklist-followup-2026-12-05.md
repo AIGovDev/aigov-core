@@ -1,0 +1,24 @@
+# Audit report: post-#537 cryptographic checklist follow-up (2026-12-05)
+
+Scope: PR #571 (`pqc/post-537-checklist`) against `staging` at `ce93a5e8` (PR #537 merged). The change is one CLI capability, its tests, one CI test-list entry, and documentation. It does not touch the Compliance Engine repository (F5 and F9 are excluded and remain open there), PR #553, PR #568, rulesets, Railway, Docker, or any production setting.
+
+## What changed in the core path
+
+- `python/aigov_py/cli.py`: `aigov policy verify-bundle --archival` prints one record per policy signature with its archival status, using the existing library check (`check_policy_bundle_archival`). It does not decide time. The TSA inputs (`--timestamp-ca-file`, `--timestamp-untrusted-file`, `--timestamp-policy-oid`, `--timestamp-crl`) are explicit and have no defaults. The exit status is 0 only when every signature is valid. The live check without `--archival` is unchanged.
+- `python/tests/test_cli_policy_archival.py`: 10 tests through the CLI entry point (live check unchanged; valid, tampered, unknown key, revoked key, CRL without CA, no trust, and the three TSA options).
+- `.github/workflows/python-aigov.yml`: the test file is added to the job's existing pytest list, so it runs on pull requests.
+- Documentation: `docs/security/pqc-checklist-status-2026-12-05.md`, the plan's open-items table, the timestamp and key-rotation runbook, and `docs/release/production-readiness-checklist.md` (row L05 updated; G01 evidence extended).
+
+## Verification
+
+- Each of the 10 test functions was run directly, outside pytest, with scratch directories: 10 passed.
+- The CLI was run on freshly signed bundles and each outcome matched the expected status and exit code.
+- `py_compile` passed for the changed Python files.
+- The pytest session of the working machine was blocked by its disk-space guard (8 GiB free required), so the test file was not run through pytest on that machine. The `python-aigov` job on this PR is the first pytest run of the file.
+
+## Not claimed
+
+- No production configuration, TLS, `sslmode`, KMS, trust store, CA, TSA provider, CRL source, or policy OID is verified or chosen.
+- OCSP is not implemented.
+- No post-quantum algorithm is implemented or required by any of the 81 checklist requirements. The post-quantum plan remains design only.
+- Items that need an independent auditor, an independent VM, external hosts, a live deployment revision, a production signing key, or an owner decision remain open. Their blockers are recorded in the checklist rows G15, T09, T12, T13, T14, L06, L07, L09 and L10.
