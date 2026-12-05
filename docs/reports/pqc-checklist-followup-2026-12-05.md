@@ -32,3 +32,10 @@ Status: pending maintainer review. This report was not approved by its author. N
 - OCSP is not implemented.
 - No post-quantum algorithm is implemented or required by any of the 81 checklist requirements. The post-quantum plan remains design only.
 - Open checklist items (10 IDs, see the status counts in `docs/release/production-readiness-checklist.md`): G15, T09, T12, T13, T14, L09, L08 (blocked), L06 (incomplete), L07 and L10 (not started). Each needs an independent auditor, an independent VM, external hosts, a live deployment revision, a production signing key, or an owner decision. The checklist and the final acceptance matrix state the exact missing input for each.
+
+## Blocker found on the merged head: CLA required status name (owner action)
+
+- After `staging` received #568, the enforcement engine (`scripts/cla_enforcement.py`) publishes the status `CLA / agreement`. The staging rulesets still require `CLA v2 / agreement` (checked through the rules API). No workflow publishes the required name, so every pull request into `staging` cannot pass that required check.
+- `docs/ci/cla-consolidation.md` §4 says the rename takes effect only after the owner edits the `Protect staging` and `Protect main` rulesets. That edit has not been made, and this change does not make it (rulesets are out of scope).
+- Owner action: complete §4 (replace `CLA v2 / agreement` with `CLA / agreement` in both rulesets), or decide to keep the old name, which would mean reverting the rename in `scripts/cla_enforcement.py`, `tests/test_cla_presentation.py`, and the documents. Either way, verify on a test pull request.
+- The `CLA v2 production` and `CLA v2 trusted shadow` failures on the merged head come from the definitions that were active before the merge; they check out `staging` and call scripts that the merge removed. They are not required checks.
