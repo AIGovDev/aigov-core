@@ -13,6 +13,11 @@ name: agent-reference
 on:
   pull_request:
     branches: [main, staging]
+  # Full validation after merge and on a schedule: every event that is not a pull request runs every component (see the scope job).
+  push:
+    branches: [main, staging]
+  schedule:
+    - cron: "23 4 * * *"
   workflow_dispatch:
 
 permissions:
