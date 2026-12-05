@@ -192,5 +192,163 @@ class ScopeJobConfiguration(unittest.TestCase):
         self.assertIn("always()", str(job["if"]))
 
 
+
+# ---- multi-host and container-runtime: component scope, fail-closed gates, and the stress trigger configuration -------------------
+
+SCOPED = [
+    # (workflow, component job, gate job, a path that the component covers, a path that it does not cover)
+    ("multi-host-postgres-ci.yml", "multi-host-postgres", "multi-host-gate", "rust/src/pg_ledger.rs", "docs/readme.md"),
+    ("container-runtime.yml", "container-runtime", "container-gate", "Dockerfile", "docs/readme.md"),
+]
+
+
+def _wf(name):
+    return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
+
+
+def _gate_run_of(name, gate):
+    job = _wf(name)["jobs"][gate]
+    return next(s["run"] for s in job["steps"] if "run" in s)
+
+
+def _run_gate_block(name, gate, needs):
+    env = {**os.environ, "NEEDS": json.dumps(needs)}
+    return subprocess.run(["bash", "-c", _gate_run_of(name, gate)], env=env, capture_output=True, text=True).returncode
+
+
+def _scoped_needs(component, scope_result="success", run="true", comp_result="success"):
+    needs = {"scope": {"result": scope_result, "outputs": {"run": run}}} if run is not None else {"scope": {"result": scope_result, "outputs": {}}}
+    needs[component] = {"result": comp_result}
+    return needs
+
+
+@unittest.skipUnless(shutil.which("jq"), "jq is required")
+class ScopedGateNegativeControls(unittest.TestCase):
+    def test_scope_true_and_component_succeeded_passes(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            with self.subTest(gate=gate):
+                self.assertEqual(_run_gate_block(wf, gate, _scoped_needs(comp)), 0)
+
+    def test_unexpected_skip_when_scope_required_it_fails(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            with self.subTest(gate=gate):
+                self.assertNotEqual(_run_gate_block(wf, gate, _scoped_needs(comp, comp_result="skipped")), 0)
+
+    def test_component_failure_or_cancel_fails(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            for state in ("failure", "cancelled"):
+                with self.subTest(gate=gate, state=state):
+                    self.assertNotEqual(_run_gate_block(wf, gate, _scoped_needs(comp, comp_result=state)), 0)
+
+    def test_scope_bypass_when_scope_says_false_and_component_skipped_passes_only_then(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            with self.subTest(gate=gate):
+                self.assertEqual(_run_gate_block(wf, gate, _scoped_needs(comp, run="false", comp_result="skipped")), 0)
+
+    def test_failed_or_cancelled_scope_fails_whatever_the_component_did(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            for scope_state in ("failure", "cancelled", "skipped"):
+                for comp_state in ("success", "skipped", "failure"):
+                    with self.subTest(gate=gate, scope=scope_state, component=comp_state):
+                        needs = _scoped_needs(comp, scope_result=scope_state, run="false", comp_result=comp_state)
+                        self.assertNotEqual(_run_gate_block(wf, gate, needs), 0)
+
+    def test_missing_scope_output_fails(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            with self.subTest(gate=gate):
+                self.assertNotEqual(_run_gate_block(wf, gate, _scoped_needs(comp, run=None)), 0)
+
+    def test_missing_scope_entirely_fails(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            with self.subTest(gate=gate):
+                self.assertNotEqual(_run_gate_block(wf, gate, {comp: {"result": "success"}}), 0)
+
+
+def _detect_run_of(name):
+    job = _wf(name)["jobs"]["scope"]
+    return next(s["run"] for s in job["steps"] if s.get("id") == "detect")
+
+
+def _detect_scoped(name, repo, base, head, event="pull_request"):
+    out = repo / "gh_output.txt"
+    out.write_text("", encoding="utf-8")
+    env = {**os.environ, "EVENT_NAME": event, "BASE_SHA": base, "HEAD_SHA": head, "GITHUB_OUTPUT": str(out)}
+    rc = subprocess.run(["bash", "-c", _detect_run_of(name)], cwd=repo, env=env, capture_output=True, text=True).returncode
+    vals = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines() if "=" in line)
+    return rc, vals
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("jq"), "git and jq are required")
+class ScopedDetectionControls(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        _git(self.repo, "init", "-q")
+        for path in ("rust/src/pg_ledger.rs", "docs/readme.md", "Dockerfile"):
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / path).write_text("v1\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "base")
+        self.base = _git(self.repo, "rev-parse", "HEAD")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _change(self, path):
+        (self.repo / path).write_text("v2\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", f"change {path}")
+        return _git(self.repo, "rev-parse", "HEAD")
+
+    def test_uncovered_change_does_not_run_the_component(self):
+        head = self._change("docs/readme.md")
+        for wf, _, _, _, _ in SCOPED:
+            with self.subTest(workflow=wf):
+                rc, vals = _detect_scoped(wf, self.repo, self.base, head)
+                self.assertEqual((rc, vals["run"]), (0, "false"))
+
+    def test_covered_change_runs_the_component(self):
+        head = self._change("Dockerfile")
+        rc, vals = _detect_scoped("container-runtime.yml", self.repo, self.base, head)
+        self.assertEqual((rc, vals["run"]), (0, "true"))
+        head2 = self._change("rust/src/pg_ledger.rs")
+        rc, vals = _detect_scoped("multi-host-postgres-ci.yml", self.repo, self.base, head2)
+        self.assertEqual((rc, vals["run"]), (0, "true"))
+
+    def test_failed_diff_runs_the_component(self):
+        head = self._change("docs/readme.md")
+        for wf, _, _, _, _ in SCOPED:
+            with self.subTest(workflow=wf):
+                rc, vals = _detect_scoped(wf, self.repo, "0" * 40, head)
+                self.assertEqual((rc, vals["run"]), (0, "true"))
+
+    def test_non_pull_request_events_run_the_component(self):
+        head = self._change("docs/readme.md")
+        for wf, _, _, _, _ in SCOPED:
+            for event in ("push", "schedule", "workflow_dispatch"):
+                with self.subTest(workflow=wf, event=event):
+                    rc, vals = _detect_scoped(wf, self.repo, self.base, head, event=event)
+                    self.assertEqual((rc, vals["run"]), (0, "true"))
+
+
+class ScopedConfiguration(unittest.TestCase):
+    def test_component_depends_on_scope_and_gate_depends_on_both(self):
+        for wf, comp, gate, _, _ in SCOPED:
+            with self.subTest(gate=gate):
+                self.assertEqual(_wf(wf)["jobs"][comp]["needs"], ["scope"])
+                self.assertIn("scope.outputs.run", str(_wf(wf)["jobs"][comp]["if"]))
+                self.assertEqual(sorted(_wf(wf)["jobs"][gate]["needs"]), sorted(["scope", comp]))
+                self.assertIn("always()", str(_wf(wf)["jobs"][gate]["if"]))
+
+    def test_stress_smoke_runs_on_every_pull_request_and_full_on_release_tags(self):
+        wf = _wf("concurrent-isolation-ci.yml")
+        on = wf.get(True) or wf.get("on")
+        self.assertNotIn("paths", on["pull_request"], "the PR smoke matrix must not depend on a path filter")
+        self.assertIn("v*", on["push"]["tags"], "release tags must run the full stress matrix")
+        self.assertIn("schedule", on)
+        self.assertIn("STRESS_MATRIX", str(_wf("concurrent-isolation-ci.yml")["jobs"]["stress"]))
+
+
 if __name__ == "__main__":
     unittest.main()
