@@ -16,6 +16,16 @@ Scope: PR #571 (`pqc/post-537-checklist`) against `staging` at `ce93a5e8` (PR #5
 - `py_compile` passed for the changed Python files.
 - The pytest session of the working machine was blocked by its disk-space guard (8 GiB free required), so the test file was not run through pytest on that machine. The `python-aigov` job on this PR is the first pytest run of the file.
 
+## Evaluation gate
+
+- Local: 10 CLI test functions passed when run directly (outside pytest, for the disk-space reason above); CLI runs on signed bundles matched the expected outcomes; `py_compile` passed.
+- CI on this PR: `python-aigov` runs the new file in its pytest list. Its result on the head is recorded in the PR, not claimed here.
+- The compliance checks that failed on the first head of this PR failed only because this report lacked the two required headings. They were corrected in this commit. Final status of the checks is recorded on the PR.
+
+## Human approval gate
+
+Status: pending maintainer review. This report was not approved by its author. No merge or deployment is part of this change.
+
 ## Not claimed
 
 - No production configuration, TLS, `sslmode`, KMS, trust store, CA, TSA provider, CRL source, or policy OID is verified or chosen.
