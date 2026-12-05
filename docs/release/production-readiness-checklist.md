@@ -126,9 +126,9 @@ Current PR head at the time of writing: see "Exact HEAD" at the end.
 | L03 | Update PR #537 | Locally verified | `feat/production-readiness-hardening` (PR #537): staging after PR #563 merged, PR #565 (08f694a) and PR #564 (e68221d) integrated, conflicts resolved (CLA: PR 564's newer guard and tests; checklist; integration report). Change set vs staging: one report file, no deletions | final head recorded in the PR #537 body | Final CI for the head is recorded in the PR body; the merge sequence is in docs/release/integration-sequence-2026-12-04.md |
 | L04 | Integrated validation of both PRs | Locally verified | Integrated tree checked locally: CLA guard and CLA test modules (pass), compliance workflow contract (12 pass), release version consistency (3 pass), staging provenance verifier (8 pass), junit skip gate (pass). Earlier integration runs on 918085e/e9272f5 succeeded (9 workflow runs and 18 check-runs green on e9272f5) | final head recorded in the PR #537 body | Final CI on the head is in the PR body |
 | L05 | Merge PR #537 | Complete (2026-12-05, owner-approved merge into `staging`) | merge commit `ce93a5e85bbd7c68194110fe41cba33b2cd2e132`, parents `864840787827fa340893f838612a41e4d970f379` (staging) and `ce02029c30e4ca45bf82133e0492b4eb2b8d3799` (PR #537 head), merged 2026-12-05T18:12:00Z | ce02029c | Merge verified with `git cat-file -p` on the fetched repository | Merged once; do not merge again. This pass did not perform the merge; the merge was made by the owner |
-| L06 | Final enterprise acceptance | Incomplete (NO-GO) | `docs/release/final-acceptance-matrix-2026-12-05.md` (all 81 rows) | — | — | Not complete: G15, T09, T12, T13, T14 blocked by external resources or owner decisions; L07, L10 owner decisions; L08 and L09 pending their candidate runs. See the matrix for each owner action |
+| L06 | Final enterprise acceptance | Incomplete (NO-GO) | `docs/release/final-acceptance-matrix-2026-12-05.md` (all 81 rows) | — | — | Not complete: G15, T09, T12, T13, T14 blocked by external resources or owner decisions; L07, L10 owner decisions; L08 candidate verified separately on 606174f; L09 production signing remains pending. See the matrix for each owner action |
 | L07 | Owner-approved closure of issue #501 | Not started (issue stays open) | — | — | — | Owner decision |
-| L08 | Release candidate 0.4.0-rc.1 | Blocked (reclassified 2026-12-05: the candidate is built and checked offline, but its online attestation needs release-provenance on the default branch, which is L09; not tagged, not published) | Version 0.4.0-rc.1 in Cargo, Cargo.lock, pyproject, CITATION, Makefile default and Helm appVersion; changelog section; consistency test (3 pass). Wheel, sdist, Core binary (embeds the final source revision) and SBOMs rebuilt against the final head and checked offline (exit 0) | final source revision (see Exact HEAD) | Online attestation needs release-provenance on the default branch (L09) |
+| L08 | Release candidate 0.4.0-rc.1 | Complete for non-published candidate (2026-12-05; no tag or production publication) | `keyless-signing-ci` run 47556579894 on frozen revision `606174f6788d4255131031e5b8623b18c7d90221`: build, attest, verify successful; six candidate artifacts verified against this commit and the workflow signer, including negative controls and offline revision verification (per run evidence). | 606174f | GitHub Actions run 47556579894: build, attest, verify all success; artifact `keyless-ci-candidate` ID 15947129785. This verifies the candidate at 606174f, NOT the later PR #571 HEAD; production publishing and signing remain L09 |
 | L09 | Signed release artifacts | Blocked | `docs/release/` verifier `scripts/release/verify_release_provenance.py`; two runners' artifacts of run 46967165109 | cbd55b6 | Verified: two independent runners produced identical digests for all 18 files. The offline verifier fails on these artifacts as expected for a non-release build (no SBOM; the binary does not embed the revision). `release-provenance.yml` cannot run until it is on the default branch. No production signing key exists and none was created. Needs: an owner decision on the production key (its custody and who signs), and merging the prepared workflow to the default branch |
 | L10 | Production deployment | Not started (not authorized) | — | — | — | Not to be deployed |
 
@@ -223,15 +223,15 @@ Recomputed 2026-12-05 from the 81 rows (status column). Counts and IDs below agr
 | Status | Count | IDs |
 |---|---|---|
 | Locally verified (qualified items; see each row) | 68 | all rows not listed below |
-| Complete | 3 | L01, L02, L05 |
+| Complete | 4 | L01, L02, L05, L08 |
 | Implemented (not verified end to end) | 0 | — |
-| Blocked | 7 | G15, T09, T12, T13, T14, L09, L08 |
+| Blocked | 6 | G15, T09, T12, T13, T14, L09 |
 | Incomplete | 1 | L06 |
 | Pending | 0 | — |
 | Not started | 2 | L07, L10 |
 | **Total** | **81** | |
 
-**Open (not complete): 10 IDs** — G15, T09, T12, T13, T14, L09, L08, L06, L07, L10. The overall checklist is NOT complete while any of them is open.
+**Open (not complete): 9 IDs** — G15, T09, T12, T13, T14, L09, L06, L07, L10. The overall checklist is NOT complete while any of them is open.
 
 Each "locally verified" item states its own qualifier in the Status column. "CI-verified" means a GitHub Actions run on a clean runner passed for the named commit. It is not an independent audit.
 
