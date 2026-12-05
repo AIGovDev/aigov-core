@@ -8,7 +8,7 @@ Status: **Done** (implemented and checked), **Owner** (needs an owner decision o
 
 | ID | Finding | Status | Note |
 |---|---|---|---|
-| C-01 | CLA v2 `startup_failure` on `pull_request_target` runs (3 workflows, no jobs) | Owner | Reproduces on PR heads with files identical to staging; cause not determined from the API. Needs the owner to read the Actions UI and check the org Actions policy |
+| C-01 | CLA v2 `startup_failure` on `pull_request_target` runs (3 workflows, no jobs) | Done (verified on the new PR #567: both CLA runs and the agreement status succeeded automatically); the earlier startup failures were not reproduced on new pull requests | Reproduces on PR heads with files identical to staging; cause not determined from the API. Needs the owner to read the Actions UI and check the org Actions policy |
 | C-02 | Required checks that stay Expected because of path filters | Done | `python-smoke` has no path filter (#565 item 6) |
 | C-03 | Empty-report false green in compliance | Done | #565 item 11 |
 | C-04 | `|| true` masking failures | Done | #565 item 12, with stated exceptions |
@@ -41,8 +41,8 @@ Status: **Done** (implemented and checked), **Owner** (needs an owner decision o
 | S-12 | Branch protection and bypass | Owner | Ruleset review; bypass actors not inspected |
 | S-13 | Production and staging isolation | Done (verified) | No production deployment in CI |
 | S-14 | Script injection | Done | #565 |
-| S-15 | #564: token passed to `printf` on a command line (visible to same-UID processes on the runner) | Open | Low risk; replace with a stdin pipe |
-| S-16 | #564: the privileged job runs `scripts/cla_v2_production.py` from the verified staging tree and reads the event payload | Done (reviewed) | The PR head is never fetched or executed; the staging tree is verified by SHA |
+| S-15 | #564: token passed to `printf` on a command line | Retired | The custom fetch is replaced by the SHA-pinned checkout (approved restoration); no token is passed to the checkout |
+| S-16 | The privileged CLA job runs `scripts/cla_v2_production.py` from the protected checkout of `staging` and reads the event payload | Done (reviewed) | The PR head is never fetched or executed; the checkout is pinned to `staging` with credentials not persisted |
 
 ## Items that must not be removed (from the #565 controls list)
 
