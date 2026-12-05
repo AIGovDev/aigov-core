@@ -590,7 +590,12 @@ fn check_policy_record_crypto(
                 .collect();
             let vk = match matching.as_slice() {
                 [one] => *one,
-                [] => return Err(format!("no trusted key with kid {kid} for policy issuer_id={issuer_id}")),
+                // Same operator-facing refusal as an untrusted signature without a kid; the kid detail follows it.
+                [] => {
+                    return Err(format!(
+                        "ed25519 signature verification failed for all trusted keys (no trusted key with kid {kid} for policy issuer_id={issuer_id})"
+                    ))
+                }
                 _ => return Err(format!("ambiguous trusted keys for kid {kid}")),
             };
             vk.verify_strict(expected.as_bytes(), &sig_obj)
