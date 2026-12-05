@@ -308,24 +308,46 @@ jobs:
 
       - name: Check ownership and cleanup
         if: always()
+        env:
+          STRESS_MATRIX: ${{ github.event_name == 'pull_request' && 'smoke' || 'full' }}
         run: |
           set -uo pipefail
           STRESS_DIR="$STRESS" python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import glob, os, re, subprocess
           stress = os.environ["STRESS_DIR"]
-          owners = set()
-          for f in glob.glob(os.path.join(stress, "round*.owners")):
-              owners.update(x.strip() for x in open(f) if x.strip())
+          mode = os.environ.get("STRESS_MATRIX", "full")
+          if mode not in ("smoke", "full"):
+              raise SystemExit(f"unknown stress matrix mode: {mode}")
+          owner_files = sorted(glob.glob(os.path.join(stress, "round*.owners")))
+          rounds = {}
+          for path in owner_files:
+              name = os.path.basename(path)
+              if not re.fullmatch(r"round[1-4]\\.owners", name):
+                  raise SystemExit(f"unexpected owner list: {name}")
+              rounds[int(name[5])] = [line.strip() for line in open(path) if line.strip()]
+          if 1 not in rounds or not rounds[1]:
+              raise SystemExit("missing or empty first-round owner list")
+          width = len(rounds[1])
+          expected_rounds = {1: width} if mode == "smoke" else {1: width, 2: width, 3: width, 4: 3 * width}
+          if {r: len(ids) for r, ids in rounds.items()} != expected_rounds:
+              raise SystemExit(f"owner-list matrix mismatch: observed { {r: len(ids) for r, ids in rounds.items()} }, expected {expected_rounds}")
+          all_owners = [owner for ids in rounds.values() for owner in ids]
           for name in ("interrupted.owner", "failed-setup.owner"):
-              p = os.path.join(stress, name)
-              if os.path.exists(p):
-                  owners.add(open(p).read().strip())
-          owners.add("sentinelx1")
+              path = os.path.join(stress, name)
+              if not os.path.isfile(path):
+                  raise SystemExit(f"missing owner record: {name}")
+              value = open(path).read().strip()
+              if not value:
+                  raise SystemExit(f"empty owner record: {name}")
+              all_owners.append(value)
+          all_owners.append("sentinelx1")
+          owners = set(all_owners)
+          expected = sum(expected_rounds.values()) + 3
           print("## Ownership and cleanup")
-          # 3 rounds x 4 + 1 round x 12 = 24 concurrent invocations, plus the interrupted and failed-setup runs and the sentinel.
-          print(f"distinct owner tokens: {len(owners)} (expected 24 + 2 + 1 = 27)")
-          if len(owners) != 27:
-              raise SystemExit("owner tokens were not unique per invocation")
+          print(f"matrix: {mode}, ordinary width: {width}")
+          print(f"distinct owner tokens: {len(owners)} (expected {expected})")
+          if len(owners) != expected or len(all_owners) != expected:
+              raise SystemExit("owner tokens were missing or not unique per invocation")
 
           def proc_table():
               table = []
