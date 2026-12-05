@@ -34,7 +34,7 @@ impl Pki {
         run(d, &["req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", "tsa.key", "-out", "tsa.csr", "-subj", "/CN=test-tsa"]);
         std::fs::write(d.join("tsa.ext"), "extendedKeyUsage=critical,timeStamping\nkeyUsage=critical,digitalSignature\n").unwrap();
         run(d, &["x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "tsa.pem", "-days", "2", "-extfile", "tsa.ext"]);
-        std::fs::write(d.join("tsa.cnf"), format!("[ tsa ]\ndefault_tsa = c1\n\n[ c1 ]\ndir = ./\ndefault_policy = {POLICY}\ndigests = sha256\naccuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nserial = ./tsa_serial\n")).unwrap();
+        std::fs::write(d.join("tsa.cnf"), format!("[ tsa ]\ndefault_tsa = c1\n\n[ c1 ]\ndir = ./\ndefault_policy = {POLICY}\ndigests = sha256\naccuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nsigner_digest = sha256\ncrypto_device = builtin\nserial = ./tsa_serial\n")).unwrap();
         std::fs::write(d.join("tsa_serial"), "01\n").unwrap();
         run(d, &["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", "other.key", "-out", "other.pem", "-subj", "/CN=other-root", "-days", "2", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
         Pki { dir }

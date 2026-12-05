@@ -52,7 +52,7 @@ fn pki() -> Pki {
     std::fs::write(
         d.join("tsa.cnf"),
         "[ tsa ]\ndefault_tsa = tsa_config1\n\n[ tsa_config1 ]\ndir = ./\ndefault_policy = 1.2.3.4.5\n\
-digests = sha256\naccuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nserial = ./tsa_serial\n",
+digests = sha256\naccuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nsigner_digest = sha256\ncrypto_device = builtin\nserial = ./tsa_serial\n",
     )
     .unwrap();
     std::fs::write(d.join("tsa_serial"), "01\n").unwrap();
