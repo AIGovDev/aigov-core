@@ -2209,6 +2209,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cli_exit.EX_OK
 
     if args.cmd == "policy" and getattr(args, "policy_cmd", None) == "verify-bundle":
+        # Timestamp inputs are meaningful only in archival mode. Never silently ignore them
+        # while returning a successful live-verification exit code.
+        if not getattr(args, "archival", False) and (
+            getattr(args, "timestamp_ca_file", None)
+            or getattr(args, "timestamp_untrusted_file", None)
+            or getattr(args, "timestamp_policy_oid", None)
+            or getattr(args, "timestamp_crl", None)
+        ):
+            print("error: --timestamp-* options require --archival", file=sys.stderr)
+            return cli_exit.EX_USAGE
         raw = str(getattr(args, "path", "") or "").strip()
         if not raw:
             print("error: --path is required", file=sys.stderr)
