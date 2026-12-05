@@ -1,0 +1,152 @@
+{
+  "name": "Protect staging",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "refs/heads/staging"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "dismissal_restriction": {
+          "enabled": false,
+          "allowed_actors": []
+        },
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "allowed_merge_methods": [
+          "merge",
+          "squash",
+          "rebase"
+        ]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "aigov-core-portable",
+            "integration_id": 15368
+          },
+          {
+            "context": "cargo-audit",
+            "integration_id": 15368
+          },
+          {
+            "context": "CLA / agreement",
+            "integration_id": null
+          },
+          {
+            "context": "python-smoke",
+            "integration_id": 15368
+          },
+          {
+            "context": "oss-developer-experience-checks",
+            "integration_id": 15368
+          },
+          {
+            "context": "enforce-branch-policy",
+            "integration_id": 15368
+          },
+          {
+            "context": "agent-reference-in-process",
+            "integration_id": 15368
+          },
+          {
+            "context": "agent-reference-core-service",
+            "integration_id": 15368
+          },
+          {
+            "context": "customer-pilot-end-to-end",
+            "integration_id": 15368
+          },
+          {
+            "context": "crash-consistency-gate",
+            "integration_id": 15368
+          },
+          {
+            "context": "sdk-wheel-downstream",
+            "integration_id": 15368
+          },
+          {
+            "context": "secret-scan",
+            "integration_id": 15368
+          },
+          {
+            "context": "dependency-scan",
+            "integration_id": 15368
+          },
+          {
+            "context": "dependabot-config",
+            "integration_id": 15368
+          },
+          {
+            "context": "pip-audit",
+            "integration_id": 15368
+          },
+          {
+            "context": "changes",
+            "integration_id": 15368
+          },
+          {
+            "context": "reports_present",
+            "integration_id": 15368
+          },
+          {
+            "context": "report_gate",
+            "integration_id": 15368
+          },
+          {
+            "context": "report_content",
+            "integration_id": 15368
+          },
+          {
+            "context": "make_verify",
+            "integration_id": 15368
+          },
+          {
+            "context": "evidence_pack",
+            "integration_id": 15368
+          },
+          {
+            "context": "upload_evidence_packs",
+            "integration_id": 15368
+          },
+          {
+            "context": "compliance-gate",
+            "integration_id": 15368
+          },
+          {
+            "context": "integration-gate",
+            "integration_id": 15368
+          },
+          {
+            "context": "security-gate",
+            "integration_id": 15368
+          }
+        ]
+      }
+    }
+  ],
+  "bypass_actors": []
+}

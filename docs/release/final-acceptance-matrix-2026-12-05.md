@@ -99,11 +99,15 @@ It does not mean an independent audit, an independent machine or a live deployme
 | L05 | Merge PR #537 | Complete | None. Merge verified: ce93a5e85bbd7c68194110fe41cba33b2cd2e132. |
 | L06 | Final enterprise acceptance | Incomplete | Owner: final acceptance decision after the blocked items close. |
 | L07 | Owner-approved closure of issue #501 | Owner decision | Owner: decide closure of issue #501 after L06. Not closed here. |
-| L08 | Release candidate 0.4.0-rc.1 | Pending candidate run | Build and verify the 0.4.0-rc.1 candidate with keyless-signing-ci on the frozen head (see the record below). No tag. |
+| L08 | Release candidate 0.4.0-rc.1 | Complete (candidate, not tagged) | Build and verify the 0.4.0-rc.1 candidate with keyless-signing-ci on the frozen head (see the record below). No tag. |
 | L09 | Signed release artifacts | Blocked: owner decision | Owner: choose keyless signing (merge `release-provenance.yml` to `main`) or a production key; then run the dispatch. Not published here. |
 | L10 | Production deployment | Owner decision | Owner: production deployment is not authorized. Requires G15, T12, T13, T14 and L09 closed. |
 
-## Candidate record (L08, L09)
+## Candidate record (L08)
+
+Run `47556579894` on 606174f (keyless path): build, attest and verify succeeded; six artefacts verified; three negative controls refused; offline checks ok. L09 stays open until a production release is signed.
+
+## Earlier candidate record (placeholder, superseded)
 
 Recorded when the candidate run completes: run ID, head commit, artefact digests, `gh attestation verify` result and offline
 verifier result. Until then L08 and L09 are not complete.
