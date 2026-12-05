@@ -3,27 +3,51 @@ name: Multi-host PostgreSQL authorization
 on:
   pull_request:
     branches: [staging]
-    paths:
-      - 'rust/src/**'
-      - 'rust/tests/**'
-      - 'rust/migrations/**'
-      - 'python/tests/test_pg_*.py'
-      - 'python/tests/test_cross_organization_key_trust.py'
-      - 'formal/approval-ledger-scenario.json'
-      - 'python/tests/test_policy_activation_crash_dpv.py'
-      - 'python/tests/test_governance_http.py'
-      - 'python/tests/test_governance_activation_kill_dpv.py'
-      - 'python/tests/test_event_id_cross_tenant_dpv.py'
-      - '.github/workflows/multi-host-postgres-ci.yml'
-      - 'docs/reports/distributed-production-verification-2026-11-29.md'
-      - 'docs/reports/multi-host-core-integration-2026-11-29.md'
+  push:
+    branches: [main, staging]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  scope:
+    # Component: the Core, the PostgreSQL ledger, failover and fencing paths. Fail-closed: no base, a failed diff, or a non-pull-request event runs the component.
+    name: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.detect.outputs.run }}
+    steps:
+      - name: Checkout (history for the change set)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          if [ "${EVENT_NAME}" != "pull_request" ] || [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "scope: run (event ${EVENT_NAME})"; exit 0
+          fi
+          if ! changed="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "::warning::change detection failed; running the component"; exit 0
+          fi
+          if printf '%s\n' "${changed}" | grep -Eq '^(rust/src/|rust/tests/|rust/migrations/|python/aigov_py/|python/tests/test_pg_|python/tests/test_cross_organization_key_trust\.py|python/tests/test_policy_activation_crash_dpv\.py|python/tests/test_governance_|python/tests/test_event_id_cross_tenant_dpv\.py|python/tests/test_failover|python/tests/test_fenc|scripts/fencing/|formal/|Dockerfile|Makefile$|\.github/workflows/multi-host-postgres-ci\.yml$|docs/reports/multi-host-core-integration-2026-11-29\.md$|docs/reports/distributed-production-verification-2026-11-29\.md$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   multi-host-postgres:
+    needs: [scope]
+    if: needs.scope.outputs.run == 'true'
     name: Separate Core processes, failure recovery, and failover
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -162,3 +186,29 @@ jobs:
             tests/test_shared_traces_fencing_dpv.py \
             tests/test_shared_traces_approval_dpv.py \
             tests/test_shared_traces_wal_dpv.py
+
+  multi-host-gate:
+    # Fail closed: the component must succeed when the scope says run; a skip is a pass only when the scope succeeded and said false.
+    name: multi-host-gate
+    if: always()
+    needs: [scope, multi-host-postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed on unexpected skips, failures and missing scope
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          scope_result="$(jq -r '.scope.result // "missing"' <<<"${NEEDS}")"
+          scope_run="$(jq -r '.scope.outputs.run // "missing"' <<<"${NEEDS}")"
+          r="$(jq -r '."multi-host-postgres".result // "missing"' <<<"${NEEDS}")"
+          if [ "$scope_result" != "success" ]; then echo "FAIL: scope result is $scope_result" >&2; exit 1; fi
+          if [ "$scope_run" = "true" ]; then
+            if [ "$r" = "success" ]; then echo "PASS: multi-host-postgres ran and succeeded"; exit 0; fi
+            echo "FAIL: scope requires multi-host-postgres, result is $r" >&2; exit 1
+          fi
+          if [ "$scope_run" = "false" ] && [ "$r" = "skipped" ]; then echo "PASS: multi-host-postgres not applicable to this change"; exit 0; fi
+          if [ "$scope_run" = "false" ] && [ "$r" = "success" ]; then echo "PASS: multi-host-postgres ran and succeeded (extra validation)"; exit 0; fi
+          echo "FAIL: scope output is $scope_run and multi-host-postgres result is $r" >&2; exit 1

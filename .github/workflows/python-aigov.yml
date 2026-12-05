@@ -58,5 +58,5 @@ jobs:
             echo "# AIGov Python smoke"
             echo
             echo "Status: ${{ job.status }}"
-            echo "Full Python pytest runs in nightly-full-validation and release-validation."
+            echo "Full Python pytest runs in release-validation (nightly schedule, release tags and manual runs)."
           } >> "${GITHUB_STEP_SUMMARY}"

@@ -31,4 +31,4 @@ Status: pending maintainer review. This report was not approved by its author. N
 - No production configuration, TLS, `sslmode`, KMS, trust store, CA, TSA provider, CRL source, or policy OID is verified or chosen.
 - OCSP is not implemented.
 - No post-quantum algorithm is implemented or required by any of the 81 checklist requirements. The post-quantum plan remains design only.
-- Items that need an independent auditor, an independent VM, external hosts, a live deployment revision, a production signing key, or an owner decision remain open. Their blockers are recorded in the checklist rows G15, T09, T12, T13, T14, L06, L07, L09 and L10.
+- Open checklist items (10 IDs, see the status counts in `docs/release/production-readiness-checklist.md`): G15, T09, T12, T13, T14, L09, L08 (blocked), L06 (incomplete), L07 and L10 (not started). Each needs an independent auditor, an independent VM, external hosts, a live deployment revision, a production signing key, or an owner decision. The checklist and the final acceptance matrix state the exact missing input for each.

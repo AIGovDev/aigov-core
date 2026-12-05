@@ -1,37 +1,9 @@
-# AIGov Core code ownership
-#
-# Default review ownership for the open-source audit runtime repository.
-
-# Default owner
-* @MonikaDvorackova
-
-# Python SDK and CLI
-/python/ @MonikaDvorackova
-
-# Rust audit runtime (aigov_audit)
-/rust/ @MonikaDvorackova
-
-# GitHub Actions, issue templates, and CI governance gates
-/.github/ @MonikaDvorackova
-
-# CLA signatures (CLA v2 commits → signatures/version1/cla.json)
-/signatures/ @MonikaDvorackova
-
-# Published CLA legal instruments
-/legal/published/individual-contributor-license-agreement.md @MonikaDvorackova
-/legal/published/corporate-contributor-license-agreement.md @MonikaDvorackova
-
-# CLA contributor documentation
-/docs/community/cla.md @MonikaDvorackova
-
-# Documentation and audit reports
-/docs/ @MonikaDvorackova
-
-# Runtime examples and reference integrations
-/examples/ @MonikaDvorackova
-
-# Project scripts and automation
-/scripts/ @MonikaDvorackova
-
-# HTTP/OpenAPI contract
-/api/ @MonikaDvorackova
+# Owners of the CI gate definitions and their tests. Enforcement is an administrative ruleset setting (owner action):
+# "Require review from Code Owners" with at least one approval on the protected base branch. Until that is enabled, this file
+# only routes review requests; it does not block a merge. See docs/ci/aggregate-protection-admin.md.
+/.github/workflows/      @MonikaDvorackova
+/scripts/ci/             @MonikaDvorackova
+/tests/test_aggregate_gate.py   @MonikaDvorackova
+/tests/test_change_scope.py     @MonikaDvorackova
+/tests/test_compliance_workflow_contract.py @MonikaDvorackova
+/docs/ci/aggregate-protection-admin.md      @MonikaDvorackova

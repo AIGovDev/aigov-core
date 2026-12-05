@@ -1,17 +1,17 @@
-# CLA v2: App-bound check, administrative configuration
+# CLA: App-bound check, administrative configuration
 
 Status: prepared, not applied. Nothing here changes a ruleset, a key, or an installation. Each step is an owner action.
 
 ## Why an App
 
-`CLA v2 / agreement` is currently a commit status posted with the workflow token. A commit status has no GitHub App identity, so a
+`CLA / agreement` (formerly `CLA v2 / agreement`, renamed by PR #568) is currently a commit status posted with the workflow token. A commit status has no GitHub App identity, so a
 ruleset cannot bind it to the verifier (`integration_id: any`). A check run created with a GitHub App installation token has the App
 identity, so the ruleset can require that App.
 
 The engine supports this now, behind a switch that defaults to the current behaviour:
 
 - `CLA_PUBLISH=status` (default): commit status only, as today.
-- `CLA_PUBLISH=check`: check run named `CLA v2 / agreement`, created with `CLA_CHECK_TOKEN`. An `error` result is published as failure.
+- `CLA_PUBLISH=check`: check run named `CLA / agreement`, created with `CLA_CHECK_TOKEN`. An `error` result is published as failure.
 - `CLA_PUBLISH=both`: both, for the migration period.
 
 Unknown modes, and `check` or `both` without `CLA_CHECK_TOKEN`, stop the job. The engine never falls back silently.
@@ -52,7 +52,7 @@ The enforcement job declares the environment, then exchanges the App key for a s
           owner: AIGovDev
           repositories: aigov-core
       # ... the existing protected-staging checkout, unchanged ...
-      - name: Execute first-party CLA v2
+      - name: Execute first-party CLA
         env:
           GH_TOKEN: ${{ github.token }}
           CLA_CHECK_TOKEN: ${{ steps.app.outputs.token }}
@@ -68,8 +68,8 @@ events before enabling this.
 
 1. Create the App and the environment; store the secrets (owner).
 2. Merge the workflow change above with `CLA_PUBLISH=both`. The status and the check run are both published.
-3. On a test pull request, confirm a check run named `CLA v2 / agreement` exists, created by the App (`app.slug` in the check run).
-4. Owner changes the rulesets so `CLA v2 / agreement` is bound to the App's integration ID. The ruleset change is not made by this repository.
+3. On a test pull request, confirm a check run named `CLA / agreement` exists, created by the App (`app.slug` in the check run).
+4. Owner changes the rulesets so `CLA / agreement` is bound to the App's integration ID. The ruleset change is not made by this repository.
 5. Set `CLA_PUBLISH=check`, and remove the status publication once step 4 is confirmed.
 
 Rollback: restore `CLA_PUBLISH=status` and the ruleset's `integration_id: any`.
