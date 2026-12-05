@@ -50,4 +50,4 @@ jobs:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ inputs.pr_number }}
-        run: python3 scripts/cla_v2_production.py
+        run: python3 scripts/cla_enforcement.py
