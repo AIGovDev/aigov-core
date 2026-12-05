@@ -193,6 +193,11 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s tests -p 'test_cla_*.py'
 
+      - name: External fault harness unit tests (guard, allowlist, heal, evidence; no hosts)
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_external_*.py'
+
       - name: CLA workflow security guard (privileged workflow invariants)
         run: |
           set -euo pipefail
