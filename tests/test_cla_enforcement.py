@@ -1,4 +1,4 @@
-"""First-party CLA v2 production security regression tests (offline)."""
+"""First-party CLA enforcement security regression tests (offline)."""
 import importlib.util
 import pathlib
 import unittest

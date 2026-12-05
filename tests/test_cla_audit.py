@@ -1,4 +1,4 @@
-"""Unit tests for informational CLA v2 shadow verdicts."""
+"""Unit tests for the informational CLA audit verdicts."""
 import importlib.util
 import pathlib
 import unittest

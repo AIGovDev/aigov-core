@@ -59,7 +59,7 @@ def violations(root: Path) -> list[str]:
     prod = prod_path.read_text(encoding="utf-8")
     prod_s = strip_comments(prod)
 
-    # CLA v2 enforcement: the privileged job that writes the required status.
+    # CLA enforcement: the privileged job that writes the required status.
     if not re.search(r"(?m)^permissions:\s*\{\}\s*$", prod):
         out.append(f"{PRODUCTION}: workflow must deny permissions by default")
     if "pull_request_target:" not in prod or "issue_comment:" not in prod:
@@ -80,7 +80,7 @@ def violations(root: Path) -> list[str]:
         out.append(f"{PRODUCTION}: must not persist credentials after checkout")
     out += checkout_violations(PRODUCTION, prod)
 
-    # CLA v2 trusted audit: read-only, protected code only.
+    # CLA audit: read-only, protected code only.
     trusted_path = wf / TRUSTED
     if trusted_path.exists():
         tr = trusted_path.read_text(encoding="utf-8")
