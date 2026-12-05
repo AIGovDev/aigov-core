@@ -5,15 +5,9 @@ name: compliance
 
 on:
   pull_request:
+    # No path filter: the compliance gate must run on every pull request into main or staging, so its required checks are
+    # never left Expected. The change-flag job decides what is required for each change.
     branches: [main, staging]
-    paths:
-      - ".github/workflows/**"
-      - "rust/**"
-      - "python/**"
-      - "scripts/**"
-      - "dashboard/**"
-      - "docs/**"
-      - "Makefile"
   workflow_dispatch:
 
 env:
@@ -582,3 +576,25 @@ jobs:
           path: ${{ github.workspace }}/.aigov_ci_artifacts
           if-no-files-found: error
           include-hidden-files: true
+
+  compliance-gate:
+    name: compliance-gate
+    if: always()
+    needs: [changes, reports_present, report_gate, report_content, make_verify, evidence_pack, upload_evidence_packs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed unless every expected job succeeded
+        env:
+          EXPECT: "changes,reports_present,report_gate,report_content,make_verify,evidence_pack,upload_evidence_packs"
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPECT}" ]; then echo "FAIL: no expected jobs" >&2; exit 1; fi
+          fail=0
+          for job in $(echo "${EXPECT}" | tr ',' ' '); do
+            r="$(jq -r --arg j "$job" '.[$j].result // "missing"' <<<"${NEEDS}")"
+            if [ "$r" != "success" ]; then echo "FAIL $job: result=$r" >&2; fail=1; fi
+          done
+          exit "$fail"

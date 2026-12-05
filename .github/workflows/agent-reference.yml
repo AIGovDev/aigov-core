@@ -642,3 +642,25 @@ jobs:
             --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" \
             --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_downstream" \
             --port 18377
+
+  integration-gate:
+    name: integration-gate
+    if: always()
+    needs: [in-process, core-service, customer-pilot, crash-consistency, sdk-wheel]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed unless every expected job succeeded
+        env:
+          EXPECT: "in-process,core-service,customer-pilot,crash-consistency,sdk-wheel"
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPECT}" ]; then echo "FAIL: no expected jobs" >&2; exit 1; fi
+          fail=0
+          for job in $(echo "${EXPECT}" | tr ',' ' '); do
+            r="$(jq -r --arg j "$job" '.[$j].result // "missing"' <<<"${NEEDS}")"
+            if [ "$r" != "success" ]; then echo "FAIL $job: result=$r" >&2; fail=1; fi
+          done
+          exit "$fail"

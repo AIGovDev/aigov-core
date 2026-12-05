@@ -79,3 +79,25 @@ jobs:
           . .venv/bin/activate
           python -m pip install pip-audit
           python -m pip_audit
+
+  supply-chain-gate-a:
+    name: supply-chain-gate-a
+    if: always()
+    needs: [dependabot-config, cargo-audit, pip-audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed unless every expected job succeeded
+        env:
+          EXPECT: "dependabot-config,cargo-audit,pip-audit"
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPECT}" ]; then echo "FAIL: no expected jobs" >&2; exit 1; fi
+          fail=0
+          for job in $(echo "${EXPECT}" | tr ',' ' '); do
+            r="$(jq -r --arg j "$job" '.[$j].result // "missing"' <<<"${NEEDS}")"
+            if [ "$r" != "success" ]; then echo "FAIL $job: result=$r" >&2; fail=1; fi
+          done
+          exit "$fail"

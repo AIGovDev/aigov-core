@@ -46,3 +46,25 @@ jobs:
           format: "table"
           severity: "CRITICAL,HIGH"
           exit-code: "1"
+
+  supply-chain-gate-b:
+    name: supply-chain-gate-b
+    if: always()
+    needs: [secret-scan, dependency-scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed unless every expected job succeeded
+        env:
+          EXPECT: "secret-scan,dependency-scan"
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPECT}" ]; then echo "FAIL: no expected jobs" >&2; exit 1; fi
+          fail=0
+          for job in $(echo "${EXPECT}" | tr ',' ' '); do
+            r="$(jq -r --arg j "$job" '.[$j].result // "missing"' <<<"${NEEDS}")"
+            if [ "$r" != "success" ]; then echo "FAIL $job: result=$r" >&2; fail=1; fi
+          done
+          exit "$fail"
