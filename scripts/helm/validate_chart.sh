@@ -51,6 +51,12 @@ refuse "no principals (the Core cannot issue without them)" "AIGOV_PRINCIPALS_JS
 refuse "no API key tenant mapping" "AIGOV_API_KEYS_JSON is required" -f "$TMP/no-key-mapping.yaml"
 refuse "a principal whose key is not in the allowlist" "not in secrets.AIGOV_API_KEYS_JSON" -f "$TMP/principal-key-not-listed.yaml"
 
+# Negative replica controls. Each case isolates one condition, so a regression in one check cannot hide behind another.
+refuse "replicaCount=-1" "replicaCount must be at least 1" "${VALUES[@]}" --set replicaCount=-1
+refuse "replicaCount=2, postgres, volume explicitly enabled" "a ReadWriteOnce ledger volume cannot be shared" "${VALUES[@]}" --set replicaCount=2 --set env.AIGOV_LEDGER_BACKEND=postgres --set persistence.enabled=true
+refuse "replicaCount=2, no volume, filesystem backend named explicitly" "requires env.AIGOV_LEDGER_BACKEND=postgres" "${VALUES[@]}" --set replicaCount=2 --set env.AIGOV_LEDGER_BACKEND=filesystem --set persistence.enabled=false
+refuse "replicaCount=2, postgres, no volume, revision not a SHA" "40-character commit SHA" "${VALUES[@]}" --set replicaCount=2 --set env.AIGOV_LEDGER_BACKEND=postgres --set persistence.enabled=false --set image.revision=not-a-sha
+
 # Positive: the multi-replica shape that the Core supports.
 if helm template t "$CHART" "${VALUES[@]}" --set image.revision="$REV" --set replicaCount=2 --set env.AIGOV_LEDGER_BACKEND=postgres --set persistence.enabled=false >/dev/null; then
   echo "ok   accepted: replicaCount=2 on postgres without a volume"

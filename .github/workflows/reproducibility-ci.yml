@@ -17,10 +17,6 @@ on:
       - "scripts/repack_sdist_deterministic.py"
       - "Dockerfile"
       - ".github/workflows/reproducibility-ci.yml"
-  push:
-    branches: [feat/multi-host-core-integration]
-    paths:
-      - ".github/workflows/reproducibility-ci.yml"
   workflow_dispatch:
 
 permissions:
