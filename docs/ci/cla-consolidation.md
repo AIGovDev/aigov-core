@@ -62,7 +62,9 @@ Recommended sequence (owner):
 4. Verify on test pull requests, from test accounts: an unsigned contributor gets `CLA / agreement` = failure; a signed contributor gets success. Record the results.
 5. Only after step 4: remove the CLA Assistant GitHub App integration (owner), and then the retained audit workflow can be reviewed for removal (owner decision after live acceptance).
 
-Rejected alternative: publishing both names from the engine during a transition. It would keep a second status path alive, which is the compatibility layer this change removes. The owner may choose it if the merge-block window is unacceptable; it would then need its own removal step.
+Relation to the App-bound path in `docs/ci/cla-app-configuration.md` (from staging): `CLA_PUBLISH=both` publishes the **same name** through two channels (a commit status and a check run, both `CLA / agreement`). It does not keep an old name alive. It is the owner's documented route to an App-bound requirement, and it can be used after the rename in the same way. It does not remove the block window in step 2, because the rulesets still name the old context until they are edited.
+
+Rejected alternative: publishing both names (`CLA v2 / agreement` and `CLA / agreement`) from the engine. It would keep a second, differently named gate alive, which is the compatibility layer this change removes. The owner may choose it if the merge-block window is unacceptable; it would then need its own removal step.
 
 ## 5. What was verified here, and what is not
 
