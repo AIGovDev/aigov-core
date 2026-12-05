@@ -39,6 +39,7 @@ from aigov_py.audit_export_signing import (
     verify_signed_audit_export,
 )
 from aigov_py.policy_bundle_signing import (
+    check_policy_bundle_archival,
     sign_policy_bundle_ed25519,
     verify_policy_bundle_ed25519,
 )
@@ -2005,6 +2006,24 @@ def build_parser() -> AIGovArgumentParser:
         help="Verify a aigov.policy.v1 bundle signature using trusted public keys in AIGOV_POLICY_TRUST_ED25519_JSON.",
     )
     s_policy_verify.add_argument("--path", required=True, help="Policy bundle JSON path.")
+    s_policy_verify.add_argument(
+        "--archival",
+        action="store_true",
+        help=(
+            "Report each signature record's archival status instead of a pass/fail decision on the live check. "
+            "Times are claims unless a verified RFC 3161 token is supplied with the --timestamp-* options. "
+            "Nothing is defaulted: a missing CA, policy OID or CRL leaves the time unverified or partially verified."
+        ),
+    )
+    s_policy_verify.add_argument("--timestamp-ca-file", default=None, help="PEM CA file for the TSA chain (operator-supplied).")
+    s_policy_verify.add_argument("--timestamp-untrusted-file", default=None, help="PEM intermediates for the TSA chain.")
+    s_policy_verify.add_argument("--timestamp-policy-oid", default=None, help="Expected TSA policy OID (operator-supplied).")
+    s_policy_verify.add_argument(
+        "--timestamp-crl",
+        action="append",
+        default=[],
+        help="PEM CRL covering the TSA CA; repeatable. Operator-supplied; no CRL source is chosen by AIGov.",
+    )
 
     # Crypto verification (Sigstore/DSSE baseline)
     s_crypto = sub.add_parser("crypto", help="Cryptographic verification tools.")
@@ -2190,6 +2209,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cli_exit.EX_OK
 
     if args.cmd == "policy" and getattr(args, "policy_cmd", None) == "verify-bundle":
+        # Timestamp inputs are meaningful only in archival mode. Never silently ignore them
+        # while returning a successful live-verification exit code.
+        if not getattr(args, "archival", False) and (
+            getattr(args, "timestamp_ca_file", None)
+            or getattr(args, "timestamp_untrusted_file", None)
+            or getattr(args, "timestamp_policy_oid", None)
+            or getattr(args, "timestamp_crl", None)
+        ):
+            print("error: --timestamp-* options require --archival", file=sys.stderr)
+            return cli_exit.EX_USAGE
         raw = str(getattr(args, "path", "") or "").strip()
         if not raw:
             print("error: --path is required", file=sys.stderr)
@@ -2200,6 +2229,34 @@ def main(argv: Sequence[str] | None = None) -> int:
             trust = load_trust_from_env_json(trust_raw)
             if not trust:
                 raise ValueError("AIGOV_POLICY_TRUST_ED25519_JSON is empty/unset")
+            if getattr(args, "archival", False):
+                records = check_policy_bundle_archival(
+                    doc,
+                    trust=trust,
+                    timestamp_ca_file=getattr(args, "timestamp_ca_file", None),
+                    timestamp_untrusted_file=getattr(args, "timestamp_untrusted_file", None),
+                    timestamp_policy_oid=getattr(args, "timestamp_policy_oid", None),
+                    timestamp_crl_files=tuple(getattr(args, "timestamp_crl", None) or ()),
+                )
+                report = [
+                    {
+                        "index": r.index,
+                        "version": r.version,
+                        "kid": r.kid,
+                        "signature_valid": r.signature_valid,
+                        "key_revoked": r.key_revoked,
+                        "status": r.status,
+                        "time_trust": r.time_trust,
+                        "verified_signing_time_utc": r.verified_signing_time_utc,
+                        "timestamp_reason": r.timestamp_reason,
+                        "error": r.error,
+                    }
+                    for r in records
+                ]
+                print(json.dumps({"records": report}, indent=2, sort_keys=True))
+                if not report or not all(r["signature_valid"] for r in report):
+                    return cli_exit.EX_ERR
+                return cli_exit.EX_OK
             verify_policy_bundle_ed25519(doc, trust=trust)
         except Exception as e:  # noqa: BLE001
             print(f"error: policy verify failed: {e}", file=sys.stderr)

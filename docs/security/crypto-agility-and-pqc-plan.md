@@ -201,11 +201,11 @@ Not run: `cargo test` integration tests that need PostgreSQL or the release bina
 
 | Item | Blocker |
 |---|---|
-| Rust parity for RFC 3161 and verified-time statuses | Implementation work; the Python version is the reference. |
-| Build the release binary and run the DPV and HTTP suites | Needs `cargo build --release` and a PostgreSQL test instance (`AIGOV_TEST_PG_ADMIN_URL`). Not done here. |
-| One unexplained assertion failure in `test_shared_traces_fencing_dpv.py` | Not diagnosed; needs the release binary to reproduce. |
-| Export records: shared vector | Not written; export digests are covered by existing tests only. |
-| CLI archival mode | Only library APIs expose archival checks. |
+| Rust parity for RFC 3161 and verified-time statuses | **Closed** (#537): `rust/src/rfc3161.rs`, shared request vectors, parity tests. |
+| Build the release binary and run the DPV and HTTP suites | **Closed locally** (#537 iterations 9–10); CI-verified on the #537 head. |
+| Assertion failure in `test_shared_traces_fencing_dpv.py` | **Closed** (#537 section 13): locale of `pg_controldata` and `pg_ctl`. |
+| Export records: shared vector | **Closed** (#537): `contracts/fixtures/audit-export-v3-digest-vectors.json`. |
+| CLI archival mode | **Open until the follow-up PR merges**: see `docs/security/pqc-checklist-status-2026-12-05.md`. |
 | Production values and TLS/KMS facts (section 9) | Operator access. |
 | Checkpoint attestation key rotation policy | Only the mechanism exists; who rotates, and when, is an owner decision. |
 | Compliance Engine: cookie `secure` and dev/e-mail `NODE_ENV` uses | Not trust decisions; left as they are. |
