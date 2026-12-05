@@ -322,7 +322,7 @@ jobs:
           rounds = {}
           for path in owner_files:
               name = os.path.basename(path)
-              if not re.fullmatch(r"round[1-4]\\.owners", name):
+              if not re.fullmatch(r"round[1-4]\.owners", name):
                   raise SystemExit(f"unexpected owner list: {name}")
               rounds[int(name[5])] = [line.strip() for line in open(path) if line.strip()]
           if 1 not in rounds or not rounds[1]:
