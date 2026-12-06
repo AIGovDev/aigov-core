@@ -77,7 +77,7 @@ It does not mean an independent audit, an independent machine or a live deployme
 | T10 | Remaining container-backed Python tests | Verified (internal) | None. |
 | T11 | Resolution of critical strict xfails | Verified (internal) | None. |
 | T12 | Independent Linux VM validation | Blocked: external resource | Owner: provide a provisioned, non-GitHub-hosted Linux VM (spec §1) and approve an ephemeral runner. |
-| T13 | Multi-machine validation | Blocked: external resource | Owner: provide two Core hosts and one managed PostgreSQL (spec §2) and the `AIGOV_TEST_EXTERNAL_*` variables. |
+| T13 | Multi-machine validation | Blocked: external resource (implementation complete; live run not executed) | Four scenarios (stale-primary, automated failover, infrastructure fencing, former-primary rejoin) plus partition recovery, preservation and replay are implemented in `python/tests/test_external_host_faults.py` with remote adapters in `scripts/infra/external/remote_pg.py`. Local contract tests (40) and harness unit tests run in CI on `45e664e`: `aigov-ci` success, step 'External fault harness unit tests' success. Not live-verified: no separate PostgreSQL hosts exist. Owner: provide two Core hosts, one managed PostgreSQL (private, TLS), the `AIGOV_TEST_EXTERNAL_*` variables and `aigov-test-postgres.service` units, then run `python3 scripts/infra/external/run_external_validation.py`. |
 | T14 | Live staging revision validation | Blocked: external resource | Owner: state the source commit of deployment 02ebb75b, or authorize a redeploy from a recorded commit. |
 | T15 | Final exact-HEAD CI | Verified (internal) | None. |
 | T16 | Concurrent etcd test isolation | Verified (internal) | None. |
