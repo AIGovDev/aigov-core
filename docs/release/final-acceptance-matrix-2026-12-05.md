@@ -3,18 +3,18 @@
 Source: the 81 rows of `docs/release/production-readiness-checklist.md`. Each row keeps its ID. The category below is what the
 evidence supports today; it is not a claim of completion for any row marked as not verified.
 
-**Result: 71 of 81 rows complete (70 verified internally, L05 merge complete); 10 not complete. The target 81/81 is NOT met.**
+**Result: 4 of 81 rows complete (L01, L02, L05, L08). 68 are verified internally; 9 are not complete. The target 81/81 is NOT met.** Categories follow the status column of `production-readiness-checklist.md`, which is the canonical source.
 
-| Category | Count |
-|---|---|
-| Blocked: external resource | 4 |
-| Blocked: owner approval | 1 |
-| Blocked: owner decision | 1 |
-| Complete | 1 |
-| Incomplete | 1 |
-| Owner decision | 2 |
-| Pending candidate run | 1 |
-| Verified (internal) | 70 |
+| Category | Count | IDs |
+|---|---|---|
+| Verified (internal) | 68 | all rows not listed below |
+| Complete | 4 | L01, L02, L05, L08 |
+| Blocked: external resource | 4 | G15, T12, T13, T14 |
+| Blocked: owner approval | 1 | T09 |
+| Blocked: owner decision | 1 | L09 |
+| Incomplete | 1 | L06 |
+| Not started (owner decision or authorization) | 2 | L07, L10 |
+| **Total** | **81** | open: 9 |
 
 Verified (internal) means: the implementation, its tests and its CI evidence are recorded in the checklist row, with the commit.
 It does not mean an independent audit, an independent machine or a live deployment.
@@ -92,21 +92,20 @@ It does not mean an independent audit, an independent machine or a live deployme
 | R09 | Independent-machine reproducibility | Verified (internal) | None. |
 | R10 | Formal implementation correspondence | Verified (internal) | None. |
 | R11 | Signed release provenance | Verified (internal) | None. |
-| L01 | Complete PR #553 | Verified (internal) | None. |
-| L02 | Merge PR #553 into staging | Verified (internal) | None. |
+| L01 | Complete PR #553 | Complete | None. |
+| L02 | Merge PR #553 into staging | Complete | None. |
 | L03 | Update PR #537 | Verified (internal) | None. |
 | L04 | Integrated validation of both PRs | Verified (internal) | None. |
 | L05 | Merge PR #537 | Complete | None. Merge verified: ce93a5e85bbd7c68194110fe41cba33b2cd2e132. |
 | L06 | Final enterprise acceptance | Incomplete | Owner: final acceptance decision after the blocked items close. |
-| L07 | Owner-approved closure of issue #501 | Owner decision | Owner: decide closure of issue #501 after L06. Not closed here. |
-| L08 | Release candidate 0.4.0-rc.1 | Pending candidate run | Build and verify the 0.4.0-rc.1 candidate with keyless-signing-ci on the frozen head (see the record below). No tag. |
+| L07 | Owner-approved closure of issue #501 | Not started (owner decision) | Owner: decide closure of issue #501 after L06. Not closed here. |
+| L08 | Release candidate 0.4.0-rc.1 | Complete (non-published candidate) | Frozen revision `606174f6788d4255131031e5b8623b18c7d90221`, keyless-signing-ci run `47556579894`: build, attest, verify successful, including source/signer binding and offline verification. Artifact `keyless-ci-candidate` ID 15947129785. No tag or production publication; subsequent PR #571 changes are not part of this verified candidate. |
 | L09 | Signed release artifacts | Blocked: owner decision | Owner: choose keyless signing (merge `release-provenance.yml` to `main`) or a production key; then run the dispatch. Not published here. |
-| L10 | Production deployment | Owner decision | Owner: production deployment is not authorized. Requires G15, T12, T13, T14 and L09 closed. |
+| L10 | Production deployment | Not started (owner authorization) | Owner: production deployment is not authorized. Requires G15, T12, T13, T14 and L09 closed. |
 
 ## Candidate record (L08, L09)
 
-Recorded when the candidate run completes: run ID, head commit, artefact digests, `gh attestation verify` result and offline
-verifier result. Until then L08 and L09 are not complete.
+Candidate evidence: `keyless-signing-ci` run 47556579894 on `606174f6788d4255131031e5b8623b18c7d90221`, jobs build/attest/verify succeeded; artifact `keyless-ci-candidate` (ID 15947129785). The run's attestation and offline verification are successful; individual digests remain in the run artifact and must be read from there rather than invented here. L08 is complete for this candidate only. L09 requires the actual production signed release and remains blocked.
 
 ## What this matrix does not do
 
