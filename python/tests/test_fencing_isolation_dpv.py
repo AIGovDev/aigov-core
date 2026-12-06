@@ -65,7 +65,9 @@ def _readiness_report(directory: Path, base: int) -> str:
     started = time.time()
     probe = subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "endpoint", "health"],
                            env={"ETCDCTL_API": "3", "PATH": os.environ["PATH"]}, capture_output=True, text=True, timeout=30)
-    lines.append(f"  probe endpoint health: exit={probe.returncode} took={time.time() - started:.1f}s is_healthy_count={probe.stdout.count('is healthy')}")
+    # Same rule as _healthy(): etcdctl 3.4 writes its verdicts to stderr, 3.5 and later to stdout.
+    healthy_count = (probe.stdout + probe.stderr).count("is healthy")
+    lines.append(f"  probe endpoint health: exit={probe.returncode} took={time.time() - started:.1f}s is_healthy_count={healthy_count}")
     lines.extend("    out: " + t[:240] for t in probe.stdout.splitlines()[:6])
     lines.extend("    err: " + t[:240] for t in probe.stderr.splitlines()[:6])
     status = subprocess.run([ETCDCTL, f"--endpoints={endpoints}", "endpoint", "status", "--write-out=table"],

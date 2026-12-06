@@ -56,7 +56,7 @@ Audience: the operator who runs AIGov Core. This describes what the code does an
 4. **Revoke a key** (suspected compromise): add `revoked_at_utc` to its entry. Live verification refuses it at once. Decide, and record, whether earlier checkpoints from that key must be re-verified by another means. The code does not decide this.
 
 ### What is not implemented
-- No automatic rotation, no key generation, no key storage. Private keys are the operator's responsibility (for example a KMS). The Google Cloud KMS adapter in `scripts/ledger/checkpoint_kms.py` exists for the separate witness deployment and is staging-only per the PR #537 deployment reports.
+- No automatic rotation, no key generation, no key storage. Private keys are the operator's responsibility (for example a KMS). No KMS adapter for checkpoint attestation is in this repository. (An earlier revision named `scripts/ledger/checkpoint_kms.py`; that file is not on `staging`, so the reference was removed.) Where the private key lives is an operator decision.
 - No time-based claim about checkpoints. Adding one would require an external timestamp (section A).
 
 ## C. Core policy keys (for reference)
