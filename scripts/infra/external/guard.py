@@ -43,7 +43,7 @@ def _private_ip(address: str) -> bool:
 
 
 def _parse_hosts(spec: str) -> tuple[Host, ...]:
-    """Format: name=user@address,name=user@address (at least two hosts)."""
+    """Format: name=user@address,name=user@address (at least three distinct hosts)."""
     hosts = []
     for item in filter(None, (p.strip() for p in spec.split(","))):
         if "=" not in item or "@" not in item:

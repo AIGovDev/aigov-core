@@ -8,14 +8,15 @@ Scope: the implementation of the external-host fault tests and their guard, tran
 - `scripts/infra/external/faults.py`: partition and quorum-loss faults recorded for exact heal and restart.
 - `scripts/infra/external/evidence.py`: hash-chained evidence log.
 - `scripts/infra/external/run_external_validation.py`: orchestration with machine identity capture and manifest.
-- `python/tests/test_external_host_faults.py`: scenarios for partition, quorum loss, replay and preservation. Stale-primary, fencing, failover and rejoin fail on purpose.
-- `tests/test_external_harness.py`: 15 unit tests of the guard, allowlist, heal and evidence chain. Run in `aigov-core-portable`.
+- `scripts/infra/external/remote.py` and `remote_pg.py`: remote Core and PostgreSQL adapters (narrow allowlist).
+- `python/tests/test_external_host_faults.py`: seven scenarios: partition with recovery, preservation of acknowledged rows, replay on another host, fencing (negative control and confirmation), automated failover with eligible-candidate selection, stale-primary refusal, and former-primary rejoin. The module is destructive and skips unless `AIGOV_TEST_EXTERNAL_DESTRUCTIVE` is set.
+- `tests/test_external_*.py`: 40 contract tests (`test_external_harness.py` 15, `test_external_remote.py` 13, `test_external_remote_pg.py` 12) covering the guard, allowlist, heal, evidence chain and remote adapters. CI runs them in `aigov-ci` as "External fault harness unit tests".
 
 ## Evaluation gate
-- Verified locally: the 15 harness unit tests pass; the orchestrator refuses to run without the destructive token; the scenario module parses and skips without the token.
-- Not verified: any scenario against separate hosts. No host exists. T13 is not complete.
-- The four implemented scenarios assert the stated behaviour; if the live run shows that the Core does not consult etcd on the authorization path, the quorum-loss assertion will fail and the result will be reported as a finding, not weakened.
-- Stale-primary, fencing, failover and rejoin are not implemented and cannot pass.
+- Verified locally (2026-12-06, on `13c8a34`): `python3 -m unittest discover -s tests -p 'test_external_*.py'` ran 40 tests, all OK. The orchestrator refuses to run without the destructive token. The scenario module parses (AST check); it was not executed, because it needs `pytest` and the destructive token.
+- CI on `13c8a34`: 39 checks successful, 2 skipped, none failing.
+- Not verified: any scenario against separate hosts. No host exists, and no managed PostgreSQL is configured. T13 is not complete.
+- The scenarios assert the stated behaviour. If a live run shows that the Core does not consult etcd on the authorization path, the quorum-loss assertion will fail and the result will be reported as a finding, not weakened.
 
 ## Human approval gate
-Not approved for any run against provisioned hosts. Provisioning needs the owner's approval, with the cost and risk stated in `docs/operations/owner-approval-request-2026-12-05.md`. Nothing here merges, tags, publishes or deploys.
+Not approved for any run against provisioned hosts. Provisioning needs the owner's approval: two Core hosts, one managed PostgreSQL 16 (private, TLS), and the `AIGOV_TEST_EXTERNAL_*` variables, as listed in `docs/release/final-acceptance-matrix-2026-12-05.md` (T13) and `docs/operations/external-fault-tests.md`. Nothing here merges, tags, publishes or deploys.
