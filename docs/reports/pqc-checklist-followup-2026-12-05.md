@@ -50,3 +50,12 @@ Status: pending maintainer review. This report was not approved by its author. N
   - 10 + 2 + 1 cases: PostgreSQL reported recovery mode after the volume was full.
 - This is therefore not a valid full pass. A valid run needs the release binaries built, and about 4 GiB more free space than is available. Building them needs space that the start guard does not allow. The approved scope does not include further deletions.
 - Owner or external dependency: free roughly 5 GiB on the volume, by an owner decision about what may be removed (candidates outside the approved scope: this session's pytest temporary directories and the stopped PostgreSQL scratch clusters). Or run the full suite in the existing nightly or release-validation workflow, which GitHub runs and which this task does not dispatch.
+
+## CLA repair branch `fix/cla-main-entrypoint` → `main`: not applied (2026-12-06)
+
+- Diff: two lines. Main's two CLA workflows now call `scripts/cla_enforcement.py` and `scripts/cla_audit.py`. Those scripts exist on `staging`, and the workflows check out `ref: staging`, so the call resolves at runtime.
+- Not applied because the reviewed commit `1017d5d5` fails the staging security standard. Its checkouts remain `actions/checkout@v4`, a mutable tag, in privileged `pull_request_target` workflows. The commit message says "checkout stays pinned", which is not accurate for main. `staging` pins the same action to `11d5960a326750d5838078e36cf38b85af677262`, which GitHub reports as the commit of the `v4` tag. The staging test `test_cla_checkout_security` rejects mutable tags; main's own guard does not check this.
+- Main's CLA test modules also fail at import (six modules), because they import scripts that exist only on `staging`. This was already true on unmodified `main`.
+- Even after the repair, the workflows on main publish `CLA / agreement`. `Protect main` still requires `CLA v2 / agreement`, which nothing publishes. The exception would not produce the required check.
+- Verified: the staging CLA test modules pass (73 tests), including unsigned contributor blocking, verified contributor approval, API failure, wrong bot identity, idempotency, concurrent writers and tampered evidence.
+- Required owner decisions: (1) pin the main CLA checkouts to the verified SHA, which requires a new reviewed commit; (2) choose the canonical name for `Protect main` (`CLA / agreement` matches `Protect staging`). No ruleset or branch protection was changed.
