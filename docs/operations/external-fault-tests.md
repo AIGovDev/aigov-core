@@ -1,6 +1,13 @@
 # External-host fault tests (T13 harness)
 
-Status: harness and scenarios implemented and unit-tested locally. Not run against separate hosts. T13 stays open until the run below passes on provisioned hosts.
+Status (2026-12-06): all seven scenarios are implemented as executable tests: partition with recovery, preservation of acknowledged rows, replay, fencing (negative control and confirmation), automated failover with eligible-candidate selection, stale-primary refusal, and former-primary rejoin. Their remote adapters (`scripts/infra/external/remote_pg.py`) and allowlist entries are unit-tested locally (`tests/test_external_remote_pg.py`, 40 contract tests with the other harness tests). They have NOT run against separate hosts. T13 acceptance stays open until the run below passes on provisioned hosts with the evidence it produces.
+
+Additional variables for the PostgreSQL scenarios:
+- `AIGOV_TEST_EXTERNAL_PG_NODES=node-a|core-b|/var/lib/aigov-test/node-a/data|postgresql://...,node-b|core-a|/var/lib/aigov-test/node-b/data|postgresql://...` (private, TLS, disposable test databases; each host must be a named disposable host).
+- `AIGOV_TEST_EXTERNAL_ETCD=http://<etcd-a>:2379,http://<etcd-b>:2379,http://<etcd-c>:2379` (the reference authority; quorum needs three) and `AIGOV_TEST_EXTERNAL_CLUSTER` (optional).
+- `AIGOV_TEST_EXTERNAL_MACHINE_IDS=core-a=<id>,core-b=<id>,etcd-c=<id>` (the identity check refuses any mismatch).
+- `AIGOV_TEST_EXTERNAL_PAIRS` with three approval:call pairs (partition, recovery and stale-primary each consume one).
+- Host units: `aigov-test-postgres.service` on each PostgreSQL host (the only PostgreSQL unit the transport allows to start or stop).
 
 ## Enabling a run (all required, fail-closed)
 - `AIGOV_TEST_EXTERNAL_DESTRUCTIVE=yes-disposable-test-resources`

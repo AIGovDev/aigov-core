@@ -33,8 +33,41 @@ def check_argv(argv: Sequence[str]) -> None:
             unit = inner[2] if len(inner) > 2 else ""
             if not unit.startswith(SSH_PREFIX) or len(inner) != 3:
                 raise GuardError("systemctl may only start or stop one aigov-test unit")
+        elif inner[:2] == ["-u", "postgres"]:
+            check_postgres_argv(inner[2:])
         else:
             raise GuardError(f"sudo command not allowed: {inner[0]!r}")
+
+
+PG_BIN_PREFIX = "/usr/lib/postgresql/16/bin/"
+DATA_PREFIX = "/var/lib/aigov-test/"
+
+
+def _under(path: str, prefix: str) -> bool:
+    return path.startswith(prefix) and ".." not in path.split("/") and not any(c in path for c in " ;|&$`")
+
+
+def check_postgres_argv(argv: Sequence[str]) -> None:
+    """Only the three PostgreSQL operations the fault tests need, and only on disposable data directories."""
+    if not argv:
+        raise GuardError("empty postgres command")
+    if argv[0] == PG_BIN_PREFIX + "pg_ctl":
+        if len(argv) != 5 or argv[1] != "promote" or argv[2] != "-D" or argv[4] != "-w":
+            raise GuardError("pg_ctl is allowed only as: pg_ctl promote -D <dir> -w")
+        if not _under(argv[3], DATA_PREFIX):
+            raise GuardError("data directory must be under the aigov-test prefix")
+        return
+    if argv[0] == PG_BIN_PREFIX + "pg_rewind":
+        if len(argv) != 5 or argv[1] != "--target-pgdata" or argv[3] != "--source-server":
+            raise GuardError("pg_rewind is allowed only with --target-pgdata and --source-server")
+        if not _under(argv[2], DATA_PREFIX) or "host=" not in argv[4] or "port=" not in argv[4]:
+            raise GuardError("pg_rewind target and source must be explicit")
+        return
+    if argv[0] == "touch":
+        if len(argv) != 2 or not argv[1].endswith("/standby.signal") or not _under(argv[1], DATA_PREFIX):
+            raise GuardError("touch is allowed only for standby.signal under the aigov-test prefix")
+        return
+    raise GuardError(f"postgres command not allowed: {argv[0]!r}")
 
 
 class SshTransport:
