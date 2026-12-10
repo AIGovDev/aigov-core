@@ -71,6 +71,7 @@ The Compose file sets `AIGOV_ENVIRONMENT=dev`, binds the demo API to localhost, 
 - [Build and run the runtime without Docker](docs/quickstart-runtime.md)
 - [Connect to a hosted Core backend](docs/customer-onboarding-10min.md)
 - [Run the policy-controlled smolagents integration](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
+
 ## How the pieces fit
 
 ```mermaid
