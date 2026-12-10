@@ -33,7 +33,7 @@ services:
       AIGOV_API_KEYS_JSON: '{"test-key":"local-dev"}'
       # AIGOV_BASE_URL: "http://localhost:8088"
     ports:
-      - "8088:8088"
+      - "127.0.0.1:8088:8088"
 
 volumes:
   aigov-postgres-data:
