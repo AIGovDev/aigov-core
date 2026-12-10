@@ -26,26 +26,51 @@ AIGov Core adds:
 
 This is a self-hostable runtime, not a hosted observability backend. It is different from a trace collector: the ledger projection is the source of the recorded governance verdict.
 
-## Try it
+## Try it locally
 
-The maintained [local runtime walkthrough](docs/quickstart-5min.md) is labelled **≤5 minutes**. Its basic HTTP flow needs Rust, Python 3.10+, a source checkout, and a writable ledger directory; PostgreSQL is optional. The project does not publish a crates.io package or prebuilt release binary, so this is not a one-command cold install.
+**Fastest real runtime demo:** Docker Compose starts the audit service and PostgreSQL; a small fixture then writes one synthetic event and checks the response, export, and hash chain.
 
-For the first actual policy-controlled agent scenario, use the [Core-backed smolagents demo](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration). After its documented prerequisites are ready (Rust, Python 3.10+, Docker Compose/PostgreSQL, source checkout, release binary built, and adapter dependencies installed), run the complete scenario with one command:
+You need Docker with Compose v2, `curl`, and Python 3. **You do not need to install Rust or the AIGov Python package on your machine.** Docker builds the Rust service on first launch, which can take a few minutes.
 
 ```bash
-python examples/integrations/huggingface/smolagents_live.py --binary ./rust/target/release/aigov_audit --database-url "${AIGOV_DEMO_DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:5432/aigov}" --output-dir /tmp/aigov-smolagents-demo
+git clone https://github.com/AIGovDev/aigov-core.git
+cd aigov-core
+docker compose up --build -d
 ```
 
-This exercises the actual Core authorization and separate executor: read allowed, unapproved write blocked, altered arguments denied, exact approved action allowed, and replay denied. It writes a trace and audit export that the documented offline verifier checks. The model is deterministic test code and the action callback is synthetic; it does not call a live LLM or an external business system. CI runs this same path. This is one-command execution after setup; installation/build time is separate, and a sub-60-second end-to-end target has not been measured.
+Wait until the service is ready:
 
-Other starting points:
+```bash
+for i in $(seq 1 60); do
+  curl -fsS http://127.0.0.1:8088/health >/dev/null && break
+  sleep 2
+done
+curl -fsS http://127.0.0.1:8088/health
+```
 
-- [5-minute local runtime quickstart](docs/quickstart-5min.md)
-- [Runtime quickstart and route sequence](docs/quickstart-runtime.md)
-- [Docker-based BLOCKED example](examples/local-demo/README.md)
+Send the sample event and verify the recorded run:
 
-The [public static evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) loads a synthetic audit export in the browser and checks its record hash chain. It demonstrates evidence inspection and integrity checking, not policy enforcement, a real agent action, signature validation, or legal compliance.
+```bash
+AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088 \
+AIGOV_API_KEY=test-key \
+AIGOV_RUN_ID="try-$(date +%s)" \
+bash examples/basic-runtime-client/smoke-runtime.sh
+```
 
+The script checks `POST /evidence`, the ledger-derived `BLOCKED` verdict, the audit export, and `/verify`. **`BLOCKED` is expected:** the sample contains one synthetic discovery event and does not provide the evidence needed for promotion. This demo makes no live model call, does not act on an external system, and does not establish legal compliance.
+
+Stop the local services when finished:
+
+```bash
+docker compose down
+```
+
+The Compose file binds the demo API to localhost and uses the development key `test-key`. Keep it local; do not expose it to a network or use it for a deployed environment.
+
+- [Inspect a sample export in the browser](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) — static synthetic evidence, no local install.
+- [Build and run the runtime without Docker](docs/quickstart-runtime.md)
+- [Connect to a hosted Core backend](docs/customer-onboarding-10min.md)
+- [Run the policy-controlled smolagents integration](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
 ## How the pieces fit
 
 ```mermaid
