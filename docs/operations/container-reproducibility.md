@@ -32,6 +32,8 @@ Snapshot history: `20261101T000000Z` was superseded on 2026-12-02. Its security 
 `libpam-modules` 1.5.2-6+deb12u3. The bookworm-security index of `20261202T000000Z` contains those fixed versions, so the date moved to
 `20261202T000000Z`. The main index of that date still carries the older package versions; the security line supplies the fixed ones.
 
+On 2026-12-10, the container runtime scan identified HIGH findings in `bsdutils`/`util-linux` (installed `1:2.38.1-5+deb12u3`, fixed `1:2.38.1-5+deb12u4`) and `libc6`/`libc-bin` (installed `2.36-9+deb12u14`, fixed `2.36-9+deb12u15`). The `20261210T120000Z` snapshot contains those fixed versions in `bookworm-security`; `Dockerfile` now pins that snapshot. The same package index reports these versions directly.
+
 Security fixes reach the image only when the snapshot date moves. The update is a reviewed change:
 
 1. Choose a date for which `snapshot.debian.org` has the bookworm, bookworm-updates and bookworm-security suites.
