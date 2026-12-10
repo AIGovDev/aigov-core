@@ -16,12 +16,14 @@ Updated the Rust lockfiles from `serde_json 1.0.154` to `1.0.157` after the Rust
 
 - `cargo check --locked --workspace` passed in `rust/`.
 - `cargo audit` passed with no vulnerabilities reported. It emitted five existing allowed warnings for an unmaintained `chrono` release and yanked crate versions.
-- GitHub's `security` workflow passed on the lockfile update.
-- The `20261210T120000Z` Debian security index was checked for the fixed libc and util-linux package versions. The final image scan and two-run reproducibility checks are running on the snapshot update.
+- GitHub's `security` and `compliance` workflows passed on commit `8f66b391`.
+- `container-runtime` and `container-gate` passed on `8f66b391`; the runtime image scan reported no blocking HIGH or CRITICAL findings, and container runtime tests passed.
+- The two-run reproducibility workflow passed on `8f66b391`.
+- The `20261210T120000Z` Debian security index was checked for the fixed libc and util-linux package versions.
 
 ## Evaluation gate
 
-The targeted `serde_json` advisories are no longer reported. The runtime snapshot now contains the Debian fixes identified by Trivy; final image scan and reproducibility results are pending. The Docker Compose quickstart demo was not run locally because Docker is unavailable.
+The targeted `serde_json` advisories are no longer reported. Trivy and the reproducibility comparison passed with the refreshed runtime snapshot. The Docker Compose quickstart was not run manually in the local environment.
 
 ## Human approval gate
 
