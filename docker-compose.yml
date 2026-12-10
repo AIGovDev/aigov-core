@@ -23,6 +23,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      AIGOV_ENVIRONMENT: "dev"
       AIGOV_BIND: "0.0.0.0:8088"
       AIGOV_AUTO_MIGRATE: "true"
       DATABASE_URL: "postgres://postgres:postgres@db:5432/aigov"
