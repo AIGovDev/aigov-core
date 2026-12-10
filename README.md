@@ -65,7 +65,7 @@ Stop the local services when finished:
 docker compose down
 ```
 
-The Compose file binds the demo API to localhost and uses the development key `test-key`. Keep it local; do not expose it to a network or use it for a deployed environment.
+The Compose file sets `AIGOV_ENVIRONMENT=dev`, binds the demo API to localhost, and uses the development key `test-key`. Keep it local; do not expose it to a network or use it for a deployed environment.
 
 - [Inspect a sample export in the browser](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) — static synthetic evidence, no local install.
 - [Build and run the runtime without Docker](docs/quickstart-runtime.md)
