@@ -32,6 +32,12 @@ Snapshot history: `20261101T000000Z` was superseded on 2026-12-02. Its security 
 `libpam-modules` 1.5.2-6+deb12u3. The bookworm-security index of `20261202T000000Z` contains those fixed versions, so the date moved to
 `20261202T000000Z`. The main index of that date still carries the older package versions; the security line supplies the fixed ones.
 
+`20261202T000000Z` was superseded on 2026-12-11. The runtime Trivy scan of run `48777451455` (on `87653c6d`) reported 10 HIGH findings with
+fixes: `util-linux` 2.38.1-5+deb12u4 (CVE-2026-53613; `bsdutils`, `libblkid1`, `libmount1`, `libsmartcols1`, `libuuid1`, `mount`,
+`util-linux`, `util-linux-extra`) and `glibc` 2.36-9+deb12u15 (CVE-2026-136270; `libc6`, `libc-bin`). The `20261202` snapshot still
+has util-linux 2.38.1-5+deb12u3 and glibc 2.36-9+deb12u14. Test of the snapshot suites in a container: `20261208` still has the
+older versions; `20261209`, `20261210` and `20261211` have the fixed versions. The date moved to `20261209T000000Z`, the earliest tested date.
+
 Security fixes reach the image only when the snapshot date moves. The update is a reviewed change:
 
 1. Choose a date for which `snapshot.debian.org` has the bookworm, bookworm-updates and bookworm-security suites.
