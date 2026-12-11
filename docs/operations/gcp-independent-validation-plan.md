@@ -1,6 +1,6 @@
 # T12 and T13: independent validation plan (GCP)
 
-Status: planned, not provisioned. Approval items are in `owner-approval-request-2026-12-05.md` section D.
+Status: planned, not provisioned. Owner actions for T12 and T13 are listed in `docs/release/final-acceptance-matrix-2026-12-05.md`. No separate approval record exists.
 
 ## Acceptance criteria (from the checklist and the infrastructure specification)
 - T12: the VM is not GitHub-hosted and is provisioned for this purpose; the full Rust and Python suites pass on it at a named commit; the isolation test passes or its failure is diagnosed from the member logs; logs and environment records are kept.

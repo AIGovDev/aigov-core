@@ -15,7 +15,7 @@ Unique data that must be preserved (not deleted by any cleanup here): the two Po
 ## Non-destructive preparation done
 - Procedure reviewed against the current state (steps 1 to 6 in the earlier document).
 - Space requirement stated: about 25 GB free before step 2.
-- Owner decisions consolidated in `owner-approval-request-2026-12-05.md` section C.
+- Owner actions for each blocked item are listed in `docs/release/final-acceptance-matrix-2026-12-05.md`. No separate approval record exists.
 
 ## Still required before T09 can close
 - Free space or an external disk (about 25 GB).

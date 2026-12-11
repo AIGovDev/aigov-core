@@ -14,7 +14,7 @@ Scope: the implementation of the external-host fault tests and their guard, tran
 
 ## Evaluation gate
 - Verified locally (2026-12-06, on `13c8a34`): `python3 -m unittest discover -s tests -p 'test_external_*.py'` ran 40 tests, all OK. The orchestrator refuses to run without the destructive token. The scenario module parses (AST check); it was not executed, because it needs `pytest` and the destructive token.
-- CI on `13c8a34`: 39 checks successful, 2 skipped, none failing.
+- CI on `13c8a34`: 14 workflow runs, all successful (checked with `gh run list`). In `aigov-ci` run 47620080786, the step "External fault harness unit tests" succeeded.
 - Not verified: any scenario against separate hosts. No host exists, and no managed PostgreSQL is configured. T13 is not complete.
 - The scenarios assert the stated behaviour. If a live run shows that the Core does not consult etcd on the authorization path, the quorum-loss assertion will fail and the result will be reported as a finding, not weakened.
 
