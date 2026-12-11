@@ -84,3 +84,16 @@ Not verified here, and cannot be verified on #568:
 3. Run the live signed and unsigned verification with test accounts (§4 step 4).
 4. Remove the CLA Assistant GitHub App installation (external). Confirm first that the CLA Assistant check no longer appears.
 5. Decide when to remove the audit workflow `cla-audit.yml` (after live acceptance).
+
+## 7. Temporary default branch = staging (2026-12-06): conditions for restoring main
+
+What was done (owner-approved): the repository default branch was changed from `main` to `staging`, after a read-only inspection showed that no service in Railway project `aigov-staging` has a GitHub source (`source.repo = null` for `audit` and `Postgres`; one environment), so the change cannot trigger a Railway deployment. The staging ruleset was migrated from `CLA v2 / agreement` to `CLA / agreement` (25 contexts, bypass actors empty, enforcement active). `cla-enforcement.yml` and `cla-audit.yml` are registered; genuine enforcement runs on PR #572 and PR #571 published `CLA / agreement = success`; audit runs succeeded.
+
+Conditions that must all hold before `main` is restored as the default branch:
+1. `main` contains `cla-enforcement.yml` and `cla-audit.yml` with the same content as `staging` and the scripts they call, so that the registered definitions match the staging engine. Otherwise the registry falls back to the broken `CLA v2` definitions on `main`.
+2. The `Protect main` ruleset requires `CLA / agreement` (not `CLA v2 / agreement`) and the owner has verified that a `main` pull request gets that context from the enforcement workflow.
+3. No scheduled, release or deployment workflow changes behaviour on the switch: `release-validation` nightly schedule, `security` weekly schedule and `huggingface-live` schedule move to the default branch; `staging-deploy` remains manual and gated by the unset `STAGING_DEPLOY_ENABLED` variable.
+4. The Railway service sources are re-inspected read-only with the same method before the switch back.
+5. Signed and unsigned contributor behaviour has been verified with real accounts (still open: no unsigned human account is available to this session).
+
+Do not restore `main` as the default branch before conditions 1 and 2 hold: that would recreate the deadlock described above.
