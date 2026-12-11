@@ -36,7 +36,7 @@ Snapshot history: `20261101T000000Z` was superseded on 2026-12-02. Its security 
 fixes: `util-linux` 2.38.1-5+deb12u4 (CVE-2026-53613; `bsdutils`, `libblkid1`, `libmount1`, `libsmartcols1`, `libuuid1`, `mount`,
 `util-linux`, `util-linux-extra`) and `glibc` 2.36-9+deb12u15 (CVE-2026-136270; `libc6`, `libc-bin`). The `20261202` snapshot still
 has util-linux 2.38.1-5+deb12u3 and glibc 2.36-9+deb12u14. Test of the snapshot suites in a container: `20261208` still has the
-older versions; `20261209`, `20261210` and `20261211` have the fixed versions. The date moved to `20261209T000000Z`, the earliest tested date.
+older versions; `20261209`, `20261210` and `20261211` have the fixed versions. The date moved to `20261209T000000Z`, the earliest tested date. The `20261210T120000Z` snapshot checked for the Compose verification also contained those fixed versions, but the committed runtime image keeps the earlier tested snapshot.
 
 Security fixes reach the image only when the snapshot date moves. The update is a reviewed change:
 
