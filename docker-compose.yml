@@ -17,7 +17,7 @@ services:
 
   aigov-audit:
     build:
-      context: ./rust
+      context: .
       dockerfile: Dockerfile
     depends_on:
       db:

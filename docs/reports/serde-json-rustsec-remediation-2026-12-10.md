@@ -21,9 +21,21 @@ Updated the Rust lockfiles from `serde_json 1.0.154` to `1.0.157` after the Rust
 - The two-run reproducibility workflow passed on `8f66b391`.
 - The `20261210T120000Z` Debian security index was checked for the fixed libc and util-linux package versions.
 
+## Docker Compose quickstart
+
+- `docker-compose.yml` now builds from the root `Dockerfile` (`context: .`), the image that carries the refreshed snapshot. Before this change it built `rust/Dockerfile`, which has no pinned snapshot, so the scan did not cover the image the quickstart ran.
+- `rust/Dockerfile` is not changed in this PR. It is still used by the staging deployment documentation and by `examples/docker-compose-local-demo`; that is a separate decision.
+- Local verification (macOS, Docker Compose v5.3.1):
+  - `docker compose config`: passed.
+  - `docker compose up --build -d` with the README's exact command: the image built, but `db` failed to start because host port `127.0.0.1:5432` was already in use by a native PostgreSQL server that was not started by this work. That server was not stopped. The README step is therefore **not completed**.
+  - Variant, not the README command: the same `docker-compose.yml` plus an override file outside the repository that publishes `db` on `127.0.0.1:55433`. The service image built from the root `Dockerfile`; `GET /health` returned `{"ok":true}`; `examples/basic-runtime-client/smoke-runtime.sh` (with `AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088`, `AIGOV_API_KEY=test-key`) exited 0 with verdict `BLOCKED`, `chain valid`; 10 migrations are recorded in `_sqlx_migrations`; `docker compose down` ran and removed the project containers.
+  - `/health` reports `build_revision: "unknown"` for a plain `docker compose up --build`, because the Compose file does not pass `AIGOV_BUILD_REVISION`.
+  - Trivy 0.74.0 on the Compose-built image (`--severity CRITICAL,HIGH --ignore-unfixed --exit-code 1`): 0 findings, exit 0. CI uses Trivy 0.69.3 with the same thresholds; that run is the CI evidence.
+  - pytest is not installed locally; the container tests were not run here.
+
 ## Evaluation gate
 
-The targeted `serde_json` advisories are no longer reported. Trivy and the reproducibility comparison passed with the refreshed runtime snapshot. The Docker Compose quickstart was not run manually in the local environment.
+The targeted `serde_json` advisories are no longer reported. Trivy and the reproducibility comparison passed with the refreshed runtime snapshot. The README's exact Compose sequence has not yet run to completion on this host because of the port conflict above.
 
 ## Human approval gate
 

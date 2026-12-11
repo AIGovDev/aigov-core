@@ -67,6 +67,8 @@ docker compose down
 
 The Compose file sets `AIGOV_ENVIRONMENT=dev`, binds the demo API to localhost, and uses the development key `test-key`. Keep it local; do not expose it to a network or use it for a deployed environment.
 
+The Compose service builds from the repository's root `Dockerfile` (`context: .`), the same image that the release scan checks. PostgreSQL is published on `127.0.0.1:5432`. If another PostgreSQL server already listens on that port, `docker compose up` fails with `address already in use`; stop that server, or change the `db` port mapping in `docker-compose.yml`.
+
 - [Inspect a sample export in the browser](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) — static synthetic evidence, no local install.
 - [Build and run the runtime without Docker](docs/quickstart-runtime.md)
 - [Connect to a hosted Core backend](docs/customer-onboarding-10min.md)
