@@ -71,6 +71,18 @@ struct CachedJwks {
 
 static JWKS_CACHE: OnceCell<tokio::sync::RwLock<Option<CachedJwks>>> = OnceCell::new();
 
+static JWKS_HTTP: OnceCell<reqwest::Client> = OnceCell::new();
+
+fn jwks_client() -> &'static reqwest::Client {
+    JWKS_HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    })
+}
+
 async fn get_jwks(cfg: &AuthConfig) -> Result<Jwks, String> {
     let lock = JWKS_CACHE.get_or_init(|| tokio::sync::RwLock::new(None));
     let want_url = cfg.jwks_url();
@@ -84,7 +96,10 @@ async fn get_jwks(cfg: &AuthConfig) -> Result<Jwks, String> {
         }
     }
 
-    let resp = reqwest::get(&want_url)
+    // Bounded fetch: a slow or redirecting key endpoint must not hold a request, and redirects are not followed.
+    let resp = jwks_client()
+        .get(&want_url)
+        .send()
         .await
         .map_err(|e| format!("JWKS fetch failed: {}", e))?;
 
