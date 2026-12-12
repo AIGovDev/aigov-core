@@ -27,15 +27,33 @@ use crate::rbac::{permissions_for_db_role, ProductPermissions};
 
 pub const TEAM_HEADER: &str = "x-aigov-team-id";
 
-pub const WORKFLOW_STATES: [&str; 5] = ["pending_review", "approved", "rejected", "promotion_allowed", "promotion_blocked"];
+pub const WORKFLOW_STATES: [&str; 5] = [
+    "pending_review",
+    "approved",
+    "rejected",
+    "promotion_allowed",
+    "promotion_blocked",
+];
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/me", get(get_me))
-        .route("/api/assessments", get(list_assessments_h).post(create_assessment_h))
-        .route("/api/compliance-workflow", get(list_workflow_h).post(register_workflow_h))
-        .route("/api/compliance-workflow/{run_id}/review", post(review_workflow_h))
-        .route("/api/compliance-workflow/{run_id}/promotion", post(promotion_workflow_h))
+        .route(
+            "/api/assessments",
+            get(list_assessments_h).post(create_assessment_h),
+        )
+        .route(
+            "/api/compliance-workflow",
+            get(list_workflow_h).post(register_workflow_h),
+        )
+        .route(
+            "/api/compliance-workflow/{run_id}/review",
+            post(review_workflow_h),
+        )
+        .route(
+            "/api/compliance-workflow/{run_id}/promotion",
+            post(promotion_workflow_h),
+        )
 }
 
 /// Target state of a review decision from `pending_review`. Anything else is not a review decision.
@@ -71,16 +89,25 @@ fn error(status: StatusCode, code: &str, message: &str, hint: &str) -> Response 
     api_error(status, code, message, hint, None).into_response()
 }
 
-async fn authenticate(headers: &HeaderMap) -> Result<CurrentUser, Response> {
+/// A rejection, boxed so that `Result` error variants stay small.
+type Rejection = Box<Response>;
+
+fn boxed(status: StatusCode, code: &str, message: &str, hint: &str) -> Rejection {
+    Box::new(error(status, code, message, hint))
+}
+
+async fn authenticate(headers: &HeaderMap) -> Result<CurrentUser, Rejection> {
     let cfg = AuthConfig::from_env().map_err(|_| {
-        error(
+        boxed(
             StatusCode::SERVICE_UNAVAILABLE,
             "ENTERPRISE_AUTH_NOT_CONFIGURED",
             "The team API is not configured for this deployment.",
             "Set SUPABASE_URL for the Core process.",
         )
     })?;
-    require_user(&cfg, headers).await.map_err(IntoResponse::into_response)
+    require_user(&cfg, headers)
+        .await
+        .map_err(|rejection| Box::new(IntoResponse::into_response(rejection)))
 }
 
 /// The caller's team and role for this request.
@@ -92,16 +119,29 @@ pub struct Scope {
 
 fn scope_for(team_id: Uuid, role: String) -> Scope {
     let permissions = permissions_for_db_role(&role);
-    Scope { team_id, role, permissions }
+    Scope {
+        team_id,
+        role,
+        permissions,
+    }
 }
 
-fn database_error(_: sqlx::Error) -> Response {
-    error(StatusCode::SERVICE_UNAVAILABLE, "DATABASE_UNAVAILABLE", "The team store could not be read.", "Retry shortly.")
+fn database_error(_: sqlx::Error) -> Rejection {
+    boxed(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "DATABASE_UNAVAILABLE",
+        "The team store could not be read.",
+        "Retry shortly.",
+    )
 }
 
-async fn resolve_scope(pool: &DbPool, user: &CurrentUser, headers: &HeaderMap) -> Result<Scope, Response> {
+async fn resolve_scope(
+    pool: &DbPool,
+    user: &CurrentUser,
+    headers: &HeaderMap,
+) -> Result<Scope, Rejection> {
     let selector = requested_team(headers).map_err(|_| {
-        error(
+        boxed(
             StatusCode::BAD_REQUEST,
             "INVALID_TEAM_ID",
             "x-aigov-team-id must be a team UUID.",
@@ -109,9 +149,12 @@ async fn resolve_scope(pool: &DbPool, user: &CurrentUser, headers: &HeaderMap) -
         )
     })?;
     match selector {
-        Some(team_id) => match db::get_team_member_role(pool, team_id, user.user_id).await.map_err(database_error)? {
+        Some(team_id) => match db::get_team_member_role(pool, team_id, user.user_id)
+            .await
+            .map_err(database_error)?
+        {
             Some(role) => Ok(scope_for(team_id, role)),
-            None => Err(error(
+            None => Err(boxed(
                 StatusCode::FORBIDDEN,
                 "NOT_A_TEAM_MEMBER",
                 "You are not a member of the requested team.",
@@ -119,16 +162,18 @@ async fn resolve_scope(pool: &DbPool, user: &CurrentUser, headers: &HeaderMap) -
             )),
         },
         None => {
-            let teams = db::list_user_teams(pool, &user.user_id).await.map_err(database_error)?;
+            let teams = db::list_user_teams(pool, &user.user_id)
+                .await
+                .map_err(database_error)?;
             match teams.len() {
-                0 => Err(error(
+                0 => Err(boxed(
                     StatusCode::FORBIDDEN,
                     "NO_TEAM_MEMBERSHIP",
                     "You do not belong to any team.",
                     "Ask a team administrator to add you to a team.",
                 )),
                 1 => Ok(scope_for(teams[0].team_id, teams[0].role.clone())),
-                _ => Err(error(
+                _ => Err(boxed(
                     StatusCode::BAD_REQUEST,
                     "TEAM_SELECTION_REQUIRED",
                     "You belong to several teams. Send x-aigov-team-id with the team you want.",
@@ -139,22 +184,24 @@ async fn resolve_scope(pool: &DbPool, user: &CurrentUser, headers: &HeaderMap) -
     }
 }
 
-fn require(scope: &Scope, allowed: bool, permission: &str) -> Result<(), Response> {
+fn require(scope: &Scope, allowed: bool, permission: &str) -> Result<(), Rejection> {
     if allowed {
         return Ok(());
     }
-    Err((
-        StatusCode::FORBIDDEN,
-        Json(json!({
-            "error": {
-                "code": "INSUFFICIENT_ROLE",
-                "message": format!("Your role in this team does not allow {permission}."),
-                "hint": "Ask a team administrator for a role with this permission.",
-                "details": { "role": scope.role, "required": permission },
-            }
-        })),
-    )
-        .into_response())
+    Err(Box::new(
+        (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "error": {
+                    "code": "INSUFFICIENT_ROLE",
+                    "message": format!("Your role in this team does not allow {permission}."),
+                    "hint": "Ask a team administrator for a role with this permission.",
+                    "details": { "role": scope.role, "required": permission },
+                }
+            })),
+        )
+            .into_response(),
+    ))
 }
 
 fn workflow_json(row: &ComplianceWorkflowRow) -> Value {
@@ -174,7 +221,7 @@ fn workflow_json(row: &ComplianceWorkflowRow) -> Value {
 async fn get_me(State(st): State<AppState>, headers: HeaderMap) -> Response {
     let user = match authenticate(&headers).await {
         Ok(u) => u,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     match db::list_user_teams(&st.pool, &user.user_id).await {
         Ok(teams) => {
@@ -191,21 +238,21 @@ async fn get_me(State(st): State<AppState>, headers: HeaderMap) -> Response {
                 .collect();
             Json(json!({ "user_id": user.user_id, "teams": teams })).into_response()
         }
-        Err(e) => database_error(e),
+        Err(e) => *database_error(e),
     }
 }
 
 async fn list_assessments_h(State(st): State<AppState>, headers: HeaderMap) -> Response {
     let user = match authenticate(&headers).await {
         Ok(u) => u,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let scope = match resolve_scope(&st.pool, &user, &headers).await {
         Ok(s) => s,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     if let Err(r) = require(&scope, scope.permissions.artifact_view, "artifact_view") {
-        return r;
+        return *r;
     }
     match db::list_assessments(&st.pool, scope.team_id).await {
         Ok(rows) => {
@@ -226,7 +273,7 @@ async fn list_assessments_h(State(st): State<AppState>, headers: HeaderMap) -> R
                 .collect();
             Json(json!({ "team_id": scope.team_id, "assessments": items })).into_response()
         }
-        Err(e) => database_error(e),
+        Err(e) => *database_error(e),
     }
 }
 
@@ -242,19 +289,26 @@ fn bounded(text: &str, max: usize) -> bool {
     !t.is_empty() && t.chars().count() <= max
 }
 
-async fn create_assessment_h(State(st): State<AppState>, headers: HeaderMap, Json(body): Json<CreateAssessment>) -> Response {
+async fn create_assessment_h(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<CreateAssessment>,
+) -> Response {
     let user = match authenticate(&headers).await {
         Ok(u) => u,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let scope = match resolve_scope(&st.pool, &user, &headers).await {
         Ok(s) => s,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     if let Err(r) = require(&scope, scope.permissions.decision_submit, "decision_submit") {
-        return r;
+        return *r;
     }
-    if !bounded(&body.system_name, 200) || !bounded(&body.intended_purpose, 2000) || !bounded(&body.risk_class, 100) {
+    if !bounded(&body.system_name, 200)
+        || !bounded(&body.intended_purpose, 2000)
+        || !bounded(&body.risk_class, 100)
+    {
         return error(
             StatusCode::BAD_REQUEST,
             "INVALID_ASSESSMENT",
@@ -286,7 +340,7 @@ async fn create_assessment_h(State(st): State<AppState>, headers: HeaderMap, Jso
             })),
         )
             .into_response(),
-        Err(e) => database_error(e),
+        Err(e) => *database_error(e),
     }
 }
 
@@ -296,28 +350,42 @@ struct RunBody {
 }
 
 fn valid_run_id(run_id: &str) -> bool {
-    bounded(run_id, 128) && run_id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
+    bounded(run_id, 128)
+        && run_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
 }
 
-async fn register_workflow_h(State(st): State<AppState>, headers: HeaderMap, Json(body): Json<RunBody>) -> Response {
+async fn register_workflow_h(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<RunBody>,
+) -> Response {
     let user = match authenticate(&headers).await {
         Ok(u) => u,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let scope = match resolve_scope(&st.pool, &user, &headers).await {
         Ok(s) => s,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     if let Err(r) = require(&scope, scope.permissions.decision_submit, "decision_submit") {
-        return r;
+        return *r;
     }
     if !valid_run_id(&body.run_id) {
-        return error(StatusCode::BAD_REQUEST, "INVALID_RUN_ID", "run_id is required (letters, digits, - _ . :; max 128).", "Use the run_id of an existing evidence run.");
+        return error(
+            StatusCode::BAD_REQUEST,
+            "INVALID_RUN_ID",
+            "run_id is required (letters, digits, - _ . :; max 128).",
+            "Use the run_id of an existing evidence run.",
+        );
     }
     // Idempotent: a repeated registration returns the existing row unchanged.
-    match db::upsert_workflow_pending(&st.pool, scope.team_id, body.run_id.trim(), user.user_id).await {
+    match db::upsert_workflow_pending(&st.pool, scope.team_id, body.run_id.trim(), user.user_id)
+        .await
+    {
         Ok(row) => Json(workflow_json(&row)).into_response(),
-        Err(e) => database_error(e),
+        Err(e) => *database_error(e),
     }
 }
 
@@ -326,17 +394,25 @@ struct WorkflowFilter {
     state: Option<String>,
 }
 
-async fn list_workflow_h(State(st): State<AppState>, headers: HeaderMap, Query(filter): Query<WorkflowFilter>) -> Response {
+async fn list_workflow_h(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Query(filter): Query<WorkflowFilter>,
+) -> Response {
     let user = match authenticate(&headers).await {
         Ok(u) => u,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let scope = match resolve_scope(&st.pool, &user, &headers).await {
         Ok(s) => s,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
-    if let Err(r) = require(&scope, scope.permissions.review_queue_view, "review_queue_view") {
-        return r;
+    if let Err(r) = require(
+        &scope,
+        scope.permissions.review_queue_view,
+        "review_queue_view",
+    ) {
+        return *r;
     }
     if let Some(state) = filter.state.as_deref() {
         if !WORKFLOW_STATES.contains(&state) {
@@ -348,7 +424,7 @@ async fn list_workflow_h(State(st): State<AppState>, headers: HeaderMap, Query(f
             let items: Vec<Value> = rows.iter().map(workflow_json).collect();
             Json(json!({ "team_id": scope.team_id, "workflow": items })).into_response()
         }
-        Err(e) => database_error(e),
+        Err(e) => *database_error(e),
     }
 }
 
@@ -370,21 +446,26 @@ async fn transition(
 ) -> Response {
     let user = match authenticate(headers).await {
         Ok(u) => u,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let scope = match resolve_scope(&st.pool, &user, headers).await {
         Ok(s) => s,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let allowed = match permission {
         "decision_submit" => scope.permissions.decision_submit,
         _ => scope.permissions.promotion_action,
     };
     if let Err(r) = require(&scope, allowed, permission) {
-        return r;
+        return *r;
     }
     let Some(to) = target_for(decision) else {
-        return error(StatusCode::BAD_REQUEST, "INVALID_DECISION", "The decision is not allowed for this step.", "Review accepts approve or reject; promotion accepts allow or block.");
+        return error(
+            StatusCode::BAD_REQUEST,
+            "INVALID_DECISION",
+            "The decision is not allowed for this step.",
+            "Review accepts approve or reject; promotion accepts allow or block.",
+        );
     };
     match db::transition_workflow(&st.pool, scope.team_id, run_id, from, to, user.user_id).await {
         Ok(Some(row)) => Json(workflow_json(&row)).into_response(),
@@ -396,18 +477,46 @@ async fn transition(
                 "Only the documented next step is allowed; read the current state with GET /api/compliance-workflow.",
             ),
             Ok(None) => error(StatusCode::NOT_FOUND, "WORKFLOW_NOT_FOUND", "No workflow exists for this run in your team.", "Register the run with POST /api/compliance-workflow first."),
-            Err(e) => database_error(e),
+            Err(e) => *database_error(e),
         },
-        Err(e) => database_error(e),
+        Err(e) => *database_error(e),
     }
 }
 
-async fn review_workflow_h(State(st): State<AppState>, headers: HeaderMap, Path(run_id): Path<String>, Json(body): Json<DecisionBody>) -> Response {
-    transition(&st, &headers, &run_id, &body.decision, "decision_submit", "pending_review", review_target).await
+async fn review_workflow_h(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Path(run_id): Path<String>,
+    Json(body): Json<DecisionBody>,
+) -> Response {
+    transition(
+        &st,
+        &headers,
+        &run_id,
+        &body.decision,
+        "decision_submit",
+        "pending_review",
+        review_target,
+    )
+    .await
 }
 
-async fn promotion_workflow_h(State(st): State<AppState>, headers: HeaderMap, Path(run_id): Path<String>, Json(body): Json<DecisionBody>) -> Response {
-    transition(&st, &headers, &run_id, &body.decision, "promotion_action", "approved", promotion_target).await
+async fn promotion_workflow_h(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Path(run_id): Path<String>,
+    Json(body): Json<DecisionBody>,
+) -> Response {
+    transition(
+        &st,
+        &headers,
+        &run_id,
+        &body.decision,
+        "promotion_action",
+        "approved",
+        promotion_target,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -431,7 +540,12 @@ mod tests {
 
     #[test]
     fn every_target_state_is_a_documented_workflow_state() {
-        for t in [review_target("approve"), review_target("reject"), promotion_target("allow"), promotion_target("block")] {
+        for t in [
+            review_target("approve"),
+            review_target("reject"),
+            promotion_target("allow"),
+            promotion_target("block"),
+        ] {
             assert!(WORKFLOW_STATES.contains(&t.unwrap()));
         }
     }
@@ -441,7 +555,10 @@ mod tests {
         let none = HeaderMap::new();
         assert_eq!(requested_team(&none), Ok(None));
         let mut ok = HeaderMap::new();
-        ok.insert(TEAM_HEADER, "7c9e6679-7425-40de-944b-e07fc1f90ae7".parse().unwrap());
+        ok.insert(
+            TEAM_HEADER,
+            "7c9e6679-7425-40de-944b-e07fc1f90ae7".parse().unwrap(),
+        );
         assert!(matches!(requested_team(&ok), Ok(Some(_))));
         let mut bad = HeaderMap::new();
         bad.insert(TEAM_HEADER, "not-a-team".parse().unwrap());
