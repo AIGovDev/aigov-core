@@ -126,7 +126,8 @@ def save_consent(repo, event):
 
 def audit(repo, number):
     pr = trusted_audit.get(f"/repos/{repo}/pulls/{number}")
-    names = trusted_audit.contributors(repo, number, pr.get("commits"))
+    base_sha, head_sha = trusted_audit.pr_shas(pr)
+    names = trusted_audit.contributors(repo, number, pr.get("commits"), base_sha, head_sha)
     submitter = pr.get("user")
     if not isinstance(submitter, dict) or type(submitter.get("id")) is not int or not isinstance(submitter.get("login"), str):
         raise trusted_audit.AuditError("Unmapped PR submitter")

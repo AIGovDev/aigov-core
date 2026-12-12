@@ -175,5 +175,113 @@ class AiAttributionPolicyTests(unittest.TestCase):
         self.assertEqual(self._run("Co-authored-by: Claude Haiku 5.5 <noreply@anthropic.com>", "bob", 7), {"bob": 7})
 
 
+class PrOverRestCapTests(unittest.TestCase):
+    """PRs above the REST cap are enumerated from real local history and their authors looked up by SHA."""
+
+    @staticmethod
+    def _git(cwd, *args):
+        import subprocess
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+    def _history(self, root, extra):
+        import pathlib
+        work = pathlib.Path(root) / "work"
+        origin = pathlib.Path(root) / "origin.git"
+        work.mkdir()
+        self._git(work, "init", "-q", "-b", "main")
+        self._git(work, "config", "user.email", "t@example.test")
+        self._git(work, "config", "user.name", "t")
+        (work / "f").write_text("0")
+        self._git(work, "add", "f")
+        self._git(work, "commit", "-q", "-m", "base")
+        base = self._git(work, "rev-parse", "HEAD")
+        self._git(work, "checkout", "-q", "-b", "head")
+        for i in range(extra):
+            (work / "f").write_text(f"change {i}")
+            self._git(work, "commit", "-qam", f"c{i}")
+        head = self._git(work, "rev-parse", "HEAD")
+        self._git(root, "init", "-q", "--bare", str(origin))
+        self._git(work, "push", "-q", str(origin), "HEAD:refs/pull/7/head", base + ":refs/heads/main")
+        return work, origin, base, head
+
+    def test_range_from_local_history_matches_reported_count(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            work, origin, base, head = self._history(root, 260)
+            self._git(work, "remote", "add", "origin", str(origin))
+            cwd = __import__("os").getcwd()
+            try:
+                __import__("os").chdir(work)
+                shas = cla.range_commit_shas(7, base, head, 260)
+            finally:
+                __import__("os").chdir(cwd)
+            self.assertEqual(len(shas), 260)
+            self.assertNotIn(base, shas)
+            self.assertEqual(shas[-1], head)
+
+    def test_reported_count_mismatch_fails_closed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            work, origin, base, head = self._history(root, 260)
+            self._git(work, "remote", "add", "origin", str(origin))
+            cwd = __import__("os").getcwd()
+            try:
+                __import__("os").chdir(work)
+                with self.assertRaises(cla.AuditError):
+                    cla.range_commit_shas(7, base, head, 259)
+            finally:
+                __import__("os").chdir(cwd)
+
+    def test_head_ref_not_matching_reported_head_fails_closed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            work, origin, base, head = self._history(root, 260)
+            self._git(work, "remote", "add", "origin", str(origin))
+            cwd = __import__("os").getcwd()
+            try:
+                __import__("os").chdir(work)
+                with self.assertRaises(cla.AuditError):
+                    cla.range_commit_shas(7, base, base, 260)
+            finally:
+                __import__("os").chdir(cwd)
+
+    def test_missing_or_malformed_shas_fail_closed(self):
+        with self.assertRaises(cla.AuditError):
+            cla.contributors("owner/repo", 1, expected_count=300)
+        with self.assertRaises(cla.AuditError):
+            cla.contributors("owner/repo", 1, expected_count=300, base_sha="main", head_sha="HEAD")
+
+    def test_graphql_batches_authors_by_sha_and_fails_on_missing_commit(self):
+        shas = [f"{i:040x}" for i in range(120)]
+        def page(chunk):
+            data = {}
+            for i, _ in enumerate(chunk):
+                data[f"c{i}"] = {"message": "m", "author": {"user": {"login": "alice", "databaseId": 42}}}
+            return {"repository": data}
+        calls = []
+        def fake(query, variables):
+            calls.append(query)
+            count = query.count("object(oid:")
+            return page(range(count))
+        with patch.object(cla, "graphql", side_effect=fake):
+            records = cla.graphql_commit_records("owner/repo", shas)
+        self.assertEqual(len(records), 120)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(records[0]["author"], {"login": "alice", "id": 42})
+        with patch.object(cla, "graphql", return_value={"repository": {"c0": None}}):
+            with self.assertRaises(cla.AuditError):
+                cla.graphql_commit_records("owner/repo", shas[:1])
+
+    def test_unmapped_commit_author_in_history_fails_closed(self):
+        shas = [f"{i:040x}" for i in range(2)]
+        data = {"repository": {"c0": {"message": "m", "author": {"user": {"login": "a", "databaseId": 1}}},
+                               "c1": {"message": "m", "author": {"user": None}}}}
+        with patch.object(cla, "graphql", return_value=data):
+            records = cla.graphql_commit_records("owner/repo", shas)
+        with patch.object(cla, "range_commit_shas", return_value=shas), patch.object(cla, "graphql_commit_records", return_value=records):
+            with self.assertRaises(cla.AuditError):
+                cla.contributors("owner/repo", 1, expected_count=300, base_sha="a" * 40, head_sha="b" * 40)
+
+
 if __name__ == "__main__":
     unittest.main()

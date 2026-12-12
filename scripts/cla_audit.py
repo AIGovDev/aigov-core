@@ -2,6 +2,8 @@
 """Read-only, fail-closed CLA audit; never grants merge approval itself."""
 import json
 import os
+import re
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -56,14 +58,100 @@ def pages(path):
             return result
     raise AuditError("Pagination safety limit reached")
 
-def contributors(repo, number, expected_count=None):
-    # GitHub pull-commits REST endpoint is capped at 250 commits.
-    # Do not approve PRs whose complete commit history cannot be enumerated.
-    if expected_count is not None and (type(expected_count) is not int or expected_count < 1 or expected_count > 250):
-        raise AuditError("PR commit count outside verifiable REST API range")
-    commits = pages(f"/repos/{repo}/pulls/{number}/commits")
-    if len(commits) >= 250 or (expected_count is not None and len(commits) != expected_count):
+REST_COMMIT_CAP = 250
+MAX_PR_COMMITS = 5000
+GIT_BATCH = 50
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+def git(*args):
+    try:
+        result = subprocess.run(["git", *args], capture_output=True, text=True, timeout=300, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise AuditError("git unavailable for PR commit enumeration") from exc
+    if result.returncode != 0:
+        raise AuditError("git failed during PR commit enumeration")
+    return result.stdout
+
+def pr_shas(pr):
+    base = (pr.get("base") or {}).get("sha") if isinstance(pr.get("base"), dict) else None
+    head = (pr.get("head") or {}).get("sha") if isinstance(pr.get("head"), dict) else None
+    return base, head
+
+def range_commit_shas(number, base_sha, head_sha, expected_count):
+    """Full commit list of base..head from the local history, in order. Fails closed on any mismatch."""
+    if not (isinstance(base_sha, str) and SHA_RE.match(base_sha) and isinstance(head_sha, str) and SHA_RE.match(head_sha)):
+        raise AuditError("PR base or head is not a full commit SHA")
+    shallow = git("rev-parse", "--is-shallow-repository").strip() == "true"
+    unshallow = ["--unshallow"] if shallow else []
+    # The PR head ref must resolve to the head SHA the PR reports; the base must be present for the range.
+    git("fetch", "--no-tags", "--quiet", *unshallow, "origin", f"refs/pull/{number}/head")
+    if git("rev-parse", "FETCH_HEAD").strip() != head_sha:
+        raise AuditError("PR head ref does not match the reported head commit")
+    git("fetch", "--no-tags", "--quiet", "origin", base_sha)
+    shas = git("rev-list", "--reverse", f"{base_sha}..{head_sha}").split()
+    if len(shas) != expected_count or any(not SHA_RE.match(s) for s in shas):
         raise AuditError("Incomplete or capped PR commit enumeration")
+    return shas
+
+def graphql_commit_records(repo, shas):
+    """Author identity and message for each commit, in REST-shaped records. Batched by alias; any missing commit fails closed."""
+    owner, _, name = repo.partition("/")
+    if not owner or not name or "/" in name:
+        raise AuditError("Invalid repository name")
+    records = []
+    for start in range(0, len(shas), GIT_BATCH):
+        chunk = shas[start:start + GIT_BATCH]
+        if any(not SHA_RE.match(s) for s in chunk):
+            raise AuditError("Invalid commit SHA")
+        fields = "\n".join(
+            f'c{i}: object(oid: "{sha}") {{ ... on Commit {{ message author {{ user {{ login databaseId }} }} }} }}'
+            for i, sha in enumerate(chunk)
+        )
+        query = "query($owner: String!, $name: String!) {\n repository(owner: $owner, name: $name) {\n" + fields + "\n }\n}"
+        data = graphql(query, {"owner": owner, "name": name})
+        repository = data.get("repository") or {}
+        for i in range(len(chunk)):
+            node = repository.get(f"c{i}")
+            if not isinstance(node, dict) or not isinstance(node.get("message"), str):
+                raise AuditError("Commit unavailable for identity check")
+            author = node.get("author") if isinstance(node.get("author"), dict) else {}
+            user = author.get("user") if isinstance(author.get("user"), dict) else None
+            record = {"commit": {"message": node["message"]}, "author": None}
+            if user is not None:
+                record["author"] = {"login": user.get("login"), "id": user.get("databaseId")}
+            records.append(record)
+    return records
+
+def graphql(query, variables):
+    req = urllib.request.Request(API + "/graphql", data=json.dumps({"query": query, "variables": variables}).encode(), method="POST", headers={
+        "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "aigov-cla-audit",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            body = json.load(response)
+    except (urllib.error.URLError, ValueError, KeyError) as exc:
+        raise AuditError(f"GitHub GraphQL failed: {exc}") from exc
+    if not isinstance(body, dict) or body.get("errors"):
+        raise AuditError("GitHub GraphQL returned an error")
+    return body.get("data") or {}
+
+def contributors(repo, number, expected_count=None, base_sha=None, head_sha=None):
+    # The REST pull-commits endpoint is capped at 250 commits. Larger PRs (a staging-to-main promotion) are enumerated from
+    # the local history of base..head and their authors looked up by SHA. Do not approve a PR whose complete commit
+    # history cannot be enumerated.
+    if expected_count is not None and (type(expected_count) is not int or expected_count < 1 or expected_count > MAX_PR_COMMITS):
+        raise AuditError("PR commit count outside verifiable API range")
+    if expected_count is not None and expected_count > REST_COMMIT_CAP:
+        shas = range_commit_shas(number, base_sha, head_sha, expected_count)
+        commits = graphql_commit_records(repo, shas)
+    else:
+        commits = pages(f"/repos/{repo}/pulls/{number}/commits")
+        if len(commits) >= REST_COMMIT_CAP or (expected_count is not None and len(commits) != expected_count):
+            raise AuditError("Incomplete or capped PR commit enumeration")
     if not commits:
         raise AuditError("PR has no commits")
     identities = {}
@@ -132,7 +220,8 @@ def audit(repo, number):
     pr = get(f"/repos/{repo}/pulls/{number}")
     if not isinstance(pr, dict):
         raise AuditError("Invalid PR API response")
-    names = contributors(repo, number, pr.get("commits"))
+    base_sha, head_sha = pr_shas(pr)
+    names = contributors(repo, number, pr.get("commits"), base_sha, head_sha)
     submitter = pr.get("user") if isinstance(pr, dict) else None
     if not isinstance(submitter, dict) or not isinstance(submitter.get("login"), str) or type(submitter.get("id")) is not int or submitter["id"] <= 0:
         raise AuditError("Unmapped pull request submitter")
