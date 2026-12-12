@@ -52,6 +52,7 @@ pub mod auth;
 pub mod contracts;
 pub mod db;
 pub mod enterprise_api;
+pub mod governance_mode;
 pub mod http_observability;
 pub mod ops_log;
 pub mod project;

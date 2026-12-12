@@ -12,7 +12,13 @@
         "conformity/risk-management-workflow.json",
         "docs/regulatory/risk-management-system.md"
       ],
-      "control_type": "process"
+      "control_type": "process",
+      "assessment": {
+        "kind": "human_assessment",
+        "refs": [
+          "docs/regulatory/risk-management-system.md"
+        ]
+      }
     },
     {
       "obligation_id": "ai_act_article_10_data_governance",
@@ -22,7 +28,14 @@
         "docs/evidence-quality/README.md",
         "scripts/validate_dataset_provenance_snapshot.py"
       ],
-      "control_type": "evidence"
+      "control_type": "evidence",
+      "assessment": {
+        "kind": "implementation",
+        "refs": [
+          "scripts/validate_dataset_provenance_snapshot.py"
+        ],
+        "note": "No automated test in this repository for this script."
+      }
     },
     {
       "obligation_id": "ai_act_article_11_technical_documentation",
@@ -32,7 +45,13 @@
         "conformity/technical-documentation-workflow.json",
         "docs/regulatory/technical-documentation.md"
       ],
-      "control_type": "documentation"
+      "control_type": "documentation",
+      "assessment": {
+        "kind": "human_assessment",
+        "refs": [
+          "docs/regulatory/technical-documentation.md"
+        ]
+      }
     },
     {
       "obligation_id": "ai_act_article_12_record_keeping",
@@ -42,7 +61,14 @@
         "docs/regulatory/ai-act-mapping.md",
         "scripts/generate_regulatory_evidence_export.py"
       ],
-      "control_type": "evidence"
+      "control_type": "evidence",
+      "assessment": {
+        "kind": "implementation",
+        "refs": [
+          "rust/src/audit_store.rs",
+          "rust/tests/export_signature_binding.rs"
+        ]
+      }
     },
     {
       "obligation_id": "ai_act_article_14_human_oversight",
@@ -102,6 +128,21 @@
         "docs/runtime-safety/README.md"
       ],
       "control_type": "process"
+    },
+    {
+      "obligation_id": "ai_act_article_13_transparency_to_deployers",
+      "control_id": "aigov.control.deployer_information_and_instructions",
+      "control_summary": "Instructions for use are authored and approved by a person accountable for the provider. AIGov supplies verifiable records (ledger verification and exports) that deployers can check; it does not generate the instructions.",
+      "supporting_artefacts": [
+        "docs/regulatory/article-13-deployer-information.md"
+      ],
+      "control_type": "documentation",
+      "assessment": {
+        "kind": "human_assessment",
+        "refs": [
+          "docs/regulatory/article-13-deployer-information.md"
+        ]
+      }
     }
   ],
   "mapping_caveats": [

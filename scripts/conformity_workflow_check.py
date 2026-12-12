@@ -93,6 +93,35 @@ def validate() -> list[str]:
                         f"entry missing on disk: {artefact_path}"
                     )
 
+    # Articles 9-13: every mapped control must name either an implemented mechanism or an explicit human assessment, and each
+    # cited path must exist. A control with no assessment is an error; so is an unknown kind.
+    ARTICLES_9_13 = {
+        "ai_act_article_9_risk_management_system",
+        "ai_act_article_10_data_governance",
+        "ai_act_article_11_technical_documentation",
+        "ai_act_article_12_record_keeping",
+        "ai_act_article_13_transparency_to_deployers",
+    }
+    if CONTROL_MAPPING_PATH.exists():
+        for control in _load(CONTROL_MAPPING_PATH).get("controls", []):
+            if control.get("obligation_id") not in ARTICLES_9_13:
+                continue
+            cid = control.get("control_id", "<unknown>")
+            assessment = control.get("assessment")
+            if not isinstance(assessment, dict):
+                errors.append(f"ai-act-control-mapping.json: control {cid!r} (Articles 9-13) has no assessment")
+                continue
+            kind = assessment.get("kind")
+            refs = assessment.get("refs")
+            if kind not in ("implementation", "human_assessment"):
+                errors.append(f"ai-act-control-mapping.json: control {cid!r} assessment kind {kind!r} is not allowed")
+            if not isinstance(refs, list) or not refs:
+                errors.append(f"ai-act-control-mapping.json: control {cid!r} assessment names no refs")
+                continue
+            for ref in refs:
+                if not (ROOT / ref).exists():
+                    errors.append(f"ai-act-control-mapping.json: control {cid!r} assessment ref missing on disk: {ref}")
+
     targets = _makefile_targets()
     for target in REQUIRED_MAKEFILE_TARGETS:
         if target not in targets:
