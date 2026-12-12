@@ -14,6 +14,11 @@ CA configuration written by the test. The assertions and the test set are unchan
 - Runner check: `release-validation` dispatched on branch `fix/rfc3161-portable-openssl` (run 49019685951). The result is
   recorded in the pull request, not here, until that run completes.
 - The change affects only test code. No production code, API, ledger format or policy changes.
+- Second failure on the same run: the Python TSA tests (`python/tests/test_rfc3161_timestamps.py`,
+  `python/tests/test_tsa_policy_and_revocation.py`) failed in `openssl ts -reply` on the runner. Their `tsa.cnf` lacked
+  `signer_digest = sha256` and `crypto_device = builtin`, which the Rust test configuration (passing on the runner) has. Both lines
+  are added. Local: `pytest tests/test_rfc3161_timestamps.py tests/test_tsa_policy_and_revocation.py` (OpenSSL 4.1): 28 passed. The
+  runner result is the release-validation dispatch run recorded in the pull request.
 
 ## Human approval gate
 

@@ -30,7 +30,7 @@ def pki(tmp_path_factory):
     (d / "tsa.cnf").write_text(
         "[ tsa ]\ndefault_tsa = tsa_config1\n\n[ tsa_config1 ]\ndir = ./\n"
         "default_policy = 1.2.3.4.5\ndigests = sha256\naccuracy = secs:1\nordering = no\n"
-        "tsa_name = yes\ness_cert_id_alg = sha256\nserial = ./tsa_serial\n"
+        "tsa_name = yes\ness_cert_id_alg = sha256\nsigner_digest = sha256\ncrypto_device = builtin\nserial = ./tsa_serial\n"
     )
     (d / "tsa_serial").write_text("01\n")
     # A second, unrelated root: its verification must refuse the first TSA's tokens.

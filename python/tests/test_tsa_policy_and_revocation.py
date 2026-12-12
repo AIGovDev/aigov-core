@@ -45,7 +45,7 @@ class Pki:
              "-out", "tsa.pem", "-days", "2", "-extfile", "tsa.ext", cwd=d)
         (d / "tsa.cnf").write_text(
             f"[ tsa ]\ndefault_tsa = c1\n\n[ c1 ]\ndir = ./\ndefault_policy = {POLICY}\ndigests = sha256\n"
-            "accuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nserial = ./tsa_serial\n"
+            "accuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_alg = sha256\nsigner_digest = sha256\ncrypto_device = builtin\nserial = ./tsa_serial\n"
         )
         (d / "tsa_serial").write_text("01\n")
         # A second CA whose CRLs must not be trusted for this TSA.
