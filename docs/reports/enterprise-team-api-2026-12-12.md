@@ -37,6 +37,35 @@ permission; the decision and promotion permissions follow `rbac.rs`; registratio
 `pending_review`; promotion needs `promotion_action` and moves only from `approved`; a second transition is `409 INVALID_STATE`;
 an unknown run is `404`; invalid decisions and state filters are `400`; one team's queue is not visible to another team.
 
+
+## Governance mode contract, Article 9-13 mapping and read-route tests
+
+### Scope (second change in this PR)
+
+- `rust/src/governance_mode.rs` (new): parsing of `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` and the decision rules for `off`,
+  `shadow` and `enforced` (allowlisted and not), with fail-closed overlays. No route calls it yet.
+- `docs/governance/runtime_enforcement_gate.md`, `README.md`: corrected. The preview endpoint `POST /v1/runtime/evaluate` and the
+  overlay producers (`governance_summary`, `control_evaluations`, `override_ref`) are specified but not implemented.
+- `docs/regulatory/ai-act-obligations.json`: obligation for Article 13 added.
+- `conformity/ai-act-control-mapping.json`: every control for Articles 9–13 has an `assessment` of kind `implementation` (with
+  existing code paths) or `human_assessment` (with existing documents). New control for Article 13.
+- `docs/regulatory/article-13-deployer-information.md` (new): what the software supports and what a person must assess.
+- `scripts/conformity_workflow_check.py`: rejects a Articles 9–13 control without a valid assessment or with a missing ref.
+- `rust/tests/oidc_gate_http.rs`: tenant-boundary test extended to every ledger read route.
+
+### Evaluation (second change in this PR)
+
+| Command (repository root or `rust/`) | Result |
+|---|---|
+| `cargo test --locked --lib governance_mode` | 9 passed, 0 failed |
+| `cargo test --locked --lib` | 358 passed, 0 failed, 0 ignored |
+| `cargo test --locked --test oidc_gate_http` | 1 passed, 0 failed |
+| `cargo clippy --locked --lib -- -D warnings` | passed |
+| `make conformity-workflow-check` | OK |
+| negative control: remove the Article 12 assessment | validator exits 1 (file restored afterwards) |
+| `make gate` | Report gate passed. |
+| `make core-runtime-examples-check`, `reference-integrations-check`, `reconstructible-demo-check`, `runtime-packaging-check`, `runtime-observability-check`, `lineage-governance-check` | all passed |
+
 ## Boundary
 
 - No team route writes to `audit_log` or calls a ledger function. Workflow responses carry `ledger_authoritative: false`.
