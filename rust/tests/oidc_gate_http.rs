@@ -137,7 +137,9 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
             {"issuer": idp, "kind": "workload", "match": "svc-executor", "principal": "svc-executor",
               "identity": "svc-executor", "role": "executor", "tenant": "tenant-a"},
             {"issuer": idp, "kind": "workload", "match": "svc-agent", "principal": "svc-agent",
-              "identity": "svc-agent", "role": "agent", "tenant": "tenant-a"}
+              "identity": "svc-agent", "role": "agent", "tenant": "tenant-a"},
+            {"issuer": idp, "kind": "workload", "match": "svc-agent-b", "principal": "svc-agent-b",
+              "identity": "svc-agent-b", "role": "agent", "tenant": "tenant-b"}
         ])
         .to_string(),
     );
@@ -219,4 +221,55 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         "unexpected refusal code {}",
         code_of(&body)
     );
+
+    // 7. Tenant binding on the ledger routes. The tenant comes from the identity rule (svc-agent: tenant-a, svc-agent-b:
+    // tenant-b), never from the request. Each identity reads its own run; neither reads the other tenant's run.
+    let run_a = format!("run-tenant-a-{}", now());
+    let run_b = format!("run-tenant-b-{}", now());
+    let ev_a_id = format!("evt-tenant-a-{}", now());
+    let ev_b_id = format!("evt-tenant-b-{}", now());
+    let agent_a = token("k1", &idp, json!({"sub": "svc-agent", "client_id": "svc-agent"}));
+    let agent_b = token("k1", &idp, json!({"sub": "svc-agent-b", "client_id": "svc-agent-b"}));
+    let mut ev_a = event("tool_call");
+    ev_a["run_id"] = run_a.clone().into();
+    ev_a["event_id"] = ev_a_id.clone().into();
+    let (status, body) = post(&app, Some(&agent_a), &ev_a).await;
+    assert!(status.is_success(), "tenant-a write refused: {status} {body}");
+
+    let mut ev_b = event("tool_call");
+    ev_b["run_id"] = run_b.clone().into();
+    ev_b["event_id"] = ev_b_id.clone().into();
+    let (status, body) = post(&app, Some(&agent_b), &ev_b).await;
+    assert!(status.is_success(), "tenant-b write refused: {status} {body}");
+
+    // /verify reports the chain only; /api/export/{run_id} carries the run's events, so containment is checked there.
+    let (status, body) = get_req(&app, Some(&agent_a), &format!("/verify/{run_a}")).await;
+    assert_eq!(status, StatusCode::OK, "valid JWT on a read route refused: {body}");
+    let (status, body) = get_req(&app, Some(&agent_a), &format!("/api/export/{run_a}")).await;
+    assert_eq!(status, StatusCode::OK, "own-tenant export refused: {body}");
+    assert!(body.to_string().contains(&ev_a_id), "tenant-a export lacks its own event: {body}");
+
+    let (_, body) = get_req(&app, Some(&agent_b), &format!("/api/export/{run_a}")).await;
+    assert!(!body.to_string().contains(&ev_a_id), "tenant-b read tenant-a's event: {body}");
+    let (_, body) = get_req(&app, Some(&agent_a), &format!("/api/export/{run_b}")).await;
+    assert!(!body.to_string().contains(&ev_b_id), "tenant-a read tenant-b's event: {body}");
+
+    // A read route with no credential, and one with an unverified JWT, are refused when OIDC is configured.
+    let (status, body) = get_req(&app, None, &format!("/verify/{run_a}")).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "read without credential: {body}");
+    let forged = token("not-trusted", &idp, json!({"sub": "alice"}));
+    let (status, body) = get_req(&app, Some(&forged), &format!("/verify/{run_a}")).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "read with unknown key: {body}");
+    assert_eq!(code_of(&body), "JWT_UNKNOWN_KEY");
+}
+
+async fn get_req(app: &axum::Router, bearer: Option<&str>, uri: &str) -> (StatusCode, Value) {
+    let mut b = Request::builder().method("GET").uri(uri);
+    if let Some(t) = bearer {
+        b = b.header(header::AUTHORIZATION, format!("Bearer {t}"));
+    }
+    let resp = app.clone().oneshot(b.body(Body::empty()).unwrap()).await.unwrap();
+    let status = resp.status();
+    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
