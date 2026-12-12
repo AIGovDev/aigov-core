@@ -49,7 +49,7 @@ dev = [
   "PyYAML>=6.0.4",
 ]
 runs-postgres = [
-  "psycopg[binary]>=3.3.9",
+  "psycopg[binary]>=3.3.10",
 ]
 agent-reference = [
   "smolagents==1.26.0",
