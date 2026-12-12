@@ -19,6 +19,8 @@ CA configuration written by the test. The assertions and the test set are unchan
   `signer_digest = sha256` and `crypto_device = builtin`, which the Rust test configuration (passing on the runner) has. Both lines
   are added. Local: `pytest tests/test_rfc3161_timestamps.py tests/test_tsa_policy_and_revocation.py` (OpenSSL 4.1): 28 passed. The
   runner result is the release-validation dispatch run recorded in the pull request.
+- Third failure on the second run: `python/tests/test_rfc3161_timestamps.py` had its own `openssl x509 -not_before` helper
+  (`_openssl_x509_window`). It now issues through `openssl ca -startdate/-enddate` with a generated CA configuration, as the Rust helper does.
 
 ## Human approval gate
 
