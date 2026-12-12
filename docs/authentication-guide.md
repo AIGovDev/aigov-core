@@ -95,6 +95,38 @@ and is not retried as an API key.
 
 With OIDC configured and no API keys, a request without a verified token is refused.
 
+## Routes that accept a JWT
+
+The ledger routes sit behind the same gate, so each accepts either a verified JWT or an API key, under the rules above:
+
+- `POST /evidence`
+- `GET /bundle`, `GET /bundle/{run_id}`, `GET /bundle-hash`, `GET /bundle-hash/{run_id}`
+- `GET /verify`, `GET /verify/{run_id}`
+- `GET /compliance-summary`, `GET /compliance-summary/{run_id}`
+- `GET /api/export/{run_id}`
+- `GET /execution-authorizations/{run_id}/{authorization_id}/status`
+
+The operational routes `/`, `/health`, `/ready`, `/status` and `/metrics` are not behind the gate and take no credential.
+
+## How a user is bound to a tenant
+
+The tenant of a request comes from the identity rule that matched the verified token (`tenant` in `AIGOV_OIDC_RULES_JSON`). Core
+does not read a tenant from a token claim, from the request, or from the token's `sub` value alone. A request cannot choose a
+different tenant by sending a header or a parameter. Ledger reads and writes use the tenant resolved by the gate, so one identity
+reads only its own tenant's runs. The regression test `rust/tests/oidc_gate_http.rs` checks this for two tenants on `/verify`
+and `/api/export`: each tenant's own run is visible to it, and the other tenant's run is not.
+
+## Out of scope
+
+- `rust/src/auth.rs` (`require_user`, Supabase JWT) is not called by any route. Its subject is a user UUID, and Core has no mapping
+  from that UUID to a tenant, so it is not a route integration and is not enabled.
+- Dashboard sessions and the Supabase user model are not enforced by Core.
+- Role checks are not defined for every route. Ingest checks the role for each event type (see "Identity types and approval").
+  `GET /execution-authorizations/{run_id}/{authorization_id}/status` also requires the executor role and the same tenant. The
+  other read routes accept any identity that maps to a tenant.
+- Enterprise-wide identity and access management: provisioning, group membership, MFA, session lifetime and revocation of
+  users beyond removing a rule or key at the identity provider. Authentication here does not make Core an IAM system.
+
 ## Limits
 
 - Core verifies identity; it does not verify the identity provider's own security. Trusting an issuer is a configuration decision.
