@@ -30,7 +30,7 @@ Platform-only features belong in the **AIGov Platform** product, not in `aigov_a
 | Invariant | Requirement |
 |-----------|-------------|
 | Append-only ledger | Evidence files are append-only; duplicate `event_id` rejected deterministically |
-| Tenant isolation | Ledger tenant from API key mapping only; `X-AIGov-Project` is metadata only |
+| Tenant isolation | Ledger tenant from API key mapping or from the matched OIDC identity rule only; `X-AIGov-Project` is metadata only |
 | Deterministic reconstruction | Bundle/export hashes stable for the same ledger contents |
 | Non-mutating readiness | `GET /ready` must not append evidence or grow chains |
 | Ledger-authoritative verdict | `GET /compliance-summary` derives from ledger projection, not Postgres traces |
@@ -101,6 +101,9 @@ Configure both:
 
 - `AIGOV_API_KEYS` — bearer allowlist
 - `AIGOV_API_KEYS_JSON` — `{"<api_key>": "<ledger_tenant_id>"}`
+
+Or, for OIDC/JWT callers, configure `AIGOV_OIDC_RULES_JSON`; the `tenant` of the matched rule is the ledger tenant. See
+[docs/authentication-guide.md](docs/authentication-guide.md).
 
 ## Security
 

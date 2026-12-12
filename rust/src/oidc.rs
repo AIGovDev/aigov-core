@@ -891,6 +891,23 @@ mod tests {
         assert!(!looks_like_jwt("a.b"));
     }
 
+    // --- key set availability (fail closed) ----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn unreachable_key_set_fails_closed_for_any_token() {
+        // Nothing listens on this port once the listener is dropped, so the key set cannot be fetched. The token is
+        // otherwise valid. Verification must refuse it, not accept it and not fall back to a stale or built-in key.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let mut config = cfg();
+        config.jwks_url = format!("http://127.0.0.1:{port}/jwks");
+        let verifier = OidcVerifier::new(config).unwrap();
+        let token = rs256("k1", base_claims("alice"));
+        let err = verifier.verify_at(&token, now()).await.unwrap_err();
+        assert_eq!(err.code(), "JWKS_UNAVAILABLE");
+    }
+
     // --- identity-type confusion -------------------------------------------------------------------------------
 
     fn with_claim(mut c: Value, k: &str, v: Value) -> Value {
