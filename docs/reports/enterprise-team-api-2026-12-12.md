@@ -80,6 +80,25 @@ an unknown run is `404`; invalid decisions and state filters are `400`; one team
   a rotation.
 - The OpenAPI document does not yet describe the team routes.
 
+## Article 10 provenance test and OpenAPI (this update)
+
+- `python/tests/test_dataset_provenance_snapshot.py` (new): 7 tests of `scripts/validate_dataset_provenance_snapshot.py`
+  (sample accepted; missing identity fields, bad sources, bad checksum, unregistered approval and non-object governance refused;
+  input not mutated). Result: 7 passed. The mapping now cites the script and this test for Article 10.
+- `api/aigov-http-v1.openapi.yaml`: the team routes (`/api/me`, `/api/assessments`, `/api/compliance-workflow*`) are documented,
+  with the `supabaseBearer` scheme and the `x-aigov-team-id` parameter. The document parses (16 paths). No repository check
+  validates OpenAPI; this was checked by parsing only.
+- `python3 scripts/conformity_workflow_check.py`: OK after the Article 10 change.
+
+## Not implemented in this PR (exact status)
+
+- `POST /v1/runtime/evaluate`, the governance overlay (`governance_summary`, `control_evaluations`), audit trace references and
+  runtime-decision ledger enrichment: not implemented. The decision rules exist in `rust/src/governance_mode.rs` (9 tests) and no
+  route applies them. The request and response schema is not defined anywhere in the repository, so no route was registered.
+- Read authorization on Core routes: not implemented. The team role model in `rust/src/rbac.rs` applies to team memberships. Core
+  callers authenticate with API keys (no role) or OIDC principals with the roles `approver`, `executor` and `agent`. Mapping those
+  to the team capabilities is a decision that the repository does not make, so no mapping was invented.
+
 ## Human approval gate
 
 - Not approved. Pending maintainer review.

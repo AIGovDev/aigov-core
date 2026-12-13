@@ -32,9 +32,9 @@
       "assessment": {
         "kind": "implementation",
         "refs": [
-          "scripts/validate_dataset_provenance_snapshot.py"
-        ],
-        "note": "No automated test in this repository for this script."
+          "scripts/validate_dataset_provenance_snapshot.py",
+          "python/tests/test_dataset_provenance_snapshot.py"
+        ]
       }
     },
     {

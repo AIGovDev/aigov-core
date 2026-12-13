@@ -400,8 +400,201 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuditExportError"
 
+  /api/me:
+    get:
+      tags: [TeamConsole]
+      summary: The caller's team memberships and permissions
+      operationId: getApiMe
+      security:
+        - supabaseBearer: []
+      responses:
+        "200":
+          description: User id and every stored team membership with role and permissions
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          description: Missing or unverifiable Supabase JWT
+        "503":
+          description: Team API not configured (SUPABASE_URL unset)
+  /api/assessments:
+    parameters:
+      - $ref: "#/components/parameters/TeamIdHeader"
+    get:
+      tags: [TeamConsole]
+      summary: List assessments of the selected team (artifact_view)
+      operationId: listTeamAssessments
+      security:
+        - supabaseBearer: []
+      responses:
+        "200":
+          description: Assessments, newest first
+        "400":
+          description: Team selection required or malformed
+        "401":
+          description: Missing or unverifiable Supabase JWT
+        "403":
+          description: No membership, not a member of the selected team, or role lacks artifact_view
+    post:
+      tags: [TeamConsole]
+      summary: Create a draft assessment (decision_submit)
+      operationId: createTeamAssessment
+      security:
+        - supabaseBearer: []
+      parameters:
+        - $ref: "#/components/parameters/TeamIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system_name, intended_purpose, risk_class]
+              properties:
+                system_name: {type: string, maxLength: 200}
+                intended_purpose: {type: string, maxLength: 2000}
+                risk_class: {type: string, maxLength: 100}
+      responses:
+        "201":
+          description: Created draft assessment
+        "400":
+          description: Invalid assessment or team selection
+        "403":
+          description: Denied (membership or INSUFFICIENT_ROLE with details.required)
+  /api/compliance-workflow:
+    parameters:
+      - $ref: "#/components/parameters/TeamIdHeader"
+    get:
+      tags: [TeamConsole]
+      summary: Team review queue (review_queue_view)
+      operationId: listComplianceWorkflow
+      security:
+        - supabaseBearer: []
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending_review, approved, rejected, promotion_allowed, promotion_blocked]
+      responses:
+        "200":
+          description: Workflow rows of the selected team; ledger_authoritative is false
+        "400":
+          description: Invalid state filter or team selection
+        "403":
+          description: Denied
+    post:
+      tags: [TeamConsole]
+      summary: Register a run in pending_review (decision_submit, idempotent)
+      operationId: registerComplianceWorkflow
+      security:
+        - supabaseBearer: []
+      parameters:
+        - $ref: "#/components/parameters/TeamIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [run_id]
+              properties:
+                run_id: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: The existing or newly created workflow row
+        "400":
+          description: Invalid run_id
+        "403":
+          description: Denied
+  /api/compliance-workflow/{run_id}/review:
+    parameters:
+      - $ref: "#/components/parameters/TeamIdHeader"
+      - name: run_id
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      tags: [TeamConsole]
+      summary: Review a pending run (decision_submit; pending_review to approved or rejected)
+      operationId: reviewComplianceWorkflow
+      security:
+        - supabaseBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [approve, reject]}
+      responses:
+        "200":
+          description: Updated workflow row
+        "400":
+          description: INVALID_DECISION
+        "403":
+          description: Denied
+        "404":
+          description: WORKFLOW_NOT_FOUND
+        "409":
+          description: INVALID_STATE (the run is not in pending_review)
+  /api/compliance-workflow/{run_id}/promotion:
+    parameters:
+      - $ref: "#/components/parameters/TeamIdHeader"
+      - name: run_id
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      tags: [TeamConsole]
+      summary: Record a promotion decision (promotion_action; approved to promotion_allowed or promotion_blocked)
+      operationId: promoteComplianceWorkflow
+      security:
+        - supabaseBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [allow, block]}
+      responses:
+        "200":
+          description: Updated workflow row
+        "400":
+          description: INVALID_DECISION
+        "403":
+          description: Denied (for example reviewer, which lacks promotion_action)
+        "404":
+          description: WORKFLOW_NOT_FOUND
+        "409":
+          description: INVALID_STATE (the run is not approved)
 components:
+  parameters:
+    TeamIdHeader:
+      name: x-aigov-team-id
+      in: header
+      required: false
+      description: |
+        Selects one of the caller's own team memberships. It never proves membership. Required when the caller belongs to
+        several teams; a team the caller does not belong to is refused with 403 NOT_A_TEAM_MEMBER.
+      schema:
+        type: string
+        format: uuid
   securitySchemes:
+    supabaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Supabase-issued access token for the team API (`/api/*`). Verified against the project's JWKS (`SUPABASE_URL`).
+        The team and role come from a stored team membership, not from the token.
     bearerAuth:
       type: http
       scheme: bearer
