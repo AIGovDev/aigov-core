@@ -110,6 +110,17 @@
       "id": "ai_act_article_26_deployer_obligations_monitoring",
       "summary": "Deployers shall monitor the operation of the high-risk AI system in accordance with the instructions for use and perform human oversight as required.",
       "title": "Deployer monitoring and oversight duties"
+    },
+    {
+      "article_reference": "Article 13",
+      "category": "transparency",
+      "evidence_paths": [
+        "docs/regulatory/article-13-deployer-information.md"
+      ],
+      "aigov_mapping": "Supports deployer interpretation of logs (verification and export). The instructions for use are a human-authored artefact; see the human assessment document.",
+      "id": "ai_act_article_13_transparency_to_deployers",
+      "summary": "High-risk AI systems shall be designed so that their operation is sufficiently transparent for deployers to interpret the output and use it appropriately, and shall be accompanied by instructions for use. Paraphrase: verify against the Official Journal text before citation.",
+      "title": "Transparency and provision of information to deployers"
     }
   ],
   "summary": "Structured index of indicative EU AI Act obligations referenced by AIGov regulatory documentation. Articles are cited for operator orientation; definitive legal obligations follow the Official Journal text and implementing acts.",

@@ -118,9 +118,12 @@ and `/api/export`: each tenant's own run is visible to it, and the other tenant'
 
 ## Out of scope
 
-- `rust/src/auth.rs` (`require_user`, Supabase JWT) is not called by any route. Its subject is a user UUID, and Core has no mapping
-  from that UUID to a tenant, so it is not a route integration and is not enabled.
-- Dashboard sessions and the Supabase user model are not enforced by Core.
+- The Supabase JWT path (`rust/src/auth.rs`, `require_user`) is used only by the enterprise team API (`/api/me`,
+  `/api/assessments`, `/api/compliance-workflow*`). It is a separate surface from the ledger routes: a Supabase token does not
+  authenticate a ledger route, and an API key or OIDC rule does not authenticate `/api/*`. See
+  `docs/operations/enterprise-team-api.md`.
+- The Supabase user model and dashboard sessions are not enforced by the ledger routes. Team membership is stored in Postgres
+  and is the only source of a user's team and role on `/api/*`.
 - Role checks are not defined for every route. Ingest checks the role for each event type (see "Identity types and approval").
   `GET /execution-authorizations/{run_id}/{authorization_id}/status` also requires the executor role and the same tenant. The
   other read routes accept any identity that maps to a tenant.

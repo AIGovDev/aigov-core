@@ -339,6 +339,13 @@ pub fn build_router(state: AppState) -> Router {
                 .layer(axum::extract::DefaultBodyLimit::max(limits.max_body_bytes)),
         );
 
+    // Team API: Supabase JWT and stored team membership, not the Core gate. It has the same time and body limits.
+    let enterprise_routes = crate::enterprise_api::router().layer(
+        tower::ServiceBuilder::new()
+            .layer(tower_http::timeout::TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, limits.timeout))
+            .layer(axum::extract::DefaultBodyLimit::max(limits.max_body_bytes)),
+    );
+
     Router::new()
         .route("/", get(get_root))
         .route("/health", get(get_health))
@@ -346,6 +353,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/status", get(get_status))
         .route("/metrics", get(http_observability::metrics_handler))
         .merge(ledger_routes)
+        .merge(enterprise_routes)
         .with_state(state)
 }
 

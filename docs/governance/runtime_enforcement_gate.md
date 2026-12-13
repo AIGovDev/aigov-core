@@ -1,6 +1,19 @@
 # Phase 3 runtime governance enforcement gate (M7.7 design lock → M7.8 implementation)
 
-The Phase 3 final bundle **implements** opt-in governance enforcement behind **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`**, wired to **`POST /v1/runtime/evaluate`**, **`runtime_decision` ledger enrichment**, and **`GET /ready`** diagnostics.
+**Implementation status (2026-12-12, verified against the code):**
+
+- Implemented: the mode parsing and the decision rules in `rust/src/governance_mode.rs` (`parse_mode`, `decide`), with unit tests for
+  `off`, `shadow`, `enforced`, the tenant allowlist, fail-closed overlays, and the rule that no mode turns `INVALID` or `BLOCKED` into `VALID`.
+- Implemented: the diagnostic report of the configured mode and allowlist in `GET /ready` and `GET /status`
+  (`rust/src/runtime_diagnostics.rs`).
+- **Not implemented:** `POST /v1/runtime/evaluate` is not registered in the router, and OpenAPI does not define its request or response.
+  No route applies `governance_mode::decide` yet. The governance overlay producers (`governance_summary`, `control_evaluations`,
+  `override_ref`) do not exist in the Rust sources. `runtime_decision` ledger enrichment is not implemented.
+- Unchanged: `GET /compliance-summary` and the ledger-derived verdict do not depend on this mode.
+
+The text below is the design and rollout contract. It describes the intended behavior of the not-yet-implemented parts as well.
+
+The Phase 3 bundle is intended to provide opt-in governance enforcement behind **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`**, wired to **`POST /v1/runtime/evaluate`**, **`runtime_decision` ledger enrichment**, and **`GET /ready`** diagnostics.
 
 The sections below preserve the original NO-GO and rollout semantics (M7.7) alongside what is **actually shipped**.
 

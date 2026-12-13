@@ -4,11 +4,11 @@
 //! One process-wide configuration (OIDC is a process global), so all scenarios run from one test function.
 
 use aigov_audit::{build_app_state, build_router};
-use base64::Engine;
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use axum::routing::get;
 use axum::Json;
+use base64::Engine;
 use http_body_util::BodyExt;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use serde_json::{json, Value};
@@ -67,7 +67,10 @@ fn public_pem() -> &'static str {
 }
 
 fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64
 }
 
 fn token(kid: &str, issuer: &str, claims: Value) -> String {
@@ -79,7 +82,12 @@ fn token(kid: &str, issuer: &str, claims: Value) -> String {
     c["iat"] = now().into();
     c["nbf"] = (now() - 5).into();
     c["exp"] = (now() + 300).into();
-    encode(&h, &c, &EncodingKey::from_rsa_pem(private_pem().as_bytes()).unwrap()).unwrap()
+    encode(
+        &h,
+        &c,
+        &EncodingKey::from_rsa_pem(private_pem().as_bytes()).unwrap(),
+    )
+    .unwrap()
 }
 
 fn event(event_type: &str) -> Value {
@@ -95,14 +103,24 @@ fn event(event_type: &str) -> Value {
 }
 
 async fn post(app: &axum::Router, bearer: Option<&str>, body: &Value) -> (StatusCode, Value) {
-    let mut b = Request::builder().method("POST").uri("/evidence").header(header::CONTENT_TYPE, "application/json");
+    let mut b = Request::builder()
+        .method("POST")
+        .uri("/evidence")
+        .header(header::CONTENT_TYPE, "application/json");
     if let Some(t) = bearer {
         b = b.header(header::AUTHORIZATION, format!("Bearer {t}"));
     }
-    let resp = app.clone().oneshot(b.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+    let resp = app
+        .clone()
+        .oneshot(b.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
     let status = resp.status();
     let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 fn code_of(body: &Value) -> String {
@@ -120,14 +138,28 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let idp = format!("http://127.0.0.1:{port}{ISSUER_PATH}");
-    let jwks_app = axum::Router::new().route("/jwks", get(move || { let j = jwks.clone(); async move { Json(j) } }));
-    tokio::spawn(async move { axum::serve(listener, jwks_app).await.unwrap(); });
+    let jwks_app = axum::Router::new().route(
+        "/jwks",
+        get(move || {
+            let j = jwks.clone();
+            async move { Json(j) }
+        }),
+    );
+    tokio::spawn(async move {
+        axum::serve(listener, jwks_app).await.unwrap();
+    });
 
-    let ledger = tempfile::Builder::new().prefix("oidc-http-ledger-").tempdir().unwrap();
+    let ledger = tempfile::Builder::new()
+        .prefix("oidc-http-ledger-")
+        .tempdir()
+        .unwrap();
     std::env::set_var("AIGOV_LEDGER_DIR", ledger.path());
     std::env::set_var("AIGOV_OIDC_ISSUER", &idp);
     std::env::set_var("AIGOV_OIDC_AUDIENCE", AUDIENCE);
-    std::env::set_var("AIGOV_OIDC_JWKS_URL", format!("http://127.0.0.1:{port}/jwks"));
+    std::env::set_var(
+        "AIGOV_OIDC_JWKS_URL",
+        format!("http://127.0.0.1:{port}/jwks"),
+    );
     std::env::set_var("AIGOV_OIDC_ALLOW_LOOPBACK_JWKS", "1");
     std::env::set_var(
         "AIGOV_OIDC_RULES_JSON",
@@ -145,14 +177,24 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
     );
     std::env::remove_var("AIGOV_API_KEYS");
 
-    let state = build_app_state().await.expect("core state with OIDC configured");
+    let state = build_app_state()
+        .await
+        .expect("core state with OIDC configured");
     let app = build_router(state);
 
     // 1. A human approver may post an approval.
     let alice = token("k1", &idp, json!({"sub": "alice"}));
     let (status, body) = post(&app, Some(&alice), &event("human_approved")).await;
-    assert_ne!(code_of(&body), "ROLE_NOT_PERMITTED", "human approver refused: {status} {body}");
-    assert_ne!(status, StatusCode::UNAUTHORIZED, "valid human token refused: {body}");
+    assert_ne!(
+        code_of(&body),
+        "ROLE_NOT_PERMITTED",
+        "human approver refused: {status} {body}"
+    );
+    assert_ne!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "valid human token refused: {body}"
+    );
 
     // 2. A workload may never post an approval, however its claims are shaped.
     let shapes = [
@@ -169,9 +211,16 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
             status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN,
             "claims {claims} reached ingest with {status}: {body}"
         );
-        assert_ne!(code_of(&body), "", "claims {claims} must carry a stable refusal code");
+        assert_ne!(
+            code_of(&body),
+            "",
+            "claims {claims} must carry a stable refusal code"
+        );
         assert!(
-            matches!(code_of(&body).as_str(), "ROLE_NOT_PERMITTED" | "JWT_UNMAPPED_IDENTITY"),
+            matches!(
+                code_of(&body).as_str(),
+                "ROLE_NOT_PERMITTED" | "JWT_UNMAPPED_IDENTITY"
+            ),
             "claims {claims} refused with an unexpected code {}",
             code_of(&body)
         );
@@ -185,20 +234,33 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         c["aud"] = AUDIENCE.into();
         c["iat"] = now().into();
         c["exp"] = (now() + 300).into();
-        encode(&h, &c, &EncodingKey::from_secret(public_pem().as_bytes()).unwrap()).unwrap()
+        encode(
+            &h,
+            &c,
+            &EncodingKey::from_secret(public_pem().as_bytes()).unwrap(),
+        )
+        .unwrap()
     };
     let (status, body) = post(&app, Some(&hs), &event("human_approved")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
     assert_eq!(code_of(&body), "JWT_ALGORITHM_NOT_PERMITTED");
 
     // 4. Wrong audience and wrong issuer are refused with their own codes.
-    let h = Header { alg: Algorithm::RS256, kid: Some("k1".into()), ..Header::default() };
+    let h = Header {
+        alg: Algorithm::RS256,
+        kid: Some("k1".into()),
+        ..Header::default()
+    };
     let wrong_aud = encode(&h, &json!({"sub":"alice","iss":idp,"aud":"other-api","iat":now(),"nbf":now()-5,"exp":now()+300}), &EncodingKey::from_rsa_pem(private_pem().as_bytes()).unwrap()).unwrap();
     let (status, body) = post(&app, Some(&wrong_aud), &event("human_approved")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(code_of(&body), "JWT_INVALID_AUDIENCE");
 
-    let wrong_iss = token("k1", "https://evil.test.invalid/realm", json!({"sub": "alice"}));
+    let wrong_iss = token(
+        "k1",
+        "https://evil.test.invalid/realm",
+        json!({"sub": "alice"}),
+    );
     let (status, body) = post(&app, Some(&wrong_iss), &event("human_approved")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(code_of(&body), "JWT_INVALID_ISSUER");
@@ -217,7 +279,10 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
     // In dev the API-key map is initialized (empty), so a non-JWT credential reaches the API-key lookup, which refuses it.
     // Either refusal code is acceptable: the request fails with 401, and no fallback can succeed.
     assert!(
-        matches!(code_of(&body).as_str(), "INVALID_AUTH_TOKEN" | "INVALID_API_KEY"),
+        matches!(
+            code_of(&body).as_str(),
+            "INVALID_AUTH_TOKEN" | "INVALID_API_KEY"
+        ),
         "unexpected refusal code {}",
         code_of(&body)
     );
@@ -228,38 +293,88 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
     let run_b = format!("run-tenant-b-{}", now());
     let ev_a_id = format!("evt-tenant-a-{}", now());
     let ev_b_id = format!("evt-tenant-b-{}", now());
-    let agent_a = token("k1", &idp, json!({"sub": "svc-agent", "client_id": "svc-agent"}));
-    let agent_b = token("k1", &idp, json!({"sub": "svc-agent-b", "client_id": "svc-agent-b"}));
+    let agent_a = token(
+        "k1",
+        &idp,
+        json!({"sub": "svc-agent", "client_id": "svc-agent"}),
+    );
+    let agent_b = token(
+        "k1",
+        &idp,
+        json!({"sub": "svc-agent-b", "client_id": "svc-agent-b"}),
+    );
     let mut ev_a = event("tool_call");
     ev_a["run_id"] = run_a.clone().into();
     ev_a["event_id"] = ev_a_id.clone().into();
     let (status, body) = post(&app, Some(&agent_a), &ev_a).await;
-    assert!(status.is_success(), "tenant-a write refused: {status} {body}");
+    assert!(
+        status.is_success(),
+        "tenant-a write refused: {status} {body}"
+    );
 
     let mut ev_b = event("tool_call");
     ev_b["run_id"] = run_b.clone().into();
     ev_b["event_id"] = ev_b_id.clone().into();
     let (status, body) = post(&app, Some(&agent_b), &ev_b).await;
-    assert!(status.is_success(), "tenant-b write refused: {status} {body}");
+    assert!(
+        status.is_success(),
+        "tenant-b write refused: {status} {body}"
+    );
 
     // /verify reports the chain only; /api/export/{run_id} carries the run's events, so containment is checked there.
     let (status, body) = get_req(&app, Some(&agent_a), &format!("/verify/{run_a}")).await;
-    assert_eq!(status, StatusCode::OK, "valid JWT on a read route refused: {body}");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "valid JWT on a read route refused: {body}"
+    );
     let (status, body) = get_req(&app, Some(&agent_a), &format!("/api/export/{run_a}")).await;
     assert_eq!(status, StatusCode::OK, "own-tenant export refused: {body}");
-    assert!(body.to_string().contains(&ev_a_id), "tenant-a export lacks its own event: {body}");
+    assert!(
+        body.to_string().contains(&ev_a_id),
+        "tenant-a export lacks its own event: {body}"
+    );
 
     let (_, body) = get_req(&app, Some(&agent_b), &format!("/api/export/{run_a}")).await;
-    assert!(!body.to_string().contains(&ev_a_id), "tenant-b read tenant-a's event: {body}");
+    assert!(
+        !body.to_string().contains(&ev_a_id),
+        "tenant-b read tenant-a's event: {body}"
+    );
     let (_, body) = get_req(&app, Some(&agent_a), &format!("/api/export/{run_b}")).await;
-    assert!(!body.to_string().contains(&ev_b_id), "tenant-a read tenant-b's event: {body}");
+    assert!(
+        !body.to_string().contains(&ev_b_id),
+        "tenant-a read tenant-b's event: {body}"
+    );
+
+    // Every ledger read route is tenant-scoped: tenant B's token never receives tenant A's event through any of them.
+    for route in [
+        format!("/verify/{run_a}"),
+        format!("/bundle/{run_a}"),
+        format!("/bundle-hash/{run_a}"),
+        format!("/compliance-summary/{run_a}"),
+        format!("/api/export/{run_a}"),
+    ] {
+        let (status, body) = get_req(&app, Some(&agent_b), &route).await;
+        assert!(
+            !(status == StatusCode::OK && body.to_string().contains(&ev_a_id)),
+            "tenant-b received tenant-a's event through {route}: {status} {body}"
+        );
+    }
 
     // A read route with no credential, and one with an unverified JWT, are refused when OIDC is configured.
     let (status, body) = get_req(&app, None, &format!("/verify/{run_a}")).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "read without credential: {body}");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "read without credential: {body}"
+    );
     let forged = token("not-trusted", &idp, json!({"sub": "alice"}));
     let (status, body) = get_req(&app, Some(&forged), &format!("/verify/{run_a}")).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "read with unknown key: {body}");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "read with unknown key: {body}"
+    );
     assert_eq!(code_of(&body), "JWT_UNKNOWN_KEY");
 }
 
@@ -268,8 +383,15 @@ async fn get_req(app: &axum::Router, bearer: Option<&str>, uri: &str) -> (Status
     if let Some(t) = bearer {
         b = b.header(header::AUTHORIZATION, format!("Bearer {t}"));
     }
-    let resp = app.clone().oneshot(b.body(Body::empty()).unwrap()).await.unwrap();
+    let resp = app
+        .clone()
+        .oneshot(b.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let status = resp.status();
     let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
