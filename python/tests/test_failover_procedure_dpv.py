@@ -45,9 +45,15 @@ def test_a_former_primary_on_an_older_timeline_is_divergent_and_must_be_rebuilt(
         import psycopg
 
         with psycopg.connect(c.url(c.s_port, "postgres"), autocommit=True) as conn:
+            # Promotion ends recovery before the control-file checkpoint
+            # reflects the new timeline. Force that checkpoint before reading
+            # pg_control_checkpoint(), otherwise this can observe timeline 1
+            # immediately after a successful promotion.
+            conn.execute("CHECKPOINT")
             promoted_timeline = conn.execute("select timeline_id from pg_control_checkpoint()").fetchone()[0]
-        assert promoted_timeline > fo.timeline_from_control(c.p_dir, BIN)
+        former_primary_timeline = fo.timeline_from_control(c.p_dir, BIN)
+        assert promoted_timeline > former_primary_timeline
         assert fo.is_divergent(c.p_dir, promoted_timeline, BIN)
-        assert not fo.is_divergent(c.p_dir, fo.timeline_from_control(c.p_dir, BIN), BIN)
+        assert not fo.is_divergent(c.p_dir, former_primary_timeline, BIN)
     finally:
         c.stop()
