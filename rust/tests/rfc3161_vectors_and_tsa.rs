@@ -59,6 +59,21 @@ digests = sha256\naccuracy = secs:1\nordering = no\ntsa_name = yes\ness_cert_id_
     run(d, &["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
         "-keyout", "other.key", "-out", "other.pem", "-subj", "/CN=other-root", "-days", "2",
         "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"]);
+    // Configuration for `openssl ca` (used by `x509_window`): a CA database, a serial file, and the TSA extensions.
+    std::fs::write(d.join("index.txt"), "").unwrap();
+    std::fs::write(d.join("ca_serial"), "02\n").unwrap();
+    std::fs::write(
+        d.join("ca.cnf"),
+        "[ ca ]\ndefault_ca = test_ca\n\n[ test_ca ]\ndir = ./\ndatabase = ./index.txt\nnew_certs_dir = ./\n\
+serial = ./ca_serial\ncertificate = ./ca.pem\nprivate_key = ./ca.key\ndefault_md = sha256\npolicy = policy_any\n\
+unique_subject = no\ncopy_extensions = none\n\n[ policy_any ]\ncommonName = supplied\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("tsa_ext.cnf"),
+        "[ tsa_ext ]\nextendedKeyUsage=critical,timeStamping\nkeyUsage=critical,digitalSignature\n",
+    )
+    .unwrap();
     Pki { dir }
 }
 
@@ -136,14 +151,16 @@ fn missing_ca_file_is_not_verified() {
 
 // --- Long-term validation: the TSA certificate expires after the token's genTime ----------------
 
+/// Issues the TSA certificate with an explicit validity window. `openssl x509` only takes `-not_before/-not_after` in
+/// OpenSSL 3.4 and later, so this uses `openssl ca -startdate/-enddate`, which OpenSSL 3.0 (the CI runner) also supports.
 fn x509_window(p: &Pki, name: &str, not_before: chrono::DateTime<chrono::Utc>, not_after: chrono::DateTime<chrono::Utc>) {
     let fmt = "%Y%m%d%H%M%SZ";
     run(
         p.dir.path(),
-        &["x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
-          "-out", name, "-extfile", "tsa.ext",
-          "-not_before", &not_before.format(fmt).to_string(),
-          "-not_after", &not_after.format(fmt).to_string()],
+        &["ca", "-batch", "-config", "ca.cnf", "-in", "tsa.csr", "-out", name, "-extfile", "tsa_ext.cnf",
+          "-extensions", "tsa_ext", "-md", "sha256", "-notext",
+          "-startdate", &not_before.format(fmt).to_string(),
+          "-enddate", &not_after.format(fmt).to_string()],
     );
 }
 

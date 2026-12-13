@@ -30,7 +30,7 @@ def pki(tmp_path_factory):
     (d / "tsa.cnf").write_text(
         "[ tsa ]\ndefault_tsa = tsa_config1\n\n[ tsa_config1 ]\ndir = ./\n"
         "default_policy = 1.2.3.4.5\ndigests = sha256\naccuracy = secs:1\nordering = no\n"
-        "tsa_name = yes\ness_cert_id_alg = sha256\nserial = ./tsa_serial\n"
+        "tsa_name = yes\ness_cert_id_alg = sha256\nsigner_digest = sha256\ncrypto_device = builtin\nserial = ./tsa_serial\n"
     )
     (d / "tsa_serial").write_text("01\n")
     # A second, unrelated root: its verification must refuse the first TSA's tokens.
@@ -224,10 +224,25 @@ from datetime import timedelta as _timedelta  # noqa: E402
 
 
 def _openssl_x509_window(pki_dir: Path, name: str, not_before: datetime, not_after: datetime) -> Path:
+    """Issues the TSA certificate with an explicit validity window through `openssl ca -startdate/-enddate`.
+
+    `openssl x509 -not_before/-not_after` exists only in OpenSSL 3.4 and later; the CI runner ships OpenSSL 3.0.
+    """
     fmt = "%Y%m%d%H%M%SZ"
-    _run("openssl", "x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
-         "-out", name, "-extfile", "tsa.ext", "-not_before", not_before.strftime(fmt),
-         "-not_after", not_after.strftime(fmt), cwd=pki_dir)
+    if not (pki_dir / "ca.cnf").exists():
+        (pki_dir / "index.txt").write_text("")
+        (pki_dir / "ca_serial").write_text("02\n")
+        (pki_dir / "ca.cnf").write_text(
+            "[ ca ]\ndefault_ca = test_ca\n\n[ test_ca ]\ndir = ./\ndatabase = ./index.txt\nnew_certs_dir = ./\n"
+            "serial = ./ca_serial\ncertificate = ./ca.pem\nprivate_key = ./ca.key\ndefault_md = sha256\n"
+            "policy = policy_any\nunique_subject = no\ncopy_extensions = none\n\n[ policy_any ]\ncommonName = supplied\n"
+        )
+        (pki_dir / "tsa_ext.cnf").write_text(
+            "[ tsa_ext ]\nextendedKeyUsage=critical,timeStamping\nkeyUsage=critical,digitalSignature\n"
+        )
+    _run("openssl", "ca", "-batch", "-config", "ca.cnf", "-in", "tsa.csr", "-out", name, "-extfile", "tsa_ext.cnf",
+         "-extensions", "tsa_ext", "-md", "sha256", "-notext", "-startdate", not_before.strftime(fmt),
+         "-enddate", not_after.strftime(fmt), cwd=pki_dir)
     return pki_dir / name
 
 
