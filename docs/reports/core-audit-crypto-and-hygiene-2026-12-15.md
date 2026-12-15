@@ -21,15 +21,23 @@ Historical reports can refer to removed workflows, other repositories or artifac
 
 ## Evaluation gate
 
-Status: local checks passed.
+Status: pass for the checks listed under "Re-run on the PR head". The remaining results are author-reported and were not reproduced on the final head; GitHub CI is the authority for them.
 
-- `cargo test --locked` in `rust/` passed 575 tests, with 47 ignored.
-- `cargo clippy --locked --lib -- -D warnings` and crate-wide `cargo fmt --check` passed.
-- Full Python suite with the locked dev, pqc, runs-postgres and agent-reference extras passed 1,607 tests, with 299 skipped and 66 warnings. External PostgreSQL, etcd, fault-injection builds and multi-host environments were not provisioned.
-- Rust/Python hybrid interop passed in both directions. Negative tests cover altered metadata, missing or invalid signatures, revoked keys and expiry.
-- `make gate`, `uv lock --check`, and Ruff checks for the new Python files passed.
+Re-run on the PR head (exit status 0):
+- `make gate`, `make core-runtime-examples-check`, `scripts/validate_docs_links.py`.
+- `uv lock --check` with uv 0.13.15 (the version CI pins).
+- `cargo fmt --check` across the Rust crate.
+- Ruff check and format for the new hybrid and docs-validator Python files.
+- Hybrid Rust test (`cargo test --test hybrid_export`, release profile) and the three hybrid Python test bodies. Interop passed in both directions: a Rust-signed envelope verified in Python, and a Python-signed envelope verified by the Rust CLI. Negative cases cover altered metadata and document content, missing or invalid signatures (each slot separately), revoked keys, activity windows, expired signatures and a forged ML-DSA slot.
+- Claim-lock and Rust-signed-record tests.
 
-GitHub CI on the final PR head must be checked separately. No production deployment or independent cryptographic audit was performed.
+Author-reported, not reproduced on the final head:
+- `cargo test --locked` in `rust/`: 575 passed, 47 ignored.
+- `cargo clippy --locked --lib -- -D warnings`.
+- Full Python suite (locked dev, pqc, runs-postgres and agent-reference extras): 1,607 passed, 299 skipped, 66 warnings. External PostgreSQL, etcd, fault-injection and multi-host environments were not provisioned for the reproduction.
+- Python smoke suite: 130 passed.
+
+No production deployment or independent cryptographic audit was performed.
 
 ## Human approval gate
 
