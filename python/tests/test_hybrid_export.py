@@ -4,7 +4,7 @@ import copy
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -14,7 +14,7 @@ from aigov_py.hybrid_export import public_keys, sign_hybrid_export, verify_hybri
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPORT = ROOT / "contracts/fixtures/interop/rust-signed-export-v3.json"
-NOW = datetime(2030, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2030, 1, 1, tzinfo=UTC)
 CREATED = "2029-12-31T00:00:00Z"
 
 
@@ -76,9 +76,7 @@ def test_trust_windows_revocation_and_expiry():
         with pytest.raises(ValueError):
             verify_hybrid_export(export, sig, changed, NOW)
     with pytest.raises(ValueError):
-        verify_hybrid_export(
-            export, sig, trust, datetime(2031, 1, 1, tzinfo=timezone.utc)
-        )
+        verify_hybrid_export(export, sig, trust, datetime(2031, 1, 1, tzinfo=UTC))
     with pytest.raises(ValueError):
         sign_hybrid_export(export, trust, "signer", CREATED, None, ed, bytes(32), NOW)
 
@@ -87,7 +85,7 @@ def test_rust_python_interop(tmp_path):
     binary = os.environ.get("AIGOV_HYBRID_RUST_BIN")
     if not binary:
         pytest.skip("set AIGOV_HYBRID_RUST_BIN to run Rust interoperability")
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     ed, ml, trust = (tmp_path / name for name in ("ed.seed", "ml.seed", "trust.json"))
     subprocess.run(
         [binary, "keygen", "interop", "2020-01-01T00:00:00Z", ed, ml, trust], check=True
@@ -100,7 +98,7 @@ def test_rust_python_interop(tmp_path):
     doc = json.loads(EXPORT.read_text())
     config = json.loads(trust.read_text())
     verify_hybrid_export(
-        doc, json.loads(rust_sig.read_text()), config, datetime.now(timezone.utc)
+        doc, json.loads(rust_sig.read_text()), config, datetime.now(UTC)
     )
     python_sig = sign_hybrid_export(
         doc,
@@ -110,7 +108,7 @@ def test_rust_python_interop(tmp_path):
         None,
         bytes.fromhex(ed.read_text().strip()),
         bytes.fromhex(ml.read_text().strip()),
-        datetime.now(timezone.utc),
+        datetime.now(UTC),
     )
     path = tmp_path / "python.json"
     path.write_text(json.dumps(python_sig))

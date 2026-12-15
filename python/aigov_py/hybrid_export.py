@@ -12,7 +12,7 @@ import json
 import os
 import re
 import stat
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -71,9 +71,7 @@ def _time(value: Any) -> datetime:
     ):
         raise ValueError("timestamp must be canonical UTC with whole seconds")
     try:
-        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(
-            tzinfo=timezone.utc
-        )
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     except ValueError as exc:
         raise ValueError("invalid timestamp") from exc
 
@@ -243,7 +241,7 @@ def _main() -> None:
     for arg in ("export", "signature", "trust"):
         verify.add_argument(arg)
     args = parser.parse_args()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if args.command == "keygen":
         _label(args.issuer)
         _time(args.active_from)

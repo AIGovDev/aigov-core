@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -299,14 +299,12 @@ def collect_snapshot(
             )
             metrics[key] = _unavailable(reason, source)
 
-    timestamp = now or datetime.now(timezone.utc)
+    timestamp = now or datetime.now(UTC)
     if timestamp.tzinfo is None:
-        timestamp = timestamp.replace(tzinfo=timezone.utc)
+        timestamp = timestamp.replace(tzinfo=UTC)
     return {
         "schema": SCHEMA,
-        "collected_at": timestamp.astimezone(timezone.utc)
-        .isoformat()
-        .replace("+00:00", "Z"),
+        "collected_at": timestamp.astimezone(UTC).isoformat().replace("+00:00", "Z"),
         "repository": repo,
         "metrics": metrics,
     }
