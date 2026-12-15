@@ -34,6 +34,12 @@ Lowercase hex SHA-256 of the raw 32-byte Ed25519 public key. It is derived, neve
 
 The vector covers policy records only. Export digests are exercised by the existing export tests (Python and Rust), not by a shared vector.
 
+### Signature interop (Rust signs, Python verifies)
+
+`contracts/fixtures/interop/rust-signed-export-v3.json` is an export record signed by `rust/src/bin/sign_audit_export_once.rs` (v3, Ed25519). Only its public key is committed (`rust-signed-export-v3.trust.json`). `python/tests/test_rust_signed_interop.py` verifies it in Python and checks that tampered metadata, forged signature bytes, a wrong or unknown key, and `alg: "ML-DSA-65"` are all refused. The reverse direction (Python signs, Rust verifies) is covered by `python/tests/test_signed_audit_export_bundle_demo.py`, which runs the Rust verifier.
+
+The accepted algorithm set is pinned by `python/tests/test_crypto_claims.py` and `rust/tests/crypto_claims.rs`: it is exactly `{Ed25519}`.
+
 ## 2. Verification of v3 (strict)
 
 1. `alg` must be in the allowlist `{"Ed25519"}`.
@@ -151,6 +157,8 @@ Size note (verify against FIPS 204 and the library before use): ML-DSA public ke
 SHA-256 (ledger chains, digests, API-key fingerprints) and HMAC-SHA256 (Stripe webhook verification) are **not changed**. Grover's algorithm reduces SHA-256 preimage security to about 128 bits; this is considered adequate absent a concrete finding.
 
 ## 8. Compliance Engine findings (separate repository)
+
+**Verification status:** the source paths in this section (for example `rust/src/tenant_registry.rs`, `rust/src/stripe_webhook.rs`) are in the Compliance Engine repository or in the hosted backend, not in AIGov Core. Neither `tenant_registry.rs` nor `stripe_webhook.rs` exists in this repository (checked on `staging` `f9a6748d`). The results below are the reported results of that separate work and were **not re-verified by the Core audit**.
 
 Repository: `~/projekty/aigov-compliance-engine/aigov-compliance-engine`. Worked in a separate worktree `~/projekty/aigov-ce-pqc-wt` on branch `feat/pqc-findings-ce`, from `origin/main` `594fbddf`. Commit `9b6f995a` (local, not pushed). The user's checkout (`agent/release-engineering-preflight-gates`, one uncommitted change in `dashboard/AGENTS.md`) was not touched.
 
