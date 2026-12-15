@@ -68,3 +68,18 @@ Two environment caveats: the Rust PG run used a `SQL_ASCII` cluster, and the Pyt
 3. Decide whether to format the whole crate or keep one-file enforcement.
 4. Reconcile the documented hosted endpoints with what this repository implements.
 5. Owner decision on binding `CLA / agreement` to the first-party app (see `docs/ci/proposed-admin-changes.md` §2).
+
+## Evaluation gate
+
+Status: pass for the local evidence in section 4. The PR's CI is evaluated separately and must be green on its head before merge.
+
+Evidence:
+- Rust, PostgreSQL, and targeted Python suites were run locally on `f9a6748d` (section 4).
+- The three new Python tests and the new Rust test pass locally.
+- Required CI checks on the PR head are the authority for merge; this report does not replace them.
+
+## Human approval gate
+
+Status: pending maintainer review.
+
+Reviewer: pending.
