@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ available.
+- Python 3.11+ available.
 - This repository cloned (validators live under `scripts/`).
 
 ## Quickstart

@@ -25,7 +25,7 @@ If you want background and exact file shape, see [evidence-pack.md](evidence-pac
 
 ## Prereqs
 
-- Python 3.10+
+- Python 3.11+
 - A working hosted AIGov audit backend (operator responsibility):
   - `GET /ready` returns HTTP 200 (not just `/health`)
 

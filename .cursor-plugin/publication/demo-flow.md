@@ -6,7 +6,7 @@
 
 - Cursor current stable channel.
 - Repository opened at **workspace root** (contains **`python/`**, **`rust/`**, **`.cursor-plugin/`**).
-- Python **3.10+** with **`python/.venv`** installed per contributor docs.
+- Python **3.11+** with **`python/.venv`** installed per contributor docs.
 
 ## Flow (12 minutes)
 

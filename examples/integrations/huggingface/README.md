@@ -15,7 +15,7 @@ The run demonstrates:
 
 ### Prerequisites and one-command run
 
-Install Rust, Python 3.10+, Docker Compose, and the repository. Start the local PostgreSQL service, build the Core binary, and install the optional adapter:
+Install Rust, Python 3.11+, Docker Compose, and the repository. Start the local PostgreSQL service, build the Core binary, and install the optional adapter:
 
 ```sh
 docker compose up -d db

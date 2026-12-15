@@ -4,7 +4,7 @@ AIGov Core exposes a local stdio MCP server. Hugging Face smolagents can connect
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - A local clone of the complete AIGov Core repository
 - `smolagents` with its MCP extra
 
