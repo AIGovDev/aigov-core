@@ -1,0 +1,40 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 123 and seed -7918211503971101237 with 2 workers on 12 cores with 6144MB heap and 64MB offheap memory [pid: 70939] (Mac OS X 26.2 aarch64, Oracle Corporation 11.0.16.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /Users/monikadvorackova/projekty/aigov-dpv-wt/formal/FencedAuthority.tla
+Parsing file /private/var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T/Naturals.tla
+Parsing file /private/var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T/Sequences.tla
+Parsing file /private/var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T/FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module FencedAuthority
+Starting... (2026-11-30 09:58:50)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-11-30 09:58:50.
+Error: Invariant AtMostOneWritablePrimary is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ holder = "none"
+/\ fenced = (n1 :> FALSE @@ n2 :> FALSE)
+/\ applied = {}
+/\ authEpoch = 0
+/\ accepted = 0
+/\ isPrimary = (n1 :> TRUE @@ n2 :> FALSE)
+/\ issued = {}
+/\ nodeEpoch = (n1 :> 0 @@ n2 :> 0)
+/\ log = <<>>
+
+State 2: <Promote line 56, col 5 to line 59, col 89 of module FencedAuthority>
+/\ holder = "none"
+/\ fenced = (n1 :> FALSE @@ n2 :> FALSE)
+/\ applied = {}
+/\ authEpoch = 0
+/\ accepted = 0
+/\ isPrimary = (n1 :> TRUE @@ n2 :> TRUE)
+/\ issued = {}
+/\ nodeEpoch = (n1 :> 0 @@ n2 :> 0)
+/\ log = <<>>
+
+6 states generated, 6 distinct states found, 2 states left on queue.
+The depth of the complete state graph search is 3.
+Finished in 00s at (2026-11-30 09:58:50)

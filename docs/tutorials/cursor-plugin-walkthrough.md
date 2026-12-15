@@ -2,7 +2,7 @@
 
 ## Audience
 
-Developers using Cursor with the GovAI plugin bundle under **`.cursor-plugin/`**.
+Developers using Cursor with the AIGov plugin bundle under **`.cursor-plugin/`**.
 
 ## Steps
 
@@ -14,7 +14,7 @@ Developers using Cursor with the GovAI plugin bundle under **`.cursor-plugin/`**
    make cursor-plugin-check
    ```
 
-4. In Cursor, invoke **`govai_gate_reports`** (or the documented MCP alias) to validate audit headings.
+4. In Cursor, invoke **`aigov_gate_reports`** (or the documented MCP alias) to validate audit headings.
 
 ## Expected outputs
 
@@ -28,7 +28,7 @@ Developers using Cursor with the GovAI plugin bundle under **`.cursor-plugin/`**
 
 ## Screenshot slot
 
-- MCP panel listing GovAI tools with a successful gate result.
+- MCP panel listing AIGov tools with a successful gate result.
 
 ## Marketplace materials
 

@@ -1,5 +1,5 @@
 {
-  "catalog_kind": "govai_capability_taxonomy",
+  "catalog_kind": "aigov_capability_taxonomy",
   "categories": [
     {
       "description": "Meaningful human control, escalation paths, and role definitions for decisions that materially affect deployments, data subjects, or safety.",
@@ -43,5 +43,5 @@
     }
   ],
   "schema_version": "1",
-  "summary": "GovAI capability taxonomy for cataloguing policy packs and submissions against governance themes. Entries are stable identifiers for documentation and registry cross-references; they do not imply legal compliance or runtime verdict behaviour."
+  "summary": "AIGov capability taxonomy for cataloguing policy packs and submissions against governance themes. Entries are stable identifiers for documentation and registry cross-references; they do not imply legal compliance or runtime verdict behaviour."
 }

@@ -1,6 +1,6 @@
-# GovAI Policy Engine Flow
+# AIGov Policy Engine Flow
 
-This document describes the conceptual flow of policy evaluation in GovAI.
+This document describes the conceptual flow of policy evaluation in AIGov.
 
 ## Flow
 

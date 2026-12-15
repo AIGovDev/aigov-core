@@ -1,6 +1,6 @@
 # Chain of custody (technical evidence)
 
-**Chain of custody** in legal proceedings is a procedural concept: who handled a record, when, and under what controls. GovAI contributes **technical primitives** that operators can map into their legal procedures; it does not replace counsel or notaries.
+**Chain of custody** in legal proceedings is a procedural concept: who handled a record, when, and under what controls. AIGov contributes **technical primitives** that operators can map into their legal procedures; it does not replace counsel or notaries.
 
 ## Technical hooks
 

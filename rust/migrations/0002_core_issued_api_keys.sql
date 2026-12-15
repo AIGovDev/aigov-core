@@ -1,6 +1,6 @@
 -- Core: hash-only storage for operator-issued API keys (ledger tenant mapping).
 
-create table if not exists public.govai_issued_api_keys (
+create table if not exists public.aigov_issued_api_keys (
     id uuid primary key,
     ledger_tenant_id text not null,
     team_id uuid not null,
@@ -13,9 +13,9 @@ create table if not exists public.govai_issued_api_keys (
     revealed_at timestamptz
 );
 
-create unique index if not exists govai_issued_api_keys_key_hash_active_idx
-    on public.govai_issued_api_keys (key_hash)
+create unique index if not exists aigov_issued_api_keys_key_hash_active_idx
+    on public.aigov_issued_api_keys (key_hash)
     where revoked_at is null;
 
-create index if not exists govai_issued_api_keys_team_id_idx
-    on public.govai_issued_api_keys (team_id);
+create index if not exists aigov_issued_api_keys_team_id_idx
+    on public.aigov_issued_api_keys (team_id);

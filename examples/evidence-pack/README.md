@@ -4,7 +4,7 @@ Evidence packs are the **machine-readable** artefacts used for artefact-bound CI
 
 ## Canonical documentation
 
-- **[docs/evidence-pack.md](../../docs/evidence-pack.md)** — `govai evidence-pack init`, submit/verify flow
+- **[docs/evidence-pack.md](../../docs/evidence-pack.md)** — `aigov evidence-pack init`, submit/verify flow
 - **[docs/golden-path.md](../../docs/golden-path.md)** — deterministic **`BLOCKED` → `VALID`** narrative
 - **[docs/github-action.md](../../docs/github-action.md)** — hosted digest + export cross-check expectations
 

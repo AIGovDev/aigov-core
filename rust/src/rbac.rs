@@ -39,7 +39,7 @@ pub fn normalize_role(raw: &str) -> ProductRole {
         "risk_officer" | "risk" => ProductRole::RiskOfficer,
         "reviewer" => ProductRole::Reviewer,
         "viewer" => ProductRole::Viewer,
-        // Legacy default from `0001_govai_core.sql`; treat as workflow participant.
+        // Legacy default from `0001_aigov_core.sql`; treat as workflow participant.
         "member" => ProductRole::Reviewer,
         _ => ProductRole::Viewer,
     }

@@ -1,4 +1,4 @@
-# GovAI Private Pilot Onboarding
+# AIGov Core Private Pilot Onboarding
 
 ## What you get
 
@@ -10,7 +10,7 @@
 
 ## Canonical customer onboarding (hosted)
 
-If you already have a hosted GovAI backend + API key, start with the canonical onboarding flow:
+If you already have a hosted AIGov Core backend + API key, start with the canonical onboarding flow:
 
 - [customer-onboarding-10min.md](customer-onboarding-10min.md)
 
@@ -18,24 +18,24 @@ If you already have a hosted GovAI backend + API key, start with the canonical o
 
 - Python 3.11+
 - GitHub repository with CI
-- `GOVAI_AUDIT_BASE_URL`
-- `GOVAI_API_KEY`
-- `GOVAI_RUN_ID`
+- `AIGOV_AUDIT_BASE_URL`
+- `AIGOV_API_KEY`
+- `AIGOV_RUN_ID`
 
 ## Install the CLI
 
 ```bash
 python -m pip install --upgrade pip
 python -m pip install "aigov-py==0.2.1"
-govai --help
+aigov --help
 ```
 
-## Understand `GOVAI_RUN_ID`
+## Understand `AIGOV_RUN_ID`
 
 - identifies one evidence run
 - must be identical across:
   - evidence submission
-  - `govai check`
+  - `aigov check`
   - export
 - do NOT use `github.run_id` unless explicitly mapped
 - recommended:
@@ -45,7 +45,7 @@ govai --help
 Example:
 
 ```bash
-export GOVAI_RUN_ID="$(python - <<'PY'
+export AIGOV_RUN_ID="$(python - <<'PY'
 import uuid
 print(uuid.uuid4())
 PY
@@ -58,7 +58,7 @@ Use the GitHub Action documented here (copy/paste workflow):
 
 - [github-action.md](github-action.md)
 
-Evidence submission must use the same `GOVAI_RUN_ID` before this step.
+Evidence submission must use the same `AIGOV_RUN_ID` before this step.
 
 ## Interpret verdicts
 
@@ -77,7 +77,7 @@ BLOCKED
 ## Export audit evidence
 
 ```bash
-govai export-run --run-id "$GOVAI_RUN_ID" > govai-evidence.json
+aigov export-run --run-id "$AIGOV_RUN_ID" > aigov-evidence.json
 ```
 
 Use for audit or internal review. This is not legal certification.
@@ -88,11 +88,11 @@ CLI not found
 - cause: not installed
 - action: reinstall via pip
 
-Missing `GOVAI_AUDIT_BASE_URL`
+Missing `AIGOV_AUDIT_BASE_URL`
 - cause: env not set
 - action: define repository variable
 
-Mismatched `GOVAI_RUN_ID`
+Mismatched `AIGOV_RUN_ID`
 - cause: different values across steps
 - action: unify run-id
 
@@ -106,7 +106,7 @@ Unauthorized / API key error
 
 ## Pilot success criteria
 
-- GovAI runs in CI
+- AIGov Core runs in CI
 - one pipeline covered
 - failures block release
 - export generated
@@ -117,7 +117,7 @@ Unauthorized / API key error
 - Metering is best-effort under concurrent CI runs
 - usage checks and evidence append are not atomic
 - parallel jobs may temporarily exceed limits or return inconsistent 429 responses
-- recommended: use one GovAI run per pipeline execution or avoid parallel evidence writes
+- recommended: use one AIGov Core run per pipeline execution or avoid parallel evidence writes
 - API key request limits are separate from evidence metering
 - 429 responses may come from request caps or evidence limits
 - both use the same audit endpoint but are enforced independently

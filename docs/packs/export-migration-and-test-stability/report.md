@@ -8,10 +8,10 @@ policy_version=v0.5_dev
 
 ### Canonical identifiers (bundle)
 
-- `ai_system_id`: `govai`
+- `ai_system_id`: `aigov`
 - `dataset_id`: `export-migration-test`
 
-- System: `govai-ci`
+- System: `aigov-ci`
 - Actor: `ci-report`
 - Policy version: `v0.5_dev`
 - Evidence bundle: `docs/evidence/export-migration-and-test-stability.json`

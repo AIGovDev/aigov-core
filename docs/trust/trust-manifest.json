@@ -46,7 +46,7 @@
       "id": "audit_ledger_integrity"
     }
   ],
-  "tenant_isolation_statement": "Ledger tenant context for security-sensitive routes is resolved from server-side API key to tenant mapping (for example GOVAI_API_KEYS_JSON); client project headers are metadata and must not be treated as the sole isolation boundary. See docs/security/tenant-isolation.md and SECURITY.md.",
+  "tenant_isolation_statement": "Ledger tenant context for security-sensitive routes is resolved from server-side API key to tenant mapping (for example AIGOV_API_KEYS_JSON); client project headers are metadata and must not be treated as the sole isolation boundary. See docs/security/tenant-isolation.md and SECURITY.md.",
   "trust_documents": [
     {
       "path": "docs/trust/trust-center.md",

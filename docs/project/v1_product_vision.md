@@ -1,20 +1,20 @@
-# GovAI v1 Product Vision
+# AIGov v1 Product Vision
 
 ## Purpose
 
-This document defines the long-term product vision for GovAI.
+This document defines the long-term product vision for AIGov.
 
-GovAI is an open source and commercial platform for decision-level AI governance. Its mission is to turn governance requirements into enforceable technical controls.
+AIGov is an open source and commercial platform for decision-level AI governance. Its mission is to turn governance requirements into enforceable technical controls.
 
 ## Vision Statement
 
-GovAI aims to become the reference infrastructure layer for decision-level auditability, evidence-gated deployment, and governance-as-code for AI systems.
+AIGov aims to become the reference infrastructure layer for decision-level auditability, evidence-gated deployment, and governance-as-code for AI systems.
 
 ## Core Problem
 
 Modern AI systems are evaluated primarily through model metrics and tests, but deployment and governance decisions often lack complete, verifiable, and auditable evidence.
 
-GovAI addresses this auditability gap by enforcing fail-closed governance over concrete decisions.
+AIGov addresses this auditability gap by enforcing fail-closed governance over concrete decisions.
 
 ## Core Principles
 
@@ -29,7 +29,7 @@ GovAI addresses this auditability gap by enforcing fail-closed governance over c
 
 ## Product Scope
 
-GovAI combines:
+AIGov combines:
 
 - Open source governance core
 - Hosted compliance services
@@ -75,11 +75,11 @@ Provides advanced access control, deployment options, and support.
 
 ## Strategic Differentiators
 
-GovAI differs from conventional tools by focusing on governance decisions rather than only model evaluation, CI status, or observability.
+AIGov differs from conventional tools by focusing on governance decisions rather than only model evaluation, CI status, or observability.
 
 ## v1 Success Criteria
 
-GovAI v1 should provide:
+AIGov v1 should provide:
 
 1. Stable open source core
 2. Reproducible local demo
@@ -116,7 +116,7 @@ Research, ecosystem, and standardization leadership.
 
 ## Ecosystem Objectives
 
-GovAI should support:
+AIGov should support:
 
 - Open source adoption
 - Academic publications
@@ -127,8 +127,8 @@ GovAI should support:
 
 ## Definition of Success
 
-GovAI is successful when decision-level auditability becomes a recognized and adopted architectural pattern for governing AI deployments.
+AIGov is successful when decision-level auditability becomes a recognized and adopted architectural pattern for governing AI deployments.
 
 ## Summary
 
-GovAI seeks to become the foundational infrastructure layer that makes AI governance technically enforceable, auditable, and operationally practical.
+AIGov seeks to become the foundational infrastructure layer that makes AI governance technically enforceable, auditable, and operationally practical.

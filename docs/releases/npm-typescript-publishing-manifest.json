@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.npm.typescript_publishing.v1",
+  "schema_version": "aigov.npm.typescript_publishing.v1",
   "package_directory": "typescript-sdk",
   "package_json_path": "typescript-sdk/package.json",
   "required_metadata_fields": [
@@ -37,5 +37,5 @@
   "audit_report_path": "docs/reports/npm-typescript-publishing-readiness-audit.md",
   "publishing_doc_path": "docs/releases/npm-typescript-publishing.md",
   "validator_script": "scripts/npm_typescript_publishing_check.py",
-  "npm_package_name": "@govai/functions-sdk"
+  "npm_package_name": "@aigov/functions-sdk"
 }

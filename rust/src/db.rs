@@ -1,21 +1,20 @@
 use chrono::{DateTime, Utc};
 use sqlx::Row;
 use sqlx::{postgres::PgPoolOptions, PgPool};
-use std::path::Path;
 use uuid::Uuid;
 
 pub type DbPool = PgPool;
 
 /// Count of `.sql` files under `rust/migrations/`. Updated when migrations are added; tests assert parity.
-pub const EXPECTED_SQLX_MIGRATION_COUNT: i64 = 2;
+pub const EXPECTED_SQLX_MIGRATION_COUNT: i64 = 11;
 
 pub fn postgres_url_configured_nonempty() -> Result<(), String> {
-    let url = std::env::var("GOVAI_DATABASE_URL")
+    let url = std::env::var("AIGOV_DATABASE_URL")
         .or_else(|_| std::env::var("DATABASE_URL"))
         .unwrap_or_default();
     if url.trim().is_empty() {
         return Err(
-            "Missing Postgres URL: set GOVAI_DATABASE_URL (preferred) or DATABASE_URL.".to_string(),
+            "Missing Postgres URL: set AIGOV_DATABASE_URL (preferred) or DATABASE_URL.".to_string(),
         );
     }
     Ok(())
@@ -43,20 +42,19 @@ pub async fn verify_sqlx_migrations_complete(pool: &DbPool) -> Result<(), String
 
     if applied < EXPECTED_SQLX_MIGRATION_COUNT {
         return Err(format!(
-            "Postgres migrations incomplete: {} successful migrations recorded in `_sqlx_migrations`, expected {}. Apply repo migrations out-of-band or set GOVAI_AUTO_MIGRATE=true.",
+            "Postgres migrations incomplete: {} successful migrations recorded in `_sqlx_migrations`, expected {}. Apply repo migrations out-of-band or set AIGOV_AUTO_MIGRATE=true.",
             applied, EXPECTED_SQLX_MIGRATION_COUNT
         ));
     }
     Ok(())
 }
 
-/// Apply SQL migrations from `rust/migrations` using runtime discovery (PostgreSQL-only).
+/// Apply the SQL migrations embedded in this binary at compile time (PostgreSQL-only).
+///
+/// The migrations are compiled into the binary, so a runtime image does not need the source tree
+/// and does not depend on any build-time path.
 pub async fn run_sqlx_migrations(pool: &DbPool) -> Result<(), String> {
-    let migrations_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
-    let migrator = sqlx_core::migrate::Migrator::new(migrations_dir)
-        .await
-        .map_err(|e| format!("migration source error: {e}"))?;
-    migrator
+    sqlx::migrate!("./migrations")
         .run(pool)
         .await
         .map_err(|e| format!("migration failed: {e}"))
@@ -64,13 +62,15 @@ pub async fn run_sqlx_migrations(pool: &DbPool) -> Result<(), String> {
 
 pub async fn init_pool_from_env() -> Result<DbPool, String> {
     postgres_url_configured_nonempty()?;
-    let database_url = std::env::var("GOVAI_DATABASE_URL")
+    let database_url = std::env::var("AIGOV_DATABASE_URL")
         .or_else(|_| std::env::var("DATABASE_URL"))
         .map_err(|_| {
-            "Missing Postgres URL: set GOVAI_DATABASE_URL (preferred) or DATABASE_URL.".to_string()
+            "Missing Postgres URL: set AIGOV_DATABASE_URL (preferred) or DATABASE_URL.".to_string()
         })?;
     PgPoolOptions::new()
         .max_connections(10)
+        // Bounded wait for a connection: a database that cannot serve fails the request instead of queuing it.
+        .acquire_timeout(std::time::Duration::from_secs(5))
         .connect(&database_url)
         .await
         .map_err(|e| format!("DB connect failed: {}", e))
@@ -151,58 +151,6 @@ pub async fn get_team_member_role(
     .await?;
 
     Ok(row.map(|r| r.get::<String, _>("role")))
-}
-
-pub async fn get_default_team_for_user(
-    pool: &DbPool,
-    user_id: Uuid,
-) -> Result<Option<Uuid>, sqlx::Error> {
-    let row = sqlx::query(
-        r#"
-        select team_id
-        from public.team_members
-        where user_id = $1
-        order by created_at asc
-        limit 1
-        "#,
-    )
-    .bind(user_id)
-    .fetch_optional(pool)
-    .await?;
-
-    Ok(row.map(|r| r.get::<Uuid, _>("team_id")))
-}
-
-pub async fn bootstrap_team_for_user(pool: &DbPool, user_id: Uuid) -> Result<Uuid, sqlx::Error> {
-    let team_id = Uuid::new_v4();
-    let name = "Default team".to_string();
-
-    let mut tx = pool.begin().await?;
-
-    sqlx::query(
-        r#"
-        insert into public.teams (id, name)
-        values ($1, $2)
-        "#,
-    )
-    .bind(team_id)
-    .bind(name)
-    .execute(&mut *tx)
-    .await?;
-
-    sqlx::query(
-        r#"
-        insert into public.team_members (team_id, user_id, role)
-        values ($1, $2, 'admin')
-        "#,
-    )
-    .bind(team_id)
-    .bind(user_id)
-    .execute(&mut *tx)
-    .await?;
-
-    tx.commit().await?;
-    Ok(team_id)
 }
 
 #[cfg(test)]
@@ -628,4 +576,60 @@ pub async fn has_workflow_delegation(
     .fetch_optional(pool)
     .await?;
     Ok(row.is_some())
+}
+
+/// Assessments of one team, newest first. Team scoping is the caller's responsibility (`enterprise_api` resolves it).
+pub async fn list_assessments(pool: &DbPool, team_id: Uuid) -> Result<Vec<AssessmentRow>, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"
+        select id, team_id, created_by, created_at, status, system_name, intended_purpose, risk_class
+        from public.assessments
+        where team_id = $1
+        order by created_at desc, id desc
+        "#,
+    )
+    .bind(team_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .iter()
+        .map(|row| AssessmentRow {
+            id: row.get::<Uuid, _>("id"),
+            team_id: row.get::<Uuid, _>("team_id"),
+            created_by: row.get::<Uuid, _>("created_by"),
+            created_at: row.get::<DateTime<Utc>, _>("created_at"),
+            status: row.get::<String, _>("status"),
+            system_name: row.get::<Option<String>, _>("system_name"),
+            intended_purpose: row.get::<Option<String>, _>("intended_purpose"),
+            risk_class: row.get::<Option<String>, _>("risk_class"),
+        })
+        .collect())
+}
+
+/// Moves a workflow row from `from` to `to` in one conditional update. `Ok(None)` means the row is absent or not in `from`;
+/// the caller distinguishes the two with [`get_compliance_workflow`]. Concurrent requests cannot both apply the transition.
+pub async fn transition_workflow(
+    pool: &DbPool,
+    team_id: Uuid,
+    run_id: &str,
+    from: &str,
+    to: &str,
+    updated_by: Uuid,
+) -> Result<Option<ComplianceWorkflowRow>, sqlx::Error> {
+    let row = sqlx::query(
+        r#"
+        update public.compliance_workflow
+        set state = $4, updated_by = $5, updated_at = now()
+        where team_id = $1 and run_id = $2 and state = $3
+        returning id, team_id, run_id, state, created_at, updated_at, created_by, updated_by
+        "#,
+    )
+    .bind(team_id)
+    .bind(run_id)
+    .bind(from)
+    .bind(to)
+    .bind(updated_by)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.as_ref().map(map_workflow_row))
 }

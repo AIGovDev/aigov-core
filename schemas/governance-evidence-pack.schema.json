@@ -1,15 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://govai.dev/schemas/governance-evidence-pack.schema.json",
-  "title": "GovAI Governance Evidence Pack",
-  "description": "Structural schema for govai.standards.governance_evidence_pack.v1 documents. Mirrors python/aigov_py/standards/evidence_pack.py, the authoritative Python validator (which also enforces cross-field rules this schema does not express, e.g. GOVERNED artifacts requiring non-empty control_refs); that validator remains the source of truth in case of any discrepancy.",
+  "$id": "https://aigov.dev/schemas/governance-evidence-pack.schema.json",
+  "title": "AIGov Governance Evidence Pack",
+  "description": "Structural schema for aigov.standards.governance_evidence_pack.v1 documents. Mirrors python/aigov_py/standards/evidence_pack.py, the authoritative Python validator (which also enforces cross-field rules this schema does not express, e.g. GOVERNED artifacts requiring non-empty control_refs); that validator remains the source of truth in case of any discrepancy.",
   "type": "object",
   "required": ["schema_version", "pack_id", "tenant_scope", "artifacts", "digest_manifest"],
   "additionalProperties": true,
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "govai.standards.governance_evidence_pack.v1"
+      "const": "aigov.standards.governance_evidence_pack.v1"
     },
     "pack_id": {"type": "string", "minLength": 1},
     "tenant_scope": {"type": "string", "minLength": 1},

@@ -1,6 +1,6 @@
-# GovAI CI/CD Compliance Flow
+# AIGov CI/CD Compliance Flow
 
-This diagram describes how GovAI participates in CI/CD enforcement.
+This diagram describes how AIGov participates in CI/CD enforcement.
 
 ## Flow
 
@@ -8,7 +8,7 @@ This diagram describes how GovAI participates in CI/CD enforcement.
 
 2. CI runs project tests and produces governance-relevant artifacts.
 
-3. GovAI collects evidence from:
+3. AIGov collects evidence from:
 - test results
 - discovery outputs
 - evaluation results
@@ -27,7 +27,7 @@ This diagram describes how GovAI participates in CI/CD enforcement.
 - digest continuity
 - policy requirements
 
-7. GovAI returns a verdict:
+7. AIGov returns a verdict:
 - VALID
 - INVALID
 - BLOCKED
@@ -44,7 +44,7 @@ Tests and evidence generation
   ->
 Evidence pack export
   ->
-GovAI audit service
+AIGov audit service
   ->
 Audit ledger
   ->

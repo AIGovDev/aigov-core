@@ -26,8 +26,8 @@ Use this skill when **core enforcement**, **compliance behaviour**, or **governa
 From repository root:
 
 ```bash
-python mcp/govai_mcp_server.py govai-generate-audit-report-template --stem my-change-audit --dry-run
-python mcp/govai_mcp_server.py govai-generate-audit-report-template --stem my-change-audit
+python mcp/aigov_mcp_server.py aigov-generate-audit-report-template --stem my-change-audit --dry-run
+python mcp/aigov_mcp_server.py aigov-generate-audit-report-template --stem my-change-audit
 ```
 
 Preview with `--dry-run` first (no file write). The non–dry-run command writes `docs/reports/my-change-audit.md` with the required headings and placeholders. Edit the body; **do not** ship empty placeholders in the final PR.

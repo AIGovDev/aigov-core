@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.governance_policy_module.v1",
+  "schema_version": "aigov.standards.governance_policy_module.v1",
   "policy": {
     "id": "pol.demo.json",
     "name": "Demo interchange policy",

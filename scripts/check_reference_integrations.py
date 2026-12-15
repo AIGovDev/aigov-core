@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTER = ROOT / "rust/src/govai_api.rs"
+ROUTER = ROOT / "rust/src/aigov_api.rs"
 
 EXAMPLE_DIRS = (
     "openai-runtime-audit",
@@ -32,7 +32,7 @@ FORBIDDEN_TERMS = (
 # Example app routes (not aigov_audit) — do not treat as HTTP contract drift.
 APP_ROUTE_PREFIXES = ("/ai/",)
 
-GOVAI_ROUTE_PREFIXES = (
+AIGOV_ROUTE_PREFIXES = (
     "/evidence",
     "/compliance-summary",
     "/verify",
@@ -106,7 +106,7 @@ def scan_file(path: Path, mounted: set[str], failures: list[str], *, examples_on
     lower = text.lower()
 
     if KOOVALI_RE.search(text):
-        failures.append(f"{path.relative_to(ROOT)}: uses Kovali branding (use GovAI)")
+        failures.append(f"{path.relative_to(ROOT)}: uses Kovali branding (use AIGov)")
 
     if examples_only_terms:
         for term in FORBIDDEN_TERMS:
@@ -126,7 +126,7 @@ def scan_file(path: Path, mounted: set[str], failures: list[str], *, examples_on
             continue
         if any(http_path.startswith(p) for p in APP_ROUTE_PREFIXES):
             continue
-        if not any(http_path.startswith(p) for p in GOVAI_ROUTE_PREFIXES):
+        if not any(http_path.startswith(p) for p in AIGOV_ROUTE_PREFIXES):
             continue
         if http_path == "/api/export":
             continue

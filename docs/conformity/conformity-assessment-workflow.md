@@ -20,8 +20,8 @@ The workflow is targeted at **high-risk AI systems** within scope of Annex III o
 
 ## Evidence export hooks
 
-The workflow points at existing GovAI scripts (`generate_regulatory_evidence_export.py`, `validate_ai_act_obligations.py`, `validate_regulatory_evidence_manifest.py`) so dossier preparation can attach reproducible Markdown and JSON exports. Counsel decides whether to include them.
+The workflow points at existing AIGov scripts (`generate_regulatory_evidence_export.py`, `validate_ai_act_obligations.py`, `validate_regulatory_evidence_manifest.py`) so dossier preparation can attach reproducible Markdown and JSON exports. Counsel decides whether to include them.
 
 ## Governance boundaries
 
-The artefact restates that GovAI does **not** issue declarations of conformity, interact with notified bodies, or judge legal sufficiency. Repository validators only check structural consistency.
+The artefact restates that AIGov does **not** issue declarations of conformity, interact with notified bodies, or judge legal sufficiency. Repository validators only check structural consistency.

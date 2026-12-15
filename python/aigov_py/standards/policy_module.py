@@ -178,7 +178,7 @@ def validate_governance_policy_module_document(data: Any) -> ValidationResult:
     if doc is None:
         return ValidationResult(ok=False, issues=tuple(sorted(issues, key=lambda i: (i.path, i.code, i.message))))
 
-    expected_sv = "govai.standards.governance_policy_module.v1"
+    expected_sv = "aigov.standards.governance_policy_module.v1"
     if doc.schema_version != expected_sv:
         issues.append(
             ValidationIssue(

@@ -1,6 +1,6 @@
-# Example: Enterprise deployment patterns for GovAI
+# Example: Enterprise deployment patterns for AIGov
 
-Enterprises typically need **network boundaries**, **identity**, **backup/restore**, and **procurement artefacts**. This page maps those needs to **existing GovAI docs** — it does **not** introduce new runtime behavior.
+Enterprises typically need **network boundaries**, **identity**, **backup/restore**, and **procurement artefacts**. This page maps those needs to **existing AIGov docs** — it does **not** introduce new runtime behavior.
 
 ## Use cases
 
@@ -22,11 +22,11 @@ Enterprises typically need **network boundaries**, **identity**, **backup/restor
 
 ## Enterprise evidence workflow (conceptual)
 
-1. **Provision** Postgres + audit service; configure `GOVAI_API_KEYS` / `GOVAI_API_KEYS_JSON` per environment.
+1. **Provision** Postgres + audit service; configure `AIGOV_API_KEYS` / `AIGOV_API_KEYS_JSON` per environment.
 2. **Issue** API keys per team or workload; **never** reuse keys across unrelated tenants.
 3. **Standardize** `run_id` issuance (UUID) tied to a release candidate or change ticket.
 4. **Integrate** CI using the composite action or equivalent (`docs/github-action.md`).
-5. **Archive** exports via `govai export-run` or `GET /api/export/:run_id` into your GRC or object store.
+5. **Archive** exports via `aigov export-run` or `GET /api/export/:run_id` into your GRC or object store.
 
 ## Procurement pack
 
@@ -43,4 +43,4 @@ Point reviewers to:
 
 ## Non-claims
 
-GovAI documentation does **not** certify SOC 2, ISO, or AI Act conformity by itself. Customers map policy modules and organizational controls separately (`docs/customer-policy-modules.md`).
+AIGov documentation does **not** certify SOC 2, ISO, or AI Act conformity by itself. Customers map policy modules and organizational controls separately (`docs/customer-policy-modules.md`).

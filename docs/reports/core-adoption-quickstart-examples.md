@@ -1,6 +1,6 @@
 # Core adoption quickstart and examples
 
-Audit of the adoption package for the completed GovAI Core `aigov_audit` runtime.
+Audit of the adoption package for the completed AIGov Core `aigov_audit` runtime.
 
 ## Evaluation gate
 
@@ -11,7 +11,7 @@ Deliverables:
 - `examples/python-runtime-client/langchain_tool_hook.py` — optional hook via `aigov_py.runtime.adapters.langchain`
 - `docs/quickstart-runtime.md` — operator quickstart (API keys, tenant map, `make run-audit`)
 - `docs/runtime-api-contract.md` — mounted-route contract
-- `scripts/check_core_runtime_example_routes.py` — CI drift guard vs `govai_api.rs`
+- `scripts/check_core_runtime_example_routes.py` — CI drift guard vs `aigov_api.rs`
 
 Constraints honored: no billing/Stripe/SaaS/dashboard flows, no fake readiness, no localhost polling in CI, explicit tenant mapping documentation.
 
@@ -19,8 +19,8 @@ Constraints honored: no billing/Stripe/SaaS/dashboard flows, no fake readiness, 
 
 Examples and docs state that:
 
-- `GOVAI_API_KEYS` + `GOVAI_API_KEYS_JSON` are required for multi-tenant isolation when an allowlist is configured.
-- `X-GovAI-Project` is metadata only.
+- `AIGOV_API_KEYS` + `AIGOV_API_KEYS_JSON` are required for multi-tenant isolation when an allowlist is configured.
+- `X-AIGov-Project` is metadata only.
 - Minimal smoke may yield `BLOCKED` until the full lifecycle is ingested.
 
 ## Verification

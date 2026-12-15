@@ -102,7 +102,7 @@ pub fn build_governance_graph(run_id: &str, events: &[EvidenceEvent]) -> Governa
     });
 
     GovernanceGraphDocument {
-        schema_version: "govai.governance_graph.v1".to_string(),
+        schema_version: "aigov.governance_graph.v1".to_string(),
         graph,
         lineage_records: records,
         summary,
@@ -296,7 +296,7 @@ pub fn graph_to_mermaid(doc: &GovernanceGraphDocument) -> String {
 }
 
 fn mermaid_id(id: &str) -> String {
-    id.replace(':', "_").replace('-', "_")
+    id.replace([':', '-'], "_")
 }
 
 fn escape_mermaid(s: &str) -> String {

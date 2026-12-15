@@ -1,6 +1,6 @@
 # Runtime Observability
 
-GovAI runtime observability is an operational layer around runtime governance. It helps operators correlate runtime events, dashboards, incidents, and audit traces without changing enforcement behavior or compliance verdict semantics.
+AIGov runtime observability is an operational layer around runtime governance. It helps operators correlate runtime events, dashboards, incidents, and audit traces without changing enforcement behavior or compliance verdict semantics.
 
 Start with the canonical observability docs:
 

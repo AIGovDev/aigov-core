@@ -24,4 +24,4 @@ python3 scripts/generate_model_assurance_report.py --input examples/model-risk/s
 
 ## Boundaries
 
-Reports are **not** EU AI Act technical documentation replacements and do not modify GovAI runtime enforcement.
+Reports are **not** EU AI Act technical documentation replacements and do not modify AIGov runtime enforcement.

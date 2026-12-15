@@ -74,7 +74,7 @@ def agent_trace_events(run_id: str) -> list[dict]:
         decision_context={
             "prompt_template": {"version": "demo-planner-v1", "sha256": hashlib.sha256(b"demo-planner-template-v1").hexdigest()},
             "tool_schemas": [{"name": "search_knowledge_base", "version": "1", "sha256": hashlib.sha256(b"search_knowledge_base-schema-v1").hexdigest()}],
-            "retrieval_snapshot_refs": [], "policy_version": "govai.runtime.agent-tool-use.dev",
+            "retrieval_snapshot_refs": [], "policy_version": "aigov.runtime.agent-tool-use.dev",
             "application_revision": "unknown", "runtime_version": "unknown",
         },
         request=captured_artifact(profile="digest_only", content=request),
@@ -110,7 +110,7 @@ def agent_trace_events(run_id: str) -> list[dict]:
             "model_reasoning",
             "2026-05-01T10:00:01Z",
             {
-                "agent_id": "govai-planner",
+                "agent_id": "aigov-planner",
                 "step": "plan",
                 "reasoning_preview": MOCK_REASONING,
                 "linked_event_ids": [f"{run_id}-user-request"],
@@ -124,7 +124,7 @@ def agent_trace_events(run_id: str) -> list[dict]:
             {
                 "tool_name": "search_knowledge_base",
                 "input_hash": "in-recon-demo-001",
-                "agent_id": "govai-planner",
+                "agent_id": "aigov-planner",
                 "linked_event_ids": [f"{run_id}-model-reasoning"],
             },
         ),
@@ -147,7 +147,7 @@ def agent_trace_events(run_id: str) -> list[dict]:
             "policy_evaluation",
             "2026-05-01T10:00:04Z",
             {
-                "policy_id": "govai.runtime.agent-tool-use.dev",
+                "policy_id": "aigov.runtime.agent-tool-use.dev",
                 "outcome": "allow",
                 "reason_codes": ["TOOL_USE_ALLOWED"],
                 "linked_event_ids": [tool_output_id],
@@ -224,12 +224,12 @@ def evaluate_export_offline(export_path: Path, expected_verdict: str) -> Path:
 
     # The demo intentionally has no archived policy bytes. Do not let a caller's
     # shell setting silently make the offline report look more complete.
-    previous_policy_signal = os.environ.pop("GOVAI_POLICY_ARTIFACT_AVAILABLE", None)
+    previous_policy_signal = os.environ.pop("AIGOV_POLICY_ARTIFACT_AVAILABLE", None)
     try:
         readiness = epistemic_readiness_from_export(export_path)
     finally:
         if previous_policy_signal is not None:
-            os.environ["GOVAI_POLICY_ARTIFACT_AVAILABLE"] = previous_policy_signal
+            os.environ["AIGOV_POLICY_ARTIFACT_AVAILABLE"] = previous_policy_signal
 
     if readiness.get("compliance_verdict_valid") != (expected_verdict == "VALID"):
         raise RuntimeError(
@@ -298,7 +298,7 @@ def main() -> None:
         print(f"  - {ev['event_type']} ({ev['event_id']})")
 
     if not execute_guard():
-        print("\nDry run complete. Set GOVAI_EXAMPLE_EXECUTE=1 with a running aigov_audit.")
+        print("\nDry run complete. Set AIGOV_EXAMPLE_EXECUTE=1 with a running aigov_audit.")
         return
 
     api_key = require_api_key()

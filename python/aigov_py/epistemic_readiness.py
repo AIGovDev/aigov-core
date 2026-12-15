@@ -11,7 +11,7 @@ from typing import Any
 
 
 def _find_binary() -> str | None:
-    env = (os.environ.get("GOVAI_EPISTEMIC_READINESS_BIN") or "").strip()
+    env = (os.environ.get("AIGOV_EPISTEMIC_READINESS_BIN") or "").strip()
     if env and Path(env).is_file():
         return env
     found = shutil.which("epistemic_readiness_once")
@@ -45,7 +45,7 @@ def epistemic_readiness_from_export(path: str | Path) -> dict[str, Any]:
         raise RuntimeError(
             "epistemic_readiness_once not found. Build with: "
             "cd rust && cargo build --bin epistemic_readiness_once. "
-            "Or set GOVAI_EPISTEMIC_READINESS_BIN."
+            "Or set AIGOV_EPISTEMIC_READINESS_BIN."
         )
     p = Path(path)
     proc = subprocess.run(
@@ -68,7 +68,7 @@ def format_epistemic_summary(report: dict[str, Any]) -> str:
     """Human-readable epistemic readiness summary for CLI output."""
 
     lines = [
-        "GovAI epistemic readiness (derived, non-authoritative)",
+        "AIGov epistemic readiness (derived, non-authoritative)",
         f"run_id={report.get('decision_knowledge', {}).get('run_id')}",
         f"status={report.get('status')}",
         f"compliance_verdict_valid={report.get('compliance_verdict_valid')}",

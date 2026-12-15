@@ -1,6 +1,6 @@
 # Post-market monitoring
 
-Article 72 requires providers to establish a **post-market monitoring system** proportionate to the AI technologies in question. GovAI can contribute **technical telemetry** where operators connect monitoring to audit-backed services.
+Article 72 requires providers to establish a **post-market monitoring system** proportionate to the AI technologies in question. AIGov can contribute **technical telemetry** where operators connect monitoring to audit-backed services.
 
 ## Artefacts
 
@@ -10,5 +10,5 @@ Article 72 requires providers to establish a **post-market monitoring system** p
 
 ## Limits
 
-- GovAI does not perform pharmacovigilance-style safety surveillance for your domain.
+- AIGov does not perform pharmacovigilance-style safety surveillance for your domain.
 - Statistical monitoring, incident triage, and regulatory reporting remain **operator-owned**.

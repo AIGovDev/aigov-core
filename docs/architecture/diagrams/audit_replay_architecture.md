@@ -1,4 +1,4 @@
-# GovAI Audit Replay Architecture (diagram)
+# AIGov Audit Replay Architecture (diagram)
 
 Formal replay semantics: [../governance-semantics.md](../governance-semantics.md#reconstructibility-and-audit-replay). Evidence lifecycle: [../evidence-lifecycle.md](../evidence-lifecycle.md).
 

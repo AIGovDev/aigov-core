@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from govai import GovAIAPIError, GovAIClient, GovAIHTTPError, submit_event
+from aigov import AIGovAPIError, AIGovClient, AIGovHTTPError, submit_event
 
 _DUPLICATE_EVENT_RAW_RE = re.compile(
     r"duplicate event_id for run_id:\s*event_id=([^\s]+)\s+run_id=([^\s]+)",
@@ -130,7 +130,7 @@ def is_duplicate_event_id_idempotent_acceptance(
     return duplicate_event_id == expected_event_id and duplicate_run_id == expected_run_id
 
 
-def _http_error_body_text(exc: GovAIHTTPError) -> str:
+def _http_error_body_text(exc: AIGovHTTPError) -> str:
     body_text = getattr(exc, "body_text", None)
     if isinstance(body_text, str):
         return body_text
@@ -142,7 +142,7 @@ def _http_error_body_text(exc: GovAIHTTPError) -> str:
     return ""
 
 
-def _is_idempotent_duplicate_409_for_body(exc: GovAIHTTPError, submitted: Mapping[str, Any]) -> bool:
+def _is_idempotent_duplicate_409_for_body(exc: AIGovHTTPError, submitted: Mapping[str, Any]) -> bool:
     return is_duplicate_event_id_idempotent_acceptance(
         int(getattr(exc, "status_code", 0) or 0),
         _http_error_body_text(exc),
@@ -150,7 +150,7 @@ def _is_idempotent_duplicate_409_for_body(exc: GovAIHTTPError, submitted: Mappin
     )
 
 
-def submit_event_or_idempotent_duplicate(client: GovAIClient, body: dict[str, Any]) -> None:
+def submit_event_or_idempotent_duplicate(client: AIGovClient, body: dict[str, Any]) -> None:
     """
     POST /evidence for one event; treat DUPLICATE_EVENT_ID as success only when
     the conflict names the same event_id and run_id as this request body.
@@ -158,7 +158,7 @@ def submit_event_or_idempotent_duplicate(client: GovAIClient, body: dict[str, An
 
     try:
         submit_event(client, body)
-    except GovAIHTTPError as e:
+    except AIGovHTTPError as e:
         if _is_idempotent_duplicate_409_for_body(e, body):
             print(f"already submitted: {str(body.get('event_id') or '')}")
             return
@@ -190,7 +190,7 @@ def load_manifest(artifact_dir: Path) -> dict[str, Any]:
 
 
 def submit_evidence_bundle_events(
-    client: GovAIClient,
+    client: AIGovClient,
     *,
     bundle: Mapping[str, Any],
     progress: Callable[[int, int, str], None] | None = None,
@@ -227,7 +227,7 @@ def submit_evidence_bundle_events(
         submit_event_or_idempotent_duplicate(client, body)
 
 
-def bundle_hash_digest(client: GovAIClient, run_id: str) -> dict[str, Any]:
+def bundle_hash_digest(client: AIGovClient, run_id: str) -> dict[str, Any]:
     raw = client.request_json(
         "GET",
         "/bundle-hash",
@@ -240,16 +240,16 @@ def bundle_hash_digest(client: GovAIClient, run_id: str) -> dict[str, Any]:
 
     digest = raw.get("events_content_sha256")
     if not isinstance(digest, str) or len(digest.strip()) != 64:
-        raise GovAIAPIError(
+        raise AIGovAPIError(
             "/bundle-hash missing events_content_sha256 "
-            "(artifact-bound gate requires GovAI audit >= this revision; refusal is intentional).",
+            "(artifact-bound gate requires AIGov audit >= this revision; refusal is intentional).",
             raw,
         )
 
     return raw
 
 
-def fetch_export_evidence_hashes(client: GovAIClient, run_id: str) -> tuple[dict[str, Any] | None, str | None]:
+def fetch_export_evidence_hashes(client: AIGovClient, run_id: str) -> tuple[dict[str, Any] | None, str | None]:
     """GET /api/export/:run_id → evidence_hashes. Returns (dict, None) or (None, skip_reason)."""
 
     try:

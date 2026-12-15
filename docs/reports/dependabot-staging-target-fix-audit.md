@@ -1,7 +1,7 @@
 # Dependabot staging target audit
 
-**Date:** 2026-06-20  
-**Repository:** [govai-core](https://github.com/MonikaDvorackova/govai-core)  
+**Date:** 2026-06-20
+**Repository:** [aigov-core](https://github.com/MonikaDvorackova/aigov-core)
 **Issue:** Dependabot opened Cargo dependency pull requests against `main` instead of `staging`.
 
 ## Root cause
@@ -70,7 +70,7 @@ cd python && . .venv/bin/activate && pytest tests/test_dependabot_config.py -q
 # 2 passed
 ```
 
-**Pre-fix YAML parse:** fails with `mapping values are not allowed here` (line 5).  
+**Pre-fix YAML parse:** fails with `mapping values are not allowed here` (line 5).
 **Post-fix:** parses cleanly; both ecosystems assert `target-branch: staging`.
 
 ## Follow-up (manual)

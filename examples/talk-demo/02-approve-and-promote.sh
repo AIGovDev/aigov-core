@@ -16,6 +16,6 @@ make promote RUN_ID="$RUN_ID"
 
 echo ""
 echo "== recomputed verdict =="
-curl -sS "$GOVAI_AUDIT_BASE_URL/compliance-summary?run_id=$RUN_ID" \
-  -H "Authorization: Bearer $GOVAI_API_KEY" \
+curl -sS "$AIGOV_AUDIT_BASE_URL/compliance-summary?run_id=$RUN_ID" \
+  -H "Authorization: Bearer $AIGOV_API_KEY" \
   | python3 -c "import json,sys; d=json.load(sys.stdin); print('verdict:', d['verdict'])"

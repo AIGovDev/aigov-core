@@ -1,16 +1,16 @@
 # Shared responsibility model
 
-GovAI deployments split obligations between **GovAI Platform (operator)** and **customer** depending on hosted vs self-host mode. This model supports security questionnaires without implying certifications GovAI does not hold.
+AIGov deployments split obligations between **AIGov Platform (operator)** and **customer** depending on hosted vs self-host mode. This model supports security questionnaires without implying certifications AIGov does not hold.
 
 ## Responsibility matrix
 
-| Control area | GovAI Platform (hosted) | Customer (all modes) |
+| Control area | AIGov Platform (hosted) | Customer (all modes) |
 |--------------|-------------------------|----------------------|
 | **Governance verdict semantics** | Maintains Core implementation | Configures gates to use `GET /compliance-summary` |
 | **Evidence submission** | — | CI, runtime, CLI post events |
 | **Policy content** | Provides default/demo policies; hosted config | Adopts policy_version and change control |
 | **API key secrecy** | Issues keys via onboarding UI | Stores keys in secret manager; rotation |
-| **Tenant mapping** | Operates `GOVAI_API_KEYS_JSON` | Requests separate keys per env/team |
+| **Tenant mapping** | Operates `AIGOV_API_KEYS_JSON` | Requests separate keys per env/team |
 | **Ledger storage & backup** | Operator infrastructure | Self-host: customer DB and volumes |
 | **Postgres HA** | Operator | Self-host: customer |
 | **Ingress TLS** | Operator certificate | Self-host: customer mTLS/WAF |
@@ -23,7 +23,7 @@ GovAI deployments split obligations between **GovAI Platform (operator)** and **
 
 ## Hosted Professional — operator boundaries
 
-**GovAI controls:**
+**AIGov controls:**
 
 - Availability of hosted audit base URL
 - Platform dashboard authentication (where enabled)
@@ -45,7 +45,7 @@ GovAI deployments split obligations between **GovAI Platform (operator)** and **
 - Network, secrets, backups, and `GET /ready` routing
 - Optional Platform components if licensed separately
 
-**GovAI provides:**
+**AIGov provides:**
 
 - Software artifacts, contracts, documentation, and support per agreement
 - No implied operation of customer VPC resources
@@ -65,7 +65,7 @@ GovAI deployments split obligations between **GovAI Platform (operator)** and **
 |----------|--------|-----------|
 | Apply security patches to runtime | Operator | Customer |
 | Run `make enterprise-readiness-check` in CI mirror | Customer optional | Customer optional |
-| Configure `GOVAI_BILLING_ENFORCEMENT` | Operator env | Customer if billing enabled locally |
+| Configure `AIGOV_BILLING_ENFORCEMENT` | Operator env | Customer if billing enabled locally |
 
 ## Non-goals (shared)
 

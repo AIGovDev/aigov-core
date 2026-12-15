@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Set **default expectations** for how often GovAI cuts releases and what types of changes batch together, while allowing maintainers to accelerate for security or blocking fixes.
+Set **default expectations** for how often AIGov cuts releases and what types of changes batch together, while allowing maintainers to accelerate for security or blocking fixes.
 
 ## Policy
 

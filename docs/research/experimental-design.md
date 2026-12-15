@@ -2,7 +2,7 @@
 
 This page is the **narrative preregistration anchor** for studies that cite the machine-readable [`../../research/experimental-design.json`](../../research/experimental-design.json).
 
-## Study types that fit GovAI artefacts
+## Study types that fit AIGov artefacts
 
 - **Conformance / regression** — does a pinned revision pass deterministic validators and benchmark harnesses?
 - **Method comparison** — compare governance pipelines **with explicit ethical review** when human subjects or production traffic are involved.

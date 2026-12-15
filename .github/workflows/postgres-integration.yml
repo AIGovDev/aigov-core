@@ -1,0 +1,170 @@
+name: PostgreSQL Integration
+
+on:
+  # Push triggers only on protected branches. Feature-branch pushes are covered by the pull_request trigger on the PR itself.
+  push:
+    branches: [main, staging]
+    paths:
+      - 'benchmarks/agent-verification/**'
+      - 'benchmarks/openai-agents-integration/**'
+      - 'python/tests/test_postgres_integration.py'
+      - 'python/tests/test_distributed_safety.py'
+      - '.github/workflows/postgres-integration.yml'
+  pull_request:
+    branches: [main, staging]
+    paths:
+      - 'benchmarks/agent-verification/**'
+      - 'benchmarks/openai-agents-integration/**'
+      - 'python/tests/test_postgres_integration.py'
+      - 'python/tests/test_distributed_safety.py'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    name: PostgreSQL-backed authorization tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: aigov_test
+          POSTGRES_PASSWORD: aigov_test_pass
+          POSTGRES_DB: aigov_integration
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aigov_test -d aigov_integration"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://aigov_test:aigov_test_pass@localhost:5432/aigov_integration
+      TEST_PG_DSN: postgresql://aigov_test:aigov_test_pass@localhost:5432/aigov_integration
+      # Ephemeral service container dedicated to tests; destructive DROP TABLE is permitted only here.
+      AIGOV_PG_TEST_DESTRUCTIVE: "1"
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install psycopg3 binary
+        run: pip install 'psycopg[binary]>=3.3.9' pytest pytest-timeout
+
+      - name: Verify PostgreSQL is reachable
+        run: |
+          pg_isready -h localhost -p 5432 -U aigov_test -d aigov_integration
+          python -c "import psycopg; conn = psycopg.connect('$DATABASE_URL'); print('PostgreSQL', conn.execute('SELECT version()').fetchone()[0][:20]); conn.close()"
+
+      - name: Run PostgreSQL integration tests
+        # DATABASE_URL is set above; tests are NOT skipped
+        # If this step passes with 0 failures, the distributed safety claim is validated
+        run: |
+          cd python
+          python -m pytest \
+            tests/test_postgres_integration.py \
+            -v \
+            --timeout=120 \
+            --tb=short \
+            --junitxml="${RUNNER_TEMP}/pg-integration.xml" \
+            -x
+
+      - name: Run distributed safety tests (SQLite backends)
+        run: |
+          cd python
+          python -m pytest \
+            tests/test_distributed_safety.py \
+            -v \
+            --timeout=120 \
+            --tb=short
+
+      - name: Run agent integration tests
+        run: |
+          cd python
+          python -m pytest \
+            tests/test_agent_integration.py \
+            -v \
+            --timeout=120 \
+            --tb=short
+
+      - name: Run SDK production tests (P15, P18-P32)
+        # TEST_PG_DSN is set above. In CI, PG tests FAIL (not skip) if TEST_PG_DSN is absent.
+        # Requires openai-agents and cryptography packages.
+        run: |
+          pip install 'openai-agents>=0.25.0' cryptography
+          cd benchmarks/openai-agents-integration
+          python -m pytest \
+            tests/test_sdk_production.py \
+            -v \
+            --timeout=120 \
+            --tb=short \
+            --junitxml="${RUNNER_TEMP}/sdk-production.xml" \
+            -x
+
+      - name: Negative controls for the skip gate
+        # The gate must fail on each failure mode it claims to catch, before it is trusted with the real reports.
+        run: |
+          set -euo pipefail
+          python3 tests/test_junit_skip_gate.py
+
+      - name: Verify the PostgreSQL suites ran and none were skipped
+        # The gate and its negative controls are in scripts/ci/junit_skip_gate.py and tests/test_junit_skip_gate.py.
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/junit_skip_gate.py "${RUNNER_TEMP}/pg-integration.xml" "${RUNNER_TEMP}/sdk-production.xml"
+
+  security-lint:
+    name: Security and type checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install tools
+        run: pip install bandit mypy 'psycopg[binary]>=3.3.9'
+
+      - name: Bandit security scan on agent-verification
+        run: |
+          bandit -r benchmarks/agent-verification/ \
+            --skip B101,B311 \
+            --severity-level medium \
+            --confidence-level medium \
+            -f txt || true
+
+      - name: Check for hardcoded secrets (no broad allowlists)
+        # Checks for patterns that look like real credentials.
+        # Test credential constants (aigov_test_pass, etc.) are in test files only.
+        run: |
+          if grep -rn --include="*.py" -E "password\s*=\s*['\"][^'\"]{8,}" \
+              benchmarks/agent-verification/ ; then
+            echo "WARNING: possible hardcoded password in benchmarks/agent-verification/"
+          fi
+          echo "Secret scan complete."
+
+      - name: Verify no production credentials in source
+        run: |
+          # Confirm that test credentials exist ONLY in test files, not in source modules
+          if grep -rn "aigov_test_pass" benchmarks/agent-verification/*.py 2>/dev/null; then
+            echo "ERROR: test credential found in production source file." >&2
+            exit 1
+          fi
+          echo "No test credentials in production source files."

@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-/// Contract: `govai.policy.v1` (see `contracts/govai.policy.v1.schema.json`).
+/// Contract: `aigov.policy.v1` (see `contracts/aigov.policy.v1.schema.json`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct GovaiPolicyV1 {
+pub struct AIGovPolicyV1 {
     pub schema: String,
     pub policy_id: String,
     pub version: String,
@@ -81,12 +81,25 @@ pub struct InvalidConditionV1 {
 #[serde(deny_unknown_fields)]
 pub struct PolicySignatureV1 {
     pub kind: String,
+    /// `2` binds signer, creation time and expiry into the signed digest. `3` also binds `alg` and `kid`.
+    /// Absent means legacy (v1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload_version: Option<u64>,
+    /// Signature algorithm (v3 only). Allowlisted; bound into the signed digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alg: Option<String>,
+    /// Key identifier (v3 only): lowercase hex SHA-256 of the raw Ed25519 public key. Bound into the digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kid: Option<String>,
     pub signer: String,
     pub created_at_utc: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at_utc: Option<String>,
     pub payload_digest_sha256: String,
     pub signature: SignatureValueV1,
+    /// Optional RFC 3161 timestamp over the signature value (see `crate::rfc3161`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp: Option<crate::policy_signing::TimestampRecordV1>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sigstore: Option<SigstoreHintsV1>,
 }
@@ -109,10 +122,10 @@ pub struct SigstoreHintsV1 {
     pub fulcio_issuer: Option<String>,
 }
 
-/// Contract: `govai.immutable_anchor.v1` (see `contracts/govai.immutable_anchor.v1.schema.json`).
+/// Contract: `aigov.immutable_anchor.v1` (see `contracts/aigov.immutable_anchor.v1.schema.json`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct GovaiImmutableAnchorV1 {
+pub struct AIGovImmutableAnchorV1 {
     pub schema: String,
     pub created_at_utc: String,
     pub ok: bool,
@@ -172,7 +185,7 @@ mod tests {
     #[test]
     fn contracts_deserialize_strictly_and_roundtrip_minimal_policy() {
         let raw = serde_json::json!({
-          "schema": "govai.policy.v1",
+          "schema": "aigov.policy.v1",
           "policy_id": "p",
           "version": "1",
           "created_at_utc": "2026-01-01T00:00:00Z",
@@ -198,10 +211,10 @@ mod tests {
           }]
         });
 
-        let p: GovaiPolicyV1 = serde_json::from_value(raw.clone()).expect("deserialize");
+        let p: AIGovPolicyV1 = serde_json::from_value(raw.clone()).expect("deserialize");
         let v = serde_json::to_value(&p).expect("serialize");
-        let p2: GovaiPolicyV1 = serde_json::from_value(v).expect("deserialize 2");
+        let p2: AIGovPolicyV1 = serde_json::from_value(v).expect("deserialize 2");
         assert_eq!(p, p2);
-        assert_eq!(p.schema, "govai.policy.v1");
+        assert_eq!(p.schema, "aigov.policy.v1");
     }
 }

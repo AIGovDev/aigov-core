@@ -1,8 +1,8 @@
-# Example customer repositories (GovAI integration patterns)
+# Example customer repositories (AIGov integration patterns)
 
 These directories are **documentation-only** blueprints. They are not runnable sub-repositories and do not ship application code, datasets, or model weights.
 
-Use them to explain **how GovAI fits** into common customer stacks: CI gates, RAG pipelines, agent frameworks, experiment tracking, and regulated verticals.
+Use them to explain **how AIGov fits** into common customer stacks: CI gates, RAG pipelines, agent frameworks, experiment tracking, and regulated verticals.
 
 | Example | Primary audience |
 | --- | --- |

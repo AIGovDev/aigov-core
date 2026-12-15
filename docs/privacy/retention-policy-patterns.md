@@ -1,6 +1,6 @@
 # Retention policy patterns
 
-Retention balances **regulatory needs**, **debuggability**, and **cost**. GovAI supports conceptual tiers; exact enforcement is operator-configured.
+Retention balances **regulatory needs**, **debuggability**, and **cost**. AIGov supports conceptual tiers; exact enforcement is operator-configured.
 
 ## Tiers (illustrative)
 

@@ -1,28 +1,28 @@
-# GovAI Public Demo Assets Plan
+# AIGov Public Demo Assets Plan
 
 ## Purpose
 
-This document defines the public demo assets needed to improve GovAI adoption.
+This document defines the public demo assets needed to improve AIGov adoption.
 
-Demo assets should make the value of GovAI visible within seconds. They should help users, contributors, enterprise evaluators, investors, and researchers understand what GovAI does without reading the full codebase.
+Demo assets should make the value of AIGov visible within seconds. They should help users, contributors, enterprise evaluators, investors, and researchers understand what AIGov does without reading the full codebase.
 
 ## Goals
 
 The demo assets should show:
 
-1. How GovAI runs locally
+1. How AIGov runs locally
 2. How a compliance gate passes
 3. How a missing approval blocks a workflow
 4. How evidence digest continuity is verified
 5. How audit records are produced
 6. How the hosted compliance gate is used
-7. How GovAI differs from ordinary CI checks
+7. How AIGov differs from ordinary CI checks
 
 ## Recommended Assets
 
 ## 1. README Screenshot
 
-A static screenshot showing the main GovAI compliance flow.
+A static screenshot showing the main AIGov compliance flow.
 
 The screenshot should be placed near the top of the README after the project introduction.
 
@@ -53,7 +53,7 @@ Acceptance criteria:
 
 ## 3. Failing Gate GIF
 
-A short GIF should show GovAI blocking an incomplete workflow.
+A short GIF should show AIGov blocking an incomplete workflow.
 
 Recommended failure case:
 
@@ -69,13 +69,13 @@ Acceptance criteria:
 
 ## 4. Architecture Diagram Preview
 
-A compact diagram preview should show the core GovAI flow.
+A compact diagram preview should show the core AIGov flow.
 
 Recommended flow:
 
 1. CI or runtime system
 2. Evidence bundle
-3. GovAI audit service
+3. AIGov audit service
 4. Human approval gate
 5. Compliance summary
 6. VALID, INVALID, or BLOCKED verdict
@@ -157,4 +157,4 @@ This demo asset work is complete when:
 
 ## Summary
 
-Public demo assets are adoption accelerators. They make GovAI understandable quickly and help convert technical credibility into actual usage, contribution, and enterprise interest.
+Public demo assets are adoption accelerators. They make AIGov understandable quickly and help convert technical credibility into actual usage, contribution, and enterprise interest.

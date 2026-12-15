@@ -1,12 +1,12 @@
-# GovAI Project Charter
+# AIGov Project Charter
 
 ## Mission
 
-GovAI exists to make AI governance technically enforceable through decision-level auditability and fail-closed evidence verification.
+AIGov exists to make AI governance technically enforceable through decision-level auditability and fail-closed evidence verification.
 
 ## Scope
 
-GovAI provides open source and commercial infrastructure for:
+AIGov provides open source and commercial infrastructure for:
 
 - Evidence-gated deployment
 - Decision-level auditability
@@ -18,7 +18,7 @@ GovAI provides open source and commercial infrastructure for:
 
 ## Non-Goals
 
-GovAI is not:
+AIGov is not:
 
 - A model benchmark
 - A replacement for model evaluation
@@ -63,4 +63,4 @@ The project is successful when decision-level auditability becomes a widely reco
 
 ## Summary
 
-The GovAI Project Charter defines the mission, scope, principles, and long-term objectives guiding the development of the platform.
+The AIGov Project Charter defines the mission, scope, principles, and long-term objectives guiding the development of the platform.

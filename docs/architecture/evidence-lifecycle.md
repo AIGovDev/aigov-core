@@ -46,7 +46,7 @@ stateDiagram-v2
 | **Audit export** | Stable JSON including hashes and verdict fields |
 | **Explanation** | Human-readable narrative; not authoritative unless backed by evidence |
 
-GovAI does not invent missing evidence. **BLOCKED** indicates the run cannot be promoted under policy until required events exist.
+AIGov does not invent missing evidence. **BLOCKED** indicates the run cannot be promoted under policy until required events exist.
 
 ## Integrity checkpoints
 
@@ -55,7 +55,7 @@ GovAI does not invent missing evidence. **BLOCKED** indicates the run cannot be 
 | Ingest | Schema validation + `policy.rs` |
 | Storage | Hash chain per tenant log |
 | CI binding | `events_content_sha256` vs built artefacts |
-| Offline pack | `govai verify-evidence-pack` |
+| Offline pack | `aigov verify-evidence-pack` |
 | Replay | Recompute verdict; compare to recorded |
 
 ## Discovery-augmented requirements

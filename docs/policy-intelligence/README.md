@@ -1,6 +1,6 @@
 # Policy intelligence and governance control plane
 
-This directory defines the **policy intelligence** layer for GovAI: how policy coverage is represented, how control maturity and governance gaps are scored from structured snapshots, and how deterministic reports support human review.
+This directory defines the **policy intelligence** layer for AIGov: how policy coverage is represented, how control maturity and governance gaps are scored from structured snapshots, and how deterministic reports support human review.
 
 ## Machine-readable index
 

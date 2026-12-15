@@ -1,6 +1,6 @@
 # Sample: Phase 16 developer integrations checks in GitHub Actions.
 # Copy into .github/workflows/ and adjust triggers; this snippet is illustrative only.
-name: govai-developer-integrations-sample
+name: aigov-developer-integrations-sample
 
 on:
   workflow_dispatch:

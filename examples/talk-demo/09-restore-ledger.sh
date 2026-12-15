@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # shellcheck disable=SC1091
 source examples/talk-demo/env.sh
 
-LEDGER="$GOVAI_LEDGER_DIR/audit_log__local-dev.jsonl"
+LEDGER="$AIGOV_LEDGER_DIR/audit_log__local-dev.jsonl"
 
 if [ -f "$LEDGER.bak" ]; then
   cp "$LEDGER.bak" "$LEDGER"

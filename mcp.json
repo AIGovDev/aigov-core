@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "govai-local": {
+    "aigov-local": {
       "command": "python3",
-      "args": ["mcp/govai_mcp_server.py", "mcp-stdio"],
+      "args": ["mcp/aigov_mcp_server.py", "mcp-stdio"],
       "env": {}
     }
   }

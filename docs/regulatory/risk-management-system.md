@@ -1,6 +1,6 @@
 # Risk management system
 
-Article 9 requires a **risk management system** applied throughout the lifecycle of high-risk AI systems. GovAI supports **traceability and control evidence**, not the substantive risk analysis itself.
+Article 9 requires a **risk management system** applied throughout the lifecycle of high-risk AI systems. AIGov supports **traceability and control evidence**, not the substantive risk analysis itself.
 
 ## Technical hooks
 

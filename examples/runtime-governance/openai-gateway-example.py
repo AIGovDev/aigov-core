@@ -16,14 +16,14 @@ from aigov_py.runtime.adapters.openai_gateway import gateway_request_metadata, m
 
 
 def main() -> None:
-    base = os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
+    base = os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
     client = RuntimeGovernanceClient(
         base,
-        api_key=os.environ.get("GOVAI_API_KEY"),
-        project=os.environ.get("GOVAI_PROJECT"),
+        api_key=os.environ.get("AIGOV_API_KEY"),
+        project=os.environ.get("AIGOV_PROJECT"),
         timeout_sec=15.0,
     )
-    run_id = os.environ.get("GOVAI_RUN_ID", "example-run-id")
+    run_id = os.environ.get("AIGOV_RUN_ID", "example-run-id")
     gw = gateway_request_metadata(
         route_id="primary",
         upstream_model="gpt-example",
@@ -39,8 +39,8 @@ def main() -> None:
         run_id=run_id,
         payload=payload,
     )
-    if os.environ.get("GOVAI_EXAMPLE_EXECUTE") != "1":
-        print("Dry run: set GOVAI_EXAMPLE_EXECUTE=1 to POST evidence.", file=sys.stderr)
+    if os.environ.get("AIGOV_EXAMPLE_EXECUTE") != "1":
+        print("Dry run: set AIGOV_EXAMPLE_EXECUTE=1 to POST evidence.", file=sys.stderr)
         return
     client.submit_evidence(event)
     print("submitted gateway-tagged evidence")

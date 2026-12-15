@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "model_id": "govai.enterprise.tenant_isolation.v1",
-  "summary": "Logical and operational tenant isolation: identity, data, network, and observability boundaries for GovAI-hosted and customer-managed control planes.",
+  "model_id": "aigov.enterprise.tenant_isolation.v1",
+  "summary": "Logical and operational tenant isolation: identity, data, network, and observability boundaries for AIGov-hosted and customer-managed control planes.",
   "isolation_layers": [
     {
       "boundary": "identity",

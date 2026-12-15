@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Native CI baseline for RWCI: no GovAI CLI, no audit HTTP calls, no GovAI secrets.
+Native CI baseline for RWCI: no AIGov CLI, no audit HTTP calls, no AIGov secrets.
 
 Prints exactly one line each (parseable by the runner):
   RWCI_BASELINE_METHOD=<method>

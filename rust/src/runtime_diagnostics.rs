@@ -2,9 +2,9 @@
 
 use crate::audit_api_key::AuditApiKeyConfig;
 use crate::db;
+use crate::aigov_api::AppState;
 use crate::ledger_storage;
 use crate::policy_config::{PolicySource, PolicySourceKind};
-use crate::govai_api::AppState;
 use serde_json::{json, Value};
 use std::path::{Component, Path};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -63,7 +63,7 @@ fn env_configured(name: &str) -> bool {
 }
 
 pub fn runtime_governance_enforcement_diag() -> Value {
-    let raw = std::env::var("GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT")
+    let raw = std::env::var("AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT")
         .unwrap_or_default()
         .trim()
         .to_ascii_lowercase();
@@ -73,7 +73,7 @@ pub fn runtime_governance_enforcement_diag() -> Value {
         _ => "off",
     };
     let tenants_raw =
-        std::env::var("GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS").unwrap_or_default();
+        std::env::var("AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS").unwrap_or_default();
     let tenant_allowlist_configured = tenants_raw
         .split(',')
         .map(|s| s.trim())
@@ -112,23 +112,16 @@ pub fn signing_trust_configured() -> bool {
     }
     serde_json::from_str::<Value>(trimmed)
         .ok()
-        .filter(|v| {
-            v.as_array()
-                .map(|a| !a.is_empty())
-                .unwrap_or(false)
-        })
+        .filter(|v| v.as_array().map(|a| !a.is_empty()).unwrap_or(false))
         .is_some()
 }
 
 pub fn api_key_allowlist_count(cfg: &AuditApiKeyConfig) -> u64 {
-    cfg.keys
-        .as_ref()
-        .map(|m| m.len() as u64)
-        .unwrap_or(0)
+    cfg.keys.as_ref().map(|m| m.len() as u64).unwrap_or(0)
 }
 
 pub fn api_key_tenant_map_count() -> u64 {
-    let raw = std::env::var("GOVAI_API_KEYS_JSON").unwrap_or_default();
+    let raw = std::env::var("AIGOV_API_KEYS_JSON").unwrap_or_default();
     if raw.trim().is_empty() {
         return 0;
     }
@@ -157,7 +150,7 @@ pub fn configuration_block(st: &AppState, policy_source: &PolicySource) -> Value
         "policy_dir_configured": policy_dir_configured,
         "policy_dir_label": policy_dir_label,
         "policy_source_kind": policy_source_kind_label(policy_source.kind),
-        "policy_source_path": policy_source.path,
+        "policy_source_path": policy_source.path.as_deref().map(|p| redact_path_label(Path::new(p))),
         "api_key_allowlist_count": api_key_allowlist_count(&st.api_key_cfg),
         "api_key_tenant_map_count": api_key_tenant_map_count(),
         "signing_trust_configured": signing_trust_configured(),
@@ -201,9 +194,9 @@ pub async fn readiness_components(st: &AppState) -> Value {
         }
     }
 
-    let ledger_writable = ledger_storage::validate_startup(st.deployment_env)
-        .map(|_| true)
-        .unwrap_or(false);
+    // Non-mutating: writability was proven at startup (validate_startup fails closed). Readiness only
+    // confirms the configured ledger directory is still present; it writes nothing.
+    let ledger_writable = ledger_storage::ledger_dir_present(st.deployment_env);
 
     let ledger_tenant_readable = ledger_storage::default_tenant_ledger_readable();
 
@@ -252,7 +245,7 @@ pub async fn build_status_body(
         "surface": "aigov-core",
         "runtime_version": env!("CARGO_PKG_VERSION"),
         "environment": st.deployment_env.as_str(),
-        "policy_version": crate::govai_environment::policy_version_for(st.deployment_env),
+        "policy_version": crate::aigov_environment::policy_version_for(st.deployment_env),
         "uptime_seconds": started.uptime_seconds(),
         "started_at_utc": started.started_at_utc_rfc3339(),
         "operational_ready": operational_ready,
@@ -273,8 +266,8 @@ mod tests {
 
     #[test]
     fn redact_path_label_hides_prefix() {
-        let p = Path::new("/var/lib/govai/ledger");
-        assert_eq!(redact_path_label(p), "govai/ledger");
+        let p = Path::new("/var/lib/aigov/ledger");
+        assert_eq!(redact_path_label(p), "aigov/ledger");
     }
 
     #[test]

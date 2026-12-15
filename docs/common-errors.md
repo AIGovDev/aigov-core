@@ -1,6 +1,6 @@
 # Common API errors and fixes
 
-All GovAI API error responses use this JSON shape:
+All AIGov Core API error responses use this JSON shape:
 
 ```json
 {
@@ -22,11 +22,11 @@ All GovAI API error responses use this JSON shape:
 
 ### `INVALID_API_KEY` (401)
 - **Meaning**: The API key is present but not recognized.
-- **Fix**: Verify you’re using the GovAI API key (not a JWT), and update your integration if the key was rotated.
+- **Fix**: Verify you’re using the AIGov Core API key (not a JWT), and update your integration if the key was rotated.
 
 ### `MISSING_TENANT_CONTEXT` (400)
 - **Meaning**: The request is missing tenant context in `staging`/`prod`.
-- **Fix**: Send `Authorization: Bearer <api_key>` that appears in the server’s **`GOVAI_API_KEYS_JSON`** map (ledger tenant isolation is **API-key derived**; optional **`X-GovAI-Project`** is metadata / usage labels and is **not** the ledger isolation boundary).
+- **Fix**: Send `Authorization: Bearer <api_key>` that appears in the server’s **`AIGOV_API_KEYS_JSON`** map (ledger tenant isolation is **API-key derived**; optional **`X-AIGov-Project`** is metadata / usage labels and is **not** the ledger isolation boundary).
 
 ## Evidence submission (`POST /evidence`)
 
@@ -42,7 +42,7 @@ All GovAI API error responses use this JSON shape:
 
 ### `RUN_NOT_FOUND` (404)
 - **Meaning**: No evidence exists for this `run_id` in the current tenant ledger.
-- **Fix**: Verify `run_id` and use the **same API key** (same ledger tenant from **`GOVAI_API_KEYS_JSON`**) as when evidence was ingested. Optional **`X-GovAI-Project`** does not select the ledger tenant.
+- **Fix**: Verify `run_id` and use the **same API key** (same ledger tenant from **`AIGOV_API_KEYS_JSON`**) as when evidence was ingested. Optional **`X-AIGov-Project`** does not select the ledger tenant.
 
 ## Export (`GET /api/export/:run_id`)
 
@@ -52,5 +52,5 @@ All GovAI API error responses use this JSON shape:
 
 ### `RUN_NOT_FOUND` (404)
 - **Meaning**: No evidence exists for this `run_id` in the current tenant ledger.
-- **Fix**: Same as compliance summary: check `run_id` and API-key ledger tenant (not `X-GovAI-Project`).
+- **Fix**: Same as compliance summary: check `run_id` and API-key ledger tenant (not `X-AIGov-Project`).
 

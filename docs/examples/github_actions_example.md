@@ -1,6 +1,6 @@
 # GitHub Actions Example
 
-Example GovAI workflow.
+Example AIGov workflow.
 
 Example steps:
 - checkout repository

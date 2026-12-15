@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.governance_decision_trace.v1",
+  "schema_version": "aigov.standards.governance_decision_trace.v1",
   "trace_id": "trace.adoption_kit.001",
   "tenant_scope": "tenant.demo",
   "run_id": "00000000-0000-4000-8000-000000000001",

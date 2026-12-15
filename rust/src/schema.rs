@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+pub type EmptyLineageFields = (
+    Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>,
+);
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
 pub struct LineageFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -45,14 +49,7 @@ pub struct EvidenceEvent {
 
 impl EvidenceEvent {
     #[inline]
-    pub fn empty_lineage_fields() -> (
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-    ) {
+    pub fn empty_lineage_fields() -> EmptyLineageFields {
         (None, None, None, None, None, None)
     }
 

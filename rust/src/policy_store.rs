@@ -1,5 +1,5 @@
-use crate::contracts::GovaiPolicyV1;
-use crate::govai_environment::GovaiEnvironment;
+use crate::contracts::AIGovPolicyV1;
+use crate::aigov_environment::AIGovEnvironment;
 use crate::policy::PolicyViolation;
 use crate::policy_config::{effective_approver_allowlist, PolicyConfig};
 use crate::policy_engine::{
@@ -46,16 +46,20 @@ impl ResolvedPolicy {
 
 #[derive(Clone)]
 pub struct PolicyStore {
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
     /// Policies loaded from bundle files in memory.
     policies: Arc<Vec<ResolvedPolicy>>,
     /// Legacy fallback compiled into a runtime policy (always present).
     legacy_fallback: Arc<ResolvedPolicy>,
+    /// Verified revisions waiting to be recorded. Recorded by `commit_revisions` after startup succeeds.
+    pending_revisions: Arc<std::sync::Mutex<Vec<crate::policy_anchor::PendingAnchor>>>,
+    /// The revisions this process serves, one per policy. Evidence writes are refused while the anchor has superseded any of them.
+    in_force: Vec<crate::policy_anchor::PendingAnchor>,
 }
 
 impl PolicyStore {
     pub fn load_for_deployment(
-        deployment_env: GovaiEnvironment,
+        deployment_env: AIGovEnvironment,
         legacy: crate::policy_config::ResolvedPolicyConfig,
     ) -> Result<Self, String> {
         let dir = std::env::var("AIGOV_POLICY_DIR")
@@ -69,18 +73,23 @@ impl PolicyStore {
             .filter(|s| !s.trim().is_empty());
 
         let mut loaded: Vec<ResolvedPolicy> = Vec::new();
+        let mut pending_revisions: Vec<crate::policy_anchor::PendingAnchor> = Vec::new();
+        // Verified documents to anchor. Only accepted bundles are anchored; see the count check below.
+        let mut to_anchor: Vec<AIGovPolicyV1> = Vec::new();
 
         if let Some(p) = bundle_override {
             let p = PathBuf::from(p.trim());
             // Load + verify bundle signatures (fail-closed in staging/prod).
             let raw = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
-            let doc: GovaiPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
-            if !matches!(deployment_env, GovaiEnvironment::Dev) {
+            let doc: AIGovPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+            if !matches!(deployment_env, AIGovEnvironment::Dev) {
                 let trust = policy_signing::load_trust_store_from_env()?;
                 if trust.ed25519_pubkeys.is_empty() {
                     return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
                 }
                 policy_signing::verify_policy_signatures(deployment_env, &trust, &doc)?;
+                enforce_production_contract(deployment_env, &doc)?;
+                to_anchor.push(doc.clone());
             }
             let rp =
                 load_bundle_doc(&doc).map_err(|e| format!("policy bundle load failed: {e}"))?;
@@ -105,13 +114,15 @@ impl PolicyStore {
                     continue;
                 }
                 let raw = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
-                let doc: GovaiPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
-                if !matches!(deployment_env, GovaiEnvironment::Dev) {
+                let doc: AIGovPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+                if !matches!(deployment_env, AIGovEnvironment::Dev) {
                     let trust = policy_signing::load_trust_store_from_env()?;
                     if trust.ed25519_pubkeys.is_empty() {
                         return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
                     }
                     policy_signing::verify_policy_signatures(deployment_env, &trust, &doc)?;
+                    enforce_production_contract(deployment_env, &doc)?;
+                    to_anchor.push(doc.clone());
                 }
                 let rp = load_bundle_doc(&doc)
                     .map_err(|e| format!("policy bundle load failed {}: {e}", p.display()))?;
@@ -154,12 +165,38 @@ impl PolicyStore {
                 loaded.len()
             ));
         }
+        // Anchor only after the bundle set is accepted, so a refused startup never creates a pending revision.
+        for doc in &to_anchor {
+            pending_revisions.extend(enforce_anti_rollback(deployment_env, doc)?);
+        }
 
+        let in_force = pending_revisions.clone();
         Ok(Self {
             deployment_env,
             policies: Arc::new(loaded),
             legacy_fallback: Arc::new(legacy_resolved),
+            pending_revisions: Arc::new(std::sync::Mutex::new(pending_revisions)),
+            in_force,
         })
+    }
+
+    /// The revisions this process serves. Empty when no anchored bundle is configured (dev, or the unsigned legacy path).
+    pub fn in_force_revisions(&self) -> &[crate::policy_anchor::PendingAnchor] {
+        &self.in_force
+    }
+
+    /// Reconcile and commit the verified revisions this store serves, against the durable PostgreSQL anchor.
+    /// Call once, as the last step of startup, after the database pool, migrations, and the ledger are ready.
+    /// Any error refuses startup.
+    pub async fn commit_revisions(&self, pool: &crate::db::DbPool) -> Result<(), String> {
+        let items = {
+            let mut guard = self
+                .pending_revisions
+                .lock()
+                .map_err(|_| "policy revision state is unavailable (lock poisoned)".to_string())?;
+            std::mem::take(&mut *guard)
+        };
+        crate::policy_anchor::reconcile_all_and_commit(pool, &items).await
     }
 
     pub fn resolve_for_request(&self, tenant_id: &str) -> &ResolvedPolicy {
@@ -180,13 +217,124 @@ impl PolicyStore {
         enforce_ingest(&p.runtime, event, ledger)
     }
 
-    pub fn deployment_env(&self) -> GovaiEnvironment {
+    /// True when the active policy gates this event type on an unconsumed approval.
+    pub fn event_type_requires_unconsumed_approval(
+        &self,
+        tenant_id: &str,
+        event_type: &str,
+    ) -> bool {
+        let p = self.resolve_for_request(tenant_id);
+        p.runtime.event_rules.get(event_type).is_some_and(|rule| {
+            rule.gates.iter().any(|g| {
+                matches!(
+                    g,
+                    crate::policy_engine::Gate::RequiresUnconsumedApproval { .. }
+                )
+            })
+        })
+    }
+
+    pub fn deployment_env(&self) -> AIGovEnvironment {
         self.deployment_env
     }
 }
 
-fn load_bundle_doc(doc: &GovaiPolicyV1) -> Result<RuntimePolicy, String> {
-    if doc.schema != "govai.policy.v1" {
+/// Revision anchoring for a verified bundle in staging and production. Records what must be anchored. The
+/// decision and the writes happen in `commit_revisions`, under the filesystem lock and the database transaction.
+/// A configured database URL is required: without it the anchor would silently disappear (a downgrade).
+fn enforce_anti_rollback(
+    deployment_env: AIGovEnvironment,
+    doc: &AIGovPolicyV1,
+) -> Result<Vec<crate::policy_anchor::PendingAnchor>, String> {
+    if matches!(deployment_env, AIGovEnvironment::Dev) {
+        return Ok(Vec::new());
+    }
+    if crate::db::postgres_url_configured_nonempty().is_err() {
+        return Err(
+            "Invalid policy configuration: refusing to start — staging and production require a database URL (AIGOV_DATABASE_URL or DATABASE_URL) for the policy revision anchor"
+                .to_string(),
+        );
+    }
+    let Some(ledger) = crate::ledger_storage::configured_ledger_dir() else {
+        return Err(
+            "Invalid policy configuration: refusing to start — AIGOV_LEDGER_DIR is required for policy rollback protection"
+                .to_string(),
+        );
+    };
+    // Validate the revision shape now, so a malformed version is refused before any state is touched.
+    crate::policy_watermark::parse_version(&doc.version)?;
+    Ok(vec![crate::policy_anchor::PendingAnchor {
+        ledger_dir: ledger,
+        policy_id: doc.policy_id.clone(),
+        version_raw: doc.version.clone(),
+        digest_sha256: policy_signing::policy_payload_digest_sha256(doc),
+    }])
+}
+
+/// Production contract for a verified signed bundle. Refuses declared controls that this build does
+/// not enforce, so a signature can never vouch for a control that silently does nothing.
+///
+/// * `verdict_rules` are parsed but not evaluated: refused when non-empty.
+/// * `inherits` is not resolved: refused when non-empty.
+/// * `selectors` are not evaluated (resolution is global): tenants must be `["*"]`, and
+///   environments must include `"*"` or the deployment environment.
+/// * Any `human_approved` rule must constrain the approver with a `requires_approver_allowlist` gate.
+/// * `policy_id` and `version` must be present.
+pub fn enforce_production_contract(
+    deployment_env: AIGovEnvironment,
+    doc: &AIGovPolicyV1,
+) -> Result<(), String> {
+    if matches!(deployment_env, AIGovEnvironment::Dev) {
+        return Ok(());
+    }
+    if doc.policy_id.trim().is_empty() || doc.version.trim().is_empty() {
+        return Err("production policy requires non-empty policy_id and version".to_string());
+    }
+    if !doc.inherits.is_empty() {
+        return Err(
+            "production policy: inherits is not supported by this build; remove it".to_string(),
+        );
+    }
+    if !doc.verdict_rules.required_evidence_codes.is_empty()
+        || !doc.verdict_rules.invalid_conditions.is_empty()
+    {
+        return Err(
+            "production policy: verdict_rules are not enforced by this build; remove them or they would have no effect"
+                .to_string(),
+        );
+    }
+    let env_label = deployment_env.as_str();
+    let tenants_global =
+        doc.selectors.tenants.iter().all(|t| t.trim() == "*") && !doc.selectors.tenants.is_empty();
+    let env_match = doc
+        .selectors
+        .environments
+        .iter()
+        .any(|e| e.trim() == "*" || e.trim() == env_label);
+    if !tenants_global || !env_match {
+        return Err(format!(
+            "production policy: selectors are not enforced by this build (tenants must be [\"*\"], environments must include \"*\" or {env_label})"
+        ));
+    }
+    if let Some(rule) = doc.ingest_rules.event_types.get("human_approved") {
+        let has_allowlist = rule.gates.iter().any(|g| {
+            g.get("type").and_then(|t| t.as_str()) == Some("requires_approver_allowlist")
+                && g.get("allowlist")
+                    .and_then(|a| a.as_array())
+                    .is_some_and(|a| !a.is_empty())
+        });
+        if !has_allowlist {
+            return Err(
+                "production policy: human_approved must include a requires_approver_allowlist gate with a non-empty allowlist"
+                    .to_string(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn load_bundle_doc(doc: &AIGovPolicyV1) -> Result<RuntimePolicy, String> {
+    if doc.schema != "aigov.policy.v1" {
         return Err(format!("unsupported policy schema: {}", doc.schema));
     }
 
@@ -279,11 +427,11 @@ fn load_bundle_doc(doc: &GovaiPolicyV1) -> Result<RuntimePolicy, String> {
 
 fn runtime_policy_from_legacy(
     cfg: &PolicyConfig,
-    deployment_env: GovaiEnvironment,
+    deployment_env: AIGovEnvironment,
 ) -> RuntimePolicy {
     let unknown = match deployment_env {
-        GovaiEnvironment::Dev => UnknownEventTypeBehavior::Allow,
-        GovaiEnvironment::Staging | GovaiEnvironment::Prod => UnknownEventTypeBehavior::Reject,
+        AIGovEnvironment::Dev => UnknownEventTypeBehavior::Allow,
+        AIGovEnvironment::Staging | AIGovEnvironment::Prod => UnknownEventTypeBehavior::Reject,
     };
 
     // Build a declarative representation of the current hardcoded gates.
@@ -578,7 +726,7 @@ fn runtime_policy_from_legacy(
 
     RuntimePolicy {
         policy_id: "legacy-policy-config".to_string(),
-        version: crate::govai_environment::policy_version_for(deployment_env).to_string(),
+        version: crate::aigov_environment::policy_version_for(deployment_env).to_string(),
         unknown_event_types: unknown,
         event_rules,
     }
@@ -628,7 +776,7 @@ mod tests {
     #[test]
     fn legacy_policy_rejects_unknown_event_types_in_prod() {
         let cfg = PolicyConfig::default();
-        let p = runtime_policy_from_legacy(&cfg, GovaiEnvironment::Prod);
+        let p = runtime_policy_from_legacy(&cfg, AIGovEnvironment::Prod);
         let ledger = MemLedger { events: vec![] };
         let ev = mk_event("some_new_event", serde_json::json!({}));
         let store = ResolvedPolicy {
@@ -640,13 +788,96 @@ mod tests {
             },
         };
         let s = PolicyStore {
-            deployment_env: GovaiEnvironment::Prod,
+            deployment_env: AIGovEnvironment::Prod,
             policies: Arc::new(vec![]),
             legacy_fallback: Arc::new(store),
+            pending_revisions: Arc::new(std::sync::Mutex::new(Vec::new())),
+            in_force: Vec::new(),
         };
         let err = s
             .enforce_ingest_for_request("tenant", &ev, &ledger)
             .unwrap_err();
         assert_eq!(err.code, "unknown_event_type");
+    }
+}
+
+/// Which policies refuse a consequential call that names no approval. Core's own check is in
+/// `execution_authorization::approval_refusal` and the HTTP test in `tests/approval_before_authorization.rs`.
+#[cfg(test)]
+mod approval_policy_tests {
+    use super::*;
+    use crate::policy_engine::{enforce_ingest, LedgerView};
+
+    struct NoEvents;
+    impl LedgerView for NoEvents {
+        fn iter_events_for_run<'a>(
+            &'a self,
+            _run_id: &'a str,
+        ) -> Box<dyn Iterator<Item = EvidenceEvent> + 'a> {
+            Box::new(std::iter::empty())
+        }
+    }
+
+    fn call() -> EvidenceEvent {
+        EvidenceEvent {
+            event_id: "call-1".into(),
+            event_type: "consequential_tool_call".into(),
+            ts_utc: "2026-11-26T10:00:00Z".into(),
+            actor: "agent".into(),
+            system: "test".into(),
+            run_id: "run-1".into(),
+            environment: None,
+            payload: serde_json::json!({
+                "tool_name": "create_file",
+                "tool_call_id": "tc-1",
+                "approval_event_id": "appr-missing",
+                "args_binding_hash": "a".repeat(64),
+                "policy_revision": "rev-1",
+            }),
+            parent_run_id: None,
+            root_run_id: None,
+            delegated_from_event_id: None,
+            agent_id: None,
+            agent_role: None,
+            delegation_reason: None,
+        }
+    }
+
+    fn reference_bundle() -> AIGovPolicyV1 {
+        serde_json::from_str(include_str!(
+            "../../examples/agent-reference/policies/core_policy.unsigned.json"
+        ))
+        .expect("reference policy parses as aigov.policy.v1")
+    }
+
+    #[test]
+    fn the_built_in_policy_refuses_consequential_calls_in_staging_and_prod_but_not_in_dev() {
+        let cfg = PolicyConfig::default();
+        let ledger = NoEvents;
+        // Staging and prod reject event types the policy does not define, so an unapproved call is refused there.
+        for env in [AIGovEnvironment::Staging, AIGovEnvironment::Prod] {
+            let p = runtime_policy_from_legacy(&cfg, env);
+            assert!(enforce_ingest(&p, &call(), &ledger).is_err(), "{env:?} accepted an undefined event type");
+        }
+        // Dev allows unknown event types and defines no approval gate. Core's own check is what refuses here.
+        let dev = runtime_policy_from_legacy(&cfg, AIGovEnvironment::Dev);
+        assert!(enforce_ingest(&dev, &call(), &ledger).is_ok());
+    }
+
+    #[test]
+    fn the_reference_bundle_refuses_a_call_that_names_no_real_approval() {
+        let p = load_bundle_doc(&reference_bundle()).expect("reference bundle loads");
+        let err = enforce_ingest(&p, &call(), &NoEvents).unwrap_err();
+        assert!(err.to_string().contains("approval_not_found"), "{err}");
+    }
+
+    #[test]
+    fn a_bundle_that_defines_the_call_without_the_approval_gate_is_accepted_by_policy_alone() {
+        // This is the case Core's own check exists for: the policy engine alone would let the call through.
+        let mut doc = reference_bundle();
+        let rule = doc.ingest_rules.event_types.get_mut("consequential_tool_call").expect("rule present");
+        rule.gates.retain(|g| g.get("type").and_then(|t| t.as_str()) != Some("requires_unconsumed_approval"));
+        let p = load_bundle_doc(&doc).expect("bundle loads");
+        assert!(enforce_ingest(&p, &call(), &NoEvents).is_ok());
     }
 }

@@ -7,11 +7,11 @@ from urllib.parse import urljoin
 
 import requests
 
-from aigov_py.types import AssessmentCreate, AssessmentOut, GovaiError
+from aigov_py.types import AssessmentCreate, AssessmentOut, AIGovError
 
 
-class GovaiClient:
-    """Enterprise HTTP helpers (e.g. ``POST /api/assessments``). Shapes: ``api/govai-http-v1.openapi.yaml``."""
+class AIGovClient:
+    """Enterprise HTTP helpers (e.g. ``POST /api/assessments``). Shapes: ``api/aigov-http-v1.openapi.yaml``."""
 
     def __init__(self, base_url: str, api_key: Optional[str] = None, timeout_sec: float = 30.0):
         self.base_url = base_url.rstrip("/") + "/"
@@ -35,7 +35,7 @@ class GovaiClient:
                 timeout=self.timeout_sec,
             )
         except requests.RequestException as e:
-            raise GovaiError(f"Network error calling Govai: {e}") from e
+            raise AIGovError(f"Network error calling AIGov: {e}") from e
 
         if resp.status_code >= 400:
             details: Dict[str, Any]
@@ -43,12 +43,12 @@ class GovaiClient:
                 details = resp.json()
             except Exception:
                 details = {"raw": resp.text}
-            raise GovaiError("Govai API error", status_code=resp.status_code, details=details)
+            raise AIGovError("AIGov API error", status_code=resp.status_code, details=details)
 
         try:
             return resp.json()
         except json.JSONDecodeError as e:
-            raise GovaiError("Invalid JSON response from Govai", status_code=resp.status_code) from e
+            raise AIGovError("Invalid JSON response from AIGov", status_code=resp.status_code) from e
 
     def create_assessment(self, data: AssessmentCreate) -> AssessmentOut:
         payload = asdict(data)

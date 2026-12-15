@@ -1,8 +1,8 @@
 ## Customer policy modules (bring your own policy)
 
-GovAI’s core engine is **policy-agnostic**: it does not “implement the AI Act” or any other legal framework.
+AIGov’s core engine is **policy-agnostic**: it does not “implement the AI Act” or any other legal framework.
 
-Instead, GovAI enforces **evidence completeness** and produces deterministic `VALID` / `BLOCKED` / `INVALID` outcomes based on:
+Instead, AIGov enforces **evidence completeness** and produces deterministic `VALID` / `BLOCKED` / `INVALID` outcomes based on:
 
 - the run’s append-only evidence log, and
 - the configured policy requirements expressed as **required evidence codes**
@@ -24,7 +24,7 @@ See:
 - edit `policy.id`, `policy.name`, `policy.version`
 - edit the `requirements[*]` list to match your internal controls
 
-2) Ensure `required_evidence` only uses **existing GovAI requirement/evidence codes**.
+2) Ensure `required_evidence` only uses **existing AIGov requirement/evidence codes**.
 
 Examples of evidence codes already used in this repo include:
 
@@ -40,7 +40,7 @@ Important: policy modules are **static mappings**. No conditionals, no discovery
 Compile a policy module YAML into the flat deterministic `required_evidence` set:
 
 ```bash
-govai policy compile --path docs/policies/ai-act-high-risk.example.yaml
+aigov policy compile --path docs/policies/ai-act-high-risk.example.yaml
 ```
 
 Default output is **newline-separated evidence codes**, sorted.
@@ -48,7 +48,7 @@ Default output is **newline-separated evidence codes**, sorted.
 To get machine-readable output:
 
 ```bash
-govai policy compile --path docs/policies/ai-act-high-risk.example.yaml --json
+aigov policy compile --path docs/policies/ai-act-high-risk.example.yaml --json
 ```
 
 This prints:
@@ -69,8 +69,8 @@ This command is **compile-only**:
 To compare two policies, compile both and diff the resulting evidence lists:
 
 ```bash
-govai policy compile --path docs/policies/ai-act-high-risk.example.yaml > /tmp/policy_a.txt
-govai policy compile --path docs/policies/internal-genai-policy.example.yaml > /tmp/policy_b.txt
+aigov policy compile --path docs/policies/ai-act-high-risk.example.yaml > /tmp/policy_a.txt
+aigov policy compile --path docs/policies/internal-genai-policy.example.yaml > /tmp/policy_b.txt
 diff -u /tmp/policy_a.txt /tmp/policy_b.txt
 ```
 
@@ -99,13 +99,13 @@ The mapping is a deterministic union:
 - For each `requirements[*]`, take its `required_evidence` list.
 - Union + deduplicate into a flat set.
 
-That flat set is what GovAI uses as “required evidence” for a run (and what appears in exports and summaries).
+That flat set is what AIGov uses as “required evidence” for a run (and what appears in exports and summaries).
 
 ---
 
 ## How discovery affects policy (automatic requirements)
 
-GovAI supports a deterministic “policy binding” layer that can **augment** policy-required evidence based on deterministic discovery signals.
+AIGov supports a deterministic “policy binding” layer that can **augment** policy-required evidence based on deterministic discovery signals.
 
 Conceptually:
 

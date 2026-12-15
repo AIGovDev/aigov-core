@@ -13,12 +13,12 @@ This document names **where** connection strings and keys appear; it does **not*
 | Stack | Role |
 |-------|------|
 | **Supabase** (Postgres + Auth + Storage) | Dashboard auth (`NEXT_PUBLIC_SUPABASE_*`), Python helpers (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` in `python/aigov_py/supabase_db.py`). |
-| **Postgres** (direct) | Rust service and API routes use **`DATABASE_URL`**. Dashboard console reads optional **`GOVAI_CONSOLE_RUNS_ENABLED`** + **`GOVAI_DATABASE_URL`** / **`DATABASE_URL`** (`dashboard/lib/console/govaiConsoleRunsRead.ts`). Python uses **`GOVAI_DATABASE_URL`** / **`DATABASE_URL`** via `python/aigov_py/psycopg_database_url.py`. |
+| **Postgres** (direct) | Rust service and API routes use **`DATABASE_URL`**. Dashboard console reads optional **`AIGOV_CONSOLE_RUNS_ENABLED`** + **`AIGOV_DATABASE_URL`** / **`DATABASE_URL`** (`dashboard/lib/console/aigovConsoleRunsRead.ts`). Python uses **`AIGOV_DATABASE_URL`** / **`DATABASE_URL`** via `python/aigov_py/psycopg_database_url.py`. |
 | **SQL migrations** | Ordered files under `rust/migrations/`: `0001_core_api_key_usage.sql`, `0002_core_issued_api_keys.sql` (API-key bookkeeping only). The `teams`/`team_members`/`compliance_workflow` enterprise-layer schema is **not** shipped as migrations here — see [ENTERPRISE_LAYER.md](ENTERPRISE_LAYER.md#running-this-locally--a-real-gap-not-just-missing-docs). |
 
 ## Where database URLs are consumed (audit)
 
-- **Next.js dashboard**: `dashboard/lib/console/govaiConsoleRunsRead.ts` — `GOVAI_DATABASE_URL` overrides `DATABASE_URL` when console runs are enabled.
+- **Next.js dashboard**: `dashboard/lib/console/aigovConsoleRunsRead.ts` — `AIGOV_DATABASE_URL` overrides `DATABASE_URL` when console runs are enabled.
 - **Supabase client (browser/server)**: `dashboard/lib/supabase/publicEnv.ts` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - **Python**: `python/aigov_py/supabase_db.py` — `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; `python/aigov_py/psycopg_database_url.py` — normalized Postgres URL from env.
 
@@ -33,8 +33,8 @@ Use **separate Supabase projects** and/or **separate Postgres instances** so the
 | `NEXT_PUBLIC_SUPABASE_URL` | Identifies the Supabase project (Auth, DB, Storage). |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Keys for that project. |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` (Python, server-side) | Service role must not target prod from staging jobs. |
-| `DATABASE_URL` / `GOVAI_DATABASE_URL` | Direct Postgres access; staging DB only on staging. |
-| `GOVAI_CONSOLE_PG_CA_CERT_PATH` | May differ per provider/region; use the cert matching the **staging** host when connecting to staging. |
+| `DATABASE_URL` / `AIGOV_DATABASE_URL` | Direct Postgres access; staging DB only on staging. |
+| `AIGOV_CONSOLE_PG_CA_CERT_PATH` | May differ per provider/region; use the cert matching the **staging** host when connecting to staging. |
 | OAuth redirect / Site URL | Configured in Supabase Auth for **each** project; must list the **staging** app URL for staging. |
 
 Optional / contextual: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_DISCOVERY_FILES_BASE`, `AIGOV_AUDIT_URL` — set per environment so links and integrations target the correct tier.

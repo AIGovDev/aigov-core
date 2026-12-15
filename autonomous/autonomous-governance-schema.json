@@ -1,6 +1,6 @@
 {
   "artifact_version": "1",
-  "bundle_id": "govai-autonomous-governance",
+  "bundle_id": "aigov-autonomous-governance",
   "description": "Lightweight field contract hints for repository validators (not a formal JSON Schema draft).",
   "entities": {
     "approval_boundaries": {

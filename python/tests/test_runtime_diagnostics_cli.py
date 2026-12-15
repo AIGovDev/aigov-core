@@ -18,7 +18,7 @@ def test_runtime_diagnostics_all_pass() -> None:
         if url.endswith("/status"):
             return 200, {
                 "ok": True,
-                "runtime_version": "0.2.1",
+                "runtime_version": "0.4.0-rc.1",
                 "environment": "dev",
                 "configuration": {"ledger_dir_configured": True},
                 "readiness_components": {"ledger_writable": True},

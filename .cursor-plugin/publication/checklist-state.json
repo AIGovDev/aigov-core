@@ -8,14 +8,14 @@
     "installation-model-documented",
     "logo-committed",
     "marketplace-hero",
-    "real-screenshots",
     "demo-flow-evidence",
     "rules-skills-no-scaffold-tokens",
     "reviewer-notes",
     "support-contact",
     "pre-submit-checklist",
     "manual-capture-procedure",
-    "marketplace-assets-manifest"
+    "marketplace-assets-manifest",
+    "real-screenshots"
   ],
   "pending": [
     "legal-marketing-review",
@@ -31,13 +31,13 @@
     "installation-model-documented",
     "logo-committed",
     "marketplace-hero",
-    "real-screenshots",
     "demo-flow-evidence",
     "reviewer-notes",
     "support-contact",
     "pre-submit-checklist",
     "manual-capture-procedure",
-    "marketplace-assets-manifest"
+    "marketplace-assets-manifest",
+    "real-screenshots"
   ],
   "pre_submit_nogo": [
     "legal-marketing-review",

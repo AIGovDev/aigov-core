@@ -9,6 +9,6 @@ data:
   AIGOV_BIND: "0.0.0.0:8088"
   AIGOV_ENVIRONMENT: "prod"
   AIGOV_POLICY_DIR: "/app/policies"
-  GOVAI_LEDGER_DIR: "/var/lib/govai/ledger"
-  GOVAI_AUTO_MIGRATE: "false"
+  AIGOV_LEDGER_DIR: "/var/lib/aigov/ledger"
+  AIGOV_AUTO_MIGRATE: "false"
   # DATABASE_URL and API key material belong in Secret (see secret.example.yaml).

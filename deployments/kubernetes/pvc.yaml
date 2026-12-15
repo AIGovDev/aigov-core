@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: govai-ledger
+  name: aigov-ledger
   namespace: aigov-core
   labels:
     app.kubernetes.io/name: aigov-core

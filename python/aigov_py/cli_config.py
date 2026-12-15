@@ -7,19 +7,14 @@ from typing import Any
 
 DEFAULT_AUDIT_BASE_URL = "http://127.0.0.1:8088"
 
-CONFIG_ENV_AIGOV = "AIGOV_CONFIG"
-CONFIG_ENV_LEGACY = "GOVAI_CONFIG"
-CONFIG_ENV = f"{CONFIG_ENV_AIGOV} / {CONFIG_ENV_LEGACY}"
+CONFIG_ENV = "AIGOV_CONFIG"
 
 
 def default_config_path() -> Path:
-    override = (
-        os.environ.get(CONFIG_ENV_AIGOV, "").strip()
-        or os.environ.get(CONFIG_ENV_LEGACY, "").strip()
-    )
+    override = os.environ.get(CONFIG_ENV, "").strip()
     if override:
         return Path(override).expanduser().resolve()
-    return Path.cwd() / ".govai" / "config.json"
+    return Path.cwd() / ".aigov" / "config.json"
 
 
 def load_config(path: Path | None = None) -> dict[str, Any]:
@@ -70,8 +65,6 @@ def resolve_audit_base_url(
         "AIGOV_AUDIT_URL",
         "AIGOV_AUDIT_ENDPOINT",
         "AIGOV_BASE_URL",
-        "GOVAI_AUDIT_BASE_URL",
-        "GOVAI_BASE_URL",
     ):
         raw = os.environ.get(env_name, "").strip()
         if raw:
@@ -83,7 +76,7 @@ def resolve_audit_base_url(
 
 
 def resolve_api_key(*, flag: str | None, config_path: Path | None = None) -> str | None:
-    for env_name in ("AIGOV_API_KEY", "GOVAI_API_KEY"):
+    for env_name in ("AIGOV_API_KEY",):
         raw = os.environ.get(env_name, "").strip()
         if raw:
             return raw

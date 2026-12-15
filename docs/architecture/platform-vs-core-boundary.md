@@ -1,6 +1,6 @@
-# GovAI Platform vs AIGov Core
+# AIGov Platform vs AIGov Core
 
-GovAI is delivered as two cooperating products. Confusing them breaks procurement reviews, threat models, and integration design.
+AIGov is delivered as two cooperating products. Confusing them breaks procurement reviews, threat models, and integration design.
 
 ## AIGov Core (portable audit runtime)
 
@@ -15,13 +15,13 @@ GovAI is delivered as two cooperating products. Confusing them breaks procuremen
 
 **Stability expectation:** Core HTTP contracts and verdict semantics are intentionally versioned. Integrators who need only governance execution and audit evidence should depend on Core routes and [strong-core-contract-note.md](../strong-core-contract-note.md), not on Platform-only APIs.
 
-**Self-host boundary:** Customers may operate Core in their own environment (container or host-native `aigov_audit`) with operator-owned Postgres and ledger storage. GovAI does not need to operate the runtime for Core semantics to apply.
+**Self-host boundary:** Customers may operate Core in their own environment (container or host-native `aigov_audit`) with operator-owned Postgres and ledger storage. AIGov does not need to operate the runtime for Core semantics to apply.
 
 Canonical implementation reference: [ARCHITECTURE.md](../../ARCHITECTURE.md), [ENTERPRISE_LAYER.md](../../ENTERPRISE_LAYER.md) (what Core explicitly does *not* include).
 
-## GovAI Platform (proprietary control plane and hosted SaaS)
+## AIGov Platform (proprietary control plane and hosted SaaS)
 
-**GovAI Platform** is the proprietary product layer:
+**AIGov Platform** is the proprietary product layer:
 
 - Hosted audit endpoints and production topology ([hosted-backend-deployment.md](../hosted-backend-deployment.md))
 - Tenant onboarding, API key lifecycle, Stripe billing and metering
@@ -45,7 +45,7 @@ flowchart TB
     E --> L --> S
     L --> X
   end
-  subgraph plat [GovAI Platform — product control plane]
+  subgraph plat [AIGov Platform — product control plane]
     J["JWT + team scope"]
     W["/api/compliance-workflow*"]
     D["dashboard / onboarding / billing"]
@@ -53,13 +53,13 @@ flowchart TB
   end
 ```
 
-| Concern | AIGov Core | GovAI Platform |
+| Concern | AIGov Core | AIGov Platform |
 |---------|------------|----------------|
 | Writes hash-chained evidence | Yes | No |
 | Defines promotion eligibility (`VALID` / `BLOCKED`) | Yes (via projection) | No (workflow may block operationally only) |
 | Tenant isolation for ledger routes | API key → tenant mapping | Same keys; plus team RBAC for `/api/*` |
 | Auth for governance verdict | API key (hosted/self-host) | N/A — verdict is Core |
-| Auth for workflow queue | N/A | Supabase JWT + `x-govai-team-id` |
+| Auth for workflow queue | N/A | Supabase JWT + `x-aigov-team-id` |
 
 ## SDK and integrator relationship
 

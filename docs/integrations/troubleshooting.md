@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Give operators and contributors a short triage list for common failures when running GovAI integration checks, developer-integrations validators, or local audit demos.
+Give operators and contributors a short triage list for common failures when running AIGov integration checks, developer-integrations validators, or local audit demos.
 
 ## Integration overview
 

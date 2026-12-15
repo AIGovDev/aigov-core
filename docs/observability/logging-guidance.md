@@ -1,6 +1,6 @@
 # Logging Guidance
 
-Runtime observability logs should be structured, minimal, and correlated with GovAI audit traces.
+Runtime observability logs should be structured, minimal, and correlated with AIGov audit traces.
 
 ## Required Correlation
 

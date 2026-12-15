@@ -12,7 +12,7 @@
       "scenarios_path": "benchmarks/auditability-failures/scenarios.json"
     }
   ],
-  "catalog_kind": "govai_benchmark_catalog",
+  "catalog_kind": "aigov_benchmark_catalog",
   "schema_version": "1",
-  "summary": "Local, deterministic benchmark metadata for GovAI auditability teaching and regression checks. Benchmarks listed here do not invoke production verdict engines and do not change compliance-summary semantics."
+  "summary": "Local, deterministic benchmark metadata for AIGov auditability teaching and regression checks. Benchmarks listed here do not invoke production verdict engines and do not change compliance-summary semantics."
 }

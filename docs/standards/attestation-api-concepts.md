@@ -8,18 +8,18 @@ Illustrative surfaces operators may expose or consume:
 
 | Surface | Purpose |
 |---------|---------|
-| `GET /.well-known/govai-model-card` | Discover model card URL and digest algorithm |
+| `GET /.well-known/aigov-model-card` | Discover model card URL and digest algorithm |
 | `GET /attestations/{model_id}` | Signed JSON with digests of bundled evaluations |
-| `POST /evidence` (consumer) | GovAI ingestion of attestation events referencing those digests |
+| `POST /evidence` (consumer) | AIGov ingestion of attestation events referencing those digests |
 
-## Binding to GovAI
+## Binding to AIGov
 
 - Evidence events may include **digest fields** referencing external attestation documents.
 - `verify-evidence-pack` flows can require manifest alignment with hosted `bundle-hash` when configured.
 
 ## Non-goals
 
-- GovAI does **not** mandate a single global attestation authority.
+- AIGov does **not** mandate a single global attestation authority.
 - No claim that a vendor implements these exact URLs.
 
 ## Related

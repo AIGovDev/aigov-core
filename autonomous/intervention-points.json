@@ -1,6 +1,6 @@
 {
   "artifact_version": "1",
-  "bundle_id": "govai-autonomous-governance",
+  "bundle_id": "aigov-autonomous-governance",
   "intervention_points": [
     {
       "default_response": "halt_pending_human",

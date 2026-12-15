@@ -1,6 +1,6 @@
 # Certification program (documentation-oriented)
 
-GovAI uses **three certification levels** for registry and marketplace metadata. These levels communicate **review depth and packaging expectations**; they are **not** statutory certifications.
+AIGov uses **three certification levels** for registry and marketplace metadata. These levels communicate **review depth and packaging expectations**; they are **not** statutory certifications.
 
 ## Levels (machine-readable)
 

@@ -1,6 +1,6 @@
 # Tenant isolation (architecture)
 
-Enterprise deployments require predictable **data and ledger isolation** between customers or internal business units. GovAI enforces tenant boundaries on **ledger-backed routes** through **server-side credential mapping**, not through client-selected labels alone.
+Enterprise deployments require predictable **data and ledger isolation** between customers or internal business units. AIGov enforces tenant boundaries on **ledger-backed routes** through **server-side credential mapping**, not through client-selected labels alone.
 
 ## Isolation model
 
@@ -18,9 +18,9 @@ flowchart TD
 
 | Layer | Mechanism | Security boundary? |
 |-------|-----------|-------------------|
-| **Ledger routes** | `GOVAI_API_KEYS_JSON` or equivalent map | **Yes** — defines tenant for evidence and summary |
-| **Project header** | `X-GovAI-Project` | **No** — usage attribution only |
-| **Platform `/api/*`** | Supabase JWT + `x-govai-team-id` + RBAC | **Yes** for product data; separate from ledger append |
+| **Ledger routes** | `AIGOV_API_KEYS_JSON` or equivalent map | **Yes** — defines tenant for evidence and summary |
+| **Project header** | `X-AIGov-Project` | **No** — usage attribution only |
+| **Platform `/api/*`** | Supabase JWT + `x-aigov-team-id` + RBAC | **Yes** for product data; separate from ledger append |
 
 ## Principles
 

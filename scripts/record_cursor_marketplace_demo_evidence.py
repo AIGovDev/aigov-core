@@ -48,12 +48,12 @@ def main() -> int:
 
     cases = [
         _run([py, str(MCP), "installation-check"]),
-        _run([py, str(MCP), "govai-gate-reports"]),
+        _run([py, str(MCP), "aigov-gate-reports"]),
         _run(
             [
                 py,
                 str(MCP),
-                "govai-verify-evidence-pack",
+                "aigov-verify-evidence-pack",
                 "--path",
                 str(EVIDENCE.relative_to(REPO)),
             ]
@@ -62,7 +62,7 @@ def main() -> int:
             [
                 py,
                 str(MCP),
-                "govai-generate-audit-report-template",
+                "aigov-generate-audit-report-template",
                 "--stem",
                 "cursor-marketplace-demo-evidence",
                 "--dry-run",

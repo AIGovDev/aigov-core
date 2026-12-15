@@ -28,7 +28,7 @@ from aigov_py.portable_evidence_digest import portable_evidence_digest_v1  # noq
 
 # Public demo signing key (Ed25519 seed 0x22 repeated). For examples and tests only.
 DEMO_SEED = b"\x22" * 32
-DEMO_ISSUER_ID = "govai-export-signer"
+DEMO_ISSUER_ID = "aigov-export-signer"
 DEFAULT_RUN_ID = "demo-signed-export"
 
 

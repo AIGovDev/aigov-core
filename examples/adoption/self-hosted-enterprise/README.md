@@ -1,6 +1,6 @@
 # Adoption kit: self-hosted enterprise (Docker Compose)
 
-**Purpose:** Provide a **minimal, runnable** Compose layout to bring up **Postgres + GovAI audit API** for evaluation labs, using the same service shape as the root repository quickstart. Use this when you want a **concrete** self-hosted path without starting from an empty `docker-compose.yml`.
+**Purpose:** Provide a **minimal, runnable** Compose layout to bring up **Postgres + AIGov audit API** for evaluation labs, using the same service shape as the root repository quickstart. Use this when you want a **concrete** self-hosted path without starting from an empty `docker-compose.yml`.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ From this directory (`examples/adoption/self-hosted-enterprise/`):
 
 ```bash
 cp .env.example .env
-# Edit .env — set GOVAI_API_KEYS to a non-default value for anything beyond localhost.
+# Edit .env — set AIGOV_API_KEYS to a non-default value for anything beyond localhost.
 docker compose -f docker-compose.example.yml up -d --build
 ```
 
@@ -35,7 +35,7 @@ curl -fsS http://127.0.0.1:8088/ready
 |---------|--------|
 | Build context error | Run from this path so `../../../rust` resolves to the repo `rust/` directory; or edit `context` to your checkout. |
 | Port 5432 or 8088 in use | Stop conflicting services or change published ports in the compose file. |
-| `ready` never succeeds | `docker compose logs govai-audit` — usually DB URL or migrations. See `docs/operator-runbook.md`. |
+| `ready` never succeeds | `docker compose logs aigov-audit` — usually DB URL or migrations. See `docs/operator-runbook.md`. |
 | Weak default password | **Never** use `postgres/postgres` outside a disposable VM; rotate for shared labs. |
 
 ## Scope limitations

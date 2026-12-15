@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.delegation_graph.v1",
+  "schema_version": "aigov.standards.delegation_graph.v1",
   "graph_id": "graph.demo",
   "tenant_scope": "tenant.demo",
   "nodes": [

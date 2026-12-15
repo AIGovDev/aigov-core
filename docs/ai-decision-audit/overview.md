@@ -4,19 +4,19 @@ This documentation matches **implemented** behavior in the Rust service and dash
 
 ## Audit backend (hosted product layer)
 
-The **audit backend** is the GovAI service that hosts evidence ingest, ledger storage, billing, and authenticated management routes (`/api/me`, tenant console, CRM export). It is broader than the AI trace tables alone.
+The **audit backend** is the AIGov service that hosts evidence ingest, ledger storage, billing, and authenticated management routes (`/api/me`, tenant console, CRM export). It is broader than the AI trace tables alone.
 
 ## Decision flight recorder (operational telemetry)
 
-The **decision flight recorder** is the append-only Postgres table `govai_ai_decision_trace_events` and the HTTP API under `/api/ai-decision-traces/*`. It records model identity, content hashes, agent roles, delegations, tool calls, policy evaluation rows, human gate states, and a **telemetry** `final_audit_verdict` (`VALID`, `INVALID`, `BLOCKED`, `UNKNOWN`) carried on the `completed` event.
+The **decision flight recorder** is the append-only Postgres table `aigov_ai_decision_trace_events` and the HTTP API under `/api/ai-decision-traces/*`. It records model identity, content hashes, agent roles, delegations, tool calls, policy evaluation rows, human gate states, and a **telemetry** `final_audit_verdict` (`VALID`, `INVALID`, `BLOCKED`, `UNKNOWN`) carried on the `completed` event.
 
 ## Multi-agent trace audit
 
-**Multi-agent** behavior is captured with `delegation` events (`parent_agent_id`, `child_agent_id`, `child_role`) and optional `tool_call` / `step` events. The export aggregate (`trace_version: 2`) folds the append-only stream into a stable JSON document including `agents.delegations`, **hash-chain integrity** (`trace_integrity`), **delegation graph analysis** (`agents.delegation_graph`), **deterministic verdict derivation** (`derived_audit_verdict`, `verdict_consistent`), **explainability** blocks, **human approval workflow** metadata, and **`govai_functions_v2`** extensions (appeals, incidents, monitoring, seals, legal evidence references, certification marks, business impact, executive briefs) when those events are present.
+**Multi-agent** behavior is captured with `delegation` events (`parent_agent_id`, `child_agent_id`, `child_role`) and optional `tool_call` / `step` events. The export aggregate (`trace_version: 2`) folds the append-only stream into a stable JSON document including `agents.delegations`, **hash-chain integrity** (`trace_integrity`), **delegation graph analysis** (`agents.delegation_graph`), **deterministic verdict derivation** (`derived_audit_verdict`, `verdict_consistent`), **explainability** blocks, **human approval workflow** metadata, and **`aigov_functions_v2`** extensions (appeals, incidents, monitoring, seals, legal evidence references, certification marks, business impact, executive briefs) when those events are present.
 
-## GovAI Functions 2.0 read APIs
+## AIGov Functions 2.0 read APIs
 
-Enterprise **`GET /api/functions/v2/{run_id}/*`** routes build flight-pack, executive, legal manifest, and scorecard views from the same trace stream. See **`docs/govai-functions-2.md`** and the in-repo **`typescript-sdk/`** client for JWT-oriented integrations.
+Enterprise **`GET /api/functions/v2/{run_id}/*`** routes build flight-pack, executive, legal manifest, and scorecard views from the same trace stream. See **`docs/aigov-functions-2.md`** and the in-repo **`typescript-sdk/`** client for JWT-oriented integrations.
 
 ## Tenant console surface
 

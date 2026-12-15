@@ -1,6 +1,6 @@
 {
   "policy_intelligence_program": {
-    "summary": "GovAI policy intelligence describes how policy artifacts map to controls, how coverage is measured across repositories and CI, and how governance gaps are surfaced as deterministic scores and reports. The control plane is advisory documentation and offline tooling; it does not change audit verdict semantics or runtime enforcement.",
+    "summary": "AIGov policy intelligence describes how policy artifacts map to controls, how coverage is measured across repositories and CI, and how governance gaps are surfaced as deterministic scores and reports. The control plane is advisory documentation and offline tooling; it does not change audit verdict semantics or runtime enforcement.",
     "version": "1",
     "owner": "governance_engineering"
   },

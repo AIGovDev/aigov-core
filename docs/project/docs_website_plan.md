@@ -1,4 +1,4 @@
-# GovAI Documentation Website Plan
+# AIGov Documentation Website Plan
 
 ## Purpose
 
@@ -18,9 +18,9 @@ Historical alternatives (Mintlify scaffold under `docs-site/`, Vite app under `d
 
 The documentation experience should still help users:
 
-- Understand the GovAI governance model
+- Understand the AIGov governance model
 - Run local and hosted flows quickly
-- Integrate GovAI into CI/CD pipelines
+- Integrate AIGov into CI/CD pipelines
 - Understand evidence bundles and digest continuity
 - Understand the audit server and readiness model
 - Evaluate tenant isolation guarantees

@@ -1,10 +1,10 @@
-# GovAI Pilot Evaluation Package
+# AIGov Pilot Evaluation Package
 
 ## Purpose
 
-This document defines the materials needed for prospective pilot users, enterprise evaluators, and technical decision makers to evaluate GovAI.
+This document defines the materials needed for prospective pilot users, enterprise evaluators, and technical decision makers to evaluate AIGov.
 
-The goal is to make GovAI easier to assess as a decision-level AI governance platform without requiring evaluators to inspect the full codebase first.
+The goal is to make AIGov easier to assess as a decision-level AI governance platform without requiring evaluators to inspect the full codebase first.
 
 ## Target Audience
 
@@ -23,13 +23,13 @@ The pilot evaluation package is intended for:
 
 A pilot evaluator should be able to determine:
 
-1. What problem GovAI solves
-2. How GovAI differs from ordinary CI
+1. What problem AIGov solves
+2. How AIGov differs from ordinary CI
 3. How decision-level auditability works
 4. How evidence bundles are verified
 5. How fail-closed enforcement works
 6. How tenant isolation is handled
-7. How GovAI can fit into existing AI deployment workflows
+7. How AIGov can fit into existing AI deployment workflows
 8. What operational assumptions are required
 
 ## Required Pilot Materials
@@ -83,7 +83,7 @@ The package should link to:
 
 Pilot evaluators should review:
 
-- Whether GovAI fits their AI deployment workflow
+- Whether AIGov fits their AI deployment workflow
 - Whether evidence collection is feasible
 - Whether approval requirements match internal process
 - Whether audit outputs satisfy governance needs
@@ -94,7 +94,7 @@ Pilot evaluators should review:
 
 A pilot is successful when:
 
-- GovAI runs in the evaluator environment
+- AIGov runs in the evaluator environment
 - At least one workflow produces a VALID verdict
 - At least one intentionally incomplete workflow is BLOCKED
 - Audit evidence can be inspected after execution
@@ -103,21 +103,21 @@ A pilot is successful when:
 
 ## 7. Common Pilot Questions
 
-## What does GovAI enforce?
+## What does AIGov enforce?
 
-GovAI enforces decision-level governance invariants such as evidence completeness, evaluation status, approval status, artifact continuity, and tenant isolation.
+AIGov enforces decision-level governance invariants such as evidence completeness, evaluation status, approval status, artifact continuity, and tenant isolation.
 
-## Is GovAI a model benchmark?
+## Is AIGov a model benchmark?
 
-No. GovAI does not replace model evaluation. It verifies whether a deployment or governance decision is supported by auditable evidence.
+No. AIGov does not replace model evaluation. It verifies whether a deployment or governance decision is supported by auditable evidence.
 
 ## What happens when evidence is missing?
 
-GovAI fails closed. Missing evidence, missing approval, or incomplete audit context should produce BLOCKED rather than VALID.
+AIGov fails closed. Missing evidence, missing approval, or incomplete audit context should produce BLOCKED rather than VALID.
 
-## Does GovAI require hosted infrastructure?
+## Does AIGov require hosted infrastructure?
 
-No. GovAI should support local and hosted evaluation paths, depending on deployment needs.
+No. AIGov should support local and hosted evaluation paths, depending on deployment needs.
 
 ## How is tenant isolation handled?
 
@@ -136,4 +136,4 @@ A pilot should produce:
 
 ## Summary
 
-The pilot evaluation package should make GovAI easy to evaluate as a governance infrastructure component. It should reduce friction for enterprise users while preserving a precise technical framing around decision-level auditability.
+The pilot evaluation package should make AIGov easy to evaluate as a governance infrastructure component. It should reduce friction for enterprise users while preserving a precise technical framing around decision-level auditability.

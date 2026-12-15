@@ -15,7 +15,7 @@ Local sample incident `governance_policy_gap` was detected for `run-local-phase1
 
 - Incident class: `governance_policy_gap`
 - Severity: `error`
-- Source event: `govai.runtime.incident.detected`
+- Source event: `aigov.runtime.incident.detected`
 
 ## Triage Notes
 

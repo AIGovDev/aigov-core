@@ -1,0 +1,17 @@
+{
+  "schema": "pg_ledger.schema_invariants/v1",
+  "migrations": "rust/migrations",
+  "assumption": "A-UNIQUE",
+  "description": "Keys and triggers that the transaction model relies on. Checked against a real PostgreSQL database after applying the shipped migrations in order.",
+  "keys": [
+    {"table": "ledger_heads", "primary": true, "columns": ["tenant_id"], "why": "one head per tenant; the lock target"},
+    {"table": "ledger_events", "primary": true, "columns": ["tenant_id", "seq"], "why": "sequence numbers are unique per tenant"},
+    {"table": "ledger_events", "primary": false, "columns": ["tenant_id", "event_id"], "why": "duplicate event ids are refused per tenant (migration 0009)"},
+    {"table": "approval_consumptions", "primary": true, "columns": ["tenant_id", "approval_event_id"], "why": "single-use approval gate"},
+    {"table": "issued_authorizations", "primary": true, "columns": ["tenant_id", "event_id"], "why": "one stored authorization per event"}
+  ],
+  "triggers": [
+    {"table": "ledger_events", "name": "ledger_events_no_update", "why": "committed events cannot be rewritten"},
+    {"table": "ledger_events", "name": "ledger_events_no_truncate", "why": "committed events cannot be truncated"}
+  ]
+}

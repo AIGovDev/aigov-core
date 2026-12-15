@@ -20,8 +20,8 @@ STANDARDS = ROOT / "examples/standards/evidence-pack.valid.json"
 
 def _venv_bins(venv_dir: Path) -> tuple[Path, Path]:
     if sys.platform == "win32":
-        return venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / "govai.exe"
-    return venv_dir / "bin" / "python", venv_dir / "bin" / "govai"
+        return venv_dir / "Scripts" / "python.exe", venv_dir / "Scripts" / "aigov.exe"
+    return venv_dir / "bin" / "python", venv_dir / "bin" / "aigov"
 
 
 def _run(cmd: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -41,19 +41,19 @@ def main() -> int:
             print(f"missing required path: {path}", file=sys.stderr)
             return 1
 
-    with tempfile.TemporaryDirectory(prefix="govai-downstream-py-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="aigov-downstream-py-") as tmp:
         venv_dir = Path(tmp) / "venv"
         venv.create(venv_dir, with_pip=True)
-        py, govai = _venv_bins(venv_dir)
+        py, aigov = _venv_bins(venv_dir)
 
         _run([str(py), "-m", "pip", "install", "--upgrade", "pip"])
         _run([str(py), "-m", "pip", "install", str(PYTHON_PKG)])
 
         import_probe = """
-import govai
-from govai import GovAIClient, __version__
+import aigov
+from aigov import AIGovClient, __version__
 import aigov_py.standards.cli
-assert GovAIClient is not None
+assert AIGovClient is not None
 assert __version__
 print("imports_ok")
 """
@@ -64,10 +64,10 @@ print("imports_ok")
             print("import probe failed", file=sys.stderr)
             return 1
 
-        _run([str(govai), "--help"])
+        _run([str(aigov), "--help"])
 
         standards_proc = _run(
-            [str(govai), "standards", "validate-evidence-pack", str(STANDARDS)],
+            [str(aigov), "standards", "validate-evidence-pack", str(STANDARDS)],
         )
         payload = json.loads(standards_proc.stdout)
         if not payload.get("ok"):
@@ -84,10 +84,10 @@ print("imports_ok")
                 file=sys.stderr,
             )
             return 1
-        env["GOVAI_VERIFY_AUDIT_EXPORT_BUNDLE_BIN"] = str(verifier_bin)
+        env["AIGOV_VERIFY_AUDIT_EXPORT_BUNDLE_BIN"] = str(verifier_bin)
         verify_proc = _run(
             [
-                str(govai),
+                str(aigov),
                 "verify-evidence-pack",
                 "--bundle",
                 str(BUNDLE),

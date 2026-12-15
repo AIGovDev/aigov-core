@@ -1,6 +1,6 @@
 # Data handling
 
-Enterprise teams typically ask what data GovAI touches, where it flows, and what operators must protect. This page frames **categories** of data and **practical handling expectations** without redefining product semantics (those remain in canonical architecture and API docs).
+Enterprise teams typically ask what data AIGov touches, where it flows, and what operators must protect. This page frames **categories** of data and **practical handling expectations** without redefining product semantics (those remain in canonical architecture and API docs).
 
 ## Data categories
 
@@ -16,7 +16,7 @@ Enterprise teams typically ask what data GovAI touches, where it flows, and what
 
 ## Retention and deletion
 
-Retention is a **joint** decision between your organization and your GovAI deployment policy. The engine supports append-only audit semantics; **legal holds**, **data subject requests**, and **tenant offboarding** must be designed in your control plane and contracts.
+Retention is a **joint** decision between your organization and your AIGov deployment policy. The engine supports append-only audit semantics; **legal holds**, **data subject requests**, and **tenant offboarding** must be designed in your control plane and contracts.
 
 ## Cross-border and residency
 

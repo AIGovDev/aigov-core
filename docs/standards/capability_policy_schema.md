@@ -10,7 +10,7 @@ Define a portable, versioned **capability policy** for AI systems and agents: wh
 |-------|------|-------------|
 | `schema_version` | string | Required. Version tag for this document shape. |
 | `policy_id` | string | Required. Stable identifier for the policy document. |
-| `tenant_scope` | string | Required. Logical scope label (not a GovAI ledger tenant override). |
+| `tenant_scope` | string | Required. Logical scope label (not a AIGov ledger tenant override). |
 | `capabilities` | array | Required, non-empty. List of capability definitions. |
 
 Each element of `capabilities`:
@@ -56,7 +56,7 @@ Minimal shape:
 
 ```json
 {
-  "schema_version": "govai.standards.capability_policy.v1",
+  "schema_version": "aigov.standards.capability_policy.v1",
   "policy_id": "pol.example",
   "tenant_scope": "tenant.example",
   "capabilities": [
@@ -81,7 +81,7 @@ python -m aigov_py.standards.cli validate-capability-policy path/to/policy.json
 python -m aigov_py.standards.cli digest capability-policy path/to/policy.json
 ```
 
-## Relationship to GovAI runtime and Phase 4
+## Relationship to AIGov runtime and Phase 4
 
 - **Phase 4** introduces optional `capability_id` on runtime evaluation metadata and delegation references (`docs/governance/phase4_multi_agent_governance.md`). This schema is a **portable declaration** of what those identifiers mean outside the server.
 - The **audit service** continues to own promotion and compliance summary semantics; this standard does not alter `POST /v1/runtime/evaluate` enforcement or `GET /compliance-summary`.

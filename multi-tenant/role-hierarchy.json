@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "model_id": "govai.enterprise.role_hierarchy.v1",
+  "model_id": "aigov.enterprise.role_hierarchy.v1",
   "summary": "Enterprise RBAC: platform roles, tenant-scoped roles, inheritance, and permission labels used for governance reviews.",
   "platform_roles": [
     {

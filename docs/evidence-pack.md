@@ -23,7 +23,7 @@ Run:
 
 ```bash
 RUN_ID="example-id"
-govai evidence-pack init --out evidence_pack --run-id "$RUN_ID"
+aigov evidence-pack init --out evidence_pack --run-id "$RUN_ID"
 ```
 
 Note:
@@ -32,7 +32,7 @@ Note:
 - Use `--force` to allow overwrite.
 
 ```bash
-govai evidence-pack init --out evidence_pack --run-id "$RUN_ID" --force
+aigov evidence-pack init --out evidence_pack --run-id "$RUN_ID" --force
 ```
 
 ## Submit it
@@ -40,14 +40,14 @@ govai evidence-pack init --out evidence_pack --run-id "$RUN_ID" --force
 Set your audit service connection:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"
-export GOVAI_API_KEY="YOUR_API_KEY"
+export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"
+export AIGOV_API_KEY="YOUR_API_KEY"
 ```
 
 Then submit:
 
 ```bash
-govai submit-evidence-pack --path evidence_pack --run-id "$RUN_ID"
+aigov submit-evidence-pack --path evidence_pack --run-id "$RUN_ID"
 ```
 
 ## Verify it (production gate)
@@ -55,12 +55,12 @@ govai submit-evidence-pack --path evidence_pack --run-id "$RUN_ID"
 This checks digest continuity (`evidence_digest_manifest.json` vs hosted `/bundle-hash`) and then requires the run to be `VALID`.
 
 ```bash
-govai verify-evidence-pack --require-export --path evidence_pack --run-id "$RUN_ID"
+aigov verify-evidence-pack --require-export --path evidence_pack --run-id "$RUN_ID"
 ```
 
-## Run `govai check`
+## Run `aigov check`
 
 ```bash
-govai check --run-id "$RUN_ID"
+aigov check --run-id "$RUN_ID"
 ```
 

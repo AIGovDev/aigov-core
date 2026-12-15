@@ -1,6 +1,6 @@
 # Evaluation planning
 
-Evaluation planning defines **what** to measure before a model or prompt bundle is promoted. GovAI Phase 20 snapshots capture **task fit**, **documentation completeness**, and **latency** as quantitative proxies for operational readiness.
+Evaluation planning defines **what** to measure before a model or prompt bundle is promoted. AIGov Phase 20 snapshots capture **task fit**, **documentation completeness**, and **latency** as quantitative proxies for operational readiness.
 
 ## Checklist
 

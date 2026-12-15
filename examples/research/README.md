@@ -33,7 +33,7 @@ bash examples/research/run-empirical-evaluation.sh
 Or:
 
 ```bash
-export GOVAI_EMPIRICAL_QUICK=1
+export AIGOV_EMPIRICAL_QUICK=1
 make empirical-evaluation-run empirical-evaluation-check
 ```
 

@@ -1,4 +1,4 @@
-# GovAI 1.0.0 — release notes
+# AIGov 1.0.0 — release notes
 
 ## Highlights
 

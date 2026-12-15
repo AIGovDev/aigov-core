@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal FastAPI app: middleware records GovAI evidence for each AI decision."""
+"""Minimal FastAPI app: middleware records AIGov evidence for each AI decision."""
 
 from __future__ import annotations
 

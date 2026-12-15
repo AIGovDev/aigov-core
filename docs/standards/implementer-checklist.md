@@ -1,12 +1,12 @@
 # Industry implementer checklist (Phase 5 standards)
 
-Use this checklist when adopting GovAI **portable standards** alongside (or separate from) the hosted audit service.
+Use this checklist when adopting AIGov **portable standards** alongside (or separate from) the hosted audit service.
 
 ## Adoption steps
 
 1. **Pin** the `aigov-py` package version that matches your validators.
 2. Store standards documents as **JSON** (YAML optional where PyYAML is deployed).
-3. Run **`govai standards validate-…`** (or `python -m aigov_py.standards.cli`) in CI on every change to standards files.
+3. Run **`aigov standards validate-…`** (or `python -m aigov_py.standards.cli`) in CI on every change to standards files.
 4. Keep **canonical digests** in your artefact registry if you rely on interchange integrity.
 
 ## Conformance expectations
@@ -17,10 +17,10 @@ Use this checklist when adopting GovAI **portable standards** alongside (or sepa
 ## Validation commands
 
 ```bash
-govai standards validate-capability-policy path/to/policy.json
-govai standards validate-delegation-graph path/to/graph.json
-govai standards validate-trace-verification-plan path/to/plan.json
-govai standards validate-evidence-pack path/to/pack.json
+aigov standards validate-capability-policy path/to/policy.json
+aigov standards validate-delegation-graph path/to/graph.json
+aigov standards validate-trace-verification-plan path/to/plan.json
+aigov standards validate-evidence-pack path/to/pack.json
 ```
 
 Each command prints **exactly one** JSON object on stdout.
@@ -36,4 +36,4 @@ Each command prints **exactly one** JSON object on stdout.
 
 ## Certification disclaimer
 
-GovAI standards validators are **technical conformance tools**. They are **not** a certification mark, regulatory approval, or legal opinion.
+AIGov standards validators are **technical conformance tools**. They are **not** a certification mark, regulatory approval, or legal opinion.

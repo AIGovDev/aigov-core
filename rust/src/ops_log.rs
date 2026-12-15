@@ -14,7 +14,7 @@ fn ts() -> String {
 fn base(event: &str) -> Map<String, Value> {
     let mut m = Map::new();
     m.insert("ts".into(), json!(ts()));
-    m.insert("channel".into(), json!("govai.ops"));
+    m.insert("channel".into(), json!("aigov.ops"));
     m.insert("event".into(), json!(event));
     m
 }

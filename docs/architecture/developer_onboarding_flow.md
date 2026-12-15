@@ -16,7 +16,7 @@ flowchart LR
   end
   subgraph evidence [Evidence-first CI path]
     E[Evidence events + pack files]
-    G[CI gate / govai-check action]
+    G[CI gate / aigov-check action]
   end
   subgraph ledger [Audit ledger]
     L[(Append-only ledger)]
@@ -38,7 +38,7 @@ Follow **[docs/project/local_development.md](../project/local_development.md)** 
 
 ## Runtime evaluate
 
-- **HTTP:** `POST /v1/runtime/evaluate` — see **[api/govai-http-v1.openapi.yaml](../../api/govai-http-v1.openapi.yaml)** and **[governance/runtime_integration.md](../governance/runtime_integration.md)**.
+- **HTTP:** `POST /v1/runtime/evaluate` — see **[api/aigov-http-v1.openapi.yaml](../../api/aigov-http-v1.openapi.yaml)** and **[governance/runtime_integration.md](../governance/runtime_integration.md)**.
 - **Verdicts** in governance overlays use **`VALID` / `INVALID` / `BLOCKED`** vocabulary where applicable; **advisory** rows (for example **`advisory_control_evaluations`**, **`source: capability_shadow`**) are **not** a substitute for ledger promotion or **`GET /compliance-summary`** gating.
 
 ## Evidence pack
@@ -48,15 +48,15 @@ Customer and CI flows produce **`evidence_digest_manifest.json`** + **`<run_id>.
 ## CI gate
 
 - **This repository’s** production-style merge gate is **`.github/workflows/compliance.yml`** (artefact-bound path documented in `docs/github-action.md`).
-- **Downstream** minimal workflow copy lives at **`examples/ci/govai-check.yml`**.
+- **Downstream** minimal workflow copy lives at **`examples/ci/aigov-check.yml`**.
 
 ## Audit ledger
 
-Append-only evidence and decisions are stored server-side; **tenant isolation** follows **server-side API key mapping** (not `X-GovAI-Project` alone). See **[SECURITY.md](../../SECURITY.md)** and **[trust-model.md](../trust-model.md)**.
+Append-only evidence and decisions are stored server-side; **tenant isolation** follows **server-side API key mapping** (not `X-AIGov-Project` alone). See **[SECURITY.md](../../SECURITY.md)** and **[trust-model.md](../trust-model.md)**.
 
 ## Hosted audit URL
 
-Operators configure a public **audit base URL** (for example **`GOVAI_AUDIT_BASE_URL`** in CI variables). Subdomain and deployment notes: **[hosted-audit-subdomain.md](../hosted-audit-subdomain.md)**, **[hosted-backend-deployment.md](../hosted-backend-deployment.md)**.
+Operators configure a public **audit base URL** (for example **`AIGOV_AUDIT_BASE_URL`** in CI variables). Subdomain and deployment notes: **[hosted-audit-subdomain.md](../hosted-audit-subdomain.md)**, **[hosted-backend-deployment.md](../hosted-backend-deployment.md)**.
 
 ## Deeper reading
 

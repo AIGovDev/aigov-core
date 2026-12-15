@@ -1,6 +1,6 @@
 # Benchmark methodology
 
-GovAI ships **local, deterministic, stdlib-only** benchmark metadata under `benchmarks/` (see [`../../benchmarks/README.md`](../../benchmarks/README.md)). This document explains how to design and report studies that use those assets **without** overstating what they measure.
+AIGov ships **local, deterministic, stdlib-only** benchmark metadata under `benchmarks/` (see [`../../benchmarks/README.md`](../../benchmarks/README.md)). This document explains how to design and report studies that use those assets **without** overstating what they measure.
 
 ## What the benchmarks are
 
@@ -8,7 +8,7 @@ The auditability failure catalogue names scenarios (missing evidence, digest bre
 
 ## Evaluation protocol (high level)
 
-1. **Pin the environment** — record git commit, Python version, and relevant environment variables (for example `GOVAI_MODE` when matching CI diagnostics).
+1. **Pin the environment** — record git commit, Python version, and relevant environment variables (for example `AIGOV_MODE` when matching CI diagnostics).
 2. **Run the catalogue** — execute `python3 benchmarks/auditability-failures/run_benchmark.py` (or the Makefile aggregation that includes it, such as `make oss-ecosystem-check`).
 3. **Capture artefacts** — retain stdout/stderr and any emitted JSON for independent verification.
 

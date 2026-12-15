@@ -6,7 +6,7 @@ This page indexes **runnable or copy-paste adoption kits** under `examples/adopt
 
 | Kit | Path | What you get |
 |-----|------|----------------|
-| **GitHub Actions CI gate** | `examples/adoption/github-actions-ci-gate/` | Workflow template + `sample-evidence.json`; **no secrets** for default JSON validation; optional hosted gate behind `GOVAI_ADOPTION_ENABLE_HOSTED_GATE`. |
+| **GitHub Actions CI gate** | `examples/adoption/github-actions-ci-gate/` | Workflow template + `sample-evidence.json`; **no secrets** for default JSON validation; optional hosted gate behind `AIGOV_ADOPTION_ENABLE_HOSTED_GATE`. |
 | **Self-hosted enterprise (Compose)** | `examples/adoption/self-hosted-enterprise/` | `docker-compose.example.yml` + `.env.example` to run Postgres + audit API from a clone. |
 | **AI Act evidence workflow** | `examples/adoption/ai-act-evidence-workflow/` | Interchange JSON samples (`evidence-pack`, `policy-module`, `decision-trace`) for offline validation. |
 | **Standards conformance** | `examples/adoption/standards-conformance-kit/` | `run-conformance.sh` + `sample-valid-artifact.json` wired to `scripts/validate_standard_conformance.py`. |

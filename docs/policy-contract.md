@@ -1,4 +1,4 @@
-# GovAI policy contract
+# AIGov Core policy contract
 
 This document defines the **runtime policy layer**: what is configurable from files, what is fixed in code, and how enforcement behaves. Deployment tier resolution (`dev` / `staging` / `prod`) is documented separately in [`env-resolution.md`](env-resolution.md).
 
@@ -25,7 +25,7 @@ JSON files: `policy.<env>.json` then `policy.json`, resolved under `AIGOV_POLICY
 
 - **`AIGOV_APPROVER_ALLOWLIST`**: if set to a non-empty value after trim, it **replaces** `approver_allowlist` from the file for ingest enforcement only. Format: comma-separated names; same trimming, lowercasing, and de-duplication as file entries.
 
-The HTTP **`GET /status`** response includes **`ok`**, **`policy_version`**, and **`environment`** only (see [`api/govai-http-v1.openapi.yaml`](../api/govai-http-v1.openapi.yaml)). Policy knobs and allowlists live in resolved policy files / env at process start (`rust/src/policy_config.rs`), not in this JSON.
+The HTTP **`GET /status`** response includes **`ok`**, **`policy_version`**, and **`environment`** only (see [`api/aigov-http-v1.openapi.yaml`](../api/aigov-http-v1.openapi.yaml)). Policy knobs and allowlists live in resolved policy files / env at process start (`rust/src/policy_config.rs`), not in this JSON.
 
 ## Code invariants (not policy files)
 

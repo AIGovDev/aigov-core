@@ -1,13 +1,13 @@
-# npm release checklist — `@govai/functions-sdk`
+# npm release checklist — `@aigov/functions-sdk`
 
 ## Published release (0.1.0)
 
 | Field | Value |
 | --- | --- |
-| Package | `@govai/functions-sdk` |
+| Package | `@aigov/functions-sdk` |
 | Version | `0.1.0` |
-| Install | `npm install @govai/functions-sdk` |
-| Verify registry | `npm view @govai/functions-sdk` |
+| Install | `npm install @aigov/functions-sdk` |
+| Verify registry | `npm view @aigov/functions-sdk` |
 
 **Status (2026-05-18):** `0.1.0` is **live** on the public npm registry. Use this document for **subsequent** semver releases.
 
@@ -17,7 +17,7 @@
 - [ ] `make typescript-client-check` passes
 - [ ] `make public-sdk-packages-check` passes
 - [ ] Human approval for version bump and consumer impact
-- [ ] `@govai` npm org access and 2FA for publish
+- [ ] `@aigov` npm org access and 2FA for publish
 
 ## Release steps
 
@@ -25,15 +25,15 @@
 2. Update changelog / release notes for integrators.
 3. From `typescript-sdk/`: `npm ci && npm run typecheck && npm run build && npm test`
 4. `npm publish --access public` (dry-run first: `npm publish --dry-run`)
-5. Verify: `npm view @govai/functions-sdk version`
+5. Verify: `npm view @aigov/functions-sdk version`
 6. Update product docs if the default install pin changes.
 
 ## Post-publish
 
 - Tag git release aligned with package version.
-- Smoke test: `npm install @govai/functions-sdk@<version>` in a clean directory.
+- Smoke test: `npm install @aigov/functions-sdk@<version>` in a clean directory.
 
 ## Do not
 
-- Mix this package with legacy private in-repo `@govai/client` naming in consumer docs.
+- Mix this package with legacy private in-repo `@aigov/client` naming in consumer docs.
 - Claim a new version is on npm before `npm view` shows it.

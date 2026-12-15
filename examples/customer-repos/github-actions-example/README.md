@@ -1,15 +1,15 @@
-# GovAI + GitHub Actions (example customer pattern)
+# AIGov + GitHub Actions (example customer pattern)
 
 ## Target user
 
-Platform or DevSecOps engineers who want **deterministic CI gates** tied to a hosted or self-hosted GovAI audit service.
+Platform or DevSecOps engineers who want **deterministic CI gates** tied to a hosted or self-hosted AIGov audit service.
 
 ## Scenario
 
 Every pull request that touches governed artefacts (policy files, evidence manifests, promotion scripts) runs a workflow that:
 
 1. Emits or refreshes evidence for a `run_id`.
-2. Calls **`GET /compliance-summary`** (or the **`govai check`** CLI equivalent).
+2. Calls **`GET /compliance-summary`** (or the **`aigov check`** CLI equivalent).
 3. Fails the job unless the verdict is **`VALID`** (per your policy).
 
 ## Architecture
@@ -17,17 +17,17 @@ Every pull request that touches governed artefacts (policy files, evidence manif
 ```text
 GitHub Actions job
   -> build / test / lint
-  -> govai CLI or curl (evidence POST + summary GET)
-  -> GovAI audit API (append-only ledger, tenant-scoped)
+  -> aigov CLI or curl (evidence POST + summary GET)
+  -> AIGov audit API (append-only ledger, tenant-scoped)
   -> compliance verdict (VALID / INVALID / BLOCKED)
 ```
 
-## How GovAI is used
+## How AIGov is used
 
 - **Evidence-first**: training, evaluation, approval, and promotion events are recorded before deployment is allowed.
 - **Fail-closed**: missing prerequisites surface as **`BLOCKED`** with machine-readable reasons — not silent green builds.
 
-Canonical integration notes live in [`docs/github-action.md`](../../docs/github-action.md) and the published composite action under **`.github/actions/govai-check/`**.
+Canonical integration notes live in [`docs/github-action.md`](../../docs/github-action.md) and the published composite action under **`.github/actions/aigov-check/`**.
 
 ## Expected evidence pack flow
 
@@ -43,9 +43,9 @@ The merge gate answers: **“Is this change supported by complete, consistent ev
 ## Commands (pseudo-commands)
 
 ```bash
-# After configuring GOVAI_* env vars to match your operator deployment:
-govai emit --run-id "$RUN_ID" --event-type training_completed --payload @training.json
-govai check --run-id "$RUN_ID"
+# After configuring AIGOV_* env vars to match your operator deployment:
+aigov emit --run-id "$RUN_ID" --event-type training_completed --payload @training.json
+aigov check --run-id "$RUN_ID"
 # CI: exit non-zero when check does not report VALID
 ```
 

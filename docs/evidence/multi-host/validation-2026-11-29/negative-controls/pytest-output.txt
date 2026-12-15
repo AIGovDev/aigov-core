@@ -1,0 +1,17 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.1, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/monikadvorackova/projekty/aigov-dpv-wt/python
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, timeout-2.4.0, anyio-4.16.0
+timeout: 400.0s
+timeout method: signal
+timeout func_only: False
+collected 2 items
+
+tests/test_multi_host_negative_controls.py ..                            [100%]
+
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_multi_host_negative_controls.py::test_nc1_an_approval_on_host_a_is_refused_on_host_b
+PASSED tests/test_multi_host_negative_controls.py::test_nc2_a_ledger_copied_to_another_host_lets_one_approval_authorize_twice
+============================== 2 passed in 0.88s ===============================

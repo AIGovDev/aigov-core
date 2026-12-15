@@ -68,9 +68,9 @@ Replay proves **consistency of the export with stated policy**, not that the exp
 | Event submission | Integrator (CI, runtime, CLI) | `POST /evidence` acceptance or rejection |
 | Ledger authority | Core runtime operator | Append-only log per tenant |
 | Export handoff | Customer or auditor | `GET /api/export/:run_id`, evidence packs |
-| Independent verification | Auditor or second system | `govai verify-evidence-pack`, replay CLI |
+| Independent verification | Auditor or second system | `aigov verify-evidence-pack`, replay CLI |
 
-GovAI records **what was accepted** into the ledger. Strong identity of human actors requires your IdP and submission controls outside Core unless you bind authenticated actors in evidence events explicitly.
+AIGov records **what was accepted** into the ledger. Strong identity of human actors requires your IdP and submission controls outside Core unless you bind authenticated actors in evidence events explicitly.
 
 ## Event classes (governance execution)
 
@@ -91,7 +91,7 @@ Human approval events are **evidence facts**, not a separate verdict channel.
 
 ## Retention and limitations
 
-| Topic | GovAI provides | Operator / customer provides |
+| Topic | AIGov provides | Operator / customer provides |
 |-------|----------------|------------------------------|
 | Ledger retention duration | Configurable storage; documented expectations in [../security/data-handling.md](../security/data-handling.md) | Backup policy, legal hold, deletion after contract |
 | Export retention | Export API semantics | Long-term archive in customer GRC or WORM storage |

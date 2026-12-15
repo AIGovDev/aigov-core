@@ -1,7 +1,7 @@
 {
-  "package": "govai-cursor-plugin",
+  "package": "aigov-cursor-plugin",
   "publication_state": "pre_submit_not_live",
-  "not_live_disclaimer": "Tracks real committed assets and explicitly missing listing media. Does not imply listing approval or a live store entry.",
+  "not_live_disclaimer": "Tracks real committed assets and any missing listing media. Does not imply listing approval or a live store entry.",
   "installation_model": "full_repository_required_for_mcp",
   "approved_brand_source": "dashboard/brand/aigov-mark.ico",
   "assets": [
@@ -19,7 +19,7 @@
     {
       "id": "hero",
       "role": "marketplace_hero",
-      "path": "assets/listing/govai-marketplace-hero-2400x800.png",
+      "path": "assets/listing/aigov-marketplace-hero-2400x800.png",
       "status": "committed",
       "dimensions": "2400x800",
       "format": "image/png",
@@ -38,53 +38,57 @@
     {
       "id": "screenshot_mcp_connected",
       "role": "listing_screenshot",
-      "path": "assets/listing/govai-cursor-mcp-01-installation-check.png",
+      "path": "assets/listing/aigov-cursor-mcp-01-installation-check.png",
       "status": "committed",
-      "dimensions": "1920x1080",
+      "dimensions": "1317x884",
       "format": "image/png",
       "capture_guide": "publication/manual-capture-procedure.md",
-      "description": "Terminal run of installation-check showing full repository MCP readiness."
+      "description": "Fresh capture of the real installation-check CLI output after the namespace migration; terminal capture, not Cursor application chrome."
     },
     {
       "id": "screenshot_gate_success",
       "role": "listing_screenshot",
-      "path": "assets/listing/govai-cursor-mcp-02-gate-pass.png",
+      "path": "assets/listing/aigov-cursor-mcp-02-gate-pass.png",
       "status": "committed",
-      "dimensions": "1920x1080",
+      "dimensions": "1317x884",
       "format": "image/png",
-      "capture_guide": "publication/manual-capture-procedure.md"
+      "capture_guide": "publication/manual-capture-procedure.md",
+      "description": "Fresh capture of the real passing gate CLI output after the namespace migration; terminal capture, not Cursor application chrome."
     },
     {
       "id": "screenshot_evidence_validation",
       "role": "listing_screenshot",
-      "path": "assets/listing/govai-cursor-mcp-03-evidence.png",
+      "path": "assets/listing/aigov-cursor-mcp-03-evidence.png",
       "status": "committed",
-      "dimensions": "1920x1080",
+      "dimensions": "1317x884",
       "format": "image/png",
-      "capture_guide": "publication/manual-capture-procedure.md"
+      "capture_guide": "publication/manual-capture-procedure.md",
+      "description": "Fresh capture of real evidence-pack validation output after the namespace migration; terminal capture, not Cursor application chrome."
     },
     {
       "id": "screenshot_audit_dry_run",
       "role": "listing_screenshot",
-      "path": "assets/listing/govai-cursor-mcp-04-dry-run.png",
+      "path": "assets/listing/aigov-cursor-mcp-04-dry-run.png",
       "status": "committed",
-      "dimensions": "1920x1080",
+      "dimensions": "1317x884",
       "format": "image/png",
-      "capture_guide": "publication/manual-capture-procedure.md"
+      "capture_guide": "publication/manual-capture-procedure.md",
+      "description": "Fresh capture of real audit-template dry-run output after the namespace migration; terminal capture, not Cursor application chrome."
     },
     {
       "id": "screenshot_rules_panel",
       "role": "listing_screenshot",
-      "path": "assets/listing/govai-cursor-mcp-05-rules.png",
+      "path": "assets/listing/aigov-cursor-mcp-05-rules.png",
       "status": "committed",
-      "dimensions": "1920x1080",
+      "dimensions": "1317x884",
       "format": "image/png",
-      "capture_guide": "publication/manual-capture-procedure.md"
+      "capture_guide": "publication/manual-capture-procedure.md",
+      "description": "Fresh capture of current AIGov repository rules; terminal capture, not Cursor application chrome."
     },
     {
       "id": "demo_video",
       "role": "optional_demo_video",
-      "path": "assets/listing/govai-cursor-plugin-quickstart-1080p-en.mp4",
+      "path": "assets/listing/aigov-cursor-plugin-quickstart-1080p-en.mp4",
       "status": "not_required",
       "dimensions": "1920x1080",
       "format": "video/mp4",

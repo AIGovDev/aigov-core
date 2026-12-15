@@ -1,0 +1,219 @@
+{
+  "host": "Darwin arm64",
+  "runs": [
+    {
+      "backend": "postgres",
+      "instances": 1,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 1,
+      "seconds": 10.0,
+      "requests": 2902,
+      "statuses": {
+        "200": 2902
+      },
+      "throughput_rps": 290.2,
+      "p50_ms": 107.01,
+      "p95_ms": 149.73,
+      "p99_ms": 192.08,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 2.99,
+          "rss_mb": 32.0,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.78,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 12419,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 2902,
+        "accepted_responses": 2902,
+        "matches_accepted": true
+      }
+    },
+    {
+      "backend": "postgres",
+      "instances": 2,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 1,
+      "seconds": 10.0,
+      "requests": 2661,
+      "statuses": {
+        "200": 2661
+      },
+      "throughput_rps": 266.1,
+      "p50_ms": 141.29,
+      "p95_ms": 225.12,
+      "p99_ms": 326.38,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 1.6,
+          "rss_mb": 26.6,
+          "killed": false
+        },
+        {
+          "instance": 1,
+          "cpu_seconds": 1.6,
+          "rss_mb": 43.1,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.79,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 15080,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 2661,
+        "accepted_responses": 2661,
+        "matches_accepted": true
+      }
+    },
+    {
+      "backend": "postgres",
+      "instances": 4,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 1,
+      "seconds": 10.0,
+      "requests": 2654,
+      "statuses": {
+        "200": 2654
+      },
+      "throughput_rps": 265.4,
+      "p50_ms": 97.31,
+      "p95_ms": 310.26,
+      "p99_ms": 378.08,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 0.88,
+          "rss_mb": 23.6,
+          "killed": false
+        },
+        {
+          "instance": 1,
+          "cpu_seconds": 0.89,
+          "rss_mb": 34.8,
+          "killed": false
+        },
+        {
+          "instance": 2,
+          "cpu_seconds": 0.88,
+          "rss_mb": 24.6,
+          "killed": false
+        },
+        {
+          "instance": 3,
+          "cpu_seconds": 0.89,
+          "rss_mb": 24.6,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.75,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 17734,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 2654,
+        "accepted_responses": 2654,
+        "matches_accepted": true
+      }
+    },
+    {
+      "backend": "postgres",
+      "instances": 8,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 1,
+      "seconds": 10.0,
+      "requests": 2214,
+      "statuses": {
+        "200": 2214
+      },
+      "throughput_rps": 221.4,
+      "p50_ms": 101.84,
+      "p95_ms": 474.12,
+      "p99_ms": 628.24,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 0.42,
+          "rss_mb": 22.4,
+          "killed": false
+        },
+        {
+          "instance": 1,
+          "cpu_seconds": 0.43,
+          "rss_mb": 22.4,
+          "killed": false
+        },
+        {
+          "instance": 2,
+          "cpu_seconds": 0.43,
+          "rss_mb": 23.1,
+          "killed": false
+        },
+        {
+          "instance": 3,
+          "cpu_seconds": 0.43,
+          "rss_mb": 21.6,
+          "killed": false
+        },
+        {
+          "instance": 4,
+          "cpu_seconds": 0.44,
+          "rss_mb": 22.6,
+          "killed": false
+        },
+        {
+          "instance": 5,
+          "cpu_seconds": 0.43,
+          "rss_mb": 21.6,
+          "killed": false
+        },
+        {
+          "instance": 6,
+          "cpu_seconds": 0.44,
+          "rss_mb": 22.3,
+          "killed": false
+        },
+        {
+          "instance": 7,
+          "cpu_seconds": 0.43,
+          "rss_mb": 21.8,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.73,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 19948,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 2214,
+        "accepted_responses": 2214,
+        "matches_accepted": true
+      }
+    }
+  ]
+}

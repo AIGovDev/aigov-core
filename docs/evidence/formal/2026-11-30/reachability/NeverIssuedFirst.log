@@ -1,0 +1,52 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 94 and seed 6488866393892237208 with 1 worker on 12 cores with 6144MB heap and 64MB offheap memory [pid: 70955] (Mac OS X 26.2 aarch64, Oracle Corporation 11.0.16.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /private/tmp/claude-502/-Users-monikadvorackova/77f25b12-05cd-4a37-b76a-c0b8159c6b19/scratchpad/dpv/mut/probe/FencedAuthority.tla
+Parsing file /private/var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T/Naturals.tla
+Parsing file /private/var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T/Sequences.tla
+Parsing file /private/var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T/FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module FencedAuthority
+Starting... (2026-11-30 09:58:51)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-11-30 09:58:51.
+Error: Invariant NeverIssuedFirst is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ holder = "none"
+/\ fenced = (n1 :> FALSE @@ n2 :> FALSE)
+/\ applied = {}
+/\ authEpoch = 0
+/\ accepted = 0
+/\ isPrimary = (n1 :> TRUE @@ n2 :> FALSE)
+/\ issued = {}
+/\ nodeEpoch = (n1 :> 0 @@ n2 :> 0)
+/\ log = <<>>
+
+State 2: <Acquire line 36, col 5 to line 43, col 70 of module FencedAuthority>
+/\ holder = n1
+/\ fenced = (n1 :> FALSE @@ n2 :> FALSE)
+/\ applied = {}
+/\ authEpoch = 1
+/\ accepted = 0
+/\ isPrimary = (n1 :> TRUE @@ n2 :> FALSE)
+/\ issued = {}
+/\ nodeEpoch = (n1 :> 1 @@ n2 :> 0)
+/\ log = <<>>
+
+State 3: <Issue line 70, col 5 to line 75, col 92 of module FencedAuthority>
+/\ holder = n1
+/\ fenced = (n1 :> FALSE @@ n2 :> FALSE)
+/\ applied = {}
+/\ authEpoch = 1
+/\ accepted = 0
+/\ isPrimary = (n1 :> TRUE @@ n2 :> FALSE)
+/\ issued = {<<a, 1>>}
+/\ nodeEpoch = (n1 :> 1 @@ n2 :> 0)
+/\ log = <<>>
+
+7 states generated, 7 distinct states found, 4 states left on queue.
+The depth of the complete state graph search is 3.
+The average outdegree of the complete state graph is 3 (minimum is 3, the maximum 3 and the 95th percentile is 3).
+Finished in 00s at (2026-11-30 09:58:51)

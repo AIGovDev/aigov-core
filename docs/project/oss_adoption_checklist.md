@@ -1,8 +1,8 @@
-# GovAI Open Source Adoption Checklist
+# AIGov Open Source Adoption Checklist
 
 ## Purpose
 
-This checklist tracks the remaining work needed to make GovAI easier to adopt, evaluate, and contribute to as a public open source governance platform.
+This checklist tracks the remaining work needed to make AIGov easier to adopt, evaluate, and contribute to as a public open source governance platform.
 
 ## Core Repository Maturity
 
@@ -80,7 +80,7 @@ This checklist tracks the remaining work needed to make GovAI easier to adopt, e
 
 ## Definition of Done
 
-GovAI reaches a strong open source adoption baseline when:
+AIGov reaches a strong open source adoption baseline when:
 
 1. A new user can understand the project from the README
 2. A new user can run a local demo
@@ -93,7 +93,7 @@ GovAI reaches a strong open source adoption baseline when:
 
 ## Summary
 
-GovAI already has a strong open source foundation. The remaining work is mostly adoption acceleration: documentation website, example repositories, public demo assets, tutorials, and release process automation.
+AIGov already has a strong open source foundation. The remaining work is mostly adoption acceleration: documentation website, example repositories, public demo assets, tutorials, and release process automation.
 
 ## OSS developer experience gap fill (tracked completions)
 
@@ -102,7 +102,7 @@ Items completed by the OSS developer experience gap-fill work:
 - [x] Root code of conduct (`CODE_OF_CONDUCT.md`)
 - [x] Local environment variable template (`.env.example`, placeholders only)
 - [x] Expanded GitHub issue templates (`feature_request`, `question`, `config.yml` security link)
-- [x] Downstream CI example snippet (`examples/ci/govai-check.yml`, example-only path)
+- [x] Downstream CI example snippet (`examples/ci/aigov-check.yml`, example-only path)
 - [x] Local development walkthrough (`docs/project/local_development.md`)
 - [x] Examples index + READMEs (`examples/README.md`, `examples/ci`, `examples/runtime-evaluate`, `examples/evidence-pack`)
 - [x] Developer onboarding architecture flow (`docs/architecture/developer_onboarding_flow.md`)

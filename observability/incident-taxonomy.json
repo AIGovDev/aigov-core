@@ -29,6 +29,6 @@
       "slo_impact": "May affect incident response and approval handling objectives."
     }
   ],
-  "description": "GovAI runtime observability incident taxonomy for local operator triage.",
+  "description": "AIGov runtime observability incident taxonomy for local operator triage.",
   "version": "1.0.0"
 }

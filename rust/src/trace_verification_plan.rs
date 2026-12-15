@@ -1,13 +1,13 @@
 //! Trace verification plan documents for audit export epistemic review.
 //!
-//! Schema: `govai.standards.trace_verification_plan.v1`
+//! Schema: `aigov.standards.trace_verification_plan.v1`
 
 use crate::canonical_json::{sort_json_value, sha256_hex_bytes};
 use crate::epistemic_readiness::{EpistemicReadiness, KnowledgeRequirement};
 use serde::Serialize;
 use serde_json::{json, Value};
 
-pub const TRACE_VERIFICATION_PLAN_SCHEMA_V1: &str = "govai.standards.trace_verification_plan.v1";
+pub const TRACE_VERIFICATION_PLAN_SCHEMA_V1: &str = "aigov.standards.trace_verification_plan.v1";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct TraceVerificationRequirement {

@@ -1,0 +1,90 @@
+name: Sync static evidence viewer to Hugging Face
+
+# Publication to an external Space is a release action. It runs only when dispatched by an owner, never on a push.
+# (It previously ran on every push to staging that touched the viewer paths.)
+on:
+  workflow_dispatch:
+    inputs:
+      space_id:
+        description: "Authorized Hugging Face owner/organization and Space name"
+        required: true
+        default: "MonikaDvorackova/aigov-core-evidence-viewer"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+
+      - name: Verify canonical package and viewer behavior
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_hf_space.py --check
+          python3 -m unittest python.tests.test_hf_space_package -v
+          node examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
+
+      - name: Install pinned Hugging Face CLI
+        run: python3 -m pip install --disable-pip-version-check "huggingface_hub==1.19.0"
+
+      - name: Validate target and publish static files
+        env:
+          HF_OIDC_RESOURCE: spaces/MonikaDvorackova/aigov-core-evidence-viewer
+          SPACE_ID: ${{ inputs.space_id || 'MonikaDvorackova/aigov-core-evidence-viewer' }}
+        run: |
+          set -euo pipefail
+          if [[ "${SPACE_ID}" != "MonikaDvorackova/aigov-core-evidence-viewer" ]]; then
+            echo "Unexpected Space ID. Review and update this workflow before targeting another owner."
+            exit 1
+          fi
+          UPLOAD_DIR="$(mktemp -d)"
+          cp spaces/aigov-core-evidence-viewer/README.md "${UPLOAD_DIR}/README.md"
+          cp spaces/aigov-core-evidence-viewer/index.html "${UPLOAD_DIR}/index.html"
+          cp spaces/aigov-core-evidence-viewer/sample-evidence-export.json "${UPLOAD_DIR}/sample-evidence-export.json"
+          hf upload "${SPACE_ID}" "${UPLOAD_DIR}" . --repo-type space --commit-message "Publish static AIGov Core viewer from ${GITHUB_SHA::7}"
+          python3 - "${SPACE_ID}" <<'PY'
+          import sys
+          from huggingface_hub import HfApi
+
+          repo_id = sys.argv[1]
+          api = HfApi()
+          keep = {".gitattributes", "README.md", "index.html", "sample-evidence-export.json"}
+          root_runtime_files = {"app.py", "Dockerfile", "requirements.txt"}
+          managed_dirs = {"mcp", "python", "examples", "scripts", ".cursor-plugin", "rust"}
+          files = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
+          stale = sorted(
+              path for path in files
+              if path in root_runtime_files or path.split("/", 1)[0] in managed_dirs
+          )
+          unexpected = sorted(files - keep - set(stale))
+          if unexpected:
+              raise SystemExit(f"Refusing to delete unrecognized Space files: {unexpected}")
+          if stale:
+              api.delete_files(
+                  repo_id=repo_id,
+                  delete_patterns=stale,
+                  repo_type="space",
+                  revision="main",
+                  commit_message="Remove compute runtime from free static viewer",
+              )
+          remaining = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
+          if not remaining.issubset(keep) or not {"README.md", "index.html", "sample-evidence-export.json"}.issubset(remaining):
+              raise SystemExit(f"Unexpected files remain in static Space: {sorted(remaining)}")
+          print(f"Static Space is published without compute runtime: {repo_id}")
+          PY
+          echo "Static Space URL: https://huggingface.co/spaces/${SPACE_ID}"

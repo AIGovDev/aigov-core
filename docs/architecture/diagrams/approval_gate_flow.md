@@ -1,6 +1,6 @@
-# GovAI Human Approval Gate Flow
+# AIGov Human Approval Gate Flow
 
-This document describes how human approval gates participate in GovAI decisions.
+This document describes how human approval gates participate in AIGov decisions.
 
 ## Flow
 

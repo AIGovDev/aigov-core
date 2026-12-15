@@ -1,6 +1,6 @@
 # Cursor Marketplace — publication package
 
-Single maintainer entry point for the AIGov Cursor plugin **first submission**. This package is **documentation-ready** in the repository; listing media is **incomplete**; it is **not** a claim of Cursor Marketplace approval or a live listing.
+Single maintainer entry point for the AIGov Cursor plugin **first submission**. This package is **documentation-ready** and its logo, hero, and five terminal screenshots are committed; it is **not** a claim of Cursor Marketplace approval or a live listing.
 
 **Authoritative status:** [`status.md`](status.md)
 
@@ -8,7 +8,7 @@ Single maintainer entry point for the AIGov Cursor plugin **first submission**. 
 
 | File | Purpose |
 | --- | --- |
-| [status.md](status.md) | Internally usable / listing media incomplete / not live |
+| [status.md](status.md) | Internally usable / listing media committed / not live |
 | [submission-copy.md](submission-copy.md) | Short and long listing copy, categories, limitations |
 | [demo-flow.md](demo-flow.md) | Reviewer and maintainer demo script |
 | [screenshot-plan.md](screenshot-plan.md) | Ordered still captures and alt-text guidance |
@@ -29,7 +29,7 @@ Single maintainer entry point for the AIGov Cursor plugin **first submission**. 
 | Asset manifest (machine-readable) | [`../assets/marketplace-assets.json`](../assets/marketplace-assets.json) |
 | Manifest logo (from `aigov-mark.ico`) | [`../assets/logo.png`](../assets/logo.png) |
 | Demo-flow CLI evidence | [`../assets/capture-evidence/demo-flow-evidence.json`](../assets/capture-evidence/demo-flow-evidence.json) |
-| Missing hero/screenshots | [`../assets/listing/README.md`](../assets/listing/README.md) |
+| Hero and screenshots | [`../assets/listing/README.md`](../assets/listing/README.md) |
 
 ## Validation
 
@@ -52,6 +52,6 @@ make cursor-marketplace-listing-check
 | Layer | Ready when |
 | --- | --- |
 | Clone-and-use | `make cursor-plugin-check` passes; full repo workspace |
-| Documentation package | This folder + `marketplace-assets.json` + missing-media docs |
+| Documentation package | This folder + `marketplace-assets.json` + committed-media docs |
 | Portal upload | `make cursor-marketplace-listing-check` passes + legal review |
 | Live listing | Maintainer submit + Cursor approval — **not done yet** |

@@ -29,7 +29,7 @@ def test_real_repo_passes(changelog_mod):
     payload, code = changelog_mod.compute_changelog_validation(REPO_ROOT)
     assert code == 0
     assert payload["ok"] is True
-    assert payload["latest_released"] == "0.2.1"
+    assert payload["latest_released"] == "0.4.0-rc.1"
     assert payload["has_unreleased"] is True
     raw = changelog_mod.dumps_json(payload)
     assert json.loads(raw) == payload

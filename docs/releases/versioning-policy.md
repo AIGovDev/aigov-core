@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how GovAI publishes **coordinated version numbers** across documentation, packaged artefacts, and interchange surfaces so operators, integrators, and contributors can reason about **compatibility and upgrade risk** without guessing.
+Define how AIGov publishes **coordinated version numbers** across documentation, packaged artefacts, and interchange surfaces so operators, integrators, and contributors can reason about **compatibility and upgrade risk** without guessing.
 
 ## Policy
 

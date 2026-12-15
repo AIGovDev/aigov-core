@@ -1,10 +1,10 @@
 {
-  "description": "Local-only GovAI runtime observability event examples. Values are synthetic fixtures for validation and dashboard design.",
+  "description": "Local-only AIGov runtime observability event examples. Values are synthetic fixtures for validation and dashboard design.",
   "examples": [
     {
       "audit_trace_id": "audit-trace-local-001",
       "component": "runtime_gateway",
-      "event_name": "govai.runtime.evaluation.started",
+      "event_name": "aigov.runtime.evaluation.started",
       "event_time": "2026-05-13T08:00:00Z",
       "event_version": "1.0.0",
       "message": "Runtime governance evaluation started for local sample run.",
@@ -17,7 +17,7 @@
     {
       "audit_trace_id": "audit-trace-local-001",
       "component": "policy_evaluator",
-      "event_name": "govai.runtime.evaluation.completed",
+      "event_name": "aigov.runtime.evaluation.completed",
       "event_time": "2026-05-13T08:00:01Z",
       "event_version": "1.0.0",
       "latency_ms": 42,
@@ -33,7 +33,7 @@
       "audit_trace_id": "audit-trace-local-001",
       "component": "audit_exporter",
       "diagnostic_code": "AUDIT_TRACE_LINKED",
-      "event_name": "govai.runtime.audit_trace.linked",
+      "event_name": "aigov.runtime.audit_trace.linked",
       "event_time": "2026-05-13T08:00:02Z",
       "event_version": "1.0.0",
       "message": "Runtime event correlated with the local audit trace export.",
@@ -48,7 +48,7 @@
       "audit_trace_id": "audit-trace-local-002",
       "component": "operator_tooling",
       "diagnostic_code": "POLICY_CONTEXT_MISSING",
-      "event_name": "govai.runtime.incident.detected",
+      "event_name": "aigov.runtime.incident.detected",
       "event_time": "2026-05-13T08:05:00Z",
       "event_version": "1.0.0",
       "incident_class": "governance_policy_gap",

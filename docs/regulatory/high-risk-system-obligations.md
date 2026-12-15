@@ -1,6 +1,6 @@
 # High-risk AI system obligations (orientation)
 
-Title III, Chapter 2 of the EU AI Act sets **requirements for high-risk AI systems**. GovAI documentation and exports can support **technical evidence** that operators assemble under legal supervision; they do not replace statutory obligations.
+Title III, Chapter 2 of the EU AI Act sets **requirements for high-risk AI systems**. AIGov documentation and exports can support **technical evidence** that operators assemble under legal supervision; they do not replace statutory obligations.
 
 ## Themes covered in this repository
 
@@ -13,6 +13,6 @@ Title III, Chapter 2 of the EU AI Act sets **requirements for high-risk AI syste
 
 ## Non-claims
 
-- GovAI **does not** classify your product as high-risk.
-- GovAI **does not** perform conformity assessment or issue EU certificates.
+- AIGov **does not** classify your product as high-risk.
+- AIGov **does not** perform conformity assessment or issue EU certificates.
 - Runtime **VALID / INVALID / BLOCKED** verdicts are **governance** states for configured policies, not AI Act conformity conclusions.

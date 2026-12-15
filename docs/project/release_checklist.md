@@ -1,6 +1,6 @@
-# GovAI Release Checklist
+# AIGov Release Checklist
 
-This checklist helps validate release readiness for GovAI.
+This checklist helps validate release readiness for AIGov.
 
 ## CI and validation
 

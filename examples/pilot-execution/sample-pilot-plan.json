@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "pilot_name": "example-govai-pilot",
+  "pilot_name": "example-aigov-pilot",
   "duration_weeks": 6,
   "environments": ["sandbox", "staging"],
   "success_criteria": [

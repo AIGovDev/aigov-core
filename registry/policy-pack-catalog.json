@@ -1,5 +1,5 @@
 {
-  "catalog_kind": "govai_policy_pack_registry_catalog",
+  "catalog_kind": "aigov_policy_pack_registry_catalog",
   "policy_packs": [
     {
       "capability_ids": [

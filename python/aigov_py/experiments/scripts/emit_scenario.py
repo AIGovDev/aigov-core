@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-Emit GovAI evidence events for real-world CI injection scenarios.
+Emit AIGov evidence events for real-world CI injection scenarios.
 
-Uses the hosted audit sequence aligned with ``.github/workflows/govai-smoke.yml``:
+Uses the hosted audit sequence aligned with ``.github/workflows/aigov-smoke.yml``:
 ``ai_discovery_reported`` → ``evaluation_reported`` → ``risk_reviewed`` → ``human_approved`` → ``model_promoted``.
 
 Scenario naming follows the experiment protocol (mapped to server event types):
   - **missing_evidence** — omit ``evaluation_reported`` (policy “registered evaluation evidence”).
   - **missing_approval** — omit ``human_approved`` and ``model_promoted``.
-  - **broken_traceability** — POST all events under ``GOVAI_EMIT_RUN_ID``; ``govai check`` must use a
-    different ``GOVAI_CHECK_RUN_ID`` (set in the workflow).
+  - **broken_traceability** — POST all events under ``AIGOV_EMIT_RUN_ID``; ``aigov check`` must use a
+    different ``AIGOV_CHECK_RUN_ID`` (set in the workflow).
 
 Environment (required):
-  GOVAI_AUDIT_BASE_URL, GOVAI_API_KEY, GOVAI_PROJECT, SCENARIO
-  GOVAI_CHECK_RUN_ID — run_id used later by ``govai check`` (authoritative for the compliance decision).
-  GOVAI_EMIT_RUN_ID — optional; defaults to GOVAI_CHECK_RUN_ID. For broken_traceability must differ.
+  AIGOV_AUDIT_BASE_URL, AIGOV_API_KEY, AIGOV_PROJECT, SCENARIO
+  AIGOV_CHECK_RUN_ID — run_id used later by ``aigov check`` (authoritative for the compliance decision).
+  AIGOV_EMIT_RUN_ID — optional; defaults to AIGOV_CHECK_RUN_ID. For broken_traceability must differ.
 
 Exit code 0 only if every emitted POST returns HTTP 2xx (skipped steps do not POST).
 """
@@ -59,7 +59,7 @@ def _post_evidence(
         json=body,
         headers={
             "Authorization": f"Bearer {api_key}",
-            "X-GovAI-Project": project,
+            "X-AIGov-Project": project,
             "Content-Type": "application/json",
         },
         timeout=60,
@@ -69,7 +69,7 @@ def _post_evidence(
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Emit scenario-specific evidence for GovAI audit injection.")
+    p = argparse.ArgumentParser(description="Emit scenario-specific evidence for AIGov audit injection.")
     p.add_argument(
         "--scenario",
         choices=sorted(SCENARIOS),
@@ -82,15 +82,15 @@ def main() -> int:
         print("ERROR: --scenario or SCENARIO required", file=sys.stderr)
         return 2
 
-    base_url = _require("GOVAI_AUDIT_BASE_URL")
-    api_key = _require("GOVAI_API_KEY")
-    project = _require("GOVAI_PROJECT")
-    check_rid = _require("GOVAI_CHECK_RUN_ID")
-    emit_rid = (os.environ.get("GOVAI_EMIT_RUN_ID") or "").strip() or check_rid
+    base_url = _require("AIGOV_AUDIT_BASE_URL")
+    api_key = _require("AIGOV_API_KEY")
+    project = _require("AIGOV_PROJECT")
+    check_rid = _require("AIGOV_CHECK_RUN_ID")
+    emit_rid = (os.environ.get("AIGOV_EMIT_RUN_ID") or "").strip() or check_rid
 
     if scenario != "broken_traceability" and emit_rid != check_rid:
         print(
-            "WARNING: GOVAI_EMIT_RUN_ID differs from GOVAI_CHECK_RUN_ID but scenario is not broken_traceability",
+            "WARNING: AIGOV_EMIT_RUN_ID differs from AIGOV_CHECK_RUN_ID but scenario is not broken_traceability",
             file=sys.stderr,
         )
 

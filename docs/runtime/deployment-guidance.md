@@ -2,9 +2,9 @@
 
 ## Configuration
 
-- **`GOVAI_AUDIT_BASE_URL`** — absolute `https://` (or `http://` in local dev) origin of the audit API.
-- **`GOVAI_API_KEY`** — bearer token for authenticated routes (`POST /evidence`, `GET /compliance-summary`, …).
-- **`GOVAI_PROJECT`** — optional `X-GovAI-Project` header for usage attribution (does **not** determine tenant; see OpenAPI notes).
+- **`AIGOV_AUDIT_BASE_URL`** — absolute `https://` (or `http://` in local dev) origin of the audit API.
+- **`AIGOV_API_KEY`** — bearer token for authenticated routes (`POST /evidence`, `GET /compliance-summary`, …).
+- **`AIGOV_PROJECT`** — optional `X-AIGov-Project` header for usage attribution (does **not** determine tenant; see OpenAPI notes).
 
 ## Timeouts
 

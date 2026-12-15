@@ -14,10 +14,10 @@ def _read_canonical_onboarding_doc() -> str:
 def test_canonical_onboarding_doc_includes_supported_evidence_pack_flow() -> None:
     doc = _read_canonical_onboarding_doc()
 
-    assert "govai evidence-pack init" in doc
-    assert "govai submit-evidence-pack" in doc
-    assert "govai verify-evidence-pack --require-export" in doc
-    assert "govai check" in doc
+    assert "aigov evidence-pack init" in doc
+    assert "aigov submit-evidence-pack" in doc
+    assert "aigov verify-evidence-pack --require-export" in doc
+    assert "aigov check" in doc
 
 
 def test_canonical_onboarding_doc_reuses_same_run_id_across_steps() -> None:
@@ -26,10 +26,10 @@ def test_canonical_onboarding_doc_reuses_same_run_id_across_steps() -> None:
     # Require a single obvious variable name and ensure it is used across init/submit/verify/check.
     assert "export RUN_ID=" in doc
     for cmd in [
-        r"govai\s+evidence-pack\s+init\b.*--run-id\s+\"\$RUN_ID\"",
-        r"govai\s+submit-evidence-pack\b.*--run-id\s+\"\$RUN_ID\"",
-        r"govai\s+verify-evidence-pack\b.*--run-id\s+\"\$RUN_ID\"",
-        r"govai\s+check\b.*--run-id\s+\"\$RUN_ID\"",
+        r"aigov\s+evidence-pack\s+init\b.*--run-id\s+\"\$RUN_ID\"",
+        r"aigov\s+submit-evidence-pack\b.*--run-id\s+\"\$RUN_ID\"",
+        r"aigov\s+verify-evidence-pack\b.*--run-id\s+\"\$RUN_ID\"",
+        r"aigov\s+check\b.*--run-id\s+\"\$RUN_ID\"",
     ]:
         assert re.search(cmd, doc), f"missing RUN_ID usage in: {cmd}"
 

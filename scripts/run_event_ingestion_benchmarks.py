@@ -46,8 +46,8 @@ def maybe_http_probe() -> dict:
         import os
         import urllib.request
 
-        endpoint = os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/") + "/evidence"
-        api_key = os.environ.get("GOVAI_API_KEY", "")
+        endpoint = os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/") + "/evidence"
+        api_key = os.environ.get("AIGOV_API_KEY", "")
         payload = lib.synthetic_event("http-probe", 0, 256).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if api_key:

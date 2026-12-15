@@ -1,6 +1,6 @@
 # Contributor branch workflow
 
-GovAI uses a staged contribution workflow.
+AIGov uses a staged contribution workflow.
 
 Normal contributor flow:
 
@@ -40,6 +40,6 @@ feature branch -> main
 
 ## Why this matters
 
-GovAI is a governance and auditability project. Changes are reviewed and integrated through `staging` before they are promoted to `main`.
+AIGov is a governance and auditability project. Changes are reviewed and integrated through `staging` before they are promoted to `main`.
 
 This keeps release history, compliance checks, and audit evidence consistent.

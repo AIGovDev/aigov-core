@@ -21,7 +21,7 @@ What other policies or mechanisms did you evaluate?
 ## Impact on core invariants
 
 - [ ] Does **not** weaken append-only ledger semantics.
-- [ ] Does **not** weaken tenant isolation (`GOVAI_API_KEYS` + `GOVAI_API_KEYS_JSON`; `X-GovAI-Project` remains metadata only).
+- [ ] Does **not** weaken tenant isolation (`AIGOV_API_KEYS` + `AIGOV_API_KEYS_JSON`; `X-AIGov-Project` remains metadata only).
 - [ ] Does **not** make `GET /ready` mutating.
 - [ ] Does **not** bypass ledger-authoritative `GET /compliance-summary` verdict derivation.
 - [ ] Does **not** remove or weaken existing CI governance gates without maintainer approval.

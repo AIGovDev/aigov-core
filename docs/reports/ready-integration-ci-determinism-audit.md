@@ -10,7 +10,7 @@ This change fixes a CI-only failure in the runtime integration test for `GET /re
 
 | File | Change |
 |------|--------|
-| `rust/tests/runtime_core_integration.rs` | Enables `GOVAI_AUTO_MIGRATE=true` for the integration harness when `DATABASE_URL` is configured, initializes the test ledger parent directory, and prints `/ready` JSON diagnostics on failure. |
+| `rust/tests/runtime_core_integration.rs` | Enables `AIGOV_AUTO_MIGRATE=true` for the integration harness when `DATABASE_URL` is configured, initializes the test ledger parent directory, and prints `/ready` JSON diagnostics on failure. |
 
 ## Runtime behavior
 

@@ -14,7 +14,7 @@ def load_policy_required_evidence(policy_path: str | Path) -> set[str]:
     This is a static mapping helper:
     - No runtime logic
     - Deterministic: YAML → union(required_evidence)
-    - No GovAI engine integration (utility only)
+    - No AIGov engine integration (utility only)
     """
 
     # Backward-compatible helper: keep existing name/behavior, but implement via

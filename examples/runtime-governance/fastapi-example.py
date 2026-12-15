@@ -26,14 +26,14 @@ def main() -> None:
     from aigov_py.runtime import RuntimeGovernanceClient
     from aigov_py.runtime.adapters.fastapi import make_client_dependency
 
-    base = os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
-    key = os.environ.get("GOVAI_API_KEY")
-    project = os.environ.get("GOVAI_PROJECT")
+    base = os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/")
+    key = os.environ.get("AIGOV_API_KEY")
+    project = os.environ.get("AIGOV_PROJECT")
 
     def _factory() -> RuntimeGovernanceClient:
         return RuntimeGovernanceClient(base, api_key=key, project=project, timeout_sec=15.0)
 
-    app = FastAPI(title="GovAI runtime example")
+    app = FastAPI(title="AIGov runtime example")
     dep = make_client_dependency(_factory)
 
     @app.get("/compliance/{run_id}")

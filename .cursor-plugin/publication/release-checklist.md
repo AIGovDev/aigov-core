@@ -13,8 +13,8 @@ Checked items below are validated against [`checklist-state.json`](checklist-sta
 - [x] <!-- id:cursor-version-policy --> [`cursor-version-policy.md`](cursor-version-policy.md) documents tested Cursor baseline.
 - [x] <!-- id:installation-model-documented --> [`installation-model.md`](installation-model.md) documents full-repository MCP requirement.
 - [x] <!-- id:logo-committed --> Manifest logo committed at `assets/logo.png` (from `dashboard/brand/aigov-mark.ico`).
-- [x] <!-- id:marketplace-hero --> Marketplace hero committed at `assets/listing/govai-marketplace-hero-2400x800.png`.
-- [x] <!-- id:real-screenshots --> Real Cursor UI screenshots committed per manual procedure.
+- [x] <!-- id:marketplace-hero --> Marketplace hero committed at `assets/listing/aigov-marketplace-hero-2400x800.png`.
+- [x] <!-- id:real-screenshots --> Five fresh terminal screenshots committed; they show actual AIGov CLI/rules output, not Cursor application chrome.
 - [x] <!-- id:manual-capture-procedure --> [`manual-capture-procedure.md`](manual-capture-procedure.md) documents screenshot capture.
 - [x] <!-- id:marketplace-assets-manifest --> `assets/marketplace-assets.json` status fields accurate.
 - [x] <!-- id:rules-skills-no-scaffold-tokens --> Rules/skills pass scaffold-token validator.

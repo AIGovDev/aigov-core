@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.governance_policy_module.v1",
+  "schema_version": "aigov.standards.governance_policy_module.v1",
   "policy": {
     "id": "pol.adoption_kit.ai_act_illustrative",
     "name": "Illustrative AI Act–style requirements (documentation only)",

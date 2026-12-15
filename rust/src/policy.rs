@@ -502,16 +502,16 @@ fn enforce_human_approved(
 
     // Risk review must happen before human approval for promotion when required by policy.
     if cfg.require_risk_review_for_approval
-        && !has_risk_reviewed_approved(
-            &event.run_id,
-            &assessment_id,
-            &risk_id,
-            &dataset_commitment,
-            &ai_system_id,
-            &dataset_id,
-            &model_version_id,
+        && !has_risk_reviewed_approved(ApprovalEvidenceContext {
+            run_id: &event.run_id,
+            assessment_id: &assessment_id,
+            risk_id: &risk_id,
+            dataset_commitment: &dataset_commitment,
+            ai_system_id: &ai_system_id,
+            dataset_id: &dataset_id,
+            model_version_id: &model_version_id,
             log_path,
-        )?
+        })?
     {
         return Err(PolicyViolation::new(
             CODE_MISSING_RISK_REVIEW_FOR_APPROVAL,
@@ -684,16 +684,16 @@ fn enforce_model_promoted(
 
     // Gate 2: requires explicit risk approval for promotion
     if cfg.require_risk_review_for_promotion
-        && !has_risk_reviewed_approved(
-            &event.run_id,
-            &assessment_id,
-            &risk_id,
-            &dataset_commitment,
-            &ai_system_id,
-            &dataset_id,
-            &model_version_id,
+        && !has_risk_reviewed_approved(ApprovalEvidenceContext {
+            run_id: &event.run_id,
+            assessment_id: &assessment_id,
+            risk_id: &risk_id,
+            dataset_commitment: &dataset_commitment,
+            ai_system_id: &ai_system_id,
+            dataset_id: &dataset_id,
+            model_version_id: &model_version_id,
             log_path,
-        )?
+        })?
     {
         return Err(PolicyViolation::new(
             CODE_MISSING_RISK_REVIEW_FOR_PROMOTION,
@@ -704,15 +704,17 @@ fn enforce_model_promoted(
     // Gate 3: requires explicit human approval for promotion; must reference the specific approval event.
     if cfg.require_approval
         && !human_approved_event_ok(
-            &event.run_id,
+            ApprovalEvidenceContext {
+                run_id: &event.run_id,
+                assessment_id: &assessment_id,
+                risk_id: &risk_id,
+                dataset_commitment: &dataset_commitment,
+                ai_system_id: &ai_system_id,
+                dataset_id: &dataset_id,
+                model_version_id: &model_version_id,
+                log_path,
+            },
             &approved_human_event_id,
-            &assessment_id,
-            &risk_id,
-            &dataset_commitment,
-            &ai_system_id,
-            &dataset_id,
-            &model_version_id,
-            log_path,
         )?
     {
         return Err(PolicyViolation::new(
@@ -804,16 +806,24 @@ fn has_passed_evaluation(run_id: &str, log_path: &str) -> Result<bool, PolicyVio
     Ok(false)
 }
 
+struct ApprovalEvidenceContext<'a> {
+    run_id: &'a str,
+    assessment_id: &'a str,
+    risk_id: &'a str,
+    dataset_commitment: &'a str,
+    ai_system_id: &'a str,
+    dataset_id: &'a str,
+    model_version_id: &'a str,
+    log_path: &'a str,
+}
+
 fn has_risk_reviewed_approved(
-    run_id: &str,
-    assessment_id: &str,
-    risk_id: &str,
-    dataset_commitment: &str,
-    ai_system_id: &str,
-    dataset_id: &str,
-    model_version_id: &str,
-    log_path: &str,
+    context: ApprovalEvidenceContext<'_>,
 ) -> Result<bool, PolicyViolation> {
+    let ApprovalEvidenceContext {
+        run_id, assessment_id, risk_id, dataset_commitment, ai_system_id, dataset_id,
+        model_version_id, log_path,
+    } = context;
     let Some(reader) = open_reader_if_exists(log_path)? else {
         return Ok(false);
     };
@@ -870,16 +880,13 @@ fn has_risk_reviewed_approved(
 }
 
 fn human_approved_event_ok(
-    run_id: &str,
+    context: ApprovalEvidenceContext<'_>,
     approved_human_event_id: &str,
-    assessment_id: &str,
-    risk_id: &str,
-    dataset_commitment: &str,
-    ai_system_id: &str,
-    dataset_id: &str,
-    model_version_id: &str,
-    log_path: &str,
 ) -> Result<bool, PolicyViolation> {
+    let ApprovalEvidenceContext {
+        run_id, assessment_id, risk_id, dataset_commitment, ai_system_id, dataset_id,
+        model_version_id, log_path,
+    } = context;
     let Some(reader) = open_reader_if_exists(log_path)? else {
         return Ok(false);
     };

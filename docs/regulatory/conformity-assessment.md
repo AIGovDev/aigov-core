@@ -1,8 +1,8 @@
-# Conformity assessment (using GovAI exports)
+# Conformity assessment (using AIGov exports)
 
-**Conformity assessment** under the EU AI Act is a regulated procedure (internal production control, EU-type examination, full quality assurance, or other applicable modules). GovAI participates only as **supporting technical infrastructure**: reproducible exports and append-only audit history.
+**Conformity assessment** under the EU AI Act is a regulated procedure (internal production control, EU-type examination, full quality assurance, or other applicable modules). AIGov participates only as **supporting technical infrastructure**: reproducible exports and append-only audit history.
 
-## How teams typically use GovAI artefacts
+## How teams typically use AIGov artefacts
 
 1. **Technical documentation appendix** — attach a frozen Markdown export from `scripts/generate_regulatory_evidence_export.py` when counsel agrees it adds traceability.
 2. **Operational evidence** — cite `GET /compliance-summary` outcomes and evidence bundles for specific **runs** where those runs map to documented controls.

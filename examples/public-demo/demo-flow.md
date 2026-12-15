@@ -12,7 +12,7 @@ Two tracks: **narrative-only** (always available) and **live local** (requires D
 
 ## Track 2 — Live local read-only (Docker)
 
-**Prerequisites:** `docker compose up -d --build` from repo root; service on **`127.0.0.1:8088`** (or set `GOVAI_AUDIT_BASE_URL`).
+**Prerequisites:** `docker compose up -d --build` from repo root; service on **`127.0.0.1:8088`** (or set `AIGOV_AUDIT_BASE_URL`).
 
 From repository root:
 
@@ -33,16 +33,16 @@ make local-demo-curl
 
 ## Track 3 — Hosted pilot commands (secrets required)
 
-Only after operator provisions **`GOVAI_AUDIT_BASE_URL`** and **`GOVAI_API_KEY`**.
+Only after operator provisions **`AIGOV_AUDIT_BASE_URL`** and **`AIGOV_API_KEY`**.
 
 ```bash
 python -m pip install "aigov-py==0.2.1"
-export GOVAI_AUDIT_BASE_URL="https://your-audit-endpoint.example"
-export GOVAI_API_KEY="***"
-export GOVAI_RUN_ID="$(python3 -c "import uuid; print(uuid.uuid4())")"
-export GOVAI_DEMO_RUN_ID="$GOVAI_RUN_ID"
-govai run demo-deterministic
-govai check --run-id "$GOVAI_RUN_ID"
+export AIGOV_AUDIT_BASE_URL="https://your-audit-endpoint.example"
+export AIGOV_API_KEY="***"
+export AIGOV_RUN_ID="$(python3 -c "import uuid; print(uuid.uuid4())")"
+export AIGOV_DEMO_RUN_ID="$AIGOV_RUN_ID"
+aigov run demo-deterministic
+aigov check --run-id "$AIGOV_RUN_ID"
 ```
 
 **Expected behaviour:**

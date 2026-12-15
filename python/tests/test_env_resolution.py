@@ -10,7 +10,7 @@ from aigov_py.env_resolution import (
     resolve_aigov_environment,
 )
 
-_KEYS = ("AIGOV_ENVIRONMENT", "AIGOV_ENV", "GOVAI_ENV")
+_KEYS = ("AIGOV_ENVIRONMENT", "AIGOV_ENV")
 
 
 def _clear() -> None:
@@ -49,7 +49,7 @@ def test_raw_precedence() -> None:
     _clear()
     try:
         os.environ["AIGOV_ENVIRONMENT"] = "dev"
-        os.environ["GOVAI_ENV"] = "prod"
+        os.environ["AIGOV_ENV"] = "prod"
         assert raw_aigov_environment_from_os() == "dev"
     finally:
         _clear()
@@ -58,7 +58,7 @@ def test_raw_precedence() -> None:
 def test_resolve_end_to_end() -> None:
     _clear()
     try:
-        os.environ["GOVAI_ENV"] = "staging"
+        os.environ["AIGOV_ENV"] = "staging"
         assert resolve_aigov_environment() == "staging"
     finally:
         _clear()

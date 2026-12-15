@@ -1,17 +1,26 @@
 pub mod aigov_env;
 pub mod audit_store;
 pub mod bundle;
+pub mod pg_ledger;
+pub mod request_limits;
+pub mod rfc3161;
 pub mod canonical_json;
 pub mod audit_export_signing;
 pub mod audit_export_bundle;
 pub mod audit_export_verification;
-pub mod govai_environment;
+pub mod aigov_environment;
 pub mod immutable_store;
 pub mod ledger_storage;
 pub mod policy;
 pub mod policy_config;
 pub mod policy_engine;
 pub mod policy_signing;
+pub mod policy_anchor;
+pub mod principals;
+pub mod oidc;
+pub mod key_registry;
+pub mod execution_authorization;
+pub mod policy_watermark;
 pub mod policy_store;
 pub mod schema;
 pub mod decision_trace;
@@ -29,8 +38,10 @@ pub mod lineage_projection;
 pub mod lineage_validation;
 pub mod governance_graph;
 pub mod ledger_view;
+pub mod clock;
+pub mod ledger_migration;
 pub mod metering;
-pub mod govai_api;
+pub mod aigov_api;
 
 pub mod ai_decision_audit;
 pub mod ai_decision_integrity;
@@ -40,6 +51,8 @@ pub mod audit_api_key;
 pub mod auth;
 pub mod contracts;
 pub mod db;
+pub mod enterprise_api;
+pub mod governance_mode;
 pub mod http_observability;
 pub mod ops_log;
 pub mod project;
@@ -48,21 +61,31 @@ pub mod rbac;
 pub mod runtime_metrics;
 pub mod runtime_diagnostics;
 pub mod trace_context;
+pub mod fencing;
 
 pub mod api_usage;
 pub mod tenant_api_keys;
 
-pub use govai_api::{build_app_state, build_router};
+pub use aigov_api::{build_app_state, build_router};
 
 /// Start the audit HTTP server (bind address from `AIGOV_BIND`, default `127.0.0.1:8088`).
 pub async fn run() -> Result<(), String> {
     let bind = std::env::var("AIGOV_BIND").unwrap_or_else(|_| "127.0.0.1:8088".to_string());
     let state = build_app_state().await?;
+    let pool = state.pool.clone();
+    let policy_store = state.policy_store.clone();
     let app = build_router(state);
     let listener = tokio::net::TcpListener::bind(&bind)
         .await
         .map_err(|e| format!("bind {bind}: {e}"))?;
-    eprintln!("govai listening on http://{bind}");
+    // The activation commits only once the listener is bound. If the commit fails, the process exits before
+    // serving, and the anchor is not advanced by the failed activation.
+    policy_store.commit_revisions(&pool).await?;
+    // Fencing authority: acquired before serving. A node that cannot establish authority does not serve (see fencing.rs).
+    crate::fencing::init_from_env().await?;
+    // Report the address actually bound. With AIGOV_BIND ending in :0 the system chooses the port, and the caller reads it here.
+    let actual = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| bind.clone());
+    eprintln!("aigov listening on http://{actual}");
     axum::serve(listener, app)
         .await
         .map_err(|e| format!("server error: {e}"))?;

@@ -1,6 +1,6 @@
 # Signed audit export bundle demo
 
-Small **offline** fixture for `govai verify-evidence-pack --bundle`.
+Small **offline** fixture for `aigov verify-evidence-pack --bundle`.
 
 | File | Purpose |
 |------|---------|
@@ -13,7 +13,7 @@ Small **offline** fixture for `govai verify-evidence-pack --bundle`.
 ```bash
 cd rust && cargo build --bin verify_audit_export_bundle_once && cd ..
 export AIGOV_POLICY_TRUST_ED25519_JSON="$(cat examples/signed-audit-export-bundle/trust-demo.json)"
-govai verify-evidence-pack --bundle examples/signed-audit-export-bundle/demo.valid.zip --json
+aigov verify-evidence-pack --bundle examples/signed-audit-export-bundle/demo.valid.zip --json
 ```
 
 Expect `"overall_status": "success"`.
@@ -24,7 +24,7 @@ Expect `"overall_status": "success"`.
 python3 scripts/generate_signed_audit_export_bundle_demo.py
 cd rust && cargo build --bin verify_audit_export_bundle_once && cd ..
 export AIGOV_POLICY_TRUST_ED25519_JSON="$(cat examples/signed-audit-export-bundle/trust-demo.json)"
-govai verify-evidence-pack --bundle examples/signed-audit-export-bundle/demo.valid.zip --json
+aigov verify-evidence-pack --bundle examples/signed-audit-export-bundle/demo.valid.zip --json
 python -m pytest python/tests/test_signed_audit_export_bundle_demo.py -q
 ```
 

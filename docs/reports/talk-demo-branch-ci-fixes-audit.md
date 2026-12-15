@@ -12,7 +12,7 @@ stale duplicate audit report inherited from the branch's starting point.
 | File | Change |
 |------|--------|
 | `rust/adapters/immutable_s3/Cargo.lock` | `cargo update -p aws-smithy-json --precise 0.62.7` — Trivy flagged 0.62.5 (HIGH, CVE-2026-18140, DoS via deeply nested JSON). Lockfile-only; `cargo check --locked` passes. |
-| `.github/workflows/govai-ci.yml` | Added `workflow_dispatch:` so the required `aigov-core-portable` check can be run on-demand. |
+| `.github/workflows/aigov-ci.yml` | Added `workflow_dispatch:` so the required `aigov-core-portable` check can be run on-demand. |
 | `.github/workflows/enforce-branch-policy.yml` | Added `workflow_dispatch:` for the same reason. |
 | `docs/reports/repo-audit-round-2-2026-09-30.md` | Removed — a stale duplicate of `docs/reports/repo-audit-round-2-2026-10-01.md` (already merged into `staging` via PR #223), inherited from this branch's starting point on `release/staging-to-main`. It was tripping the "exactly one report per PR" compliance gate. |
 

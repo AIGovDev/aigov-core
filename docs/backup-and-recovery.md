@@ -4,7 +4,7 @@ Operator guidance for AIGov Core persistence: append-only ledger, Postgres, and 
 
 ## Append-only ledger backup
 
-**Scope:** everything under `GOVAI_LEDGER_DIR`.
+**Scope:** everything under `AIGOV_LEDGER_DIR`.
 
 **Recommended approaches:**
 
@@ -16,7 +16,7 @@ Operator guidance for AIGov Core persistence: append-only ledger, Postgres, and 
 
 ```bash
 curl -sS http://127.0.0.1:8088/ready
-govai replay-audit-export --export path/to/export.json
+aigov replay-audit-export --export path/to/export.json
 ```
 
 ## Postgres backup
@@ -25,13 +25,13 @@ When `DATABASE_URL` is configured:
 
 - Use native logical backup (`pg_dump`) or managed automated backups.
 - Store backups encrypted at rest; restrict access to DBAs and break-glass roles.
-- After restore, set `GOVAI_AUTO_MIGRATE=true` for one startup if migration versions changed.
+- After restore, set `AIGOV_AUTO_MIGRATE=true` for one startup if migration versions changed.
 
 Postgres loss with intact ledger: historical evidence remains in ledger files; relational auxiliary state may need rebuild from exports.
 
 ## Export archival
 
-Periodic `GET /api/export/:run_id` (or automation via `govai` CLI) to object storage:
+Periodic `GET /api/export/:run_id` (or automation via `aigov` CLI) to object storage:
 
 - Include `schema_version`, `evidence_events`, `evidence_hashes`, and `decision`.
 - Name objects with run id and export hash prefix for deduplication.
@@ -43,7 +43,7 @@ When using signed bundles ([signed-evidence-bundles.md](./signed-evidence-bundle
 
 - Archive `.json` export + detached signature (or embedded signature field per your pipeline).
 - Store public verification keys in a separate trust store.
-- On restore drills, run `govai verify-audit-export` before replay.
+- On restore drills, run `aigov verify-audit-export` before replay.
 
 ## Replay verification after restore
 

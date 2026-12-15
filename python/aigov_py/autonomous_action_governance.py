@@ -1,7 +1,7 @@
 """Autonomous action governance: autonomy levels, policy, deterministic evaluation (stdlib).
 
 The canonical runtime enforcement path for hosted deployments is the Rust audit service
-(`GOVAI_AUTONOMY_ENFORCEMENT` + `govai_tenant_autonomy_policy` + POST /evidence gate), aligned with
+(`AIGOV_AUTONOMY_ENFORCEMENT` + `aigov_tenant_autonomy_policy` + POST /evidence gate), aligned with
 these rules. This module remains the portable reference implementation for planning and tests.
 """
 

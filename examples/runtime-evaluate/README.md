@@ -2,8 +2,8 @@
 
 `POST /v1/runtime/evaluate` is documented in:
 
-- **[api/govai-http-v1.openapi.yaml](../../api/govai-http-v1.openapi.yaml)** (`RuntimeEvaluateRequest`)
-- **[docs/governance/runtime_integration.md](../../docs/governance/runtime_integration.md)** — enrichment, **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT`**, and **advisory** vs blocking semantics
+- **[api/aigov-http-v1.openapi.yaml](../../api/aigov-http-v1.openapi.yaml)** (`RuntimeEvaluateRequest`)
+- **[docs/governance/runtime_integration.md](../../docs/governance/runtime_integration.md)** — enrichment, **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`**, and **advisory** vs blocking semantics
 
 ## Sample payload
 
@@ -13,7 +13,7 @@ See [`request.minimal.json`](request.minimal.json). It uses only **`correlation_
 
 ## Try it (local Docker)
 
-With the root **`docker compose`** stack running and a bearer token accepted by your server (see root **`docker-compose.yml`** `GOVAI_API_KEYS`):
+With the root **`docker compose`** stack running and a bearer token accepted by your server (see root **`docker-compose.yml`** `AIGOV_API_KEYS`):
 
 ```bash
 curl -fsS http://127.0.0.1:8088/v1/runtime/evaluate \

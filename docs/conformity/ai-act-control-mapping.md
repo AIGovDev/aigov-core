@@ -1,6 +1,6 @@
 # AI Act control mapping
 
-The [`ai-act-control-mapping.json`](../../conformity/ai-act-control-mapping.json) artefact provides an **indicative** mapping from EU AI Act obligations to GovAI repository controls. The mapping is consumed by regulatory, engineering, and audit teams to locate the supporting artefacts associated with each obligation.
+The [`ai-act-control-mapping.json`](../../conformity/ai-act-control-mapping.json) artefact provides an **indicative** mapping from EU AI Act obligations to AIGov repository controls. The mapping is consumed by regulatory, engineering, and audit teams to locate the supporting artefacts associated with each obligation.
 
 ## How it works
 
@@ -21,5 +21,5 @@ When reviewing a control:
 The artefact's `mapping_caveats` field restates that:
 
 - mappings are orientation aids, not certifications;
-- some obligations produce records (for example signed declarations) that GovAI does not generate;
+- some obligations produce records (for example signed declarations) that AIGov does not generate;
 - legal compliance remains with providers and deployers.

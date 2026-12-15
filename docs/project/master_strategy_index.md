@@ -1,8 +1,8 @@
-# GovAI Master Strategy Index
+# AIGov Master Strategy Index
 
 ## Purpose
 
-This document provides a single entry point to GovAI's technical, open source, research, and commercial strategy documents.
+This document provides a single entry point to AIGov's technical, open source, research, and commercial strategy documents.
 
 ## Product and Technical Strategy
 
@@ -34,4 +34,4 @@ This document provides a single entry point to GovAI's technical, open source, r
 
 ## Summary
 
-Together, these documents describe GovAI's architecture, open source maturity, adoption roadmap, research agenda, ecosystem development, and commercialization strategy.
+Together, these documents describe AIGov's architecture, open source maturity, adoption roadmap, research agenda, ecosystem development, and commercialization strategy.

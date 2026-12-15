@@ -2,7 +2,7 @@
 
 **Status:** Active program spanning **research**, **interoperable standards**, **ecosystem growth**, and **commercial adoption**, anchored by shipped **Phase 5 ecosystem standards implementation** (see `docs/standards/README.md` and `python/aigov_py/standards/`).
 
-GovAI is positioned as a **decision-centric governance control plane**: the authoritative question is whether a specific deployment or runtime decision is **eligible, evidenced, and reproducibly justified**, not merely whether a model passed offline metrics. **Multi-agent governance**, **cryptographic evidence**, and **fail-closed runtime enforcement** (when enabled by operators) are the long-term differentiators; Phase 5 makes the *interfaces* around those ideas portable so partners, regulators, and open-source contributors can align without forking the core engine.
+AIGov is positioned as a **decision-centric governance control plane**: the authoritative question is whether a specific deployment or runtime decision is **eligible, evidenced, and reproducibly justified**, not merely whether a model passed offline metrics. **Multi-agent governance**, **cryptographic evidence**, and **fail-closed runtime enforcement** (when enabled by operators) are the long-term differentiators; Phase 5 makes the *interfaces* around those ideas portable so partners, regulators, and open-source contributors can align without forking the core engine.
 
 ---
 
@@ -65,10 +65,10 @@ GovAI is positioned as a **decision-centric governance control plane**: the auth
 - **Content-addressed evidence** — Normalize on `sha256:` digest tokens (implemented in Phase 5 common utilities).
 - **Signing envelopes** — Build on Phase 4 `AgentActionSigningEnvelope` planning (digest-only preimages).
 - **Trace digest chains** — Align trace verification plans with `multi_agent_trace` export hashing conventions.
-- **Policy snapshot IDs** — Bind evaluations to immutable policy versions (already a GovAI theme).
+- **Policy snapshot IDs** — Bind evaluations to immutable policy versions (already a AIGov theme).
 - **Verification plans** — Shipped schema for structured human/tool-assisted verification.
 - **Transparency log (Rekor-style)** — Future public append-only publication of pack digests (research; not shipped in core service by default).
-- **Key management** — Document enterprise HSM/KMS models separately; avoid implying GovAI operates keys without explicit deployment mode.
+- **Key management** — Document enterprise HSM/KMS models separately; avoid implying AIGov operates keys without explicit deployment mode.
 - **Enterprise signing model** — Separate keys for operators vs tenants vs agents; require documented trust assumptions.
 
 ---
@@ -96,7 +96,7 @@ GovAI is positioned as a **decision-centric governance control plane**: the auth
 - **Vendor risk assessment** — Third-party MCP/tool risk captured in capability policies.
 - **Audit export tooling** — CLI + CI gates + standards validators as a unified story.
 - **Professional services** — Mapping customer org structure into delegation graphs and capability taxonomies.
-- **Certification / assurance** — Partner-led assurance programs referencing GovAI artefacts (no self-certification claims).
+- **Certification / assurance** — Partner-led assurance programs referencing AIGov artefacts (no self-certification claims).
 
 ---
 
@@ -124,7 +124,7 @@ GovAI is positioned as a **decision-centric governance control plane**: the auth
 
 ## 10. Competitive positioning
 
-| Category | Typical focus | GovAI differentiation |
+| Category | Typical focus | AIGov differentiation |
 |----------|---------------|------------------------|
 | Model monitoring | Metrics/drift | **Decision-level evidence** and promotion gating |
 | MLOps | Pipelines/artifacts | **Fail-closed** policy + digest-linked CI |

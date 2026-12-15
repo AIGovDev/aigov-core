@@ -33,7 +33,7 @@ def replay_binary() -> str:
 def test_replay_wrapper_invokes_binary(replay_binary: str, tmp_path: Path, monkeypatch) -> None:
     from aigov_py import replay_audit_export as mod
 
-    monkeypatch.setenv("GOVAI_REPLAY_AUDIT_EXPORT_BIN", replay_binary)
+    monkeypatch.setenv("AIGOV_REPLAY_AUDIT_EXPORT_BIN", replay_binary)
     export_path = REPO_ROOT / "docs/examples/audit_export_v1.example.json"
     if not export_path.is_file():
         pytest.skip("example export missing")

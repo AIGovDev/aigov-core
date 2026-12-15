@@ -7,7 +7,7 @@ These checks prove AIGov Core can be consumed as an **external dependency**, not
 | Consumer | Mechanism | Public surface |
 |----------|-----------|----------------|
 | `rust-consumer/` | Separate crate with `path = "../../../rust"` | `audit_export_verification`, `policy`, `replay_validation` |
-| `scripts/downstream_python_consumption_smoke.py` | Fresh venv + `pip install ./python` (non-editable) | `govai` package imports, `govai` CLI, standards + bundle verifier |
+| `scripts/downstream_python_consumption_smoke.py` | Fresh venv + `pip install ./python` (non-editable) | `aigov` package imports, `aigov` CLI, standards + bundle verifier |
 
 ## Why these exist
 
@@ -25,7 +25,7 @@ From the repository root:
 make downstream-consumption-smoke
 ```
 
-The Makefile builds `verify_audit_export_bundle_once` before the Python smoke (required for `govai verify-evidence-pack --bundle`).
+The Makefile builds `verify_audit_export_bundle_once` before the Python smoke (required for `aigov verify-evidence-pack --bundle`).
 
 Or individually:
 

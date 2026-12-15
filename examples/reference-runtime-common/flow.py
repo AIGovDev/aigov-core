@@ -22,19 +22,19 @@ from aigov_py.runtime.models import EvidenceEvent
 
 def env_config() -> dict[str, str | None]:
     return {
-        "base": os.environ.get("GOVAI_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/"),
-        "api_key": (os.environ.get("GOVAI_API_KEY") or "").strip() or None,
-        "run_id": os.environ.get("GOVAI_RUN_ID") or f"ref-{os.getpid()}",
-        "project": (os.environ.get("GOVAI_PROJECT") or "").strip() or None,
-        "timeout": float(os.environ.get("GOVAI_HTTP_TIMEOUT_SEC", "30")),
+        "base": os.environ.get("AIGOV_AUDIT_BASE_URL", "http://127.0.0.1:8088").rstrip("/"),
+        "api_key": (os.environ.get("AIGOV_API_KEY") or "").strip() or None,
+        "run_id": os.environ.get("AIGOV_RUN_ID") or f"ref-{os.getpid()}",
+        "project": (os.environ.get("AIGOV_PROJECT") or "").strip() or None,
+        "timeout": float(os.environ.get("AIGOV_HTTP_TIMEOUT_SEC", "30")),
     }
 
 
 def require_api_key() -> str:
-    key = (os.environ.get("GOVAI_API_KEY") or "").strip()
+    key = (os.environ.get("AIGOV_API_KEY") or "").strip()
     if not key:
         print(
-            "GOVAI_API_KEY is required (must match GOVAI_API_KEYS / GOVAI_API_KEYS_JSON on the server).",
+            "AIGOV_API_KEY is required (must match AIGOV_API_KEYS / AIGOV_API_KEYS_JSON on the server).",
             file=sys.stderr,
         )
         raise SystemExit(1)
@@ -60,7 +60,7 @@ def _join(base: str, path: str) -> str:
 def auth_headers(api_key: str, project: str | None = None) -> dict[str, str]:
     headers = {"Accept": "application/json", "Authorization": f"Bearer {api_key}"}
     if project:
-        headers["X-GovAI-Project"] = project
+        headers["X-AIGov-Project"] = project
     return headers
 
 
@@ -110,7 +110,7 @@ def print_json(label: str, doc: dict[str, Any]) -> None:
 
 
 def execute_guard() -> bool:
-    if os.environ.get("GOVAI_EXAMPLE_EXECUTE") != "1":
-        print("Dry run: set GOVAI_EXAMPLE_EXECUTE=1 to call the live runtime.", file=sys.stderr)
+    if os.environ.get("AIGOV_EXAMPLE_EXECUTE") != "1":
+        print("Dry run: set AIGOV_EXAMPLE_EXECUTE=1 to call the live runtime.", file=sys.stderr)
         return False
     return True

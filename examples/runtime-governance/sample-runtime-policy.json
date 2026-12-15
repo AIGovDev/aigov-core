@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.sample.runtime_policy.v1",
+  "schema_version": "aigov.sample.runtime_policy.v1",
   "title": "Sample runtime policy checklist (documentation only)",
   "description": "This file is not consumed by the Rust audit service. It documents how teams align local runtime controls with hosted evidence types.",
   "controls": [

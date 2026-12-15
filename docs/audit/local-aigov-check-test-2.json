@@ -1,0 +1,24 @@
+{
+  "run_id": "local-aigov-check-test-2",
+  "bundle_sha256": "cc0296d709380d8233945cdd2e9bccec752e76cce6748912a51714d7f5d1098b",
+  "policy_version": "v0.5_dev",
+  "identifiers": {
+    "ai_system_id": "aigov_poc",
+    "dataset_id": "dataset_iris_v1",
+    "model_version_id": "model_version_01_local-aigov-check-test-2",
+    "primary_risk_id": "risk_01_local-aigov-check-test-2",
+    "risk_ids": [
+      "risk_01_local-aigov-check-test-2"
+    ]
+  },
+  "generated_ts_utc": "2026-11-29T09:32:16.146444Z",
+  "evidence_chain_head_sha256": null,
+  "hashes": {
+    "evidence_sha256": "51fa91c14db4c0c082504beab7eeb0d6a66f9e280a58f404a4836866183897b4",
+    "report_sha256": "a93437c764cf16bf89be9834803eba5234819f1e7a80f03aae9ad603e1f2724f"
+  },
+  "paths": {
+    "evidence_json": "docs/evidence/local-aigov-check-test-2.json",
+    "report_md": "docs/reports/local-aigov-check-test-2.md"
+  }
+}

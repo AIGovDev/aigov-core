@@ -1,6 +1,6 @@
 # Guardrails architecture
 
-Guardrails sit **before and around** model and tool execution. In GovAI-aligned deployments they typically include:
+Guardrails sit **before and around** model and tool execution. In AIGov-aligned deployments they typically include:
 
 1. **Input controls** — schema validation, injection heuristics, and size or rate limits.
 2. **Tool policy** — allowlists, argument validators, and separation between read-only and mutating tools.
@@ -18,4 +18,4 @@ The Phase 21 snapshot captures **counts and latency** only (see the manifest sig
 
 ## Non-goals
 
-This document does not prescribe a specific vendor stack or model family. It does not alter GovAI verdict semantics.
+This document does not prescribe a specific vendor stack or model family. It does not alter AIGov verdict semantics.

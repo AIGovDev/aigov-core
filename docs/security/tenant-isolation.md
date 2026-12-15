@@ -4,7 +4,7 @@ Tenant isolation determines **which tenant’s ledger and audit state** a reques
 
 ## Source of truth
 
-For ledger-touching routes in configured non-dev environments, **tenant context is resolved from the API key** (for example via `GOVAI_API_KEYS_JSON` mapping). Client headers such as **`X-GovAI-Project`** are **metadata** for correlation or metering and must not be treated as the sole security selector for ledger access.
+For ledger-touching routes in configured non-dev environments, **tenant context is resolved from the API key** (for example via `AIGOV_API_KEYS_JSON` mapping). Client headers such as **`X-AIGov-Project`** are **metadata** for correlation or metering and must not be treated as the sole security selector for ledger access.
 
 This model is also stated in root [SECURITY.md](../../SECURITY.md). Product behaviour details live in service code and integration tests; this document is for **security reviewers**.
 

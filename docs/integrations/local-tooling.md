@@ -12,7 +12,7 @@ Scripts live under `scripts/` and use `python3` from the shell. The Makefile exp
 
 1. From repo root, run `make developer-integrations-platform-check` before pushing integration changes.
 2. For JSON snapshots: `python3 scripts/developer_integrations_check.py --json > /tmp/out.json` (do not commit unless CI requires).
-3. Install the Python venv only when using `govai` or pytest; validators do not require venv.
+3. Install the Python venv only when using `aigov` or pytest; validators do not require venv.
 4. Read `examples/integrations/README.md` for shell drivers.
 
 ## Validation

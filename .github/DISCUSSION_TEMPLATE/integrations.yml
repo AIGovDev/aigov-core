@@ -9,7 +9,7 @@ body:
 
         Guide: [docs/reference-integrations.md](../../docs/reference-integrations.md)
 
-        **Tenant isolation:** configure `GOVAI_API_KEYS` and `GOVAI_API_KEYS_JSON` on the server. `X-GovAI-Project` is metadata only.
+        **Tenant isolation:** configure `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` on the server. `X-AIGov-Project` is metadata only.
   - type: dropdown
     id: integration_area
     attributes:

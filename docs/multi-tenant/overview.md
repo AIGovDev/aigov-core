@@ -1,6 +1,6 @@
 # Overview
 
-Enterprise buyers expect **predictable isolation**, **least privilege**, and **separation of duties** layered on top of the GovAI audit service. This documentation set, together with the [`../../multi-tenant/governance-manifest.json`](../../multi-tenant/governance-manifest.json) index and sibling JSON artefacts, gives security and platform teams a **shared vocabulary** for design reviews and procurement questionnaires.
+Enterprise buyers expect **predictable isolation**, **least privilege**, and **separation of duties** layered on top of the AIGov audit service. This documentation set, together with the [`../../multi-tenant/governance-manifest.json`](../../multi-tenant/governance-manifest.json) index and sibling JSON artefacts, gives security and platform teams a **shared vocabulary** for design reviews and procurement questionnaires.
 
 ## Principles
 

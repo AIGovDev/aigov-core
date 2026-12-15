@@ -15,7 +15,7 @@ REQUIRED_OBLIGATION_FIELDS = (
     "article_reference",
     "category",
     "evidence_paths",
-    "govai_mapping",
+    "aigov_mapping",
     "id",
     "summary",
     "title",

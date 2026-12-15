@@ -1,5 +1,5 @@
 {
-  "artifact_id": "govai-research-citation-metadata",
+  "artifact_id": "aigov-research-citation-metadata",
   "bibtex_entry_type": "software",
   "cross_references": {
     "benchmark_methodology": "research/benchmark-methodology.json",
@@ -10,18 +10,18 @@
   },
   "preferred_citation": {
     "cff_path": "CITATION.cff",
-    "repository_url": "https://github.com/MonikaDvorackova/aigov-core",
+    "repository_url": "https://github.com/AIGovDev/aigov-core",
     "software_name": "AIGov Core (aigov-core)",
     "version_field": "package_version in research-manifest.json"
   },
   "related_identifiers": [
     {
-      "identifier_id": "govai-cite-id-doi-reserved",
+      "identifier_id": "aigov-cite-id-doi-reserved",
       "note": "Assign a Zenodo DOI after archival upload; update this manifest in the same commit as the release tag.",
       "type": "doi"
     }
   ],
   "schema_version": 1,
-  "stable_package_urn": "urn:govai:research:package:1",
-  "title": "GovAI citation metadata"
+  "stable_package_urn": "urn:aigov:research:package:1",
+  "title": "AIGov Core citation metadata"
 }

@@ -6,7 +6,7 @@
       "snapshot_schema_ok"
     ],
     "failure_count": 0,
-    "summary": "Sample GovAI model evaluation snapshot for Phase 20 deterministic scoring and assurance report generation.",
+    "summary": "Sample AIGov model evaluation snapshot for Phase 20 deterministic scoring and assurance report generation.",
     "warning_count": 1
   },
   "environment": "ci-sample",
@@ -20,7 +20,7 @@
     "max_group_metric_delta_percent": 2.8
   },
   "model": {
-    "id": "govai-text-assistant-demo",
+    "id": "aigov-text-assistant-demo",
     "modality": "text",
     "version": "0.4.1"
   },
@@ -35,6 +35,6 @@
     "red_team_findings_open": 1
   },
   "schema_version": 1,
-  "snapshot_id": "govai-sample-model-eval-20260501",
+  "snapshot_id": "aigov-sample-model-eval-20260501",
   "window_days": 30
 }

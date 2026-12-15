@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from govai import GovAIAPIError, GovAIHTTPError
+from aigov import AIGovAPIError, AIGovHTTPError
 
 from aigov_py import cli_exit
 from aigov_py.cli import main
@@ -31,7 +31,7 @@ def test_event_for_submit_strips_environment() -> None:
 def test_bundle_hash_digest_requires_events_content_sha256() -> None:
     cli = MagicMock()
     cli.request_json.return_value = {"ok": True, "bundle_sha256": "a" * 64}
-    with pytest.raises(GovAIAPIError):
+    with pytest.raises(AIGovAPIError):
         eag.bundle_hash_digest(cli, "rid")
 
 
@@ -71,7 +71,7 @@ def test_check_verify_artifacts_digest_mismatch_errors(
     artifact_dir: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with patch("aigov_py.cli.GovAIClient") as gc:
+    with patch("aigov_py.cli.AIGovClient") as gc:
         inst = MagicMock()
         gc.return_value = inst
         inst.request_json.return_value = {
@@ -257,7 +257,7 @@ def test_submit_evidence_pack_duplicate_409_matching_ids_succeeds(
 ) -> None:
     artifact_dir, run_id = _two_event_artifact_dir(tmp_path)
     body409 = _dup_409_body(eid="e1", rid=run_id)
-    err = GovAIHTTPError("HTTP 409", status_code=409, body_text=body409)
+    err = AIGovHTTPError("HTTP 409", status_code=409, body_text=body409)
 
     def fake_submit(client: object, body: dict) -> dict:
         if str(body.get("event_id")) == "e1":
@@ -285,7 +285,7 @@ def test_submit_evidence_pack_duplicate_409_matching_ids_succeeds(
 def test_submit_evidence_pack_duplicate_409_mismatched_event_id_fails(tmp_path: Path) -> None:
     artifact_dir, run_id = _two_event_artifact_dir(tmp_path)
     body409 = _dup_409_body(eid="other_id", rid=run_id)
-    err = GovAIHTTPError("HTTP 409", status_code=409, body_text=body409)
+    err = AIGovHTTPError("HTTP 409", status_code=409, body_text=body409)
 
     def fake_submit(client: object, body: dict) -> dict:
         if str(body.get("event_id")) == "e1":
@@ -320,7 +320,7 @@ def test_submit_evidence_pack_duplicate_409_missing_parseable_ids_fails(tmp_path
             },
         }
     )
-    err = GovAIHTTPError("HTTP 409", status_code=409, body_text=body409)
+    err = AIGovHTTPError("HTTP 409", status_code=409, body_text=body409)
 
     with patch("aigov_py.evidence_artifact_gate.submit_event", side_effect=err):
         code = main(
@@ -341,7 +341,7 @@ def test_verify_evidence_pack_still_runs_digest_after_idempotent_submit(tmp_path
     """Idempotent submit must not replace verify-evidence-pack; digest + verdict checks still run."""
     artifact_dir, run_id = _two_event_artifact_dir(tmp_path)
     body409 = _dup_409_body(eid="e1", rid=run_id)
-    dup_err = GovAIHTTPError("HTTP 409", status_code=409, body_text=body409)
+    dup_err = AIGovHTTPError("HTTP 409", status_code=409, body_text=body409)
 
     def fake_submit(client: object, body: dict) -> dict:
         if str(body.get("event_id")) == "e1":
@@ -370,7 +370,7 @@ def test_verify_evidence_pack_still_runs_digest_after_idempotent_submit(tmp_path
     assert c_submit == cli_exit.EX_OK
 
     with (
-        patch("aigov_py.cli.GovAIClient") as gc,
+        patch("aigov_py.cli.AIGovClient") as gc,
         patch("aigov_py.evidence_artifact_gate.bundle_hash_digest", side_effect=fake_bundle_hash_digest),
         patch("aigov_py.evidence_artifact_gate.fetch_export_evidence_hashes", return_value=(None, "skip")),
     ):

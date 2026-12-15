@@ -1,0 +1,50 @@
+{
+  "schema": "aigov.signature_digest_vectors.v1",
+  "description": "Shared v3 signature digest vectors. Expected values are computed independently of the implementation (hand-built canonical JSON, hashlib SHA-256). Python and Rust must both reproduce them. Timestamps use the canonical form YYYY-MM-DDTHH:MM:SSZ.",
+  "vectors": [
+    {
+      "name": "policy-v3-no-expiry-unicode",
+      "kind": "policy",
+      "input": {
+        "name": "policy-v3-no-expiry-unicode",
+        "policy_digest_sha256": "1acd887fe4ffa2e5e6fa527274964b87271bc1dcf34a46f674e9b3daa4b30133",
+        "issuer_id": "issuer-α",
+        "signer": "ci-ünïcode",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "expires_at_utc": null,
+        "alg": "Ed25519",
+        "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+      },
+      "expected": {
+        "kid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+        "canonical_payload": "{\"alg\":\"Ed25519\",\"created_at_utc\":\"2026-01-01T00:00:00Z\",\"expires_at_utc\":null,\"issuer_id\":\"issuer-α\",\"kid\":\"56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c\",\"payload_version\":3,\"policy_digest_sha256\":\"1acd887fe4ffa2e5e6fa527274964b87271bc1dcf34a46f674e9b3daa4b30133\",\"signer\":\"ci-ünïcode\"}",
+        "digest_sha256": "045d71463bd19c4cc83cae056a5f3fac3934061c7c5d6737f1e5e8a54fa3f701"
+      }
+    },
+    {
+      "name": "policy-v3-with-expiry",
+      "kind": "policy",
+      "input": {
+        "name": "policy-v3-with-expiry",
+        "policy_digest_sha256": "1acd887fe4ffa2e5e6fa527274964b87271bc1dcf34a46f674e9b3daa4b30133",
+        "issuer_id": "acme-security",
+        "signer": "release-bot",
+        "created_at_utc": "2026-06-15T12:30:45Z",
+        "expires_at_utc": "2999-01-01T00:00:00Z",
+        "alg": "Ed25519",
+        "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+      },
+      "expected": {
+        "kid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+        "canonical_payload": "{\"alg\":\"Ed25519\",\"created_at_utc\":\"2026-06-15T12:30:45Z\",\"expires_at_utc\":\"2999-01-01T00:00:00Z\",\"issuer_id\":\"acme-security\",\"kid\":\"56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c\",\"payload_version\":3,\"policy_digest_sha256\":\"1acd887fe4ffa2e5e6fa527274964b87271bc1dcf34a46f674e9b3daa4b30133\",\"signer\":\"release-bot\"}",
+        "digest_sha256": "acd96adfd49d4ae2a4434daddc7a42b30ac75eae9b71120afa81c8a826bf9197"
+      }
+    }
+  ],
+  "rejected_timestamps": [
+    "2026-01-01T00:00:00.000Z",
+    "2026-01-01T01:00:00+01:00",
+    "2026-01-01T00:00:00+00:00",
+    "2026-01-01 00:00:00Z"
+  ]
+}

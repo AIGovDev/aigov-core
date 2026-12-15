@@ -1,12 +1,12 @@
 # Core governance convergence audit (PR A)
 
-**Date:** 2026-06-10  
-**Scope:** GovAI Core (`govai-core`) — canonical governance runtime copy  
-**Source reference:** GovAI Engine (`aigov-compliance-engine`) cherry-picks only; no Engine dependency added.
+**Date:** 2026-06-10
+**Scope:** AIGov Core (`aigov-core`) — canonical governance runtime copy
+**Source reference:** AIGov Engine (`aigov-compliance-engine`) cherry-picks only; no Engine dependency added.
 
 ## Summary
 
-GovAI Core now owns the shared `AIGOV_*` / `GOVAI_*` environment resolution layer and the latest governance-runtime fixes that previously existed only in Engine. Core semantics remain canonical: `GovAIClient` naming, `runtime_key_lookup_enabled()`, lineage fields on `EvidenceEvent`, and `--from-evidence` offline digest mode in `write_digest_manifest.py`.
+AIGov Core now owns the shared `AIGOV_*` / `AIGOV_*` environment resolution layer and the latest governance-runtime fixes that previously existed only in Engine. Core semantics remain canonical: `AIGovClient` naming, `runtime_key_lookup_enabled()`, lineage fields on `EvidenceEvent`, and `--from-evidence` offline digest mode in `write_digest_manifest.py`.
 
 ## Files changed
 
@@ -27,14 +27,14 @@ GovAI Core now owns the shared `AIGOV_*` / `GOVAI_*` environment resolution laye
 
 ### `rust/src/aigov_env.rs` (new)
 
-Copied wholesale from Engine. Centralizes `AIGOV_*` → `GOVAI_*` fallback for database URLs, feature flags, and operator env vars. Belongs in Core because every governance runtime consumer (Rust crate, Python CLI, future Engine dependency) needs one canonical resolver — not a second copy in Engine.
+Copied wholesale from Engine. Centralizes `AIGOV_*` → `AIGOV_*` fallback for database URLs, feature flags, and operator env vars. Belongs in Core because every governance runtime consumer (Rust crate, Python CLI, future Engine dependency) needs one canonical resolver — not a second copy in Engine.
 
 ### `rust/src/audit_store.rs`
 
 | Fix | From Engine | Rationale |
 |-----|-------------|-----------|
 | `const { Cell::new(0) }` in test `thread_local!` | Yes | Rust 2024 const-init for thread locals |
-| `aigov_env::required("AIGOV_SKIP_FSYNC", "GOVAI_SKIP_FSYNC")` | Yes | Dual-env fsync skip for CI/dev |
+| `aigov_env::required("AIGOV_SKIP_FSYNC", "AIGOV_SKIP_FSYNC")` | Yes | Dual-env fsync skip for CI/dev |
 | `len.saturating_sub(win)` | Yes | Safer window math on ledger repair |
 
 Core lineage test helpers and schema fields were **not** removed (Engine had dropped lineage in tests; Core keeps canonical lineage).
@@ -64,9 +64,9 @@ Core lineage test helpers and schema fields were **not** removed (Engine had dro
 
 | Fix | From Engine | Rationale |
 |-----|-------------|-----------|
-| `AIGOV_CONFIG` before `GOVAI_CONFIG` | Yes | Canonical config path resolution |
+| `AIGOV_CONFIG` before `AIGOV_CONFIG` | Yes | Canonical config path resolution |
 | Expanded audit base URL env list (`AIGOV_AUDIT_BASE_URL`, `AIGOV_BASE_URL`, …) | Yes | Operator alias parity |
-| `AIGOV_API_KEY` before `GOVAI_API_KEY` | Yes | CLI/SDK env parity |
+| `AIGOV_API_KEY` before `AIGOV_API_KEY` | Yes | CLI/SDK env parity |
 
 ### `python/aigov_py/write_digest_manifest.py`
 
@@ -80,7 +80,7 @@ Core lineage test helpers and schema fields were **not** removed (Engine had dro
 
 | Path | Engine diff | Reason skipped |
 |------|-------------|----------------|
-| `python/aigov_py/evidence_artifact_gate.py` | `GovAI*` → `AIGov*` renames | Core canonical SDK names are `GovAIClient`, `GovAIHTTPError`, etc. |
+| `python/aigov_py/evidence_artifact_gate.py` | `AIGov*` → `AIGov*` renames | Core canonical SDK names are `AIGovClient`, `AIGovHTTPError`, etc. |
 | `python/aigov_py/env_resolution.py` | Docstring wording | No behavioral change |
 | `python/aigov_py/standards/registry.py` | Docstring wording | No behavioral change |
 
@@ -98,7 +98,7 @@ cd python && python -m pytest
 
 New/updated parity coverage:
 
-- `rust/src/aigov_env.rs` — `optional_prefers_aigov_over_govai`, `flag_truthy_accepts_on_and_yes`
+- `rust/src/aigov_env.rs` — `optional_prefers_aigov_over_aigov`, `flag_truthy_accepts_on_and_yes`
 - `rust/src/policy_engine.rs` — `unknown_event_type_behavior_from_str`
 - `python/tests/test_cli_config_env_aliases.py` — config path, audit URL aliases, API key preference
 
@@ -108,12 +108,12 @@ Verified:
 
 - No `Cargo.toml` path dependency on Engine
 - No Python import of Engine packages
-- All `aigov_env` and governance fixes are **in-tree copies** in `govai-core`
+- All `aigov_env` and governance fixes are **in-tree copies** in `aigov-core`
 - Grep for runtime imports of `aigov-compliance-engine` in `rust/` and `python/aigov_py/` returns no matches (only historical paths in docs, migration scripts, and captured evidence JSON)
 
 ## Next step (out of scope for PR A)
 
-Engine should adopt `govai-core` as a dependency (PR C) and delete duplicated governance paths (PR D) once packaging lands (PR B).
+Engine should adopt `aigov-core` as a dependency (PR C) and delete duplicated governance paths (PR D) once packaging lands (PR B).
 
 ## Evaluation gate
 

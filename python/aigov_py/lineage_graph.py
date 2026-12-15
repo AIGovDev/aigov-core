@@ -11,7 +11,7 @@ from typing import Any
 
 
 def _find_lineage_binary() -> str | None:
-    env = (os.environ.get("GOVAI_LINEAGE_GRAPH_BIN") or "").strip()
+    env = (os.environ.get("AIGOV_LINEAGE_GRAPH_BIN") or "").strip()
     if env and Path(env).is_file():
         return env
     found = shutil.which("lineage_graph_once")
@@ -38,7 +38,7 @@ def lineage_graph_from_export(path: str | Path, *, mermaid: bool = False) -> Any
         raise RuntimeError(
             "lineage_graph_once not found. Build with: "
             "cd rust && cargo build --bin lineage_graph_once. "
-            "Or set GOVAI_LINEAGE_GRAPH_BIN."
+            "Or set AIGOV_LINEAGE_GRAPH_BIN."
         )
     p = Path(path)
     cmd = [bin_path]
@@ -67,7 +67,7 @@ def format_lineage_summary(doc: dict[str, Any]) -> str:
         else {}
     )
     lines = [
-        "GovAI lineage governance graph",
+        "AIGov lineage governance graph",
         f"run_id={summary.get('run_id', graph.get('run_id'))}",
         f"root_run_id={summary.get('root_run_id', graph.get('root_run_id'))}",
         f"lineage_integrity={summary.get('lineage_integrity_status', graph.get('lineage_integrity_status'))}",

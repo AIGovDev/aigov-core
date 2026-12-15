@@ -8,4 +8,4 @@ The retention dimension contributes to the composite evidence quality score and 
 
 ## Non-goals
 
-These fields do not trigger automatic deletion jobs or cloud storage lifecycle changes inside GovAI.
+These fields do not trigger automatic deletion jobs or cloud storage lifecycle changes inside AIGov.

@@ -1,0 +1,36 @@
+{
+  "host": "Darwin arm64",
+  "runs": [
+    {
+      "backend": "filesystem",
+      "instances": 1,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 1,
+      "seconds": 10.0,
+      "requests": 490,
+      "statuses": {
+        "200": 490
+      },
+      "throughput_rps": 49.0,
+      "p50_ms": 684.65,
+      "p95_ms": 835.04,
+      "p99_ms": 864.77,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 1.61,
+          "rss_mb": 14.0,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.44,
+      "recovery": {},
+      "verification": {
+        "checked": "file ledger chain via /verify",
+        "ok": true
+      }
+    }
+  ]
+}

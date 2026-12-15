@@ -28,7 +28,7 @@ def _base_kwargs() -> dict:
         "agent_id": "agent1",
         "principal_id": "p1",
         "action_id": "act1",
-        "capability_id": "govai.test.cap",
+        "capability_id": "aigov.test.cap",
         "policy_snapshot_id": "pol-snap-1",
         "payload_digest": _VALID_HEX,
         "signing_key_ref": "kms:key/abc",
@@ -43,7 +43,7 @@ def test_valid_envelope_and_plan_build() -> None:
         {
             "action_id": "act1",
             "agent_id": "agent1",
-            "capability_id": "govai.test.cap",
+            "capability_id": "aigov.test.cap",
             "delegation_id": "",
             "payload_digest": normalize_payload_digest(_VALID_HEX),
             "policy_snapshot_id": "pol-snap-1",

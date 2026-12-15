@@ -1,6 +1,6 @@
 # Private registries
 
-Operators often need a **catalog that mirrors the public registry JSON** while listing **internal** packs, schemas, and signing keys. GovAI supports this pattern as **documentation and layout**; hosted configuration is operator-specific.
+Operators often need a **catalog that mirrors the public registry JSON** while listing **internal** packs, schemas, and signing keys. AIGov supports this pattern as **documentation and layout**; hosted configuration is operator-specific.
 
 ## Recommended layout
 
@@ -18,4 +18,4 @@ Private registries must **not** weaken public CI gates. Changes that affect shar
 
 ## Linkage to policy packs
 
-Internal packs can reuse the same `govai.policy_pack.policy_module` layout as [`../../examples/marketplace/`](../../examples/marketplace/) while pointing `policy_module_path` at internal-only JSON not shipped publicly.
+Internal packs can reuse the same `aigov.policy_pack.policy_module` layout as [`../../examples/marketplace/`](../../examples/marketplace/) while pointing `policy_module_path` at internal-only JSON not shipped publicly.

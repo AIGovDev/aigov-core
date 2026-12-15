@@ -15,7 +15,7 @@ For the **Governance Evidence Pack** standard (JSON/YAML file validated without 
 2. From repository root, run:
 
    ```bash
-   python mcp/govai_mcp_server.py govai-verify-evidence-pack --path examples/standards/governance_evidence_pack.valid.json
+   python mcp/aigov_mcp_server.py aigov-verify-evidence-pack --path examples/standards/governance_evidence_pack.valid.json
    ```
 
    Replace the path with your document.
@@ -26,8 +26,8 @@ For the **Governance Evidence Pack** standard (JSON/YAML file validated without 
 
 For **submit-evidence-pack / verify-evidence-pack** flows (requires a running audit service and credentials — **not** offline):
 
-1. Follow **`docs/github-action.md`** and **`docs/manual-evidence-flow.md`** for `GOVAI_RUN_ID`, manifest layout, and digest continuity.
-2. Use the composite action or `govai` CLI **outside** this offline MCP wrapper when network and secrets are available.
+1. Follow **`docs/github-action.md`** and **`docs/manual-evidence-flow.md`** for `AIGOV_RUN_ID`, manifest layout, and digest continuity.
+2. Use the composite action or `aigov` CLI **outside** this offline MCP wrapper when network and secrets are available.
 
 ## C. Repository Makefile helpers
 
@@ -37,5 +37,5 @@ When a full run pipeline is needed locally (requires audit service):
 
 ## D. Done criteria
 
-- Offline validation: `govai-verify-evidence-pack` returns exit code `0` and `"ok": true`.
+- Offline validation: `aigov-verify-evidence-pack` returns exit code `0` and `"ok": true`.
 - Hosted path: `verify-evidence-pack` exits `0` with required export flags per your organisation policy.

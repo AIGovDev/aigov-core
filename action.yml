@@ -1,6 +1,6 @@
-name: "GovAI artifact-bound compliance gate"
+name: "AIGov artifact-bound compliance gate"
 description: >-
-  Posts CI-produced evidence artefacts to the GovAI ledger, verifies digest continuity via
+  Posts CI-produced evidence artefacts to the AIGov ledger, verifies digest continuity via
   events_content_sha256, and fails CI unless hosted evaluation is VALID (production semantics).
 
 branding:
@@ -18,13 +18,13 @@ inputs:
       (typically downloaded from CI upload-artifact steps).
     required: true
   base_url:
-    description: "GovAI audit service base URL"
+    description: "AIGov audit service base URL"
     required: true
   api_key:
-    description: "GovAI API key"
+    description: "AIGov API key"
     required: true
   project:
-    description: "Optional project label (X-GovAI-Project, metadata only). Default: github-actions."
+    description: "Optional project label (X-AIGov-Project, metadata only). Default: github-actions."
     required: false
     default: "github-actions"
   require_export:
@@ -41,20 +41,20 @@ runs:
       with:
         python-version: "3.11"
 
-    - name: Install GovAI CLI
+    - name: Install AIGov CLI
       shell: bash
       run: |
         set -euo pipefail
         python -m pip install --upgrade pip
         python -m pip install "aigov-py==0.2.1"
-        govai --help >/dev/null
+        aigov --help >/dev/null
 
     - name: Artifact-bound gate (submit + verify)
       shell: bash
       env:
-        GOVAI_AUDIT_BASE_URL: ${{ inputs.base_url }}
-        GOVAI_API_KEY: ${{ inputs.api_key }}
-        GOVAI_PROJECT: ${{ inputs.project }}
+        AIGOV_AUDIT_BASE_URL: ${{ inputs.base_url }}
+        AIGOV_API_KEY: ${{ inputs.api_key }}
+        AIGOV_PROJECT: ${{ inputs.project }}
       run: |
         set -euo pipefail
 
@@ -73,13 +73,13 @@ runs:
           exit 4
         fi
 
-        if [ -z "${GOVAI_AUDIT_BASE_URL:-}" ]; then
+        if [ -z "${AIGOV_AUDIT_BASE_URL:-}" ]; then
           echo "::error::Missing required input: base_url"
           exit 4
         fi
 
-        if [ -z "${GOVAI_API_KEY:-}" ]; then
-          echo "::error::Missing required input: api_key (set GOVAI_API_KEY as a GitHub Actions secret and pass it to the action)"
+        if [ -z "${AIGOV_API_KEY:-}" ]; then
+          echo "::error::Missing required input: api_key (set AIGOV_API_KEY as a GitHub Actions secret and pass it to the action)"
           exit 4
         fi
 
@@ -90,24 +90,24 @@ runs:
           REQUIRE_EXPORT_FLAG="--require-export"
         fi
 
-        echo "::group::GovAI gate inputs"
-        echo "Effective GOVAI_RUN_ID=${RUN_ID}"
-        echo "Effective GOVAI_ARTIFACTS_DIR=${ARTIFACTS}"
-        echo "Effective GOVAI_AUDIT_BASE_URL=${GOVAI_AUDIT_BASE_URL}"
-        echo "Effective GOVAI_PROJECT=${GOVAI_PROJECT:-}"
+        echo "::group::AIGov gate inputs"
+        echo "Effective AIGOV_RUN_ID=${RUN_ID}"
+        echo "Effective AIGOV_ARTIFACTS_DIR=${ARTIFACTS}"
+        echo "Effective AIGOV_AUDIT_BASE_URL=${AIGOV_AUDIT_BASE_URL}"
+        echo "Effective AIGOV_PROJECT=${AIGOV_PROJECT:-}"
         echo "Effective require_export=${{ inputs.require_export }}"
         echo "::endgroup::"
 
-        echo "::group::GovAI submit evidence pack"
-        govai --project "${GOVAI_PROJECT:-github-actions}" submit-evidence-pack \
+        echo "::group::AIGov submit evidence pack"
+        aigov --project "${AIGOV_PROJECT:-github-actions}" submit-evidence-pack \
           --path "${ARTIFACTS}" \
           --run-id "${RUN_ID}"
         echo "::endgroup::"
 
         set +e
-        echo "::group::GovAI verify evidence pack (digest continuity + verdict)"
+        echo "::group::AIGov verify evidence pack (digest continuity + verdict)"
         # shellcheck disable=SC2086
-        govai --project "${GOVAI_PROJECT:-github-actions}" verify-evidence-pack \
+        aigov --project "${AIGOV_PROJECT:-github-actions}" verify-evidence-pack \
           --path "${ARTIFACTS}" \
           --run-id "${RUN_ID}" \
           ${REQUIRE_EXPORT_FLAG}
@@ -115,26 +115,26 @@ runs:
         echo "::endgroup::"
         set -e
 
-        printf '\nGovAI artifact-bound gate exit code=%s\n' "${verify_code}"
+        printf '\nAIGov artifact-bound gate exit code=%s\n' "${verify_code}"
         case "${verify_code}" in
           0)
-            printf 'GovAI gate result: PASS (verdict VALID)\n'
+            printf 'AIGov gate result: PASS (verdict VALID)\n'
             ;;
           1)
-            printf 'GovAI gate result: FAIL (ERROR)\n'
-            echo "::error::GovAI gate failed due to transport/HTTP/parse/digest mismatch. See grouped logs above."
+            printf 'AIGov gate result: FAIL (ERROR)\n'
+            echo "::error::AIGov gate failed due to transport/HTTP/parse/digest mismatch. See grouped logs above."
             ;;
           2)
-            printf 'GovAI gate result: FAIL (INVALID)\n'
-            echo "::error::GovAI verdict INVALID (evaluation explicitly failed). See details above."
+            printf 'AIGov gate result: FAIL (INVALID)\n'
+            echo "::error::AIGov verdict INVALID (evaluation explicitly failed). See details above."
             ;;
           3)
-            printf 'GovAI gate result: FAIL (BLOCKED)\n'
-            echo "::error::GovAI verdict BLOCKED (missing required evidence and/or promotion prerequisites). See missing/blocked details above."
+            printf 'AIGov gate result: FAIL (BLOCKED)\n'
+            echo "::error::AIGov verdict BLOCKED (missing required evidence and/or promotion prerequisites). See missing/blocked details above."
             ;;
           4)
-            printf 'GovAI gate result: FAIL (USAGE)\n'
-            echo "::error::GovAI gate misconfigured (missing inputs/flags)."
+            printf 'AIGov gate result: FAIL (USAGE)\n'
+            echo "::error::AIGov gate misconfigured (missing inputs/flags)."
             ;;
         esac
         printf 'Exit codes (cli_exit): 1=ERROR · 2=INVALID · 3=BLOCKED · 4=USAGE\n'
@@ -143,7 +143,7 @@ runs:
         verdict="ERROR"
         category="integration"
         reason_codes='["INTEGRATION_ERROR"]'
-        next_action="Check GOVAI_AUDIT_BASE_URL and GOVAI_API_KEY (and network), then re-run this job."
+        next_action="Check AIGOV_AUDIT_BASE_URL and AIGOV_API_KEY (and network), then re-run this job."
         if [ "${verify_code}" = "0" ]; then
           verdict="VALID"
           category="policy"
@@ -166,10 +166,10 @@ runs:
           next_action="Fix action inputs (run_id/artifacts_path/base_url/api_key), then re-run this job."
         fi
 
-        repro_cmd="govai --project \"${GOVAI_PROJECT:-github-actions}\" verify-evidence-pack --path \"${ARTIFACTS}\" --run-id \"${RUN_ID}\" ${REQUIRE_EXPORT_FLAG}"
+        repro_cmd="aigov --project \"${AIGOV_PROJECT:-github-actions}\" verify-evidence-pack --path \"${ARTIFACTS}\" --run-id \"${RUN_ID}\" ${REQUIRE_EXPORT_FLAG}"
 
         printf '%s\n' "--------------------------------"
-        printf '%s\n' "GovAI summary"
+        printf '%s\n' "AIGov summary"
         printf 'verdict: %s\n' "${verdict}"
         printf 'category: %s\n' "${category}"
         printf 'reason_codes: %s\n' "${reason_codes}"

@@ -1,4 +1,4 @@
-# Public demo package (GovAI)
+# Public demo package (AIGov)
 
 **Story-first** materials for conferences, blog posts, and investor rooms where you may **not** have a live audit endpoint. For a **live** read-only probe of `/health` and `/ready`, use **[`examples/local-demo/`](../local-demo/README.md)** and **`make local-demo`**.
 
@@ -11,7 +11,7 @@
 
 ## Compliance gate narrative (elevator)
 
-**Production merges** should use the **composite GitHub Action** at the repository root: submit evidence pack, verify digest continuity against the hosted ledger, optionally require export cross-check, then assert verdict **`VALID`** via `GET /compliance-summary`. **`govai check`** is a lighter readout that does **not** bind CI artefacts to the digest chain—see **[`docs/github-action.md`](../../docs/github-action.md)**.
+**Production merges** should use the **composite GitHub Action** at the repository root: submit evidence pack, verify digest continuity against the hosted ledger, optionally require export cross-check, then assert verdict **`VALID`** via `GET /compliance-summary`. **`aigov check`** is a lighter readout that does **not** bind CI artefacts to the digest chain—see **[`docs/github-action.md`](../../docs/github-action.md)**.
 
 ## Evidence pack narrative (elevator)
 

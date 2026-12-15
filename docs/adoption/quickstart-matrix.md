@@ -14,7 +14,7 @@ Pick a **concrete** starting point by **role** and **time available**. All paths
 
 ## Hosted pilot (optional, operator-mediated)
 
-When you move beyond kits, use **`docs/hosted-pilot-runbook.md`** and **`docs/customer-onboarding-10min.md`** — these require **API keys** and a **live** `GOVAI_AUDIT_BASE_URL`.
+When you move beyond kits, use **`docs/hosted-pilot-runbook.md`** and **`docs/customer-onboarding-10min.md`** — these require **API keys** and a **live** `AIGOV_AUDIT_BASE_URL`.
 
 ## Related
 

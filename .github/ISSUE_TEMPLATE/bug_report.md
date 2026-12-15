@@ -31,11 +31,11 @@ Describe actual behavior.
 - Rust version:
 - AIGov Core context: local `aigov_audit` / integrator fork
 - `AIGOV_ENVIRONMENT` (if relevant):
-- Tenant mapping: `GOVAI_API_KEYS` + `GOVAI_API_KEYS_JSON` configured? (yes/no — do not paste secrets)
+- Tenant mapping: `AIGOV_API_KEYS` + `AIGOV_API_KEYS_JSON` configured? (yes/no — do not paste secrets)
 
 ## Governance surface (if relevant)
 
-- Does this involve **CI gates**, **`govai check`**, **`GET /compliance-summary`**, **`GET /verify`**, or **`docs/reports/`** headings?
+- Does this involve **CI gates**, **`aigov check`**, **`GET /compliance-summary`**, **`GET /verify`**, or **`docs/reports/`** headings?
 - If yes, paste **redacted** JSON snippets or log lines (no API keys).
 
 ## Triage hints (optional)

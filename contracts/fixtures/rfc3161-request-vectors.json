@@ -1,0 +1,24 @@
+{
+  "schema": "aigov.rfc3161_request_vectors.v1",
+  "description": "TimeStampReq DER (SHA-256 imprint, nonce, certReq TRUE). Python and Rust must produce these bytes.",
+  "vectors": [
+    {
+      "name": "ascii-1",
+      "message_sha256_hex": "9ad05c5800a62c87981707f86bd031e05e545db8e6cc9e6e97513f7871a03ce3",
+      "nonce": 1,
+      "expected_request_der_hex": "303c0201013031300d0609608648016503040201050004209ad05c5800a62c87981707f86bd031e05e545db8e6cc9e6e97513f7871a03ce30201010101ff"
+    },
+    {
+      "name": "max-62bit",
+      "message_sha256_hex": "d46aee08cc49f6d1eb41800c1d6bab4506c960c700cff0efffe490d7cb1de5e3",
+      "nonce": 4611686018427387903,
+      "expected_request_der_hex": "30430201013031300d060960864801650304020105000420d46aee08cc49f6d1eb41800c1d6bab4506c960c700cff0efffe490d7cb1de5e302083fffffffffffffff0101ff"
+    },
+    {
+      "name": "high-bit-nonce",
+      "message_sha256_hex": "bd913ff68243d41b9611b2690dfbf2b0f6e42ea14536a98232af60e9f64ffdaa",
+      "nonce": 2147483649,
+      "expected_request_der_hex": "30400201013031300d060960864801650304020105000420bd913ff68243d41b9611b2690dfbf2b0f6e42ea14536a98232af60e9f64ffdaa020500800000010101ff"
+    }
+  ]
+}

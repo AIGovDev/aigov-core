@@ -12,6 +12,6 @@ Overrides allow operators to **bypass** default constraints in emergencies. With
 
 `override_events_observed`, `undocumented_override_events`, and `emergency_break_glass_used` feed deterministic scoring. Undocumented overrides carry the heaviest penalties in the shipped heuristic.
 
-## Relationship to GovAI verdicts
+## Relationship to AIGov verdicts
 
-This documentation describes **organisational** override process. It does not redefine GovAI `VALID`, `INVALID`, or `BLOCKED` semantics for hosted audit services.
+This documentation describes **organisational** override process. It does not redefine AIGov `VALID`, `INVALID`, or `BLOCKED` semantics for hosted audit services.

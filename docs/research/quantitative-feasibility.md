@@ -1,6 +1,6 @@
 # Quantitative feasibility and analytical cost model
 
-This document provides an **illustrative analytical cost model** and parameter ranges for planning GovAI-style audit-backed governance. It is **not** a formal economic study, peer-reviewed cost estimate, or statistically inferred demand forecast.
+This document provides an **illustrative analytical cost model** and parameter ranges for planning AIGov-style audit-backed governance. It is **not** a formal economic study, peer-reviewed cost estimate, or statistically inferred demand forecast.
 
 ## Scope
 
@@ -57,7 +57,7 @@ Long retention, legal hold workflows, read-only analyst roles, frequent exports.
 
 ## Disclaimer
 
-Figures here are **planning aids**. Production totals require measured **B**, **E**, and **R** from your telemetry plus cloud/storage pricing. GovAI **does not** certify financial outcomes or regulatory budgets.
+Figures here are **planning aids**. Production totals require measured **B**, **E**, and **R** from your telemetry plus cloud/storage pricing. AIGov **does not** certify financial outcomes or regulatory budgets.
 
 ## Related artefacts
 

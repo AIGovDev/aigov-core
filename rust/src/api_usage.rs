@@ -53,9 +53,9 @@ enum ApiUsageInner {
 }
 
 impl ApiUsageState {
-    /// `GOVAI_API_USAGE_STORE`: `memory` (default) or `postgres`.
+    /// `AIGOV_API_USAGE_STORE`: `memory` (default) or `postgres`.
     pub fn from_env(pool: &DbPool) -> Result<Self, String> {
-        let mode = std::env::var("GOVAI_API_USAGE_STORE")
+        let mode = std::env::var("AIGOV_API_USAGE_STORE")
             .map(|s| s.trim().to_lowercase())
             .unwrap_or_else(|_| "memory".to_string());
         if mode.is_empty() || mode == "memory" {
@@ -69,7 +69,7 @@ impl ApiUsageState {
             });
         }
         Err(format!(
-            "GOVAI_API_USAGE_STORE must be 'memory' or 'postgres', got '{}'",
+            "AIGOV_API_USAGE_STORE must be 'memory' or 'postgres', got '{}'",
             mode
         ))
     }
@@ -123,7 +123,7 @@ async fn try_increment_postgres(
     let row = sqlx::query(
         r#"
         select request_count, coalesce(evidence_ingest_count, 0) as e, coalesce(compliance_summary_read_count, 0) as c
-        from public.govai_api_key_usage
+        from public.aigov_api_key_usage
         where key_hash = $1
         for update
         "#,
@@ -159,7 +159,7 @@ async fn try_increment_postgres(
     if row.is_none() {
         sqlx::query(
             r#"
-            insert into public.govai_api_key_usage
+            insert into public.aigov_api_key_usage
               (key_hash, request_count, evidence_ingest_count, compliance_summary_read_count)
             values ($1, 1, $2, $3)
             "#,
@@ -173,7 +173,7 @@ async fn try_increment_postgres(
     } else {
         sqlx::query(
             r#"
-            update public.govai_api_key_usage
+            update public.aigov_api_key_usage
             set
               request_count = request_count + 1,
               evidence_ingest_count = evidence_ingest_count + $2,

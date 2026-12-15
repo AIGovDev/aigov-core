@@ -2,7 +2,7 @@
 
 This document describes the HTTP surface **mounted by the `aigov_audit` binary** in this repository. It is ledger-authoritative: compliance verdicts and exports are derived from append-only evidence in tenant-scoped JSONL ledgers, not from Postgres trace tables or platform workflow state.
 
-Platform-only routes (`/usage`, `/pricing`, enterprise `/api/*` except export path below) may appear in [govai-http-v1.openapi.yaml](../api/govai-http-v1.openapi.yaml) with `x-govai-runtime-mount: platform-only` but are **not** served by `aigov_audit`.
+Platform-only routes (`/usage`, `/pricing`, enterprise `/api/*` except export path below) may appear in [aigov-http-v1.openapi.yaml](../api/aigov-http-v1.openapi.yaml) with `x-aigov-runtime-mount: platform-only` but are **not** served by `aigov_audit`.
 
 ## Mounted routes
 
@@ -25,12 +25,12 @@ Platform-only routes (`/usage`, `/pricing`, enterprise `/api/*` except export pa
 
 ## Authentication and tenant isolation
 
-1. Configure `GOVAI_API_KEYS` (comma-separated bearer allowlist, optional per-key caps `key:limit`).
-2. Configure `GOVAI_API_KEYS_JSON` as `{"<api_key>": "<ledger_tenant_id>", ...}`.
+1. Configure `AIGOV_API_KEYS` (comma-separated bearer allowlist, optional per-key caps `key:limit`).
+2. Configure `AIGOV_API_KEYS_JSON` as `{"<api_key>": "<ledger_tenant_id>", ...}`.
 3. Every authenticated ledger request sends `Authorization: Bearer <api_key>`.
 4. The server resolves **ledger tenant only from the API key** (env map, then optional DB-issued keys when hosted self-service is enabled).
-5. If `GOVAI_API_KEYS` is non-empty, **`GOVAI_API_KEYS_JSON` is required** at startup; unknown keys receive HTTP 401.
-6. `X-GovAI-Project` may be sent as **metadata**; it does **not** select the ledger file.
+5. If `AIGOV_API_KEYS` is non-empty, **`AIGOV_API_KEYS_JSON` is required** at startup; unknown keys receive HTTP 401.
+6. `X-AIGov-Project` may be sent as **metadata**; it does **not** select the ledger file.
 
 Legacy dev single-tenant mode (no allowlist, empty map, no bearer token) may use tenant `"default"`. Do not use that mode for multi-tenant pilots.
 
@@ -66,7 +66,7 @@ reconstruct request/response content. See [decision-time trace operations](runti
 Checks may include:
 
 - `database_ping` / `migrations_complete` (when `DATABASE_URL` is set)
-- `ledger_writable` (`GOVAI_LEDGER_DIR` validation)
+- `ledger_writable` (`AIGOV_LEDGER_DIR` validation)
 - `ledger_tenant_readable` (directory + read-only access; **no append probe**)
 
 Repeated `/ready` calls must not grow ledger files or change bundle hashes.

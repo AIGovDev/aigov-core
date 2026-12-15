@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "workflow_id": "govai.conformity.assessment_workflow.v1",
-  "summary": "Operator-facing workflow for preparing an EU AI Act conformity assessment dossier (Article 43) using GovAI exports as supporting technical evidence. GovAI does not perform the legal assessment; this workflow structures the steps a provider follows internally before involving a notified body where one is required.",
+  "workflow_id": "aigov.conformity.assessment_workflow.v1",
+  "summary": "Operator-facing workflow for preparing an EU AI Act conformity assessment dossier (Article 43) using AIGov exports as supporting technical evidence. AIGov does not perform the legal assessment; this workflow structures the steps a provider follows internally before involving a notified body where one is required.",
   "applicability": {
     "system_categories": [
       "high_risk_ai_system_annex_iii",
@@ -44,7 +44,7 @@
       "title": "Technical documentation (Annex IV) preparation",
       "objectives": [
         "Assemble the elements required by Annex IV.",
-        "Reference GovAI evidence exports where they add traceability."
+        "Reference AIGov evidence exports where they add traceability."
       ],
       "inputs": [
         "annex_iv_section_drafts",
@@ -137,8 +137,8 @@
     "scripts/validate_regulatory_evidence_manifest.py"
   ],
   "governance_boundaries": [
-    "GovAI does not issue EU declarations of conformity.",
-    "GovAI does not interact with notified bodies on behalf of providers.",
+    "AIGov does not issue EU declarations of conformity.",
+    "AIGov does not interact with notified bodies on behalf of providers.",
     "Repository validators check structure and presence, not legal sufficiency."
   ]
 }

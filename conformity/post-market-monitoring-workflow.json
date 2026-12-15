@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "workflow_id": "govai.conformity.post_market_monitoring_workflow.v1",
+  "workflow_id": "aigov.conformity.post_market_monitoring_workflow.v1",
   "summary": "Post-market monitoring (Article 72) workflow that defines the metrics, signal sources, review cadence, and escalation paths providers operate after a high-risk AI system is on the market.",
   "monitoring_objectives": [
     "Detect deviations from intended purpose and acceptable performance.",
@@ -80,7 +80,7 @@
     "scripts/generate_operational_intelligence_report.py"
   ],
   "boundaries": [
-    "Monitoring thresholds are operator-defined; GovAI does not enforce regulator-specific thresholds automatically.",
+    "Monitoring thresholds are operator-defined; AIGov does not enforce regulator-specific thresholds automatically.",
     "Customer-controlled deployments may apply additional monitoring obligations beyond this workflow."
   ]
 }

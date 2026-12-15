@@ -1,6 +1,6 @@
 # Threats to validity
 
-Research using GovAI repositories should acknowledge **construct**, **internal**, and **external** validity limits.
+Research using AIGov repositories should acknowledge **construct**, **internal**, and **external** validity limits.
 
 ## Construct validity
 
@@ -8,7 +8,7 @@ Benchmarks and interchange validators check **structured shapes and documented e
 
 ## Internal validity
 
-CI and local environments evolve. Without pinned commits and recorded tool versions, repeated executions may diverge for reasons unrelated to GovAI logic (for example dependency updates).
+CI and local environments evolve. Without pinned commits and recorded tool versions, repeated executions may diverge for reasons unrelated to AIGov logic (for example dependency updates).
 
 ## External validity
 

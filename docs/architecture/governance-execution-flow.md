@@ -49,7 +49,7 @@ Typical CI path:
 
 1. Train or build produces artefacts and evaluation evidence.
 2. Pipeline posts lifecycle events (`evaluation`, approvals, promotion candidates).
-3. `govai check` or GitHub Action calls `GET /compliance-summary`.
+3. `aigov check` or GitHub Action calls `GET /compliance-summary`.
 4. Non-`VALID` fails the job (exit code **3** for `BLOCKED`, **2** for `INVALID` in CLI conventions — see [../cli-reference.md](../cli-reference.md)).
 5. Optional: bind artefact digests via `GET /bundle-hash` before deploy.
 
@@ -69,7 +69,7 @@ Diagram: [diagrams/runtime_governance_flow.md](diagrams/runtime_governance_flow.
 
 ## Platform overlay (non-authoritative for verdict)
 
-When GovAI Platform is enabled:
+When AIGov Platform is enabled:
 
 1. Team member registers a run in `compliance_workflow` (JWT).
 2. Human reviewer approves or rejects in queue UI.

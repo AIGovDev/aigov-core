@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::collections::HashSet;
 
-/// Same ordering/de-duplication as historical `canonicalize_events` in `govai_api` /
+/// Same ordering/de-duplication as historical `canonicalize_events` in `aigov_api` /
 /// `/bundle-hash`, so digest and bundle hashing apply to identical event sequences.
 pub fn canonicalize_evidence_events(mut events: Vec<EvidenceEvent>) -> Vec<EvidenceEvent> {
     let mut seen: HashSet<String> = HashSet::new();
@@ -362,10 +362,7 @@ fn extract_model_version(events: &[EvidenceEvent]) -> Option<serde_json::Value> 
         .rev()
         .find(|e| e.event_type == "model_promoted");
 
-    let trained = match trained {
-        Some(t) => t,
-        None => return None,
-    };
+    let trained = trained?;
 
     let p = &trained.payload;
     let model_version_id = payload_get_str(p, "model_version_id")?;
@@ -510,7 +507,7 @@ fn extract_risk_register(events: &[EvidenceEvent]) -> Option<serde_json::Value> 
     Some(serde_json::json!({ "risks": risks }))
 }
 
-fn stable_event_order(a: &EvidenceEvent, b: &EvidenceEvent) -> Ordering {
+pub fn stable_event_order(a: &EvidenceEvent, b: &EvidenceEvent) -> Ordering {
     // primary timestamp
     let t = a.ts_utc.cmp(&b.ts_utc);
     if t != Ordering::Equal {

@@ -1,0 +1,8 @@
+commit=ddf7899a437a7a47a82c1202a639827d3fdf875b
+runner_os=Linux 7.0.0-1020-azure x86_64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+python=Python 3.12.16
+postgres_service_image=postgres:18-alpine
+repetitions=3
+events_per_repetition=100
+workers=4

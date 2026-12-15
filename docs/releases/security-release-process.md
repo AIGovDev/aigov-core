@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how GovAI handles **embargoed** vulnerabilities, coordinated disclosure, patch versioning, and operator communications without leaking exploit detail prematurely.
+Define how AIGov handles **embargoed** vulnerabilities, coordinated disclosure, patch versioning, and operator communications without leaking exploit detail prematurely.
 
 ## Policy
 

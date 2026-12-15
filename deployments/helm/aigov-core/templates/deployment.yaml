@@ -1,3 +1,20 @@
+{{- /* Validation: a render that would start an unsupported Core fails here, before anything reaches the cluster. */ -}}
+{{- $replicas := int .Values.replicaCount -}}
+{{- $env := default "" .Values.env.AIGOV_ENVIRONMENT -}}
+{{- $backend := default "" (index .Values.env "AIGOV_LEDGER_BACKEND") -}}
+{{- $revision := default "" .Values.image.revision -}}
+{{- if lt $replicas 1 -}}
+{{- fail "replicaCount must be at least 1" -}}
+{{- end -}}
+{{- if and (gt $replicas 1) (or (ne $backend "postgres") .Values.persistence.enabled) -}}
+{{- fail "replicaCount > 1 requires env.AIGOV_LEDGER_BACKEND=postgres and persistence.enabled=false: a ReadWriteOnce ledger volume cannot be shared by replicas on different nodes" -}}
+{{- end -}}
+{{- if not (has $env (list "dev" "staging" "prod")) -}}
+{{- fail (printf "env.AIGOV_ENVIRONMENT must be one of dev, staging, prod; got %q" $env) -}}
+{{- end -}}
+{{- if and $revision (not (regexMatch "^[0-9a-f]{40}$" $revision)) -}}
+{{- fail (printf "image.revision must be a full 40-character commit SHA; got %q" $revision) -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,6 +23,8 @@ metadata:
     {{- include "aigov-core.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "aigov-core.selectorLabels" . | nindent 6 }}
@@ -13,6 +32,8 @@ spec:
     metadata:
       labels:
         {{- include "aigov-core.selectorLabels" . | nindent 8 }}
+      annotations:
+        aigov.dev/source-revision: {{ $revision | quote }}
     spec:
       securityContext:
         runAsNonRoot: true
@@ -26,15 +47,23 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           envFrom:
             - configMapRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- if or .Values.secrets.DATABASE_URL .Values.secrets.GOVAI_API_KEYS .Values.secrets.GOVAI_API_KEYS_JSON }}
             - secretRef:
                 name: {{ include "aigov-core.fullname" . }}
-            {{- end }}
-          {{- if .Values.persistence.enabled }}
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          {{- if .Values.persistence.enabled }}
             - name: ledger
               mountPath: {{ .Values.persistence.mountPath }}
           {{- end }}
@@ -52,8 +81,11 @@ spec:
             periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-      {{- if .Values.persistence.enabled }}
       volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+      {{- if .Values.persistence.enabled }}
         - name: ledger
           persistentVolumeClaim:
             claimName: {{ include "aigov-core.fullname" . }}-ledger

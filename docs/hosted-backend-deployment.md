@@ -1,4 +1,4 @@
-# Hosted backend deployment (GovAI Audit Service)
+# Hosted backend deployment (AIGov Audit Service)
 
 This repo includes a Rust HTTP service (`aigov_audit`) that provides the **audit ledger** endpoints used by the Python terminal SDK and (optionally) the dashboard.
 
@@ -6,14 +6,14 @@ Goal for “hosted mode”: customers call your hosted URL and **do not run Rust
 
 ## HTTP startup and operational probes
 
-GovAI requires a **reachable Postgres** database (and valid DB configuration) **before** the HTTP listener binds. If Postgres is unavailable or misconfigured at startup, the process **exits** (fail-fast) instead of accepting traffic — operators should treat that as **service startup failure**, not as a “live but not ready” HTTP tier.
+AIGov requires a **reachable Postgres** database (and valid DB configuration) **before** the HTTP listener binds. If Postgres is unavailable or misconfigured at startup, the process **exits** (fail-fast) instead of accepting traffic — operators should treat that as **service startup failure**, not as a “live but not ready” HTTP tier.
 
 After successful startup:
 
 - **`GET /health`** is **liveness-only**: the handler does **not** query Postgres, but **`/health` is only reachable once startup has succeeded**. Do **not** interpret **`/health`** as “the audit service is alive and useful while Postgres is down.”
 - **`GET /ready`** is the **authoritative operational readiness** endpoint. Use **`/ready`** in CI, load balancers, and operator checks for **Postgres + migrations + ledger writability**. Responses may include **`runtime_governance_enforcement`** diagnostics (informational; readiness **200** is not gated on enforceability—see OpenAPI description for `/ready`).
 
-**Stripe:** When billing is enabled, ensure ingress can reach **`POST /stripe/webhook`** (unauthenticated Stripe-signed path) and the gated **`/billing/*`** routes per [billing.md](billing.md) and [`api/govai-http-v1.openapi.yaml`](../api/govai-http-v1.openapi.yaml).
+**Stripe:** When billing is enabled, ensure ingress can reach **`POST /stripe/webhook`** (unauthenticated Stripe-signed path) and the gated **`/billing/*`** routes per [billing.md](billing.md) and [`api/aigov-http-v1.openapi.yaml`](../api/aigov-http-v1.openapi.yaml).
 
 ## Hosted deployment checklist (exact)
 
@@ -43,12 +43,12 @@ preset: deployment-checklist
   - [ ] Set DB connection env var (see “Required env vars”).
 
 - **Auth / API keys**
-  - [ ] Set `GOVAI_API_KEYS` (recommended for hosted mode). Without it, the audit endpoints are **unauthenticated** (legacy local behavior).
-  - [ ] **Hosted staging/prod MUST define `GOVAI_API_KEYS_JSON`** (JSON map `api_key → tenant_id`). Dev mode without API keys is **not** suitable for pilots.
+  - [ ] Set `AIGOV_API_KEYS` (recommended for hosted mode). Without it, the audit endpoints are **unauthenticated** (legacy local behavior).
+  - [ ] **Hosted staging/prod MUST define `AIGOV_API_KEYS_JSON`** (JSON map `api_key → tenant_id`). Dev mode without API keys is **not** suitable for pilots.
   - [ ] Distribute one API key to each customer.
 
 - **Base URL config**
-  - [ ] Set `GOVAI_BASE_URL` so `GET /status` reports the canonical public URL.
+  - [ ] Set `AIGOV_BASE_URL` so `GET /status` reports the canonical public URL.
 
 - **Smoke test**
   - [ ] `GET /status` returns `ok: true`.
@@ -60,26 +60,26 @@ preset: deployment-checklist
 
 ### Always required
 
-- **`GOVAI_DATABASE_URL`** (preferred) or **`DATABASE_URL`**
+- **`AIGOV_DATABASE_URL`** (preferred) or **`DATABASE_URL`**
   - Postgres connection string for the hosted service.
   - If neither is set, the service fails fast on startup with an explicit error.
 
 ### Required in staging / production (durable audit evidence)
 
-- **`GOVAI_LEDGER_DIR`**
-  - Example: `GOVAI_LEDGER_DIR=/var/lib/govai/ledger`
+- **`AIGOV_LEDGER_DIR`**
+  - Example: `AIGOV_LEDGER_DIR=/var/lib/aigov/ledger`
   - This directory **must be backed by persistent storage** (durable volume / durable disk).
   - The service will **fail startup in staging/prod** if this is missing, not creatable, or not writable.
   - Warning: **ephemeral container filesystems are unsafe** for audit evidence; do not rely on the process working directory.
 
 ### Strongly recommended for hosted mode
 
-- **`GOVAI_API_KEYS`**
+- **`AIGOV_API_KEYS`**
   - Comma-separated bearer secrets.
   - Format: `key1,key2` or `key1:1000,key2:5000` (per-key request caps).
   - If unset/empty, auth for `POST /evidence`, `GET /compliance-summary`, `GET /usage` is **disabled** (local-friendly default).
 
-- **`GOVAI_BASE_URL`**
+- **`AIGOV_BASE_URL`**
   - Canonical public base URL (e.g. `https://audit.govbase.dev`).
   - Returned by `GET /status` as `base_url` for ops/debugging.
 
@@ -90,14 +90,14 @@ preset: deployment-checklist
   - On **Railway**, **Heroku-style** platforms, **`PORT`**, or other dynamic ports: use **`AIGOV_BIND="0.0.0.0:$PORT"`** (shell must expand `$PORT`; a plain `ENTRYPOINT` without a shell often does **not** expand it — use `sh -c '…'`).
   - **Do not** assume a fixed **8088** on hosted platforms; **`PORT`** must come from the platform when applicable.
 
-- **`GOVAI_METERING`**
+- **`AIGOV_METERING`**
   - `on` enables team-scoped metering enforced on `POST /evidence`.
-  - When `GOVAI_METERING=on`, `GOVAI_API_KEYS` must be non-empty (service fails fast otherwise).
+  - When `AIGOV_METERING=on`, `AIGOV_API_KEYS` must be non-empty (service fails fast otherwise).
 
-- **`GOVAI_DEFAULT_PLAN`**
+- **`AIGOV_DEFAULT_PLAN`**
   - `free|team|growth|enterprise` (used when metering is on; default `free`).
 
-- **`GOVAI_API_USAGE_STORE`**
+- **`AIGOV_API_USAGE_STORE`**
   - `memory` (default) or `postgres` (persist per-key request counts).
 
 - **Policy config**
@@ -118,37 +118,37 @@ Customers only need:
 
 In the Python terminal SDK, they configure:
 
-- Base URL: `GOVAI_AUDIT_BASE_URL` (or the CLI config file written by `govai init`)
-- API key: `GOVAI_API_KEY`
+- Base URL: `AIGOV_AUDIT_BASE_URL` (or the CLI config file written by `aigov init`)
+- API key: `AIGOV_API_KEY`
 
 ## Endpoints (hosted service contract)
 
-- **`POST /evidence`**: append one evidence event (requires bearer token when `GOVAI_API_KEYS` is set)
-- **`GET /compliance-summary?run_id=<id>`**: compute compliance verdict + missing evidence (requires bearer token when `GOVAI_API_KEYS` is set)
+- **`POST /evidence`**: append one evidence event (requires bearer token when `AIGOV_API_KEYS` is set)
+- **`GET /compliance-summary?run_id=<id>`**: compute compliance verdict + missing evidence (requires bearer token when `AIGOV_API_KEYS` is set)
 - **`GET /status`**: lightweight JSON status (`ok`, `policy_version`, `environment`, optional `base_url`, **`runtime_governance_enforcement`** diagnostics — Phase 3 env snapshot; **`enforceable` is not a readiness indicator**)
-- **`GET /usage`**: usage counters (requires bearer token when `GOVAI_API_KEYS` is set)
+- **`GET /usage`**: usage counters (requires bearer token when `AIGOV_API_KEYS` is set)
 - **`GET /health`**: **liveness** — returns `ok: true` without querying Postgres or the ledger in that request, but **only after** startup has bound HTTP (Postgres must already have been reachable for startup). It does **not** substitute **`/ready`** for DB, migrations, or disk checks.
-- **`GET /ready`**: **readiness** — verifies Postgres, applied migrations marker, ledger writability, and tenant-scoped ledger probe. Success payloads include **`runtime_governance_enforcement`** (**`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT`**, **`GOVAI_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS`** snapshot): **informational only** (`503` readiness failures follow infra checks; **`enforceable=false` alone does not change HTTP status codes here**).
+- **`GET /ready`**: **readiness** — verifies Postgres, applied migrations marker, ledger writability, and tenant-scoped ledger probe. Success payloads include **`runtime_governance_enforcement`** (**`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT`**, **`AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS`** snapshot): **informational only** (`503` readiness failures follow infra checks; **`enforceable=false` alone does not change HTTP status codes here**).
 
 ## Railway — production-shaped start command
 
 Use the **`aigov_audit`** binary (repo build output: `./aigov_audit`). Typical **Railway Start Command**:
 
 ```bash
-sh -c 'mkdir -p /var/lib/govai/ledger; GOVAI_LEDGER_DIR=/var/lib/govai/ledger AIGOV_BIND="0.0.0.0:$PORT" ./aigov_audit'
+sh -c 'mkdir -p /var/lib/aigov/ledger; AIGOV_LEDGER_DIR=/var/lib/aigov/ledger AIGOV_BIND="0.0.0.0:$PORT" ./aigov_audit'
 ```
 
-Mount **`GOVAI_LEDGER_DIR`** to a Railway volume or other durable filesystem. Do **not** use **`/tmp`** or any ephemeral-only path for real audit tiers: **`AIGOV_ENVIRONMENT=staging`** / **`prod`** requires a persistent ledger directory. **Losing or wiping `GOVAI_LEDGER_DIR` invalidates append-only audit continuity guarantees.**
+Mount **`AIGOV_LEDGER_DIR`** to a Railway volume or other durable filesystem. Do **not** use **`/tmp`** or any ephemeral-only path for real audit tiers: **`AIGOV_ENVIRONMENT=staging`** / **`prod`** requires a persistent ledger directory. **Losing or wiping `AIGOV_LEDGER_DIR` invalidates append-only audit continuity guarantees.**
 
 Set at least:
 
-- **`GOVAI_DATABASE_URL`** (or **`DATABASE_URL`**) — managed Postgres URL.
-- **`GOVAI_API_KEYS`** — comma-separated bearer secrets (must align with tenant mapping when **`GOVAI_API_KEYS_JSON`** is used).
-- **`GOVAI_API_KEYS_JSON`** — staging/production expect a JSON map of **`api_key → tenant_id`** (see Rust `audit_api_key` module): required for isolated hosted tenants on **`AIGOV_ENVIRONMENT=staging`** / **`prod`**.
-- **`GOVAI_BASE_URL`** — set to **`https://audit.govbase.dev`** so `GET /status` reports the canonical public URL.
+- **`AIGOV_DATABASE_URL`** (or **`DATABASE_URL`**) — managed Postgres URL.
+- **`AIGOV_API_KEYS`** — comma-separated bearer secrets (must align with tenant mapping when **`AIGOV_API_KEYS_JSON`** is used).
+- **`AIGOV_API_KEYS_JSON`** — staging/production expect a JSON map of **`api_key → tenant_id`** (see Rust `audit_api_key` module): required for isolated hosted tenants on **`AIGOV_ENVIRONMENT=staging`** / **`prod`**.
+- **`AIGOV_BASE_URL`** — set to **`https://audit.govbase.dev`** so `GET /status` reports the canonical public URL.
 - **`AIGOV_ENVIRONMENT`** — use **`prod`** for the production hosted tier (determines startup strictness).
 - **`AIGOV_BIND`** — bind to a public interface for hosted. For Railway you typically want `0.0.0.0:$PORT`; if your platform uses a fixed port, use `0.0.0.0:8080`.
-- **`GOVAI_AUTO_MIGRATE`** — **`true`** in simple Railway setups, **or** run SQLx migrations as a separate release step.
+- **`AIGOV_AUTO_MIGRATE`** — **`true`** in simple Railway setups, **or** run SQLx migrations as a separate release step.
 - **`PORT`** — provided by Railway; **do not** hardcode **8088** for this platform.
 
 Local and Docker Compose examples may still use **`127.0.0.1:8088`** or **`0.0.0.0:8088`** explicitly; hosted examples should always follow the platform’s **`PORT`**.
@@ -159,10 +159,10 @@ Local and Docker Compose examples may still use **`127.0.0.1:8088`** or **`0.0.0
 
 ```bash
 export AIGOV_BIND="0.0.0.0:8088"
-export GOVAI_DATABASE_URL="postgres://USER:PASSWORD@HOST:5432/DBNAME"
-export GOVAI_LEDGER_DIR="/var/lib/govai/ledger"
-export GOVAI_API_KEYS="replace_with_real_secret"
-export GOVAI_BASE_URL="https://audit.govbase.dev"
+export AIGOV_DATABASE_URL="postgres://USER:PASSWORD@HOST:5432/DBNAME"
+export AIGOV_LEDGER_DIR="/var/lib/aigov/ledger"
+export AIGOV_API_KEYS="replace_with_real_secret"
+export AIGOV_BASE_URL="https://audit.govbase.dev"
 
 cargo run -p aigov_audit
 ```
@@ -170,15 +170,15 @@ cargo run -p aigov_audit
 ### Health / status
 
 ```bash
-curl -sS "$GOVAI_BASE_URL/health"
-curl -sS "$GOVAI_BASE_URL/status"
+curl -sS "$AIGOV_BASE_URL/health"
+curl -sS "$AIGOV_BASE_URL/status"
 ```
 
 ### Evidence append (requires API key when enabled)
 
 ```bash
 RUN_ID="550e8400-e29b-41d4-a716-446655440000"
-curl -sS -X POST "$GOVAI_BASE_URL/evidence" \
+curl -sS -X POST "$AIGOV_BASE_URL/evidence" \
   -H "Authorization: Bearer replace_with_real_secret" \
   -H "Content-Type: application/json" \
   -d '{
@@ -195,20 +195,20 @@ curl -sS -X POST "$GOVAI_BASE_URL/evidence" \
 ### Compliance summary
 
 ```bash
-curl -sS "$GOVAI_BASE_URL/compliance-summary?run_id=$RUN_ID" \
+curl -sS "$AIGOV_BASE_URL/compliance-summary?run_id=$RUN_ID" \
   -H "Authorization: Bearer replace_with_real_secret"
 ```
 
 ### Usage
 
 ```bash
-curl -sS "$GOVAI_BASE_URL/usage" \
+curl -sS "$AIGOV_BASE_URL/usage" \
   -H "Authorization: Bearer replace_with_real_secret"
 ```
 
 ## Operator-hosted quickstart (Docker Compose)
 
-This is a **minimal operator-hosted path** for running the GovAI Rust audit service plus Postgres on a single machine using Docker Compose. It is intended for evaluation, internal environments, and “boring” first deployments.
+This is a **minimal operator-hosted path** for running the AIGov Rust audit service plus Postgres on a single machine using Docker Compose. It is intended for evaluation, internal environments, and “boring” first deployments.
 
 Non-goals (this quickstart does **not** claim):
 
@@ -231,13 +231,13 @@ The service listens on `http://127.0.0.1:8088`.
 
 In this Compose setup, migrations run automatically on startup because it sets:
 
-- `GOVAI_AUTO_MIGRATE=true`
+- `AIGOV_AUTO_MIGRATE=true`
 
 Outside Compose, migrations are **off by default**.
 
-- For **local demos and controlled pilots**, `GOVAI_AUTO_MIGRATE=true` is acceptable: it keeps startup simple while you validate the system end-to-end.
-- For **production-like deployments**, prefer an **explicit migration step** in your release process and run the service with `GOVAI_AUTO_MIGRATE` disabled (unset or explicitly set to false) so schema changes are applied intentionally and observably.
-- **Auto-migrate remains supported** for production-like environments if the operator **intentionally opts into it** (set `GOVAI_AUTO_MIGRATE=true`), with the expectation that startup can fail fast if migrations cannot be applied.
+- For **local demos and controlled pilots**, `AIGOV_AUTO_MIGRATE=true` is acceptable: it keeps startup simple while you validate the system end-to-end.
+- For **production-like deployments**, prefer an **explicit migration step** in your release process and run the service with `AIGOV_AUTO_MIGRATE` disabled (unset or explicitly set to false) so schema changes are applied intentionally and observably.
+- **Auto-migrate remains supported** for production-like environments if the operator **intentionally opts into it** (set `AIGOV_AUTO_MIGRATE=true`), with the expectation that startup can fail fast if migrations cannot be applied.
 
 ### Smoke tests
 
@@ -250,16 +250,16 @@ curl -sS http://127.0.0.1:8088/health
 
 Edit `docker-compose.yml` and set:
 
-- `GOVAI_API_KEYS` (otherwise core audit endpoints are unauthenticated)
-- `GOVAI_BASE_URL` (shown in `GET /status`)
+- `AIGOV_API_KEYS` (otherwise core audit endpoints are unauthenticated)
+- `AIGOV_BASE_URL` (shown in `GET /status`)
 
 ## CI and protected branches (downstream repositories)
 
-- Require **`.github/workflows/compliance.yml`** and the **artefact-bound** hosted job (**`govai-compliance-gate`**: **`submit-evidence-pack` + `verify-evidence-pack`**) for merges that must mean “CI evidence was posted to the hosted ledger and evaluated **VALID**”. See **[github-action.md](github-action.md)**.
-- Do **not** treat **`.github/workflows/govai-smoke.yml`** (manual **synthetic** smoke) or **`govai check` alone** as a production compliance gate.
+- Require **`.github/workflows/compliance.yml`** and the **artefact-bound** hosted job (**`aigov-compliance-gate`**: **`submit-evidence-pack` + `verify-evidence-pack`**) for merges that must mean “CI evidence was posted to the hosted ledger and evaluated **VALID**”. See **[github-action.md](github-action.md)**.
+- Do **not** treat **`.github/workflows/aigov-smoke.yml`** (manual **synthetic** smoke) or **`aigov check` alone** as a production compliance gate.
 - In automation (CI wait loops, load balancers), use **`GET /ready`** for **readiness**; **`GET /status`** and **`GET /health`** are not substitutes for database, migrations, and ledger writability.
 
 ## Notes / pending
 
 - `GET /usage` is **implemented** already.
-- **Staging/production** deployments fail fast today when **`GOVAI_API_KEYS_JSON`** is unset/invalid (**tenant isolation**), when **loopback binds** slip through (**`AIGOV_ENVIRONMENT=staging`** / **`prod`**), when **migrations** are incomplete without **`GOVAI_AUTO_MIGRATE`**, or when **`GOVAI_LEDGER_DIR`** is not durable — see server startup logs and **`GET /ready`** for live dependency status.
+- **Staging/production** deployments fail fast today when **`AIGOV_API_KEYS_JSON`** is unset/invalid (**tenant isolation**), when **loopback binds** slip through (**`AIGOV_ENVIRONMENT=staging`** / **`prod`**), when **migrations** are incomplete without **`AIGOV_AUTO_MIGRATE`**, or when **`AIGOV_LEDGER_DIR`** is not durable — see server startup logs and **`GET /ready`** for live dependency status.

@@ -1,0 +1,359 @@
+{
+  "host": "Darwin arm64",
+  "runs": [
+    {
+      "backend": "postgres",
+      "instances": 1,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 8,
+      "seconds": 10.0,
+      "requests": 2179,
+      "statuses": {
+        "200": 2179
+      },
+      "throughput_rps": 217.9,
+      "p50_ms": 79.94,
+      "p95_ms": 271.89,
+      "p99_ms": 2585.19,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 3.44,
+          "rss_mb": 41.3,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.91,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 39117,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t1": {
+          "records": 12378,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t2": {
+          "records": 11710,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t3": {
+          "records": 11721,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t4": {
+          "records": 10547,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t5": {
+          "records": 11743,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t6": {
+          "records": 11746,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t7": {
+          "records": 11759,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 2179,
+        "accepted_responses": 2179,
+        "matches_accepted": true
+      }
+    },
+    {
+      "backend": "postgres",
+      "instances": 2,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 8,
+      "seconds": 10.0,
+      "requests": 2775,
+      "statuses": {
+        "200": 2775
+      },
+      "throughput_rps": 277.5,
+      "p50_ms": 79.29,
+      "p95_ms": 329.91,
+      "p99_ms": 676.87,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 2.58,
+          "rss_mb": 37.8,
+          "killed": false
+        },
+        {
+          "instance": 1,
+          "cpu_seconds": 2.02,
+          "rss_mb": 20.1,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.99,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 39466,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t1": {
+          "records": 12723,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t2": {
+          "records": 12057,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t3": {
+          "records": 12067,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t4": {
+          "records": 10895,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t5": {
+          "records": 12089,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t6": {
+          "records": 12094,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t7": {
+          "records": 12105,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 2775,
+        "accepted_responses": 2775,
+        "matches_accepted": true
+      }
+    },
+    {
+      "backend": "postgres",
+      "instances": 4,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 8,
+      "seconds": 10.0,
+      "requests": 1823,
+      "statuses": {
+        "200": 1823
+      },
+      "throughput_rps": 182.3,
+      "p50_ms": 66.2,
+      "p95_ms": 535.65,
+      "p99_ms": 2434.71,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 1.21,
+          "rss_mb": 30.1,
+          "killed": false
+        },
+        {
+          "instance": 1,
+          "cpu_seconds": 0.79,
+          "rss_mb": 16.9,
+          "killed": false
+        },
+        {
+          "instance": 2,
+          "cpu_seconds": 0.78,
+          "rss_mb": 16.3,
+          "killed": false
+        },
+        {
+          "instance": 3,
+          "cpu_seconds": 0.8,
+          "rss_mb": 16.1,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.9,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 39699,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t1": {
+          "records": 12946,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t2": {
+          "records": 12282,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t3": {
+          "records": 12294,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t4": {
+          "records": 11124,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t5": {
+          "records": 12315,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t6": {
+          "records": 12323,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t7": {
+          "records": 12336,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 1823,
+        "accepted_responses": 1823,
+        "matches_accepted": true
+      }
+    },
+    {
+      "backend": "postgres",
+      "instances": 8,
+      "clients": 32,
+      "client_processes": 4,
+      "tenants": 8,
+      "seconds": 10.0,
+      "requests": 1644,
+      "statuses": {
+        "200": 1644
+      },
+      "throughput_rps": 164.4,
+      "p50_ms": 58.65,
+      "p95_ms": 911.47,
+      "p99_ms": 1598.63,
+      "refusal_rate": 0.0,
+      "core_resources": [
+        {
+          "instance": 0,
+          "cpu_seconds": 0.75,
+          "rss_mb": 45.2,
+          "killed": false
+        },
+        {
+          "instance": 1,
+          "cpu_seconds": 0.35,
+          "rss_mb": 15.8,
+          "killed": false
+        },
+        {
+          "instance": 2,
+          "cpu_seconds": 0.37,
+          "rss_mb": 15.2,
+          "killed": false
+        },
+        {
+          "instance": 3,
+          "cpu_seconds": 0.36,
+          "rss_mb": 15.2,
+          "killed": false
+        },
+        {
+          "instance": 4,
+          "cpu_seconds": 0.35,
+          "rss_mb": 15.0,
+          "killed": false
+        },
+        {
+          "instance": 5,
+          "cpu_seconds": 0.38,
+          "rss_mb": 15.9,
+          "killed": false
+        },
+        {
+          "instance": 6,
+          "cpu_seconds": 0.37,
+          "rss_mb": 15.7,
+          "killed": false
+        },
+        {
+          "instance": 7,
+          "cpu_seconds": 0.38,
+          "rss_mb": 15.5,
+          "killed": false
+        }
+      ],
+      "client_cpu_seconds": 0.89,
+      "recovery": {},
+      "verification": {
+        "t0": {
+          "records": 39912,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t1": {
+          "records": 13144,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t2": {
+          "records": 12482,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t3": {
+          "records": 12496,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t4": {
+          "records": 11329,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t5": {
+          "records": 12522,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t6": {
+          "records": 12532,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "t7": {
+          "records": 12546,
+          "chain_ok": true,
+          "duplicate_event_ids": 0
+        },
+        "records_added_this_run": 1644,
+        "accepted_responses": 1644,
+        "matches_accepted": true
+      }
+    }
+  ]
+}

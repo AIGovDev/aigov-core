@@ -8,7 +8,7 @@ This section describes the **EU AI Act conformity automation layer**: machine-re
 | --- | --- |
 | [`../../conformity/regulatory-workflow-manifest.json`](../../conformity/regulatory-workflow-manifest.json) | Index of workflow artefacts, documentation paths, examples, and explicit non-goals. |
 | [`../../conformity/conformity-assessment-workflow.json`](../../conformity/conformity-assessment-workflow.json) | Conformity assessment workflow (Article 43) with phases, inputs, outputs, and audit events. |
-| [`../../conformity/ai-act-control-mapping.json`](../../conformity/ai-act-control-mapping.json) | Indicative mapping from AI Act obligations to GovAI repository controls. |
+| [`../../conformity/ai-act-control-mapping.json`](../../conformity/ai-act-control-mapping.json) | Indicative mapping from AI Act obligations to AIGov repository controls. |
 | [`../../conformity/technical-documentation-workflow.json`](../../conformity/technical-documentation-workflow.json) | Annex IV technical documentation workflow (sections, lifecycle, retention). |
 | [`../../conformity/risk-management-workflow.json`](../../conformity/risk-management-workflow.json) | Article 9 risk management lifecycle (identify, analyze, treat, evaluate, monitor). |
 | [`../../conformity/post-market-monitoring-workflow.json`](../../conformity/post-market-monitoring-workflow.json) | Article 72 post-market monitoring categories, cadence, and escalation routes. |

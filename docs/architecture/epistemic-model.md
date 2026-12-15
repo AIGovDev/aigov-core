@@ -30,7 +30,7 @@ If `π` requires live database state, undisclosed credentials, or privileged mem
 | Term | Definition | Typical store | Epistemic status |
 |------|------------|---------------|------------------|
 | **Data** | Undifferentiated bytes or records without interpretive contract | S3 blobs, log lines, CSV exports | Inert until schema + rules exist |
-| **Evidence** | Data **asserted** under a typed contract (`event_type`, `payload` schema) and accepted into a integrity-bound log | GovAI `EvidenceEvent` in hash-chained JSONL | Candidate knowledge; not yet a conclusion |
+| **Evidence** | Data **asserted** under a typed contract (`event_type`, `payload` schema) and accepted into a integrity-bound log | AIGov `EvidenceEvent` in hash-chained JSONL | Candidate knowledge; not yet a conclusion |
 | **State** | Materialized current view of a system (mutable, optimized for reads) | Postgres rows, K8s desired state, feature flags | **Anti-knowledge** for historical justification unless snapshotted and bound |
 | **Telemetry** | Observations of runtime behavior (often high-volume, sampled, lossy) | OpenTelemetry spans, Prometheus metrics, LLM trace UI | Operational signal; rarely justificatory |
 | **Knowledge** | Evidence + rules + bindings sufficient for `π` to reproduce a warranted conclusion | Signed export + policy digest + replay | Target artifact class |
@@ -66,7 +66,7 @@ Decision Knowledge is **decision-relative**: it exists for a specific `decision_
 | Integrity bindings (chain head, export digests, optional signatures) | Otherwise tampering is indistinguishable from truth |
 | Clock claims as **asserted** timestamps, not trusted wall time | NTP disputes are common in disputes |
 
-### What need not survive (for GovAI’s decision class)
+### What need not survive (for AIGov’s decision class)
 
 | Need not survive | Rationale |
 |------------------|-----------|
@@ -112,7 +112,7 @@ A decision `D` is **reconstructable** at time `t₂` with respect to rule set `R
 
 1. `π(R, A) = D'` where `D'` is decision-equivalent to `D` under a published equivalence relation `≡`
 2. Integrity checks `I(A) = ok` (hash chain, signatures, digest match)
-3. `π` is **public** (specified algorithm, implementable by third parties — GovAI replay engine direction)
+3. `π` is **public** (specified algorithm, implementable by third parties — AIGov replay engine direction)
 4. No secret runtime state `S` is required with `S ∉ A`
 
 **Reconstructability is lost** when any of:
@@ -158,7 +158,7 @@ Continuity is a **chain property**, not a scalar quality.
 | **Lineage orphan** | `agent_delegated` child run never recorded | Graph integrity `invalid` in `governance_graph.rs` |
 | **Unsigned attachment** | Bundle references unsigned dependency | Verifier flags `unsigned_dependency_detected` |
 
-GovAI’s signed bundle path explicitly surfaces some breaks; others remain **organizational** (policy archive discipline).
+AIGov’s signed bundle path explicitly surfaces some breaks; others remain **organizational** (policy archive discipline).
 
 ---
 
@@ -236,7 +236,7 @@ confidence = f(
 )
 ```
 
-GovAI should **never** gate promotion on `confidence` alone unless policy explicitly maps it — otherwise operators optimize the score, not truth.
+AIGov should **never** gate promotion on `confidence` alone unless policy explicitly maps it — otherwise operators optimize the score, not truth.
 
 ---
 
@@ -265,7 +265,7 @@ GovAI should **never** gate promotion on `confidence` alone unless policy explic
 
 ### Question
 
-Should GovAI evolve from **event log + projection** toward an explicit **knowledge graph** (nodes: actors, policies, artifacts, decisions; edges: authorized-by, derived-from, supersedes)?
+Should AIGov evolve from **event log + projection** toward an explicit **knowledge graph** (nodes: actors, policies, artifacts, decisions; edges: authorized-by, derived-from, supersedes)?
 
 ### Potential benefits
 
@@ -290,7 +290,7 @@ Should GovAI evolve from **event log + projection** toward an explicit **knowled
 
 ### Recommendation (architectural, not product)
 
-Treat the graph as a **derived view** of evidence + policy, like projection today — not a new write path. GovAI already projects `GovernanceGraphDocument`; extending that is lower risk than a native mutable knowledge graph store.
+Treat the graph as a **derived view** of evidence + policy, like projection today — not a new write path. AIGov already projects `GovernanceGraphDocument`; extending that is lower risk than a native mutable knowledge graph store.
 
 A **native knowledge graph architecture** is justified only if cross-run analytic queries become a first-class requirement **and** every edge is backed by digest-linked evidence. Otherwise it is visualization on event sourcing.
 
@@ -303,7 +303,7 @@ Assume **Knowledge Preservation Architecture is wrong** until proven otherwise. 
 ### 10.1 Conceptual flaws
 
 **1. “Knowledge” is doing moral work.**  
-Renaming “audit trail” to “knowledge” suggests epistemic completeness the system cannot deliver. GovAI records **assertions**, not facts. A forged `human_approved` event is valid knowledge under `π` but false in the world.
+Renaming “audit trail” to “knowledge” suggests epistemic completeness the system cannot deliver. AIGov records **assertions**, not facts. A forged `human_approved` event is valid knowledge under `π` but false in the world.
 
 **2. Decision Knowledge conflates permission with understanding.**  
 Reconstructing `VALID` ≠ reconstructing **why the model is safe**. Eligibility replay answers a workflow question, not a scientific one.

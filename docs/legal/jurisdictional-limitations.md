@@ -1,6 +1,6 @@
 # Jurisdictional limitations
 
-Governance and auditability requirements differ across jurisdictions (EU AI Act themes, sector regulators, civil procedure rules). GovAI documentation under `docs/regulatory/` provides **indicative** mappings for technical narratives; it is **not** statutory interpretation.
+Governance and auditability requirements differ across jurisdictions (EU AI Act themes, sector regulators, civil procedure rules). AIGov documentation under `docs/regulatory/` provides **indicative** mappings for technical narratives; it is **not** statutory interpretation.
 
 ## Jurisdiction-specific factors
 
@@ -8,7 +8,7 @@ Governance and auditability requirements differ across jurisdictions (EU AI Act 
 - **Data localization** and cross-border transfer regimes.
 - **Sector overlays** (health, finance, public sector) imposing additional logging or human-oversight duties.
 
-## GovAI posture
+## AIGov posture
 
 - Ship **portable** interchange artefacts and validators.
 - Avoid claiming **universal** legal outcomes.

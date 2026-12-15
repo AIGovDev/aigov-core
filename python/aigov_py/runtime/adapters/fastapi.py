@@ -8,12 +8,12 @@ from aigov_py.runtime.client import RuntimeGovernanceClient
 
 
 def install_client_on_app(app: Any, client: RuntimeGovernanceClient) -> None:
-    """Attach ``RuntimeGovernanceClient`` to ``app.state.govai_runtime_client``."""
+    """Attach ``RuntimeGovernanceClient`` to ``app.state.aigov_runtime_client``."""
     from fastapi import FastAPI
 
     if not isinstance(app, FastAPI):
         raise TypeError("app must be a fastapi.FastAPI instance")
-    app.state.govai_runtime_client = client
+    app.state.aigov_runtime_client = client
 
 
 def get_runtime_client_from_request(request: Any) -> RuntimeGovernanceClient:
@@ -22,9 +22,9 @@ def get_runtime_client_from_request(request: Any) -> RuntimeGovernanceClient:
 
     if not isinstance(request, Request):
         raise TypeError("request must be a fastapi.Request instance")
-    client = getattr(request.app.state, "govai_runtime_client", None)
+    client = getattr(request.app.state, "aigov_runtime_client", None)
     if client is None:
-        raise RuntimeError("govai_runtime_client is not set on app.state; call install_client_on_app first")
+        raise RuntimeError("aigov_runtime_client is not set on app.state; call install_client_on_app first")
     return client  # type: ignore[no-any-return]
 
 

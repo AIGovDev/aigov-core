@@ -1,5 +1,5 @@
 {
-  "schema_version": "govai.standards.governance_evidence_pack.v1",
+  "schema_version": "aigov.standards.governance_evidence_pack.v1",
   "pack_id": "pack.demo",
   "tenant_scope": "tenant.demo",
   "run_id": "00000000-0000-4000-8000-000000000001",
@@ -10,8 +10,12 @@
       "uri": "https://example.invalid/pol.demo.json",
       "content_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "evidence_type": "GOVERNED",
-      "control_refs": ["ctrl.logging.1"],
-      "ai_act_refs": ["Art.12(1)"]
+      "control_refs": [
+        "ctrl.logging.1"
+      ],
+      "ai_act_refs": [
+        "Art.12(1)"
+      ]
     }
   ],
   "digest_manifest": {
@@ -22,5 +26,5 @@
       }
     ]
   },
-  "pack_digest": "sha256:22daf2bd765040980deb23b55f2f80cb9b566547ca440b321f892d552338679d"
+  "pack_digest": "sha256:5847f31b21369264a6d5185d08b100f072c9868f4b90822f82afbb91cf6bb72f"
 }

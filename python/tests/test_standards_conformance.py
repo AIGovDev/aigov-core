@@ -54,7 +54,7 @@ def test_policy_module_duplicate_requirement_code() -> None:
 
 def test_policy_module_wrong_schema_version() -> None:
     base = _load_example("policy-module.valid.json")
-    base["schema_version"] = "govai.standards.governance_policy_module.v0"
+    base["schema_version"] = "aigov.standards.governance_policy_module.v0"
     rep = validate_conformance(base)
     assert not rep.ok
     assert any(f["code"] == "unknown_schema_version" for f in rep.failures)

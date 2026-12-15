@@ -38,7 +38,7 @@ def test_epistemic_readiness_cli_json(tmp_path: Path) -> None:
     }
     p = tmp_path / "export.json"
     p.write_text(json.dumps(export), encoding="utf-8")
-    env = {**os.environ, "GOVAI_EPISTEMIC_READINESS_BIN": str(BINARY)}
+    env = {**os.environ, "AIGOV_EPISTEMIC_READINESS_BIN": str(BINARY)}
     proc = subprocess.run(
         [sys.executable, "-m", "aigov_py.cli", "epistemic-readiness", "--export", str(p), "--json"],
         cwd=ROOT / "python",

@@ -11,7 +11,7 @@ def baseline_verdict(run):
     return "INVALID"
 
 
-def govai_verdict(run):
+def aigov_verdict(run):
     if not run["audit_run_available"]:
         return "BLOCKED"
 
@@ -99,13 +99,13 @@ def run_experiment():
         lambda: {
             "total": 0,
             "baseline_miss": 0,
-            "govai_detect": 0,
+            "aigov_detect": 0,
         }
     )
 
     for failure_type, run in runs:
         baseline = baseline_verdict(run)
-        govai = govai_verdict(run)
+        aigov = aigov_verdict(run)
 
         stats[failure_type]["total"] += 1
 
@@ -113,8 +113,8 @@ def run_experiment():
             if baseline == "VALID":
                 stats[failure_type]["baseline_miss"] += 1
 
-            if govai in {"INVALID", "BLOCKED"}:
-                stats[failure_type]["govai_detect"] += 1
+            if aigov in {"INVALID", "BLOCKED"}:
+                stats[failure_type]["aigov_detect"] += 1
 
     return stats
 

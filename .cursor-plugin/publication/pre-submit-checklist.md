@@ -13,8 +13,8 @@ Evidence IDs map to [`checklist-state.json`](checklist-state.json) and [`checkli
 - [x] <!-- id:cursor-version-policy --> Supported Cursor version policy documented.
 - [x] <!-- id:installation-model-documented --> Full-repository MCP requirement documented (`installation-model.md` + `installation-check` CLI).
 - [x] <!-- id:logo-committed --> Manifest logo committed at `assets/logo.png` (derived from `dashboard/brand/aigov-mark.ico`).
-- [x] <!-- id:marketplace-hero --> Marketplace hero committed at `assets/listing/govai-marketplace-hero-2400x800.png`.
-- [x] <!-- id:real-screenshots --> Five listing screenshots committed under `assets/listing/govai-cursor-mcp-0*.png`.
+- [x] <!-- id:marketplace-hero --> Marketplace hero committed at `assets/listing/aigov-marketplace-hero-2400x800.png`.
+- [x] <!-- id:real-screenshots --> Five fresh terminal screenshots captured from the current implementation; they show actual CLI/rules output and do not claim to be Cursor application chrome.
 - [x] <!-- id:demo-flow-evidence --> Demo-flow CLI evidence JSON committed.
 - [x] <!-- id:reviewer-notes --> Reviewer notes present.
 - [x] <!-- id:support-contact --> Support and contact documented.
@@ -35,4 +35,4 @@ Evidence IDs map to [`checklist-state.json`](checklist-state.json) and [`checkli
 | **GO (portal upload)** | Repository GO plus `legal-marketing-review` and `make cursor-marketplace-listing-check` pass. |
 | **GO (public listing live)** | Cursor provides approval and listing URL; then update `status.md` — never before. |
 
-Current recommendation: **GO (repository docs)** and **GO (portal upload)** pending legal/marketing sign-off only.
+Current recommendation: **NO-GO (portal upload)** until legal/marketing sign-off is complete. Fresh terminal screenshots are committed and the listing-media check passes.

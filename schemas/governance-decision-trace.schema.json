@@ -1,15 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://govai.dev/schemas/governance-decision-trace.schema.json",
-  "title": "GovAI Governance Decision Trace",
-  "description": "Structural schema for govai.standards.governance_decision_trace.v1 documents. Mirrors python/aigov_py/standards/decision_trace.py and the closed gate_inputs field set from python/aigov_py/experiments/scenario_fields.py::make_base_fields(); those remain authoritative in case of any discrepancy.",
+  "$id": "https://aigov.dev/schemas/governance-decision-trace.schema.json",
+  "title": "AIGov Governance Decision Trace",
+  "description": "Structural schema for aigov.standards.governance_decision_trace.v1 documents. Mirrors python/aigov_py/standards/decision_trace.py and the closed gate_inputs field set from python/aigov_py/experiments/scenario_fields.py::make_base_fields(); those remain authoritative in case of any discrepancy.",
   "type": "object",
   "required": ["schema_version", "trace_id", "tenant_scope", "run_id", "recorded_gate_verdict", "gate_inputs"],
   "additionalProperties": true,
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "govai.standards.governance_decision_trace.v1"
+      "const": "aigov.standards.governance_decision_trace.v1"
     },
     "trace_id": {"type": "string", "minLength": 1},
     "tenant_scope": {"type": "string", "minLength": 1},

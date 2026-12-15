@@ -1,6 +1,6 @@
-# GovAI Label Taxonomy
+# AIGov Label Taxonomy
 
-This document describes the label categories used for GovAI issue triage and roadmap tracking.
+This document describes the label categories used for AIGov issue triage and roadmap tracking.
 
 ## Core labels
 

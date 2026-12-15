@@ -2,7 +2,7 @@
 
 ## Summary
 
-Extends `GET /status` with non-sensitive operational diagnostics (version, uptime, configuration flags, readiness component states, OTel linking hooks). Adds `govai runtime-diagnostics`, structured logging guidance, W3C trace context helpers (`trace_context` / `aigov_py.trace_context`), operator docs, and `make runtime-observability-check` in CI. No commercial platform UI, entitlements, or payment flows.
+Extends `GET /status` with non-sensitive operational diagnostics (version, uptime, configuration flags, readiness component states, OTel linking hooks). Adds `aigov runtime-diagnostics`, structured logging guidance, W3C trace context helpers (`trace_context` / `aigov_py.trace_context`), operator docs, and `make runtime-observability-check` in CI. No commercial platform UI, entitlements, or payment flows.
 
 ## Evaluation gate
 
@@ -19,7 +19,7 @@ Extends `GET /status` with non-sensitive operational diagnostics (version, uptim
 | `GET /health` | Liveness |
 | `GET /ready` | Readiness (includes ledger append probe) |
 | `GET /status` | Safe config + component diagnostics |
-| `govai runtime-diagnostics` | CLI wrapper for all three |
+| `aigov runtime-diagnostics` | CLI wrapper for all three |
 | stderr JSON ops logs | Ingest, auth, readiness, replay failures |
 
 ## Verification
@@ -38,5 +38,5 @@ cd ..
 Optional live probe:
 
 ```bash
-govai runtime-diagnostics --base-url http://127.0.0.1:8088
+aigov runtime-diagnostics --base-url http://127.0.0.1:8088
 ```

@@ -2,7 +2,7 @@
 
 ## Scope
 
-This report documents the GitHub Actions cost optimization changes for govai-core.
+This report documents the GitHub Actions cost optimization changes for aigov-core.
 
 ## Changes
 
@@ -11,7 +11,7 @@ The update removes redundant push triggers from expensive workflows and keeps pu
 Affected workflows:
 
 - compliance.yml
-- python-govai.yml
+- python-aigov.yml
 - security-scan.yml
 - oss-developer-experience.yml
 - supply-chain-audit.yml

@@ -8,13 +8,13 @@ Exact commands and **representative** expected outputs. UUIDs, accuracy, and has
 
 ## Prerequisites
 
-1. **`DATABASE_URL`** — Postgres connection string (required for `make audit` / `audit_bg`). The enterprise `/api/*` surface needs **`teams`**, **`team_members`**, and **`compliance_workflow`** to exist, but **their schema is not shipped as migrations in this repository** — `rust/migrations/` only contains `0001_core_api_key_usage.sql` and `0002_core_issued_api_keys.sql` (API-key bookkeeping). Point `DATABASE_URL` at an operator-provisioned database that already has this schema (hosted GovAI Platform), or provision it yourself from the shape implied by `rust/src/govai_api.rs` / `rust/src/rbac.rs`. Without it, `/api/*` handlers that touch Postgres return DB errors. Deeper semantics (teams, RBAC): [ENTERPRISE_LAYER.md](ENTERPRISE_LAYER.md).
+1. **`DATABASE_URL`** — Postgres connection string (required for `make audit` / `audit_bg`). The enterprise `/api/*` surface needs **`teams`**, **`team_members`**, and **`compliance_workflow`** to exist, but **their schema is not shipped as migrations in this repository** — `rust/migrations/` only contains `0001_core_api_key_usage.sql` and `0002_core_issued_api_keys.sql` (API-key bookkeeping). Point `DATABASE_URL` at an operator-provisioned database that already has this schema (hosted AIGov Platform), or provision it yourself from the shape implied by `rust/src/aigov_api.rs` / `rust/src/rbac.rs`. Without it, `/api/*` handlers that touch Postgres return DB errors. Deeper semantics (teams, RBAC): [ENTERPRISE_LAYER.md](ENTERPRISE_LAYER.md).
 2. **Python venv** — `cd python && . .venv/bin/activate` with `pip install -e .` (see [README.md](README.md)).
 3. For **`make demo_new`** / **`make db_ingest`**: **`SUPABASE_URL`** and **`SUPABASE_SERVICE_ROLE_KEY`**, and the `supabase` Python package if not already installed.
 4. **Auth and team scope for `/api/*`** (enterprise workflow, assessments, `GET /api/me`) — required for the steps in **§2b**:
    - Set **`SUPABASE_URL`** in the Rust process environment (JWKS fetch). Optionally **`SUPABASE_JWT_AUD`** for audience validation (`rust/src/auth.rs`). Without a valid issuer/JWKS config, **`/api/*`** returns **`500`** or auth errors — same env must be used across **`make audit_bg`**, DB, and curl so a **clean clone** reproduces the same behavior.
    - **Every** `/api/*` request must include **`Authorization: Bearer <JWT>`** (Supabase session or compatible token).
-   - **Team header (reproducibility):** **`x-govai-team-id: <team-uuid>`** is optional but **recommended** for a deterministic demo: pick **`teams.id`** from your seeded `team_members` rows, or from **`GET /api/me`** → **`teams[].id`**. That way queue rows line up with the membership you expect. If omitted, the server uses a default team or bootstraps one (`resolve_team_id` in `rust/src/govai_api.rs`), which can differ across DBs/users.
+   - **Team header (reproducibility):** **`x-aigov-team-id: <team-uuid>`** is optional but **recommended** for a deterministic demo: pick **`teams.id`** from your seeded `team_members` rows, or from **`GET /api/me`** → **`teams[].id`**. That way queue rows line up with the membership you expect. If omitted, the server uses a default team or bootstraps one (`resolve_team_id` in `rust/src/aigov_api.rs`), which can differ across DBs/users.
    - **Errors:** invalid UUID in the header → **`400`** `{"error":"INVALID_TEAM_ID"}`; user not in team → **`403`** `{"error":"NOT_TEAM_MEMBER"}`; insufficient product permission → **`403`** `{"error":"FORBIDDEN","reason":"INSUFFICIENT_ROLE","required_permission":"…"}`.
 
 ## Golden run reference path
@@ -26,23 +26,23 @@ One canonical **`run_id`** with symlinked pointers to evidence, report, audit JS
 AIGov Core does not background-manage a local audit service — start it in its own terminal (**`make audit_bg`/`audit_stop`/`audit_restart` intentionally exit with an error** for this reason) and leave it running for the rest of this walkthrough:
 
 ```bash
-export GOVAI_LEDGER_DIR="$(pwd)/.govai-ledger"
-mkdir -p "$GOVAI_LEDGER_DIR"
-export GOVAI_API_KEY="dev-key"
-export GOVAI_API_KEYS="$GOVAI_API_KEY"
-export GOVAI_API_KEYS_JSON="{\"$GOVAI_API_KEY\":\"local-dev\"}"
+export AIGOV_LEDGER_DIR="$(pwd)/.aigov-ledger"
+mkdir -p "$AIGOV_LEDGER_DIR"
+export AIGOV_API_KEY="dev-key"
+export AIGOV_API_KEYS="$AIGOV_API_KEY"
+export AIGOV_API_KEYS_JSON="{\"$AIGOV_API_KEY\":\"local-dev\"}"
 export AIGOV_ENVIRONMENT=dev
 export AIGOV_POLICY_DIR="$(pwd)/rust"
 make run-audit
 ```
 
-**Expected (stdout):** `[policy] loaded from …`, then `govai listening on http://127.0.0.1:8088`.
+**Expected (stdout):** `[policy] loaded from …`, then `aigov listening on http://127.0.0.1:8088`.
 
-In a **second terminal**, export the same `GOVAI_API_KEY` plus `GOVAI_AUDIT_BASE_URL` before running any step below:
+In a **second terminal**, export the same `AIGOV_API_KEY` plus `AIGOV_AUDIT_BASE_URL` before running any step below:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL=http://127.0.0.1:8088
-export GOVAI_API_KEY="dev-key"   # same value as the server terminal
+export AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088
+export AIGOV_API_KEY="dev-key"   # same value as the server terminal
 make status
 ```
 
@@ -130,7 +130,7 @@ curl -sS "$AUDIT_URL/api/me" \
 curl -sS -X POST "$AUDIT_URL/api/compliance-workflow" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -H "x-govai-team-id: $TEAM_ID" \
+  -H "x-aigov-team-id: $TEAM_ID" \
   -d "{\"run_id\":\"$RUN_ID\"}"
 ```
 
@@ -142,7 +142,7 @@ curl -sS -X POST "$AUDIT_URL/api/compliance-workflow" \
 curl -sS -X POST "$AUDIT_URL/api/compliance-workflow/$RUN_ID/review" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -H "x-govai-team-id: $TEAM_ID" \
+  -H "x-aigov-team-id: $TEAM_ID" \
   -d '{"decision":"approve"}'
 ```
 
@@ -156,7 +156,7 @@ Use **`"decision":"reject"`** to end in `rejected`. **`400`** with `INVALID_DECI
 curl -sS -X POST "$AUDIT_URL/api/compliance-workflow/$RUN_ID/promotion" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -H "x-govai-team-id: $TEAM_ID" \
+  -H "x-aigov-team-id: $TEAM_ID" \
   -d '{"decision":"allow"}'
 ```
 
@@ -169,7 +169,7 @@ Use **`"decision":"block"`** for `promotion_blocked`. **`400`** with `INVALID_DE
 ```bash
 curl -sS "$AUDIT_URL/api/compliance-workflow?state=pending_review" \
   -H "Authorization: Bearer $TOKEN" \
-  -H "x-govai-team-id: $TEAM_ID"
+  -H "x-aigov-team-id: $TEAM_ID"
 ```
 
 **Expected:** `{"ok":true,"items":[…]}` (each element matches the **`workflow`** object shape above).
@@ -177,7 +177,7 @@ curl -sS "$AUDIT_URL/api/compliance-workflow?state=pending_review" \
 ```bash
 curl -sS "$AUDIT_URL/api/compliance-workflow/$RUN_ID" \
   -H "Authorization: Bearer $TOKEN" \
-  -H "x-govai-team-id: $TEAM_ID"
+  -H "x-aigov-team-id: $TEAM_ID"
 ```
 
 **Expected:** `{"ok":true,"workflow":{…}}` or **`404`** `{"error":"NOT_FOUND"}`.
@@ -185,7 +185,7 @@ curl -sS "$AUDIT_URL/api/compliance-workflow/$RUN_ID" \
 ### Final enterprise demo sequence (end-to-end)
 
 1. **`make audit_bg`** — service listening (e.g. `http://127.0.0.1:8088`); **`make status`** should return `{"ok":true,"policy_version":"…"}`.
-2. **Clean-repo prerequisites:** **`DATABASE_URL`** set for the Rust process; migrations **`0001`**–**`0003`** applied to that database; **`SUPABASE_URL`** (JWKS) in the same environment as the server; a valid **`Authorization: Bearer`** JWT for a user present in **`team_members`** when using **`x-govai-team-id`**.
+2. **Clean-repo prerequisites:** **`DATABASE_URL`** set for the Rust process; migrations **`0001`**–**`0003`** applied to that database; **`SUPABASE_URL`** (JWKS) in the same environment as the server; a valid **`Authorization: Bearer`** JWT for a user present in **`team_members`** when using **`x-aigov-team-id`**.
 3. **`make run`** — copy **`RUN_ID`** from stdout.
 4. Export **`AUDIT_URL`** (same default as Makefile; match **`AIGOV_AUDIT_URL`** if you use the Python train path), **`TOKEN`**, and **`TEAM_ID`** — use **`GET /api/me`** to copy **`teams[].id`** when you need a stable team scope.
 5. **Register in queue:** **`POST /api/compliance-workflow`** with `{"run_id":"$RUN_ID"}` → **`200`**, body `{"ok":true,"workflow":{…}}`; on first registration **`workflow.state`** is **`pending_review`** (a duplicate `POST` returns the current row unchanged).
@@ -269,7 +269,7 @@ RUN_ID=<uuid> make bundle
 
 ## Dashboard
 
-**Not shipped in AIGov Core** — `dashboard/` in this repository has no Next.js app committed (see [ARCHITECTURE.md](ARCHITECTURE.md#dashboard-dashboard)). The steps below describe the hosted GovAI Platform dashboard; `cd dashboard && npm install` will not find anything to install against a clean clone of this repo.
+**Not shipped in AIGov Core** — `dashboard/` in this repository has no Next.js app committed (see [ARCHITECTURE.md](ARCHITECTURE.md#dashboard-dashboard)). The steps below describe the hosted AIGov Platform dashboard; `cd dashboard && npm install` will not find anything to install against a clean clone of this repo.
 
 ```bash
 cd dashboard && npm install && npm run dev

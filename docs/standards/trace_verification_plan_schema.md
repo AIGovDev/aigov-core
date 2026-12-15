@@ -39,7 +39,7 @@ python -m aigov_py.standards.cli validate-trace-verification-plan path/to/plan.j
 python -m aigov_py.standards.cli digest trace-verification-plan path/to/plan.json
 ```
 
-## Relationship to GovAI runtime and Phase 4
+## Relationship to AIGov runtime and Phase 4
 
 - Complements Phase 4 **multi-agent trace export planning** (`multi_agent_traceability.md`, Python `aigov_py.multi_agent_trace`) by describing how an external reviewer would record verification outcomes against explicit requirement IDs.
 - Does not evaluate runtime governance or change compliance summary behaviour.

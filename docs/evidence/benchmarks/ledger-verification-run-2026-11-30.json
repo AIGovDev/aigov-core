@@ -1,0 +1,276 @@
+{
+  "benchmark": "aigov-core-long-ledger-verification",
+  "environment": {
+    "architecture": "x86_64",
+    "available_parallelism": 4,
+    "cache_protocol": "one unrecorded warm-up per scenario; OS cache remains unmanaged",
+    "os": "linux",
+    "release_build": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "limitations": [
+    "File-backed verifier only; excludes HTTP, PostgreSQL, concurrent writers, and fsync durability.",
+    "Synthetic records and one warm-up do not represent production traffic or cold-cache performance.",
+    "No product comparison is included because equivalent workloads and semantics are not available."
+  ],
+  "measurements": [
+    {
+      "corrupt_record_index_zero_based": null,
+      "dataset_sha256": "6e65cd310b5783396f96e8f360cca6eb9550200ce04d226948f4feefcee2088b",
+      "expected_valid": true,
+      "iterations": 5,
+      "ledger_bytes": 522943,
+      "median_ns": 1449893,
+      "p95_ns_nearest_rank": 1493574,
+      "record_count": 1000,
+      "samples_ns": [
+        1493574,
+        1449893,
+        1430215,
+        1451947,
+        1434113
+      ],
+      "scenario": "valid",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 0,
+      "dataset_sha256": "6e65cd310b5783396f96e8f360cca6eb9550200ce04d226948f4feefcee2088b",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 522943,
+      "median_ns": 882310,
+      "p95_ns_nearest_rank": 887720,
+      "record_count": 1000,
+      "samples_ns": [
+        882310,
+        883262,
+        876820,
+        887720,
+        861322
+      ],
+      "scenario": "corrupt_first",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 500,
+      "dataset_sha256": "6e65cd310b5783396f96e8f360cca6eb9550200ce04d226948f4feefcee2088b",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 522943,
+      "median_ns": 1158177,
+      "p95_ns_nearest_rank": 1167133,
+      "record_count": 1000,
+      "samples_ns": [
+        1167133,
+        1157796,
+        1167064,
+        1147166,
+        1158177
+      ],
+      "scenario": "corrupt_middle",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 999,
+      "dataset_sha256": "6e65cd310b5783396f96e8f360cca6eb9550200ce04d226948f4feefcee2088b",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 522943,
+      "median_ns": 1434764,
+      "p95_ns_nearest_rank": 1437750,
+      "record_count": 1000,
+      "samples_ns": [
+        1434764,
+        1402654,
+        1436066,
+        1395591,
+        1437750
+      ],
+      "scenario": "corrupt_last",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": null,
+      "dataset_sha256": "15460749d5af6006a1c27503cdf686539a959a3a23a0d9f130a1be8318c29de9",
+      "expected_valid": true,
+      "iterations": 5,
+      "ledger_bytes": 5229943,
+      "median_ns": 15152977,
+      "p95_ns_nearest_rank": 15423943,
+      "record_count": 10000,
+      "samples_ns": [
+        15423943,
+        15152977,
+        14917326,
+        15325449,
+        14797582
+      ],
+      "scenario": "valid",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 0,
+      "dataset_sha256": "15460749d5af6006a1c27503cdf686539a959a3a23a0d9f130a1be8318c29de9",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 5229943,
+      "median_ns": 8724671,
+      "p95_ns_nearest_rank": 9101706,
+      "record_count": 10000,
+      "samples_ns": [
+        8724671,
+        9009304,
+        8451260,
+        9101706,
+        8614285
+      ],
+      "scenario": "corrupt_first",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 5000,
+      "dataset_sha256": "15460749d5af6006a1c27503cdf686539a959a3a23a0d9f130a1be8318c29de9",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 5229943,
+      "median_ns": 11270254,
+      "p95_ns_nearest_rank": 11670753,
+      "record_count": 10000,
+      "samples_ns": [
+        11173562,
+        11168083,
+        11270254,
+        11670753,
+        11661626
+      ],
+      "scenario": "corrupt_middle",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 9999,
+      "dataset_sha256": "15460749d5af6006a1c27503cdf686539a959a3a23a0d9f130a1be8318c29de9",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 5229943,
+      "median_ns": 14744763,
+      "p95_ns_nearest_rank": 15357439,
+      "record_count": 10000,
+      "samples_ns": [
+        14458637,
+        14356127,
+        15357439,
+        15050134,
+        14744763
+      ],
+      "scenario": "corrupt_last",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": null,
+      "dataset_sha256": "24a46edab6280d87e699ad9afd64129da6d72559e864bd8095e0cdfb1f9e6861",
+      "expected_valid": true,
+      "iterations": 5,
+      "ledger_bytes": 52299943,
+      "median_ns": 165306842,
+      "p95_ns_nearest_rank": 174726113,
+      "record_count": 100000,
+      "samples_ns": [
+        174726113,
+        167729174,
+        161431452,
+        165306842,
+        161765176
+      ],
+      "scenario": "valid",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 0,
+      "dataset_sha256": "24a46edab6280d87e699ad9afd64129da6d72559e864bd8095e0cdfb1f9e6861",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 52299943,
+      "median_ns": 106324625,
+      "p95_ns_nearest_rank": 106928483,
+      "record_count": 100000,
+      "samples_ns": [
+        105707609,
+        104787498,
+        106928483,
+        106653739,
+        106324625
+      ],
+      "scenario": "corrupt_first",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 50000,
+      "dataset_sha256": "24a46edab6280d87e699ad9afd64129da6d72559e864bd8095e0cdfb1f9e6861",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 52299943,
+      "median_ns": 133400707,
+      "p95_ns_nearest_rank": 137375844,
+      "record_count": 100000,
+      "samples_ns": [
+        132284849,
+        133304377,
+        137375844,
+        134607115,
+        133400707
+      ],
+      "scenario": "corrupt_middle",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    },
+    {
+      "corrupt_record_index_zero_based": 99999,
+      "dataset_sha256": "24a46edab6280d87e699ad9afd64129da6d72559e864bd8095e0cdfb1f9e6861",
+      "expected_valid": false,
+      "iterations": 5,
+      "ledger_bytes": 52299943,
+      "median_ns": 160120914,
+      "p95_ns_nearest_rank": 160598126,
+      "record_count": 100000,
+      "samples_ns": [
+        159136953,
+        160552601,
+        160598126,
+        159650303,
+        160120914
+      ],
+      "scenario": "corrupt_last",
+      "verified_expected_result": true,
+      "warmup_runs": 1
+    }
+  ],
+  "revision": "16a77a0e49f880eb87741e4f2719a563cb5d214a",
+  "schema_version": 1,
+  "workload": {
+    "generation": "deterministic synthetic JSONL; Core record hash rule",
+    "iterations_per_scenario": 5,
+    "payload_bytes": 256,
+    "record_counts": [
+      1000,
+      10000,
+      100000
+    ],
+    "scenarios": [
+      "valid",
+      "corrupt_first",
+      "corrupt_middle",
+      "corrupt_last"
+    ]
+  }
+}

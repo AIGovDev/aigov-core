@@ -2,15 +2,15 @@
 
 Run the open-source **`aigov_audit`** binary: append evidence to a tenant-scoped ledger, read a ledger-authoritative compliance verdict, export an audit bundle, and verify the hash chain.
 
-This guide uses **GovAI** terminology only. It does not start a hosted SaaS stack, background polling loop, or platform dashboard.
+This guide uses **AIGov Core** terminology only. It does not start a hosted SaaS stack, background polling loop, or platform dashboard.
 
 ## What you need
 
 | Requirement | Notes |
 |-------------|--------|
 | Rust toolchain | Build `aigov_audit` |
-| Writable ledger directory | `GOVAI_LEDGER_DIR` |
-| API key allowlist + tenant map | `GOVAI_API_KEYS` and `GOVAI_API_KEYS_JSON` |
+| Writable ledger directory | `AIGOV_LEDGER_DIR` |
+| API key allowlist + tenant map | `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` |
 | Policy files | `AIGOV_POLICY_DIR` pointing at `rust/` (ships `policy.dev.json`) |
 
 PostgreSQL is **optional** for core ledger routes. It is only required when you enable DB-issued API keys or want `GET /ready` to check migrations.
@@ -18,24 +18,24 @@ PostgreSQL is **optional** for core ledger routes. It is only required when you 
 ## 1) Generate an API key and tenant mapping
 
 ```bash
-export GOVAI_API_KEY="$(python3 - <<'PY'
+export AIGOV_API_KEY="$(python3 - <<'PY'
 import secrets
 print(secrets.token_urlsafe(32))
 PY
 )"
-export GOVAI_LEDGER_DIR="$(pwd)/.govai-ledger"
-mkdir -p "$GOVAI_LEDGER_DIR"
+export AIGOV_LEDGER_DIR="$(pwd)/.aigov-ledger"
+mkdir -p "$AIGOV_LEDGER_DIR"
 
-# Server-side (both are required when GOVAI_API_KEYS is set):
-export GOVAI_API_KEYS="$GOVAI_API_KEY"
-export GOVAI_API_KEYS_JSON="{\"$GOVAI_API_KEY\":\"local-dev\"}"
+# Server-side (both are required when AIGOV_API_KEYS is set):
+export AIGOV_API_KEYS="$AIGOV_API_KEY"
+export AIGOV_API_KEYS_JSON="{\"$AIGOV_API_KEY\":\"local-dev\"}"
 export AIGOV_ENVIRONMENT=dev
 export AIGOV_POLICY_DIR="$(pwd)/rust"
 ```
 
-**Tenant isolation:** the ledger tenant is **`local-dev`** because that is the value in `GOVAI_API_KEYS_JSON` for your bearer secret.  
+**Tenant isolation:** the ledger tenant is **`local-dev`** because that is the value in `AIGOV_API_KEYS_JSON` for your bearer secret.
 
-**Not tenant isolation:** `X-GovAI-Project` is optional metadata (project label, usage attribution) only.
+**Not tenant isolation:** `X-AIGov-Project` is optional metadata (project label, usage attribution) only.
 
 ## 2) Start the runtime
 
@@ -48,10 +48,10 @@ Default bind: `http://127.0.0.1:8088` (`AIGOV_BIND` overrides).
 In another terminal:
 
 ```bash
-export GOVAI_AUDIT_BASE_URL="http://127.0.0.1:8088"
-export GOVAI_API_KEY="<same value as above>"
-curl -sS "$GOVAI_AUDIT_BASE_URL/health"
-curl -sS "$GOVAI_AUDIT_BASE_URL/status"
+export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"
+export AIGOV_API_KEY="<same value as above>"
+curl -sS "$AIGOV_AUDIT_BASE_URL/health"
+curl -sS "$AIGOV_AUDIT_BASE_URL/status"
 ```
 
 `GET /ready` performs **non-mutating** dependency checks (no ledger appends).
@@ -61,7 +61,7 @@ curl -sS "$GOVAI_AUDIT_BASE_URL/status"
 ### curl (basic client)
 
 ```bash
-export GOVAI_RUN_ID="quickstart-$(date +%s)"
+export AIGOV_RUN_ID="quickstart-$(date +%s)"
 chmod +x examples/basic-runtime-client/smoke-runtime.sh
 ./examples/basic-runtime-client/smoke-runtime.sh
 ```
@@ -87,7 +87,7 @@ python3 examples/python-runtime-client/run_runtime_smoke.py
 Optional LangChain-style hook (existing adapter, dry-run by default):
 
 ```bash
-export GOVAI_EXAMPLE_EXECUTE=1
+export AIGOV_EXAMPLE_EXECUTE=1
 python3 examples/python-runtime-client/langchain_tool_hook.py
 ```
 
@@ -98,8 +98,8 @@ Append the governance lifecycle events for your `run_id` (data registration, tra
 Then:
 
 ```bash
-curl -sS -H "Authorization: Bearer $GOVAI_API_KEY" \
-  "$GOVAI_AUDIT_BASE_URL/compliance-summary/$GOVAI_RUN_ID"
+curl -sS -H "Authorization: Bearer $AIGOV_API_KEY" \
+  "$AIGOV_AUDIT_BASE_URL/compliance-summary/$AIGOV_RUN_ID"
 ```
 
 Expect `"verdict": "VALID"` when promotion state is `promoted` and required evidence is satisfied.
@@ -107,6 +107,6 @@ Expect `"verdict": "VALID"` when promotion state is `promoted` and required evid
 ## Related docs
 
 - [runtime-api-contract.md](runtime-api-contract.md) — mounted routes and auth rules
-- [../api/govai-http-v1.openapi.yaml](../api/govai-http-v1.openapi.yaml) — full HTTP contract (platform routes labeled `platform-only`)
+- [../api/aigov-http-v1.openapi.yaml](../api/aigov-http-v1.openapi.yaml) — full HTTP contract (platform routes labeled `platform-only`)
 - [../examples/basic-runtime-client/README.md](../examples/basic-runtime-client/README.md)
 - [../examples/python-runtime-client/README.md](../examples/python-runtime-client/README.md)

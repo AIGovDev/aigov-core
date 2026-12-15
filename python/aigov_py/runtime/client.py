@@ -125,7 +125,7 @@ def _raise_for_http_error(e: urllib.error.HTTPError) -> NoReturn:
 
 
 class RuntimeGovernanceClient:
-    """Submit evidence and read compliance summaries against a GovAI audit base URL."""
+    """Submit evidence and read compliance summaries against a AIGov audit base URL."""
 
     def __init__(
         self,
@@ -157,7 +157,7 @@ class RuntimeGovernanceClient:
         if self._api_key:
             h["Authorization"] = f"Bearer {self._api_key}"
         if self._project:
-            h["X-GovAI-Project"] = self._project
+            h["X-AIGov-Project"] = self._project
         return h
 
     def submit_evidence(self, event: EvidenceEvent, *, timeout_sec: float | None = None) -> EvidenceIngestResult:

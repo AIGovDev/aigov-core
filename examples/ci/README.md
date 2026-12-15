@@ -1,6 +1,6 @@
-# CI example: artefact-bound GovAI gate
+# CI example: artefact-bound AIGov Core gate
 
-[`govai-check.yml`](govai-check.yml) is a **copy-paste workflow** for **downstream** repositories. It is **not** under `.github/workflows/` in this repo, so GitHub does **not** execute it here.
+[`aigov-check.yml`](aigov-check.yml) is a **copy-paste workflow** for **downstream** repositories. It is **not** under `.github/workflows/` in this repo, so GitHub does **not** execute it here.
 
 ## What it demonstrates
 
@@ -10,5 +10,5 @@
 ## Before you use it
 
 - Read **[docs/github-action.md](../../docs/github-action.md)** for semantics (`submit-evidence-pack` + `verify-evidence-pack`, digest continuity, **`VALID`** requirement).
-- Configure **`GOVAI_RUN_ID`**, **`GOVAI_AUDIT_BASE_URL`**, and secret **`GOVAI_API_KEY`** in your repo.
+- Configure **`AIGOV_RUN_ID`**, **`AIGOV_AUDIT_BASE_URL`**, and secret **`AIGOV_API_KEY`** in your repo.
 - Never commit real API keys; use GitHub **Secrets** and **Variables** only.

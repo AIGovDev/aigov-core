@@ -14,9 +14,9 @@ For each evaluate call (with validated **`action`**), the service may emit advis
 
 | Control ID | When | Severity |
 |------------|------|----------|
-| **`GOVAI.AGENT.CAPABILITY_DECLARED`** | **`agent_context.capability_id`** present | PASS |
-| **`GOVAI.AGENT.CAPABILITY_DELEGATION_MISMATCH`** | **`delegation_context.delegated_capability_id`** present and not equal to **`agent_context.capability_id`** | WARN |
-| **`GOVAI.AGENT.CAPABILITY_UNDECLARED`** | **`delegation_context`** present but neither delegated nor agent **`capability_id`** | WARN |
+| **`AIGOV.AGENT.CAPABILITY_DECLARED`** | **`agent_context.capability_id`** present | PASS |
+| **`AIGOV.AGENT.CAPABILITY_DELEGATION_MISMATCH`** | **`delegation_context.delegated_capability_id`** present and not equal to **`agent_context.capability_id`** | WARN |
+| **`AIGOV.AGENT.CAPABILITY_UNDECLARED`** | **`delegation_context`** present but neither delegated nor agent **`capability_id`** | WARN |
 
 These rows **never** alter top-level **`verdict`**, HTTP **`enforcement`**, or merged **`governance_summary.control_evaluations`** semantics; they are **telemetry-only** for operators and trace reviewers.
 

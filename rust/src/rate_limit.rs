@@ -1,4 +1,4 @@
-use crate::govai_environment::GovaiEnvironment;
+use crate::aigov_environment::AIGovEnvironment;
 use governor::clock::Clock;
 use governor::clock::DefaultClock;
 use governor::state::keyed::DefaultKeyedStateStore;
@@ -9,11 +9,11 @@ use std::num::NonZeroU32;
 static LIMITER: Lazy<RateLimiter<String, DefaultKeyedStateStore<String>, DefaultClock>> =
     Lazy::new(|| {
         // Defaults: modest but non-trivial. Operators can set explicit values.
-        let rps = std::env::var("GOVAI_RATE_LIMIT_RPS")
+        let rps = std::env::var("AIGOV_RATE_LIMIT_RPS")
             .ok()
             .and_then(|s| s.trim().parse::<u32>().ok())
             .unwrap_or(20);
-        let burst = std::env::var("GOVAI_RATE_LIMIT_BURST")
+        let burst = std::env::var("AIGOV_RATE_LIMIT_BURST")
             .ok()
             .and_then(|s| s.trim().parse::<u32>().ok())
             .unwrap_or(40);
@@ -25,16 +25,16 @@ static LIMITER: Lazy<RateLimiter<String, DefaultKeyedStateStore<String>, Default
         RateLimiter::keyed(quota)
     });
 
-pub fn rate_limiting_enabled(env: GovaiEnvironment) -> bool {
+pub fn rate_limiting_enabled(env: AIGovEnvironment) -> bool {
     // Enable by default in staging/prod; optional in dev.
     match env {
-        GovaiEnvironment::Dev => std::env::var("GOVAI_RATE_LIMIT").ok().is_some_and(|v| {
+        AIGovEnvironment::Dev => std::env::var("AIGOV_RATE_LIMIT").ok().is_some_and(|v| {
             matches!(
                 v.trim().to_ascii_lowercase().as_str(),
                 "1" | "true" | "on" | "yes"
             )
         }),
-        GovaiEnvironment::Staging | GovaiEnvironment::Prod => true,
+        AIGovEnvironment::Staging | AIGovEnvironment::Prod => true,
     }
 }
 
@@ -42,7 +42,7 @@ pub fn rate_limiting_enabled(env: GovaiEnvironment) -> bool {
 pub async fn check_request_allowed_async(
     pool: &crate::db::DbPool,
     headers: &axum::http::HeaderMap,
-    env: GovaiEnvironment,
+    env: AIGovEnvironment,
 ) -> Result<(), String> {
     if !rate_limiting_enabled(env) {
         return Ok(());

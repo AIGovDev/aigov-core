@@ -1,0 +1,15 @@
+{
+  "model": "WalAck",
+  "constants": {"MaxLsn": 1},
+  "scenarios": [
+    {"name": "acknowledged_after_standby_flush",
+     "purpose": "The client is answered only after the standby has flushed the commit position",
+     "steps": [{"do": "Commit"}, {"do": "StandbyFlush"}, {"do": "Release"}]},
+    {"name": "refused_while_the_standby_is_frozen",
+     "purpose": "A frozen standby flushes nothing: no acknowledgement is released, and the barrier refuses at its timeout",
+     "steps": [{"do": "Freeze"}, {"do": "Commit"}, {"probe": "Release"}, {"probe": "StandbyFlush"}, {"do": "Timeout"}]},
+    {"name": "held_until_the_standby_resumes",
+     "purpose": "While the standby is frozen the commit is held and not acknowledged; when it resumes and flushes, the acknowledgement is released",
+     "steps": [{"do": "Freeze"}, {"do": "Commit"}, {"probe": "Release"}, {"do": "Resume"}, {"do": "StandbyFlush"}, {"do": "Release"}]}
+  ]
+}

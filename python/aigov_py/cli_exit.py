@@ -1,5 +1,5 @@
 """
-Exit codes for the ``govai`` CLI (Terminal SDK v0.2).
+Exit codes for the ``aigov`` CLI (Terminal SDK v0.2).
 
 0 — Success (command completed; ``check`` / artifact verify when verdict VALID).
 1 — ERROR: transport, HTTP failure, parse failure, hash continuity mismatch, unexpected exception.

@@ -1,6 +1,6 @@
 # Rust-native signed audit export verification
 
-Offline verification for signed audit export zip bundles (`aigov.audit_export_bundle.v1`). Customers, auditors, and downstream tooling can validate cryptographic integrity and export completeness without a running GovAI instance.
+Offline verification for signed audit export zip bundles (`aigov.audit_export_bundle.v1`). Customers, auditors, and downstream tooling can validate cryptographic integrity and export completeness without a running AIGov instance.
 
 ## Architecture
 
@@ -57,7 +57,7 @@ Export signing payload matches Python `aigov_py.audit_export_signing` (schema_ve
 | `rust/Cargo.lock` | Lockfile update |
 | `rust/src/lib.rs` | Module exports |
 | `python/aigov_py/verify_audit_export_bundle.py` | Python wrapper for Rust binary |
-| `python/aigov_py/cli.py` | `govai verify-evidence-pack --bundle --json` |
+| `python/aigov_py/cli.py` | `aigov verify-evidence-pack --bundle --json` |
 
 ## Test coverage
 
@@ -89,8 +89,8 @@ Offline bundle verification:
 
 ```bash
 cd rust && cargo build --bin verify_audit_export_bundle_once
-export AIGOV_POLICY_TRUST_ED25519_JSON='[{"issuer_id":"govai-export-signer","pubkeys_base64":["..."]}]'
-govai verify-evidence-pack --bundle /path/to/bundle.zip --json
+export AIGOV_POLICY_TRUST_ED25519_JSON='[{"issuer_id":"aigov-export-signer","pubkeys_base64":["..."]}]'
+aigov verify-evidence-pack --bundle /path/to/bundle.zip --json
 ```
 
 ## Remaining risks
@@ -109,7 +109,7 @@ govai verify-evidence-pack --bundle /path/to/bundle.zip --json
 - [x] Ed25519 signature verification with issuer binding
 - [x] Replay validation integrated
 - [x] Negative-path test suite (10 scenarios)
-- [x] CLI: `govai verify-evidence-pack --bundle --json`
+- [x] CLI: `aigov verify-evidence-pack --bundle --json`
 - [x] Core remains Engine-independent
 
 ## Human approval gate

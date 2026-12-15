@@ -37,7 +37,7 @@ Configure in the **Vercel project** (exact UI names may vary):
 ### Manual settings checklist (Vercel)
 
 - [ ] Production branch = `main`.
-- [ ] **Production** environment variables: production Supabase URL/keys, production `DATABASE_URL` / `GOVAI_*` if used, production `NEXT_PUBLIC_*` where they must match prod URLs.
+- [ ] **Production** environment variables: production Supabase URL/keys, production `DATABASE_URL` / `AIGOV_*` if used, production `NEXT_PUBLIC_*` where they must match prod URLs.
 - [ ] **Preview** (or branch `staging`) variables: **separate** staging Supabase project or keys, **staging** database URL, staging OAuth callback URLs registered in IdP/Supabase.
 - [ ] Optional: protection rules so **production** deploys only from `main` (Vercel default when production branch is set).
 
@@ -50,7 +50,7 @@ Add real values only in Vercel (or your host); **do not commit secrets**.
 | Kind | Production | Staging / Preview |
 |------|------------|-------------------|
 | Supabase | Production project URL + anon/publishable key | **Different** project or credentials |
-| Postgres / console | `DATABASE_URL` / `GOVAI_DATABASE_URL` for prod DB | **Different** connection string for staging DB |
+| Postgres / console | `DATABASE_URL` / `AIGOV_DATABASE_URL` for prod DB | **Different** connection string for staging DB |
 | OAuth / redirects | Supabase Auth **Site URL** and redirect allowlist for prod domain | Staging/preview URLs added to the **staging** Supabase project |
 | Third-party API keys | Live keys | Test/staging keys where vendors provide them |
 

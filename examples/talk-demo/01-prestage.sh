@@ -22,9 +22,9 @@ echo "== posting AI discovery scan evidence =="
 # still carries each record's original physical-ledger prev_hash/record_hash, so
 # an out-of-order timestamp (e.g. a placeholder epoch) desyncs that ordering from
 # the physical chain and makes replay_audit_export_once report a false chain_break.
-curl -sS -X POST "$GOVAI_AUDIT_BASE_URL/evidence" \
+curl -sS -X POST "$AIGOV_AUDIT_BASE_URL/evidence" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GOVAI_API_KEY" \
+  -H "Authorization: Bearer $AIGOV_API_KEY" \
   -d "{\"event_id\":\"ai_discovery_completed_$RUN_ID\",\"event_type\":\"ai_discovery_reported\",\"ts_utc\":\"$(date -u +%Y-%m-%dT%H:%M:%S.000000Z)\",\"actor\":\"local_flow\",\"system\":\"aigov_poc\",\"run_id\":\"$RUN_ID\",\"payload\":{\"status\":\"completed\",\"openai\":false,\"transformers\":false,\"model_artifacts\":false}}"
 echo ""
 echo ""
@@ -32,16 +32,16 @@ echo ""
 echo "== delegating to a specialist sub-agent (orchestrator -> risk-scanner) =="
 CHILD_RUN_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 echo "$CHILD_RUN_ID" > examples/talk-demo/.child-run-id
-curl -sS -X POST "$GOVAI_AUDIT_BASE_URL/evidence" \
+curl -sS -X POST "$AIGOV_AUDIT_BASE_URL/evidence" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $GOVAI_API_KEY" \
+  -H "Authorization: Bearer $AIGOV_API_KEY" \
   -d "{\"event_id\":\"deleg_$CHILD_RUN_ID\",\"event_type\":\"agent_delegated\",\"ts_utc\":\"$(date -u +%Y-%m-%dT%H:%M:%S.000000Z)\",\"actor\":\"orchestrator\",\"system\":\"aigov_poc\",\"run_id\":\"$RUN_ID\",\"root_run_id\":\"$RUN_ID\",\"agent_id\":\"planner\",\"agent_role\":\"orchestrator\",\"delegation_reason\":\"specialist_risk_review\",\"payload\":{\"child_run_id\":\"$CHILD_RUN_ID\",\"parent_run_id\":\"$RUN_ID\"}}"
 echo ""
 echo ""
 
 echo "== current state — should read BLOCKED / awaiting_human_approval =="
-curl -sS "$GOVAI_AUDIT_BASE_URL/compliance-summary?run_id=$RUN_ID" \
-  -H "Authorization: Bearer $GOVAI_API_KEY" | python3 -m json.tool
+curl -sS "$AIGOV_AUDIT_BASE_URL/compliance-summary?run_id=$RUN_ID" \
+  -H "Authorization: Bearer $AIGOV_API_KEY" | python3 -m json.tool
 
 echo ""
 echo "Pre-stage done. This is where Beat A starts on stage."
