@@ -31,4 +31,4 @@ This directory holds **illustrative** scripts, compose snippets, and sample payl
 | [aigov-functions-2/](aigov-functions-2/) | **AIGov Core Functions 2.0** — flight-pack JSON fixture and validator wiring (`make functions-v2-check`); see `docs/aigov-functions-2.md`. |
 | `demo_aigov.py`, `blocked_deployment.sh` | Small scripted demos (review before running). |
 
-**Adoption feedback:** if you tried these examples in a pilot or internal integration, use **[`docs/community/adoption-feedback-intake.md`](../docs/community/adoption-feedback-intake.md)** so maintainers can track docs and ergonomics gaps.
+**Adoption feedback:** if you tried these examples in a pilot or internal integration, use **[reference integrations](../docs/reference-integrations.md)** so maintainers can track docs and ergonomics gaps.

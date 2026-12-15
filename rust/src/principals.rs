@@ -149,8 +149,7 @@ static PRINCIPALS: OnceCell<RwLock<HashMap<String, Principal>>> = OnceCell::new(
 /// Load principals from the environment at startup. In staging and production, a missing configuration
 /// is allowed only when the execution-authorization layer is also off (see `execution_authorization`).
 pub fn init_principals(_deployment_env: AIGovEnvironment) -> Result<(), String> {
-    let raw = crate::aigov_env::required("AIGOV_PRINCIPALS_JSON")
-        .unwrap_or_default();
+    let raw = crate::aigov_env::required("AIGOV_PRINCIPALS_JSON").unwrap_or_default();
     let raw = raw.trim();
     let allowlist = crate::audit_api_key::parse_api_keys_allowlist(
         &crate::aigov_env::required("AIGOV_API_KEYS").unwrap_or_default(),
@@ -180,7 +179,9 @@ pub fn request_principal(
     headers: &axum::http::HeaderMap,
     extensions: &axum::http::Extensions,
 ) -> Option<Principal> {
-    if let Some(crate::oidc::AuthenticatedPrincipal(p)) = extensions.get::<crate::oidc::AuthenticatedPrincipal>() {
+    if let Some(crate::oidc::AuthenticatedPrincipal(p)) =
+        extensions.get::<crate::oidc::AuthenticatedPrincipal>()
+    {
         return Some(p.clone());
     }
     crate::audit_api_key::raw_bearer_token(headers).and_then(principal_for_token)
@@ -264,10 +265,26 @@ mod tests {
         assert!(role_may_post(Role::Executor, "execution_receipt"));
         assert!(!role_may_post(Role::Executor, "human_approved"));
         // Unowned types are pipeline or agent evidence. Other roles may not post them.
-        for t in ["run_started", "trace_started", "policy_eval", "evidence_genesis", "model_invocation_recorded", "completed"] {
-            assert!(role_may_post(Role::Agent, t), "agent must be able to record {t}");
-            assert!(!role_may_post(Role::Approver, t), "approver must not record {t}");
-            assert!(!role_may_post(Role::Executor, t), "executor must not record {t}");
+        for t in [
+            "run_started",
+            "trace_started",
+            "policy_eval",
+            "evidence_genesis",
+            "model_invocation_recorded",
+            "completed",
+        ] {
+            assert!(
+                role_may_post(Role::Agent, t),
+                "agent must be able to record {t}"
+            );
+            assert!(
+                !role_may_post(Role::Approver, t),
+                "approver must not record {t}"
+            );
+            assert!(
+                !role_may_post(Role::Executor, t),
+                "executor must not record {t}"
+            );
         }
     }
 }

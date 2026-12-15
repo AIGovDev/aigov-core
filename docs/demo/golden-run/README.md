@@ -4,14 +4,14 @@ Canonical **`run_id`** for documentation and offline review:
 
 `68460594-91c0-4e63-8722-bd4f2f54abe5`
 
-This is the only checked-in run that already had **both** a full evidence bundle and a gate-complete report; audit index and packs were generated with existing `make bundle` / `make evidence_pack` targets (no new tooling).
+This is the only checked-in run that already had **a full evidence bundle; audit index and packs were generated with existing `make bundle` / `make evidence_pack` targets (no new tooling).
 
 ## Artifact paths (repo root)
 
 | Role | Path |
 |------|------|
 | Evidence bundle (machine) | `docs/evidence/68460594-91c0-4e63-8722-bd4f2f54abe5.json` |
-| Audit report (human) | `docs/reports/68460594-91c0-4e63-8722-bd4f2f54abe5.md` |
+| Audit report (human) | Not included in this checkout |
 | Audit index (JSON, hashes + paths) | `docs/audit/<run_id>.json` |
 | Pack (zip) | `docs/packs/<run_id>.zip` |
 | Pack (expanded dir) | `docs/packs/68460594-91c0-4e63-8722-bd4f2f54abe5/` |
@@ -21,7 +21,7 @@ This is the only checked-in run that already had **both** a full evidence bundle
 Same files as stable relative links (no file duplication):
 
 - `evidence-bundle.json` → `../../evidence/68460594-91c0-4e63-8722-bd4f2f54abe5.json`
-- `report.md` → `../../reports/68460594-91c0-4e63-8722-bd4f2f54abe5.md`
+- The human report for this run is not included in this checkout.
 - `audit.json` → generated audit index at `docs/audit/<run_id>.json`
 - `pack.zip` → generated evidence pack at `docs/packs/<run_id>.zip`
 - `pack-expanded` → `../../packs/68460594-91c0-4e63-8722-bd4f2f54abe5/`

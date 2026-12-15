@@ -110,28 +110,44 @@ fn parse_role(raw: &str) -> Result<Role, String> {
 /// An endpoint is https, or plain http to a loopback host when the test-only exception is explicitly enabled.
 /// Parses `AIGOV_OIDC_RULES_JSON`. Outside the dev environment every human rule must name a client (R-6 of the adversarial
 /// review): an issuer-wide human rule accepts a token from any client the issuer serves, so production refuses it.
-pub fn rules_from_json(rules_json: &str, deployment_env: AIGovEnvironment) -> Result<Vec<OidcRule>, String> {
-    let docs: Vec<RuleDoc> =
-        serde_json::from_str(rules_json).map_err(|e| format!("AIGOV_OIDC_RULES_JSON is not valid: {e}"))?;
+pub fn rules_from_json(
+    rules_json: &str,
+    deployment_env: AIGovEnvironment,
+) -> Result<Vec<OidcRule>, String> {
+    let docs: Vec<RuleDoc> = serde_json::from_str(rules_json)
+        .map_err(|e| format!("AIGOV_OIDC_RULES_JSON is not valid: {e}"))?;
     let mut rules = Vec::with_capacity(docs.len());
     for d in docs {
         let kind = match d.kind.trim() {
             "human" => IdentityKind::Human,
             "workload" => IdentityKind::Workload,
-            other => return Err(format!("unknown identity kind {other:?} in AIGOV_OIDC_RULES_JSON")),
+            other => {
+                return Err(format!(
+                    "unknown identity kind {other:?} in AIGOV_OIDC_RULES_JSON"
+                ))
+            }
         };
         let principal_id = d.principal.trim().to_string();
         let identity = d.identity.trim().to_string();
         let tenant = d.tenant.trim().to_string();
         let match_value = d.match_value.trim().to_string();
-        if principal_id.is_empty() || identity.is_empty() || tenant.is_empty() || match_value.is_empty() {
+        if principal_id.is_empty()
+            || identity.is_empty()
+            || tenant.is_empty()
+            || match_value.is_empty()
+        {
             return Err("every OIDC rule needs match, principal, identity, and tenant".to_string());
         }
         let client = match d.client.map(|c| c.trim().to_string()) {
-            Some(c) if c.is_empty() => return Err("an OIDC rule's client must not be empty".to_string()),
+            Some(c) if c.is_empty() => {
+                return Err("an OIDC rule's client must not be empty".to_string())
+            }
             other => other,
         };
-        if kind == IdentityKind::Human && client.is_none() && deployment_env != AIGovEnvironment::Dev {
+        if kind == IdentityKind::Human
+            && client.is_none()
+            && deployment_env != AIGovEnvironment::Dev
+        {
             return Err(format!(
                 "human OIDC rule for {match_value:?} needs a client restriction outside the dev environment"
             ));
@@ -153,11 +169,15 @@ pub fn rules_from_json(rules_json: &str, deployment_env: AIGovEnvironment) -> Re
 }
 
 pub fn validate_endpoint(label: &str, url: &str, allow_loopback: bool) -> Result<(), String> {
-    let parsed = reqwest::Url::parse(url).map_err(|e| format!("{label} is not a valid URL: {e}"))?;
+    let parsed =
+        reqwest::Url::parse(url).map_err(|e| format!("{label} is not a valid URL: {e}"))?;
     match parsed.scheme() {
         "https" => Ok(()),
         "http" => {
-            let loopback = matches!(parsed.host_str(), Some("127.0.0.1") | Some("localhost") | Some("[::1]") | Some("::1"));
+            let loopback = matches!(
+                parsed.host_str(),
+                Some("127.0.0.1") | Some("localhost") | Some("[::1]") | Some("::1")
+            );
             if loopback && allow_loopback {
                 Ok(())
             } else {
@@ -171,7 +191,12 @@ pub fn validate_endpoint(label: &str, url: &str, allow_loopback: bool) -> Result
 impl OidcConfig {
     /// Read the configuration. `None` when no OIDC variable is set. A partial configuration is an error, not a fallback.
     pub fn from_env(deployment_env: AIGovEnvironment) -> Result<Option<Self>, String> {
-        let get = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        let get = |name: &str| {
+            std::env::var(name)
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
         let issuer = get("AIGOV_OIDC_ISSUER");
         let audience = get("AIGOV_OIDC_AUDIENCE");
         let jwks_url = get("AIGOV_OIDC_JWKS_URL");
@@ -182,7 +207,8 @@ impl OidcConfig {
         if issuer.is_none() && audience.is_none() && jwks_url.is_none() && rules_json.is_none() {
             return Ok(None);
         }
-        let (Some(issuer), Some(audience), Some(jwks_url), Some(rules_json)) = (issuer, audience, jwks_url, rules_json)
+        let (Some(issuer), Some(audience), Some(jwks_url), Some(rules_json)) =
+            (issuer, audience, jwks_url, rules_json)
         else {
             return Err(
                 "OIDC is partially configured: set AIGOV_OIDC_ISSUER, AIGOV_OIDC_AUDIENCE, AIGOV_OIDC_JWKS_URL and AIGOV_OIDC_RULES_JSON together"
@@ -207,7 +233,12 @@ impl OidcConfig {
                     .parse::<u64>()
                     .ok()
                     .filter(|v| (bounds.0..=bounds.1).contains(v))
-                    .ok_or_else(|| format!("{name} must be an integer from {} to {}", bounds.0, bounds.1)),
+                    .ok_or_else(|| {
+                        format!(
+                            "{name} must be an integer from {} to {}",
+                            bounds.0, bounds.1
+                        )
+                    }),
             }
         };
         let jwks_max_age = Duration::from_secs(bounded(
@@ -221,7 +252,15 @@ impl OidcConfig {
             JWKS_MIN_REFRESH_BOUNDS,
         )?);
         let rules = rules_from_json(&rules_json, deployment_env)?;
-        let cfg = Self { issuer, audience, jwks_url, leeway_seconds, jwks_max_age, jwks_min_refresh, rules };
+        let cfg = Self {
+            issuer,
+            audience,
+            jwks_url,
+            leeway_seconds,
+            jwks_max_age,
+            jwks_min_refresh,
+            rules,
+        };
         cfg.validate(loopback && deployment_env != AIGovEnvironment::Prod)?;
         Ok(Some(cfg))
     }
@@ -233,7 +272,9 @@ impl OidcConfig {
             return Err("AIGOV_OIDC_AUDIENCE must not be empty".to_string());
         }
         if self.leeway_seconds > MAX_LEEWAY_SECONDS {
-            return Err(format!("leeway must be at most {MAX_LEEWAY_SECONDS} seconds"));
+            return Err(format!(
+                "leeway must be at most {MAX_LEEWAY_SECONDS} seconds"
+            ));
         }
         let mut seen = std::collections::HashSet::new();
         for r in &self.rules {
@@ -244,7 +285,10 @@ impl OidcConfig {
                 ));
             }
             if r.issuer != self.issuer {
-                return Err(format!("an OIDC rule names issuer {:?}, which is not the configured issuer", r.issuer));
+                return Err(format!(
+                    "an OIDC rule names issuer {:?}, which is not the configured issuer",
+                    r.issuer
+                ));
             }
             if !seen.insert((r.kind, r.match_value.clone())) {
                 return Err(format!("duplicate OIDC rule for {:?}", r.match_value));
@@ -359,7 +403,11 @@ fn jwt_header_alg_and_kid(token: &str) -> Result<(String, Option<String>), OidcE
         .decode(header_b64)
         .map_err(|_| OidcError::Malformed)?;
     let v: Value = serde_json::from_slice(&raw).map_err(|_| OidcError::Malformed)?;
-    let alg = v.get("alg").and_then(|a| a.as_str()).ok_or(OidcError::Malformed)?.to_string();
+    let alg = v
+        .get("alg")
+        .and_then(|a| a.as_str())
+        .ok_or(OidcError::Malformed)?
+        .to_string();
     let kid = v.get("kid").and_then(|k| k.as_str()).map(str::to_string);
     Ok((alg, kid))
 }
@@ -372,7 +420,9 @@ fn map_jwt_error(e: jsonwebtoken::errors::Error) -> OidcError {
         ErrorKind::InvalidIssuer => OidcError::InvalidIssuer,
         ErrorKind::InvalidAudience => OidcError::InvalidAudience,
         ErrorKind::InvalidSignature => OidcError::InvalidSignature,
-        ErrorKind::InvalidAlgorithm | ErrorKind::InvalidAlgorithmName => OidcError::AlgorithmNotPermitted,
+        ErrorKind::InvalidAlgorithm | ErrorKind::InvalidAlgorithmName => {
+            OidcError::AlgorithmNotPermitted
+        }
         ErrorKind::MissingRequiredClaim(c) => OidcError::MissingClaim(c.clone()),
         _ => OidcError::Malformed,
     }
@@ -385,14 +435,28 @@ impl OidcVerifier {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| format!("OIDC HTTP client: {e}"))?;
-        Ok(Self { cfg, client, state: Mutex::new(JwksState::default()), fixed: false })
+        Ok(Self {
+            cfg,
+            client,
+            state: Mutex::new(JwksState::default()),
+            fixed: false,
+        })
     }
 
     /// For tests and for a controlled deployment that pins keys directly: no network, the given keys only.
     pub fn with_fixed_keys(cfg: OidcConfig, keys: HashMap<String, DecodingKey>) -> Self {
         let client = reqwest::Client::new();
-        let state = JwksState { keys, fetched_at: Some(Instant::now()), last_attempt: None };
-        Self { cfg, client, state: Mutex::new(state), fixed: true }
+        let state = JwksState {
+            keys,
+            fetched_at: Some(Instant::now()),
+            last_attempt: None,
+        };
+        Self {
+            cfg,
+            client,
+            state: Mutex::new(state),
+            fixed: true,
+        }
     }
 
     pub fn config(&self) -> &OidcConfig {
@@ -408,16 +472,25 @@ impl OidcVerifier {
             .await
             .map_err(|_| OidcError::JwksUnavailable("fetch failed"))?;
         if !resp.status().is_success() {
-            return Err(OidcError::JwksUnavailable("provider returned an error status"));
+            return Err(OidcError::JwksUnavailable(
+                "provider returned an error status",
+            ));
         }
-        if resp.content_length().is_some_and(|n| n as usize > JWKS_MAX_BYTES) {
+        if resp
+            .content_length()
+            .is_some_and(|n| n as usize > JWKS_MAX_BYTES)
+        {
             return Err(OidcError::JwksUnavailable("key set too large"));
         }
-        let bytes = resp.bytes().await.map_err(|_| OidcError::JwksUnavailable("read failed"))?;
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|_| OidcError::JwksUnavailable("read failed"))?;
         if bytes.len() > JWKS_MAX_BYTES {
             return Err(OidcError::JwksUnavailable("key set too large"));
         }
-        let doc: Jwks = serde_json::from_slice(&bytes).map_err(|_| OidcError::JwksUnavailable("malformed key set"))?;
+        let doc: Jwks = serde_json::from_slice(&bytes)
+            .map_err(|_| OidcError::JwksUnavailable("malformed key set"))?;
         let mut keys = HashMap::new();
         for jwk in doc.keys.into_iter().take(JWKS_MAX_KEYS) {
             if jwk.kty != "RSA" || jwk.kid.is_empty() {
@@ -446,14 +519,18 @@ impl OidcVerifier {
         if self.fixed {
             return st.keys.get(kid).cloned().ok_or(OidcError::UnknownKey);
         }
-        let fresh = st.fetched_at.is_some_and(|t| t.elapsed() < self.cfg.jwks_max_age);
+        let fresh = st
+            .fetched_at
+            .is_some_and(|t| t.elapsed() < self.cfg.jwks_max_age);
         if !fresh {
             self.refresh(&mut st).await?;
         }
         if let Some(k) = st.keys.get(kid) {
             return Ok(k.clone());
         }
-        let may_refresh = st.last_attempt.is_none_or(|t| t.elapsed() >= self.cfg.jwks_min_refresh);
+        let may_refresh = st
+            .last_attempt
+            .is_none_or(|t| t.elapsed() >= self.cfg.jwks_min_refresh);
         if may_refresh {
             self.refresh(&mut st).await?;
             if let Some(k) = st.keys.get(kid) {
@@ -488,11 +565,15 @@ impl OidcVerifier {
         validation.validate_exp = true;
         validation.validate_nbf = true;
         validation.validate_aud = true;
-        validation.required_spec_claims = ["exp", "iss", "aud", "sub"].iter().map(|s| s.to_string()).collect();
+        validation.required_spec_claims = ["exp", "iss", "aud", "sub"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         validation.set_issuer(&[self.cfg.issuer.as_str()]);
         validation.set_audience(&[self.cfg.audience.as_str()]);
         let data = decode::<Value>(token, &key, &validation).map_err(map_jwt_error)?;
-        let claims: Claims = serde_json::from_value(data.claims.clone()).map_err(|_| OidcError::MissingClaim("sub".into()))?;
+        let claims: Claims = serde_json::from_value(data.claims.clone())
+            .map_err(|_| OidcError::MissingClaim("sub".into()))?;
 
         if let Some(iat) = claims.iat {
             if iat > now + self.cfg.leeway_seconds as i64 {
@@ -504,7 +585,10 @@ impl OidcVerifier {
         // A token issued to a configured workload client is never a human token, whatever its subject says. Otherwise a
         // service could name a human in `sub` and take that human's role.
         let is_workload_client = |c: &str| {
-            self.cfg.rules.iter().any(|r| r.kind == IdentityKind::Workload && r.match_value == c)
+            self.cfg
+                .rules
+                .iter()
+                .any(|r| r.kind == IdentityKind::Workload && r.match_value == c)
         };
         let issued_to_workload = claims.client_id.as_deref().is_some_and(is_workload_client)
             || claims.azp.as_deref().is_some_and(is_workload_client);
@@ -517,9 +601,13 @@ impl OidcVerifier {
                     r.match_value == subject
                         && !issued_to_workload
                         && client != Some(subject.as_str())
-                        && r.client.as_deref().is_none_or(|required| client == Some(required))
+                        && r.client
+                            .as_deref()
+                            .is_none_or(|required| client == Some(required))
                 }
-                IdentityKind::Workload => r.match_value == subject && client == Some(subject.as_str()),
+                IdentityKind::Workload => {
+                    r.match_value == subject && client == Some(subject.as_str())
+                }
             })
             .collect();
         let rule = match matches.as_slice() {
@@ -569,15 +657,21 @@ pub fn looks_like_jwt(token: &str) -> bool {
     parts.len() == 3
         && !parts[0].is_empty()
         && !parts[1].is_empty()
-        && parts
-            .iter()
-            .all(|p| p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+        && parts.iter().all(|p| {
+            p.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
 }
 
 /// The bearer token from the Authorization header, if any.
 pub fn bearer(headers: &HeaderMap) -> Option<&str> {
-    let auth = headers.get(axum::http::header::AUTHORIZATION)?.to_str().ok()?;
-    auth.strip_prefix("Bearer ").map(str::trim).filter(|t| !t.is_empty())
+    let auth = headers
+        .get(axum::http::header::AUTHORIZATION)?
+        .to_str()
+        .ok()?;
+    auth.strip_prefix("Bearer ")
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
 }
 
 #[cfg(test)]
@@ -634,7 +728,6 @@ mod tests {
     fn test_public_pem() -> &'static str {
         &generated_key().2
     }
-
 
     const TEST_EXPONENT_B64URL: &str = "AQAB";
     const ISSUER: &str = "https://idp.test.invalid/realm";
@@ -693,7 +786,12 @@ mod tests {
     fn rs256(kid: &str, claims: Value) -> String {
         let mut h = Header::new(Algorithm::RS256);
         h.kid = Some(kid.into());
-        encode(&h, &claims, &EncodingKey::from_rsa_pem(test_private_pem().as_bytes()).unwrap()).unwrap()
+        encode(
+            &h,
+            &claims,
+            &EncodingKey::from_rsa_pem(test_private_pem().as_bytes()).unwrap(),
+        )
+        .unwrap()
     }
 
     fn base_claims(sub: &str) -> Value {
@@ -722,7 +820,10 @@ mod tests {
 
     #[tokio::test]
     async fn valid_human_token_maps_to_its_rule() {
-        let v = verifier().verify_at(&rs256("k1", base_claims("alice")), now()).await.unwrap();
+        let v = verifier()
+            .verify_at(&rs256("k1", base_claims("alice")), now())
+            .await
+            .unwrap();
         assert_eq!(v.kind, IdentityKind::Human);
         assert_eq!(v.principal.principal_id, "alice-approver");
         assert_eq!(v.principal.role, Role::Approver);
@@ -756,9 +857,15 @@ mod tests {
         let mut restricted = cfg();
         restricted.rules[0].client = Some("portal-client".into());
         let mut keys = HashMap::new();
-        keys.insert("k1".to_string(), DecodingKey::from_rsa_pem(test_public_pem().as_bytes()).unwrap());
+        keys.insert(
+            "k1".to_string(),
+            DecodingKey::from_rsa_pem(test_public_pem().as_bytes()).unwrap(),
+        );
         let v = OidcVerifier::with_fixed_keys(restricted, keys);
-        assert!(matches!(v.verify_at(&rs256("k1", other), now()).await, Err(OidcError::UnmappedIdentity)));
+        assert!(matches!(
+            v.verify_at(&rs256("k1", other), now()).await,
+            Err(OidcError::UnmappedIdentity)
+        ));
         let mut own = base_claims("alice");
         own["azp"] = "portal-client".into();
         let ok = v.verify_at(&rs256("k1", own), now()).await.unwrap();
@@ -770,13 +877,19 @@ mod tests {
         // sub = alice, client = svc-executor: a client-issued token claiming a human subject. No rule matches it.
         let mut c = base_claims("alice");
         c["client_id"] = "svc-executor".into();
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::UnmappedIdentity);
     }
 
     #[tokio::test]
     async fn workload_rule_never_matches_a_human_token() {
-        let err = verifier().verify_at(&rs256("k1", base_claims("svc-executor")), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", base_claims("svc-executor")), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::UnmappedIdentity);
     }
 
@@ -811,7 +924,10 @@ mod tests {
     async fn wrong_issuer_is_refused() {
         let mut c = base_claims("alice");
         c["iss"] = "https://evil.test.invalid".into();
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::InvalidIssuer);
     }
 
@@ -819,7 +935,10 @@ mod tests {
     async fn wrong_audience_is_refused() {
         let mut c = base_claims("alice");
         c["aud"] = "some-other-api".into();
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::InvalidAudience);
     }
 
@@ -827,20 +946,29 @@ mod tests {
     async fn missing_audience_is_refused() {
         let mut c = base_claims("alice");
         c.as_object_mut().unwrap().remove("aud");
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert!(matches!(err, OidcError::MissingClaim(_)), "got {err:?}");
     }
 
     #[tokio::test]
     async fn unsigned_token_is_refused_before_any_key_lookup() {
-        let err = verifier().verify_at(&unsigned(&base_claims("alice")), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&unsigned(&base_claims("alice")), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::Unsigned);
     }
 
     #[tokio::test]
     async fn hs256_algorithm_confusion_is_refused() {
         let err = verifier()
-            .verify_at(&hs256_with_public_key_as_secret(base_claims("alice")), now())
+            .verify_at(
+                &hs256_with_public_key_as_secret(base_claims("alice")),
+                now(),
+            )
             .await
             .unwrap_err();
         assert_eq!(err, OidcError::AlgorithmNotPermitted);
@@ -848,7 +976,10 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_signing_key_is_refused() {
-        let err = verifier().verify_at(&rs256("not-trusted", base_claims("alice")), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("not-trusted", base_claims("alice")), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::UnknownKey);
     }
 
@@ -859,7 +990,10 @@ mod tests {
         let forged = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(base_claims("svc-executor").to_string().as_bytes());
         parts[1] = forged;
-        let err = verifier().verify_at(&parts.join("."), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&parts.join("."), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::InvalidSignature);
     }
 
@@ -886,7 +1020,10 @@ mod tests {
     #[test]
     fn looks_like_jwt_requires_three_segments() {
         assert!(looks_like_jwt("aaa.bbb.ccc"));
-        assert!(looks_like_jwt("aaa.bbb."), "an unsigned token must reach the verifier");
+        assert!(
+            looks_like_jwt("aaa.bbb."),
+            "an unsigned token must reach the verifier"
+        );
         assert!(!looks_like_jwt("sk_live_abc"));
         assert!(!looks_like_jwt("a.b"));
     }
@@ -917,14 +1054,25 @@ mod tests {
 
     #[tokio::test]
     async fn audience_array_with_only_foreign_audiences_is_refused() {
-        let c = with_claim(base_claims("alice"), "aud", serde_json::json!(["other-api", "third-api"]));
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let c = with_claim(
+            base_claims("alice"),
+            "aud",
+            serde_json::json!(["other-api", "third-api"]),
+        );
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::InvalidAudience);
     }
 
     #[tokio::test]
     async fn audience_array_containing_ours_is_accepted() {
-        let c = with_claim(base_claims("alice"), "aud", serde_json::json!(["other-api", AUDIENCE]));
+        let c = with_claim(
+            base_claims("alice"),
+            "aud",
+            serde_json::json!(["other-api", AUDIENCE]),
+        );
         let v = verifier().verify_at(&rs256("k1", c), now()).await.unwrap();
         assert_eq!(v.kind, IdentityKind::Human);
     }
@@ -932,23 +1080,40 @@ mod tests {
     #[tokio::test]
     async fn token_from_a_different_issuer_with_a_trusted_key_is_refused() {
         // Same key, same audience, foreign issuer: trusting the key does not trust the issuer.
-        let c = with_claim(base_claims("alice"), "iss", "https://idp.other.test.invalid".into());
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let c = with_claim(
+            base_claims("alice"),
+            "iss",
+            "https://idp.other.test.invalid".into(),
+        );
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::InvalidIssuer);
     }
 
     #[tokio::test]
     async fn subject_mapping_is_exact_and_case_sensitive() {
         for sub in ["Alice", "alice ", "ALICE", "alice@example.test"] {
-            let err = verifier().verify_at(&rs256("k1", base_claims(sub)), now()).await.unwrap_err();
-            assert_eq!(err, OidcError::UnmappedIdentity, "sub {sub:?} must not map to alice");
+            let err = verifier()
+                .verify_at(&rs256("k1", base_claims(sub)), now())
+                .await
+                .unwrap_err();
+            assert_eq!(
+                err,
+                OidcError::UnmappedIdentity,
+                "sub {sub:?} must not map to alice"
+            );
         }
     }
 
     #[tokio::test]
     async fn workload_subject_without_a_client_claim_is_not_a_workload() {
         // sub equals a workload client id but no client claim is present: a workload identity needs proof of issuance.
-        let err = verifier().verify_at(&rs256("k1", base_claims("svc-executor")), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", base_claims("svc-executor")), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::UnmappedIdentity);
     }
 
@@ -964,7 +1129,10 @@ mod tests {
     async fn human_subject_issued_to_a_workload_through_azp_is_refused() {
         // The guard must look at azp too, not only client_id.
         let c = with_claim(base_claims("alice"), "azp", "svc-executor".into());
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::UnmappedIdentity);
     }
 
@@ -973,7 +1141,10 @@ mod tests {
         let mut c = base_claims("alice");
         c["client_id"] = "svc-executor".into();
         c["azp"] = "frontend".into();
-        let err = verifier().verify_at(&rs256("k1", c), now()).await.unwrap_err();
+        let err = verifier()
+            .verify_at(&rs256("k1", c), now())
+            .await
+            .unwrap_err();
         assert_eq!(err, OidcError::UnmappedIdentity);
     }
 
@@ -984,16 +1155,28 @@ mod tests {
         let shapes: Vec<Value> = vec![
             with_claim(base_claims("alice"), "client_id", "svc-executor".into()),
             with_claim(base_claims("alice"), "azp", "svc-executor".into()),
-            with_claim(base_claims("svc-executor"), "client_id", "svc-executor".into()),
+            with_claim(
+                base_claims("svc-executor"),
+                "client_id",
+                "svc-executor".into(),
+            ),
             with_claim(base_claims("svc-executor"), "azp", "svc-executor".into()),
             with_claim(base_claims("svc-executor"), "azp", "alice".into()),
             base_claims("svc-executor"),
         ];
         for c in shapes {
             if let Ok(v) = verifier().verify_at(&rs256("k1", c.clone()), now()).await {
-                assert_ne!(v.principal.role, Role::Approver, "claims {c} granted approver");
+                assert_ne!(
+                    v.principal.role,
+                    Role::Approver,
+                    "claims {c} granted approver"
+                );
                 // Every shape here names the workload client somewhere, so a human mapping would be a confusion.
-                assert_eq!(v.kind, IdentityKind::Workload, "claims {c} mapped a workload token as human");
+                assert_eq!(
+                    v.kind,
+                    IdentityKind::Workload,
+                    "claims {c} mapped a workload token as human"
+                );
             }
         }
     }
@@ -1031,7 +1214,9 @@ mod rule_policy_tests {
     use super::*;
 
     fn human_rule(client: Option<&str>) -> String {
-        let client = client.map(|c| format!(r#","client":"{c}""#)).unwrap_or_default();
+        let client = client
+            .map(|c| format!(r#","client":"{c}""#))
+            .unwrap_or_default();
         format!(
             r#"[{{"issuer":"https://idp.example","kind":"human","match":"alice@example.com","principal":"approver:a","identity":"approver:a","role":"approver","tenant":"t1"{client}}}]"#
         )
@@ -1047,18 +1232,27 @@ mod rule_policy_tests {
 
     #[test]
     fn a_human_rule_without_a_client_is_still_allowed_in_dev() {
-        assert_eq!(rules_from_json(&human_rule(None), AIGovEnvironment::Dev).unwrap().len(), 1);
+        assert_eq!(
+            rules_from_json(&human_rule(None), AIGovEnvironment::Dev)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]
     fn a_human_rule_with_a_client_is_accepted_in_production() {
-        let rules = rules_from_json(&human_rule(Some("portal-client")), AIGovEnvironment::Prod).unwrap();
+        let rules =
+            rules_from_json(&human_rule(Some("portal-client")), AIGovEnvironment::Prod).unwrap();
         assert_eq!(rules[0].client.as_deref(), Some("portal-client"));
     }
 
     #[test]
     fn a_workload_rule_does_not_need_a_client_restriction_in_production() {
         let json = r#"[{"issuer":"https://idp.example","kind":"workload","match":"svc-executor","principal":"executor:x","identity":"svc-executor","role":"executor","tenant":"t1"}]"#;
-        assert_eq!(rules_from_json(json, AIGovEnvironment::Prod).unwrap().len(), 1);
+        assert_eq!(
+            rules_from_json(json, AIGovEnvironment::Prod).unwrap().len(),
+            1
+        );
     }
 }

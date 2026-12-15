@@ -1,9 +1,4 @@
-"""Claim lock: the only signature algorithm AIGov Core accepts is Ed25519.
-
-The repository documents that no post-quantum algorithm is implemented (docs/security/crypto-agility-and-pqc-plan.md,
-docs/security/pqc-checklist-status-2026-12-05.md). These tests fail if an additional algorithm is accepted without the
-documentation being updated in the same change, so the documented claim cannot silently drift from the code.
-"""
+"""Pin legacy signature allowlists and document the separate hybrid format."""
 
 from __future__ import annotations
 
@@ -31,7 +26,7 @@ def test_no_post_quantum_algorithm_is_in_the_allowlist() -> None:
 
 def test_pqc_status_statement_is_still_the_documented_one() -> None:
     plan = (ROOT / "docs/security/crypto-agility-and-pqc-plan.md").read_text(encoding="utf-8")
-    assert "No post-quantum algorithm is in production code." in plan
+    assert "Ed25519 plus ML-DSA-65" in plan
     assert "AIGov is **not** \"quantum-safe\"." in plan
     checklist = (ROOT / "docs/security/pqc-checklist-status-2026-12-05.md").read_text(encoding="utf-8")
-    assert "Design only. Nothing implemented." in checklist
+    assert "Historical status on 2026-12-05" in checklist

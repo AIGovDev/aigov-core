@@ -66,7 +66,7 @@ The trace includes the public key and signed authorizations so the verifier can 
 - The callback records an in-process test effect. It does not prove a real-world external action occurred.
 - A valid chain check establishes internal consistency for the supplied chain and trusted head; it does not establish signer identity or legal compliance.
 
-For the adapter boundary and version limits, see [the smolagents integration guide](../../docs/integrations/smolagents-trusted-execution.md). For the static browser viewer, see [the public evidence Space](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer).
+For the adapter boundary and version limits, see [the smolagents integration guide](../../../docs/integrations/smolagents-trusted-execution.md). For the static browser viewer, see [the public evidence Space](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer).
 
 ---
 

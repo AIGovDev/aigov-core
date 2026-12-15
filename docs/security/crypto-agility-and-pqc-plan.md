@@ -1,6 +1,6 @@
 # Cryptographic agility and post-quantum migration plan
 
-Status: **classical agility, key lifecycle, and optional RFC 3161 time verification are implemented and tested where stated below. No post-quantum algorithm is in production code.** AIGov is **not** "quantum-safe".
+Status: **classical agility, key lifecycle, and optional RFC 3161 time verification are implemented and tested where stated below. An opt-in detached audit-export format implements Ed25519 plus ML-DSA-65. See [hybrid audit exports](hybrid-audit-export.md).** AIGov is **not** "quantum-safe".
 
 Scope: AIGov Core, branch `feat/pqc-agility-on-537`, on top of PR #537 (`feat/production-readiness-hardening`, head `a6892144`). Compliance Engine changes are on its own branch `feat/pqc-findings-ce` (section 8).
 
@@ -38,7 +38,7 @@ The vector covers policy records only. Export digests are exercised by the exist
 
 `contracts/fixtures/interop/rust-signed-export-v3.json` is an export record signed by `rust/src/bin/sign_audit_export_once.rs` (v3, Ed25519). Only its public key is committed (`rust-signed-export-v3.trust.json`). `python/tests/test_rust_signed_interop.py` verifies it in Python and checks that tampered metadata, forged signature bytes, a wrong or unknown key, and `alg: "ML-DSA-65"` are all refused. The reverse direction (Python signs, Rust verifies) is covered by `python/tests/test_signed_audit_export_bundle_demo.py`, which runs the Rust verifier.
 
-The accepted algorithm set is pinned by `python/tests/test_crypto_claims.py` and `rust/tests/crypto_claims.rs`: it is exactly `{Ed25519}`.
+The legacy v3 accepted algorithm set is pinned by `python/tests/test_crypto_claims.py` and `rust/tests/crypto_claims.rs`: it is exactly `{Ed25519}`.
 
 ## 2. Verification of v3 (strict)
 
@@ -138,16 +138,16 @@ Per issuer, optional fields: `max_active_signing_key_days`, `key_activations`, `
 ## 7. Post-quantum migration plan
 
 ### Standards (NIST, finalised 13 August 2024)
-- **FIPS 204, ML-DSA**: primary candidate to replace Ed25519 for signatures.
+- **FIPS 204, ML-DSA**: used alongside Ed25519 for opt-in detached audit exports.
 - **FIPS 205, SLH-DSA**: hash-based alternative, independent of lattice assumptions, much larger signatures. Candidate for long-lived issuer trust roots.
 - **FIPS 203, ML-KEM**: key encapsulation. Relevant only where AIGov itself performs a key exchange. TLS is platform-controlled (section 9).
 
 These are NIST standards. They become **binding for AIGov only if a contract, customer or regulator requires them**. No such requirement was found in the repositories.
 
-### Steps (design only; none implemented)
+### Migration steps
 1. Done: `alg` and `kid` in the digest; strict allowlist; kid-based selection; live and archival separation; key windows; revocation without time comparison; RFC 3161 path (Python).
-2. Next: add a post-quantum algorithm name to the allowlist only with a vetted implementation, test vectors shared between Python and Rust, and the same archival rules.
-3. Then: dual signatures over one digest during a transition (Ed25519 and the new algorithm). Verifiers require an explicit policy for which must pass.
+2. Implemented separately: detached hybrid audit-export signatures, requiring both Ed25519 and ML-DSA-65. Legacy v3 allowlists remain unchanged. See [hybrid audit exports](hybrid-audit-export.md).
+3. Extend hybrid protection to other surfaces only after their trust and archival requirements are specified.
 4. Then: new trust entries with the new keys; retire Ed25519 signing only after counterparties' verifiers accept the new records.
 5. Gate for each step: an owner decision, a documented rollback, and archival verification of a sample of historical artifacts.
 

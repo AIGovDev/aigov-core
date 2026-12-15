@@ -55,7 +55,10 @@ fn main() {
             result.canonical_bundle_digest_verified
         );
         println!("signature_verified={}", result.signature_verified);
-        println!("schema_version_supported={}", result.schema_version_supported);
+        println!(
+            "schema_version_supported={}",
+            result.schema_version_supported
+        );
         println!("manifest_complete={}", result.manifest_complete);
         println!(
             "all_manifest_hashes_match={}",

@@ -11,13 +11,14 @@ AIGov is delivered as two cooperating products. Confusing them breaks procuremen
 - Deterministic projection: ledger → bundle → `ComplianceCurrentState` → **`GET /compliance-summary`**
 - Authoritative **compliance verdict** per run: `VALID`, `INVALID`, or `BLOCKED`
 - Stable audit export (`GET /api/export/:run_id`) and offline replay semantics
+- Team-scoped `/api/*` assessments and workflow routes, authenticated with Supabase JWT and stored membership
 - Portable standards validators and interchange shapes (offline; do not replace ledger authority)
 
 **Stability expectation:** Core HTTP contracts and verdict semantics are intentionally versioned. Integrators who need only governance execution and audit evidence should depend on Core routes and [strong-core-contract-note.md](../strong-core-contract-note.md), not on Platform-only APIs.
 
 **Self-host boundary:** Customers may operate Core in their own environment (container or host-native `aigov_audit`) with operator-owned Postgres and ledger storage. AIGov does not need to operate the runtime for Core semantics to apply.
 
-Canonical implementation reference: [ARCHITECTURE.md](../../ARCHITECTURE.md), [ENTERPRISE_LAYER.md](../../ENTERPRISE_LAYER.md) (what Core explicitly does *not* include).
+Canonical implementation reference: [ARCHITECTURE.md](../../ARCHITECTURE.md), [ENTERPRISE_LAYER.md](../../ENTERPRISE_LAYER.md) (team API boundaries).
 
 ## AIGov Platform (proprietary control plane and hosted SaaS)
 
@@ -26,10 +27,10 @@ Canonical implementation reference: [ARCHITECTURE.md](../../ARCHITECTURE.md), [E
 - Hosted audit endpoints and production topology ([hosted-backend-deployment.md](../hosted-backend-deployment.md))
 - Tenant onboarding, API key lifecycle, Stripe billing and metering
 - Dashboard and operator UX (`dashboard/`)
-- Enterprise control plane: JWT-scoped `/api/*`, teams, assessments, **`compliance_workflow`** queues
-- Commercial packaging: **Hosted Professional**, **Enterprise**, **Strategic Advisory** (see [pricing/index.md](../pricing/index.md))
+- Hosted operations and product UI use the Core team API for assessments and `compliance_workflow` queues
+- Commercial packaging: **Hosted Professional**, **Enterprise**, **Strategic Advisory** are outside Core.
 
-**Critical boundary:** Platform workflow rows and JWT product APIs **do not** append to the immutable ledger and **do not** replace `policy.rs` or redefine the compliance verdict. Operational sign-off in Platform must be **reconciled** with `GET /compliance-summary` ([strong-core-contract-note.md](../strong-core-contract-note.md)).
+**Critical boundary:** Team workflow rows and JWT product APIs **do not** append to the immutable ledger and **do not** replace `policy.rs` or redefine the compliance verdict. Operational sign-off in Platform must be **reconciled** with `GET /compliance-summary` ([strong-core-contract-note.md](../strong-core-contract-note.md)).
 
 ## Control plane vs runtime (same deployment, different trust)
 
@@ -59,7 +60,7 @@ flowchart TB
 | Defines promotion eligibility (`VALID` / `BLOCKED`) | Yes (via projection) | No (workflow may block operationally only) |
 | Tenant isolation for ledger routes | API key → tenant mapping | Same keys; plus team RBAC for `/api/*` |
 | Auth for governance verdict | API key (hosted/self-host) | N/A — verdict is Core |
-| Auth for workflow queue | N/A | Supabase JWT + `x-aigov-team-id` |
+| Auth for workflow queue | Supabase JWT + stored membership | Uses Core team API |
 
 ## SDK and integrator relationship
 
@@ -67,7 +68,8 @@ flowchart TB
 |---------|----------|-------------------------|
 | Python CLI / `aigov-py`, TypeScript SDK | Core HTTP contracts | Published from **aigov-core** open runtime repository |
 | GitHub Action (composite) | Core gates and evidence paths | Same |
-| Dashboard, hosted billing, enterprise `/api/*` | Platform | Proprietary; this platform repository |
+| Dashboard and hosted billing | Platform | Proprietary |
+| Team `/api/*` | Core team API | Core |
 
 Integrators building **governance execution** in CI or runtime should target Core. Teams buying **hosted operations and enterprise workflow** add Platform.
 

@@ -1,16 +1,16 @@
 //! Deterministic `aigov.audit_export.v1` document builder from ledger state.
 
+use crate::aigov_environment::AIGovEnvironment;
 use crate::bundle::{
     bundle_sha256, collect_events_for_run, find_model_artifact_path, portable_evidence_digest_v1,
 };
 use crate::compliance_summary::derive_verdict_from_state;
-use crate::aigov_environment::AIGovEnvironment;
-use crate::policy_config::PolicyConfig;
 use crate::epistemic_readiness::{
     epistemic_readiness_to_json, evaluate_epistemic_readiness_from_export,
     EpistemicReadinessOptions,
 };
 use crate::governance_graph::{build_governance_graph, lineage_block_from_graph};
+use crate::policy_config::PolicyConfig;
 use crate::projection::derive_current_state_from_events_with_context;
 use crate::schema::EvidenceEvent;
 use serde_json::{json, Value};
@@ -25,7 +25,16 @@ pub fn build_audit_export_v1(
 ) -> Result<Value, String> {
     let events = collect_events_for_run(log_path, run_id)?;
     let refs = chain_refs_from_file(log_path, run_id)?;
-    build_audit_export_v1_from_events(run_id, ledger_tenant_id, log_path, policy_version, deployment_env, policy_cfg, &events, &refs)
+    build_audit_export_v1_from_events(
+        run_id,
+        ledger_tenant_id,
+        log_path,
+        policy_version,
+        deployment_env,
+        policy_cfg,
+        &events,
+        &refs,
+    )
 }
 
 /// The export of one run from events that were already read (any backend). `label` is the ledger identity the bundle records.
@@ -155,7 +164,11 @@ pub fn chain_refs_from_file(log_path: &str, run_id: &str) -> Result<Vec<ChainRef
         if ev.run_id != run_id {
             continue;
         }
-        out.push(ChainRef { event_id: ev.event_id, prev_hash: rec.prev_hash, record_hash: rec.record_hash });
+        out.push(ChainRef {
+            event_id: ev.event_id,
+            prev_hash: rec.prev_hash,
+            record_hash: rec.record_hash,
+        });
     }
     Ok(out)
 }
@@ -178,7 +191,10 @@ fn build_log_chain(
     let mut by_event_id: std::collections::HashMap<String, (String, String)> =
         std::collections::HashMap::new();
     for r in chain_refs {
-        by_event_id.insert(r.event_id.clone(), (r.prev_hash.clone(), r.record_hash.clone()));
+        by_event_id.insert(
+            r.event_id.clone(),
+            (r.prev_hash.clone(), r.record_hash.clone()),
+        );
     }
 
     let mut chain: Vec<Value> = Vec::with_capacity(events.len());
@@ -525,11 +541,7 @@ mod tests {
         log_path.to_string_lossy().into_owned()
     }
 
-    fn export_doc(
-        run_id: &str,
-        log_path: &str,
-        tenant: &str,
-    ) -> Value {
+    fn export_doc(run_id: &str, log_path: &str, tenant: &str) -> Value {
         build_audit_export_v1(
             run_id,
             tenant,
@@ -645,7 +657,11 @@ mod tests {
         assert!(lineage.get("graph").is_some());
 
         let (report, _) = run_export_validations(&doc);
-        assert!(report.is_ok(), "replay validation errors: {:?}", report.errors);
+        assert!(
+            report.is_ok(),
+            "replay validation errors: {:?}",
+            report.errors
+        );
         assert!(report.events_content_sha256_ok);
     }
 
@@ -691,7 +707,12 @@ mod tests {
         );
         append_event(
             &log_path,
-            base_event("o1", "evaluation_reported", other_run_id, "2026-01-01T00:00:11Z"),
+            base_event(
+                "o1",
+                "evaluation_reported",
+                other_run_id,
+                "2026-01-01T00:00:11Z",
+            ),
         );
         append_event(
             &log_path,
@@ -700,7 +721,12 @@ mod tests {
         );
         append_event(
             &log_path,
-            base_event("t3", "ai_discovery_reported", run_id, "2026-01-01T00:00:12Z"),
+            base_event(
+                "t3",
+                "ai_discovery_reported",
+                run_id,
+                "2026-01-01T00:00:12Z",
+            ),
         );
 
         let doc = export_doc(run_id, &log_path, "tenant-interleave");
@@ -709,7 +735,11 @@ mod tests {
             .and_then(|h| h.get("log_chain"))
             .and_then(|v| v.as_array())
             .expect("log_chain");
-        assert_eq!(chain.len(), 3, "foreign run's event must not appear in this run's chain");
+        assert_eq!(
+            chain.len(),
+            3,
+            "foreign run's event must not appear in this run's chain"
+        );
 
         let (report, _) = run_export_validations(&doc);
         assert!(
@@ -717,15 +747,26 @@ mod tests {
             "false chain_break on untampered, merely interleaved/reordered data: {:?}",
             report.errors
         );
-        assert!(report.is_ok(), "replay validation errors: {:?}", report.errors);
+        assert!(
+            report.is_ok(),
+            "replay validation errors: {:?}",
+            report.errors
+        );
 
         // And genuine tampering — flipping one record_hash — must still be caught.
         let mut tampered = doc.clone();
         let tampered_chain = tampered["evidence_hashes"]["log_chain"]
             .as_array_mut()
             .unwrap();
-        let rh = tampered_chain[1]["record_hash"].as_str().unwrap().to_string();
-        let flipped = format!("{}{}", &rh[..rh.len() - 1], if rh.ends_with('0') { '1' } else { '0' });
+        let rh = tampered_chain[1]["record_hash"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let flipped = format!(
+            "{}{}",
+            &rh[..rh.len() - 1],
+            if rh.ends_with('0') { '1' } else { '0' }
+        );
         tampered_chain[1]["record_hash"] = json!(flipped);
         let (tampered_report, _) = run_export_validations(&tampered);
         assert!(

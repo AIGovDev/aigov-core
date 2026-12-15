@@ -48,7 +48,7 @@ Authorization: Bearer <api_key>
 
 ### Enterprise JWT (dashboard / assessments)
 
-Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workflow*` use `Authorization: Bearer <JWT>` with operator-configured JWKS (issuer, audience, and signing keys). These are **separate** from audit API keys. Details: [`ARCHITECTURE.md`](../ARCHITECTURE.md) and OpenAPI `Enterprise` operations.
+Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workflow*` use `Authorization: Bearer <JWT>` with Supabase JWKS and issuer validation, plus an optional configured audience. These are **separate** from audit API keys. Details: [`ARCHITECTURE.md`](../ARCHITECTURE.md) and OpenAPI `Enterprise` operations.
 
 ## Core metadata (usually unauthenticated)
 
@@ -57,7 +57,6 @@ Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workfl
 | GET | `/` | Service banner: `ok`, `service` (`aigov`), `version`. **Internal** diagnostic; not required for integrations (OpenAPI). |
 | GET | `/health` | **Liveness:** returns minimal JSON such as `{"ok": true}`. Does **not** query Postgres; use `/ready` for dependency health. |
 | GET | `/status` | **Stable:** `policy_version`, `environment`, optional `base_url`, runtime governance diagnostics. Not a substitute for `/ready`. |
-| GET | `/pricing` | **Stable:** plans and usage units (no payment capture on this route). |
 
 ## Readiness
 
@@ -70,10 +69,7 @@ Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workfl
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/evidence` | Append one `EvidenceEvent`; policy gate; append to hash-chained log. |
-| GET | `/usage` | Usage and limits (`metering` off/on shapes). |
 | GET | `/verify` | Full-chain integrity check. |
-| GET | `/verify-immutable` | Immutable verification variant (see server implementation). |
-| GET | `/verify-log` | Compact chain check: `{"ok": true}` or `{"ok": false, "error": …}`. |
 | GET | `/bundle?run_id=…` | Bundle document (`schema_version` `aigov.bundle.v1`). |
 | GET | `/bundle-hash?run_id=…` | Canonical bundle hash material including **`events_content_sha256`** for CI digest gates. |
 | GET | `/compliance-summary?run_id=…` | **Authoritative verdict** projection for the run (`VALID` / `INVALID` / `BLOCKED`). **Required** query param `run_id`. Same semantic source as `aigov check`. |
@@ -81,30 +77,13 @@ Routes under `GET /api/me`, `POST /api/assessments`, and `/api/compliance-workfl
 
 **Caching:** Do not cache `GET /compliance-summary` behind generic shared HTTP caches unless you fully understand verdict evolution as new evidence appends.
 
-## Billing (Stripe; authenticated)
+## Hosted billing
 
-Implemented routes (Bearer API key; tenant from key mapping). Shapes are in OpenAPI under `CoreBilling` where listed:
+Stripe billing, pricing, and hosted signing routes are outside the Core router. See [the hosting boundary](architecture/platform-vs-core-boundary.md).
 
-| Method | Path | Summary |
-|--------|------|---------|
-| GET | `/billing/status` | Billing snapshot for the tenant. |
-| POST | `/billing/checkout-session` | Create Checkout session (`success_url`, `cancel_url` required). |
-| POST | `/billing/report-usage` | Report metered usage (`billing_unit` optional). |
-| POST | `/billing/portal-session` | Billing portal (`return_url` required). |
-| GET | `/billing/invoices` | List recent invoices. |
-| GET | `/billing/reconciliation` | Usage reconciliation (`from`, `to` query params). |
+## Runtime evaluation
 
-The server also exposes **`GET /billing/usage-summary`** (usage summary aggregation); see `rust/src/aigov_api.rs` and operator docs in [`billing.md`](billing.md) / [`hosted-backend-deployment.md`](hosted-backend-deployment.md).
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/stripe/webhook` | Stripe webhook receiver (**unauthenticated** router segment; Stripe signature verification applies). |
-
-## Preview runtime (explicitly prefixed)
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/v1/runtime/evaluate` | **Preview** runtime governance evaluation. Documented in OpenAPI as **`internal`** preview; **does not** change `GET /compliance-summary` semantics. Fail-closed defaults unless shadow/dev opt-in via env (see OpenAPI description). |
+The Core router does not register `/v1/runtime/evaluate`. Runtime governance design material describes integration patterns separately.
 
 ## Verdicts: `VALID`, `INVALID`, `BLOCKED`
 
@@ -128,7 +107,6 @@ Typical HTTP statuses on gated routes: **400** validation/policy, **401** missin
 
 ## Further reading
 
-- Product index and links: [`index.md`](index.md)
 - GitHub Action and digest gate: [`github-action.md`](github-action.md)
 - CLI: [`cli-reference.md`](cli-reference.md)
 - Customer flows: [`customer-quickstart.md`](customer-quickstart.md)

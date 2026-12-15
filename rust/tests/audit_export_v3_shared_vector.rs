@@ -40,6 +40,10 @@ fn export_v3_digest_matches_shared_vector() {
             &kid,
         )
         .unwrap();
-        assert_eq!(digest, exp["digest_sha256"].as_str().unwrap(), "{name}: digest");
+        assert_eq!(
+            digest,
+            exp["digest_sha256"].as_str().unwrap(),
+            "{name}: digest"
+        );
     }
 }

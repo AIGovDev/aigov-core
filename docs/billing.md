@@ -1,4 +1,6 @@
-# AIGov Core billing (Stripe + Postgres)
+# Hosted billing design (Stripe + Postgres)
+
+This is a design reference for the hosted platform. The Core router does not implement these Stripe endpoints or billing migrations. Do not use the commands below against Core.
 
 This document describes the **minimal production-safe billing path**: ledger tenant ↔ Stripe customer/subscription, webhooks, Checkout, usage traces, metered reporting, and optional enforcement.
 
@@ -140,7 +142,9 @@ Returns Stripe ids, `subscription_status`, `commercial_plan` (`free` | `pro` | `
 - **Team** tables from migration `0012` (`team_billing`, `team_subscriptions`) are **not** wired into this path; this implementation uses **ledger `tenant_id`** (`tenant_billing_accounts`) only.
 - Checkout and usage APIs call Stripe over the public network; failures return structured JSON errors.
 
-## Related code
+## External implementation references
+
+These paths refer to the hosted implementation and are absent from Core.
 
 - `rust/src/stripe_billing.rs` — DB + Stripe HTTP helpers
 - `rust/src/stripe_webhook.rs` — verify + persist + dispatch

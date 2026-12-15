@@ -25,7 +25,9 @@ fn main() {
     }
     let policy_cfg = PolicyConfig::default();
     let artifact_env = std::env::var("AIGOV_POLICY_ARTIFACT_AVAILABLE").ok();
-    let policy_artifact_available = artifact_env.as_deref().map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+    let policy_artifact_available = artifact_env
+        .as_deref()
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
     let report = evaluate_epistemic_readiness_json(
         &txt,
         &EpistemicReadinessOptions {

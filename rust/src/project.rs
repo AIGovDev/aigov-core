@@ -1,8 +1,8 @@
 //! Tenant/project isolation helpers: resolve tenant id and ledger path per request.
 
+use crate::aigov_environment::AIGovEnvironment;
 use crate::api_usage;
 use crate::audit_api_key;
-use crate::aigov_environment::AIGovEnvironment;
 use axum::http::HeaderMap;
 
 const HDR: &str = "x-aigov-project";
@@ -61,15 +61,19 @@ const MAX_IDENTITY_LEN: usize = 128;
 fn is_identity_segment(tenant_id: &str) -> bool {
     !tenant_id.is_empty()
         && tenant_id.len() <= MAX_IDENTITY_LEN
-        && tenant_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && tenant_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 fn hex_lower(bytes: &[u8]) -> String {
     use std::fmt::Write;
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut acc, b| {
-        let _ = write!(acc, "{b:02x}");
-        acc
-    })
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut acc, b| {
+            let _ = write!(acc, "{b:02x}");
+            acc
+        })
 }
 
 /// Injective ledger segment (v2) for a tenant id.
@@ -148,7 +152,10 @@ pub fn ledger_file_for_segment(ledger_base: &str, segment: &str) -> String {
         if let Ok(dir) = std::env::var("AIGOV_LEDGER_DIR") {
             let dir = dir.trim();
             if !dir.is_empty() {
-                return std::path::Path::new(dir).join(filename).to_string_lossy().to_string();
+                return std::path::Path::new(dir)
+                    .join(filename)
+                    .to_string_lossy()
+                    .to_string();
             }
         }
     }
@@ -207,7 +214,10 @@ mod tests {
     #[test]
     fn usage_tenant_falls_back_to_key_fingerprint() {
         let mut h = HeaderMap::new();
-        h.insert("Authorization", HeaderValue::from_static("Bearer test-api-key"));
+        h.insert(
+            "Authorization",
+            HeaderValue::from_static("Bearer test-api-key"),
+        );
         let tid = usage_tenant_id(&h);
         assert_ne!(tid, "default");
         assert_eq!(tid, crate::api_usage::key_fingerprint("test-api-key"));
@@ -261,32 +271,65 @@ mod tests {
     fn tenant_segments_are_injective_for_adversarial_ids() {
         let long = "x".repeat(129);
         let mut cases: Vec<&str> = vec![
-            "team.a", "team_a", "a/b", "a_b", "a\\b", "../x", "x/../y", "café", "cafe\u{301}",
-            "Team", "team", "team a", "team\n", "", "~h74", "~h",
+            "team.a",
+            "team_a",
+            "a/b",
+            "a_b",
+            "a\\b",
+            "../x",
+            "x/../y",
+            "café",
+            "cafe\u{301}",
+            "Team",
+            "team",
+            "team a",
+            "team\n",
+            "",
+            "~h74",
+            "~h",
         ];
         cases.push(&long);
         let mut seen = std::collections::HashMap::new();
         for id in cases {
             let seg = tenant_ledger_segment(id);
-            assert!(!seg.contains('.') && !seg.contains('/') && !seg.contains('\\'), "unsafe segment {seg:?} for {id:?}");
-            assert!(!seg.is_empty() && seg.len() <= 120 || seg.starts_with("~s"), "segment length for {id:?}");
+            assert!(
+                !seg.contains('.') && !seg.contains('/') && !seg.contains('\\'),
+                "unsafe segment {seg:?} for {id:?}"
+            );
+            assert!(
+                !seg.is_empty() && seg.len() <= 120 || seg.starts_with("~s"),
+                "segment length for {id:?}"
+            );
             if let Some(prev) = seen.insert(seg.clone(), id) {
-                assert_eq!(prev, id, "distinct ids {prev:?} and {id:?} share segment {seg:?}");
+                assert_eq!(
+                    prev, id,
+                    "distinct ids {prev:?} and {id:?} share segment {seg:?}"
+                );
             }
         }
     }
 
     #[test]
     fn dotted_and_underscored_tenants_no_longer_share_a_file() {
-        assert_ne!(tenant_ledger_segment("team.a"), tenant_ledger_segment("team_a"));
+        assert_ne!(
+            tenant_ledger_segment("team.a"),
+            tenant_ledger_segment("team_a")
+        );
         assert_ne!(tenant_ledger_segment("a/b"), tenant_ledger_segment("a_b"));
-        assert_eq!(tenant_ledger_segment("team_a"), "team_a", "safe ids keep their existing files");
+        assert_eq!(
+            tenant_ledger_segment("team_a"),
+            "team_a",
+            "safe ids keep their existing files"
+        );
     }
 
     #[test]
     fn unicode_normalization_variants_stay_distinct() {
         // NFC vs NFD are different byte strings, so they must not collide.
-        assert_ne!(tenant_ledger_segment("café"), tenant_ledger_segment("cafe\u{301}"));
+        assert_ne!(
+            tenant_ledger_segment("café"),
+            tenant_ledger_segment("cafe\u{301}")
+        );
     }
 
     #[test]
@@ -309,7 +352,10 @@ mod tests {
     fn legacy_segment_is_only_used_for_listed_tenants() {
         let _g = env_lock().lock().unwrap();
         std::env::remove_var(LEGACY_TENANTS_ENV);
-        assert_eq!(ledger_segment_for_tenant("team.a"), tenant_ledger_segment("team.a"));
+        assert_eq!(
+            ledger_segment_for_tenant("team.a"),
+            tenant_ledger_segment("team.a")
+        );
         std::env::set_var(LEGACY_TENANTS_ENV, " team.a , other ");
         assert_eq!(ledger_segment_for_tenant("team.a"), "team_a");
         assert_eq!(ledger_segment_for_tenant("team_a"), "team_a");

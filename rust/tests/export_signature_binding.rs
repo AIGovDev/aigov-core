@@ -52,7 +52,12 @@ fn export(run_id: &str) -> Value {
 fn trust() -> PolicyTrustStore {
     let mut map = BTreeMap::new();
     map.insert(ISSUER.to_string(), vec![verifying_key_from_seed(&SEED)]);
-    PolicyTrustStore { ed25519_pubkeys: map, revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default() }
+    PolicyTrustStore {
+        ed25519_pubkeys: map,
+        revoked_keys: Default::default(),
+        max_active_days: Default::default(),
+        activations: Default::default(),
+    }
 }
 
 fn signed(run_id: &str, expires: Option<&str>) -> Value {
@@ -181,11 +186,19 @@ fn v2_digest_matches_python_mirror_vector() {
         "decision": {"verdict": "BLOCKED"}
     });
     assert_eq!(
-        audit_export_signing_digest_v2(&doc, ISSUER, "ci-signer", "2026-01-01T00:00:00Z", Some("2999-01-01T00:00:00Z")).expect("digest"),
+        audit_export_signing_digest_v2(
+            &doc,
+            ISSUER,
+            "ci-signer",
+            "2026-01-01T00:00:00Z",
+            Some("2999-01-01T00:00:00Z")
+        )
+        .expect("digest"),
         "7b925ff35dd39aab0eaee283d1ecfdb3f64c5354fda7f7bbf1d3b00004ca1db4"
     );
     assert_eq!(
-        audit_export_signing_digest_v2(&doc, ISSUER, "ci-signer", "2026-01-01T00:00:00Z", None).expect("digest"),
+        audit_export_signing_digest_v2(&doc, ISSUER, "ci-signer", "2026-01-01T00:00:00Z", None)
+            .expect("digest"),
         "f7af73e12b33862e4c75ce97947a51fff36f00f175dcc8743e95e595f4298653"
     );
 }

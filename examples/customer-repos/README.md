@@ -16,7 +16,7 @@ Use them to explain **how AIGov fits** into common customer stacks: CI gates, RA
 
 - **Tutorials**: [`../../docs/tutorials/README.md`](../../docs/tutorials/README.md)
 - **Benchmark suite (metadata)**: [`../../benchmarks/README.md`](../../benchmarks/README.md)
-- **OSS community governance**: [`../../docs/community/maintainer-guide.md`](../../docs/community/maintainer-guide.md)
+- **OSS community governance**: [CONTRIBUTING.md](../../CONTRIBUTING.md)
 
 ## Non-goals
 

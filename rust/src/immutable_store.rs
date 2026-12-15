@@ -364,7 +364,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn startup_wiring_refuses_configured_backend_without_adapter() {
         let cfg = ImmutableStoreConfig {

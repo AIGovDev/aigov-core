@@ -20,7 +20,13 @@ async fn body_json(response: axum::response::Response) -> Value {
     serde_json::from_slice(&bytes).unwrap_or(json!({}))
 }
 
-async fn raw(app: &axum::Router, method: &str, uri: &str, auth: Option<&str>, body: Option<&Value>) -> (StatusCode, String) {
+async fn raw(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    auth: Option<&str>,
+    body: Option<&Value>,
+) -> (StatusCode, String) {
     let mut b = Request::builder().method(method).uri(uri);
     if let Some(a) = auth {
         b = b.header("Authorization", a);
@@ -38,7 +44,13 @@ async fn raw(app: &axum::Router, method: &str, uri: &str, auth: Option<&str>, bo
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
-async fn send(app: &axum::Router, method: &str, uri: &str, key: &str, body: Option<&Value>) -> (StatusCode, Value) {
+async fn send(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    key: &str,
+    body: Option<&Value>,
+) -> (StatusCode, Value) {
     let (s, text) = raw(app, method, uri, Some(&format!("Bearer {key}")), body).await;
     (s, serde_json::from_str(&text).unwrap_or(json!({})))
 }
@@ -64,7 +76,10 @@ fn configure_env(ledger_dir: &std::path::Path) {
     );
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
-    std::env::set_var("AIGOV_POLICY_FILE", concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"));
+    std::env::set_var(
+        "AIGOV_POLICY_FILE",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"),
+    );
     std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
     std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
@@ -72,7 +87,8 @@ fn configure_env(ledger_dir: &std::path::Path) {
 }
 
 fn is_run_not_found(status: StatusCode, body: &Value) -> bool {
-    status == StatusCode::NOT_FOUND && body.get("error").and_then(Value::as_str) == Some("run_not_found")
+    status == StatusCode::NOT_FOUND
+        && body.get("error").and_then(Value::as_str) == Some("run_not_found")
 }
 
 #[tokio::test]
@@ -82,13 +98,23 @@ async fn tenant_isolation_and_auth_suite() {
     let app = build_router(build_app_state().await.expect("app state"));
 
     // Positive control: tenant A ingests its own evidence.
-    let (s, body) = send(&app, "POST", "/evidence", KEY_A, Some(&discovery_event(RUN_A, "ev-a-1"))).await;
+    let (s, body) = send(
+        &app,
+        "POST",
+        "/evidence",
+        KEY_A,
+        Some(&discovery_event(RUN_A, "ev-a-1")),
+    )
+    .await;
     assert_eq!(s, StatusCode::OK, "tenant A ingest failed: {body}");
     assert_eq!(body.get("ok"), Some(&json!(true)));
 
     // Positive control: tenant A can read its own run.
     let (s, body) = send(&app, "GET", &format!("/bundle?run_id={RUN_A}"), KEY_A, None).await;
-    assert!(!is_run_not_found(s, &body), "owner must see own run: {s} {body}");
+    assert!(
+        !is_run_not_found(s, &body),
+        "owner must see own run: {s} {body}"
+    );
 
     // Cross-tenant reads must be indistinguishable from "run does not exist".
     for uri in [
@@ -108,14 +134,28 @@ async fn tenant_isolation_and_auth_suite() {
     }
 
     // Cross-tenant write must not alter tenant A's run: tenant B posts under the same run id.
-    let (s, _) = send(&app, "POST", "/evidence", KEY_B, Some(&discovery_event(RUN_A, "ev-b-1"))).await;
+    let (s, _) = send(
+        &app,
+        "POST",
+        "/evidence",
+        KEY_B,
+        Some(&discovery_event(RUN_A, "ev-b-1")),
+    )
+    .await;
     assert_eq!(s, StatusCode::OK);
     let (s, body) = send(&app, "GET", &format!("/bundle?run_id={RUN_A}"), KEY_B, None).await;
-    assert_eq!(s, StatusCode::OK, "tenant B's own ledger should now hold its event: {body}");
+    assert_eq!(
+        s,
+        StatusCode::OK,
+        "tenant B's own ledger should now hold its event: {body}"
+    );
     let (s, body) = send(&app, "GET", &format!("/bundle?run_id={RUN_A}"), KEY_A, None).await;
     assert_eq!(s, StatusCode::OK);
     let text = body.to_string();
-    assert!(!text.contains("ev-b-1"), "tenant A's bundle must not contain tenant B events: {text}");
+    assert!(
+        !text.contains("ev-b-1"),
+        "tenant A's bundle must not contain tenant B events: {text}"
+    );
 
     // Header spoofing must not change tenant resolution.
     let req = Request::builder()
@@ -129,16 +169,34 @@ async fn tenant_isolation_and_auth_suite() {
     let s = resp.status();
     let spoofed = body_json(resp).await;
     assert_eq!(s, StatusCode::OK);
-    let log_path = spoofed.get("log_path").and_then(Value::as_str).unwrap_or_default();
-    assert!(log_path.ends_with("audit_log__tenant-b.jsonl"), "x-aigov-project must not select tenant: {log_path}");
-    assert!(!spoofed.to_string().contains("ev-a"), "spoofed header must not expose tenant A events");
+    let log_path = spoofed
+        .get("log_path")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    assert!(
+        log_path.ends_with("audit_log__tenant-b.jsonl"),
+        "x-aigov-project must not select tenant: {log_path}"
+    );
+    assert!(
+        !spoofed.to_string().contains("ev-a"),
+        "spoofed header must not expose tenant A events"
+    );
 
     // Unauthenticated status must not expose absolute server paths.
     let (s, text) = raw(&app, "GET", "/status", None, None).await;
     assert_eq!(s, StatusCode::OK);
-    assert!(!text.contains(env!("CARGO_MANIFEST_DIR")), "status must not expose absolute paths: {text}");
-    assert!(!text.contains(&dir.path().display().to_string()), "status must not expose ledger directory path");
-    assert!(!text.contains(KEY_A) && !text.contains(KEY_B), "status must not expose API keys");
+    assert!(
+        !text.contains(env!("CARGO_MANIFEST_DIR")),
+        "status must not expose absolute paths: {text}"
+    );
+    assert!(
+        !text.contains(&dir.path().display().to_string()),
+        "status must not expose ledger directory path"
+    );
+    assert!(
+        !text.contains(KEY_A) && !text.contains(KEY_B),
+        "status must not expose API keys"
+    );
 
     // Authentication failures: deny by default, no secret echoed back.
     let bad_auth: Vec<(&str, Option<&str>)> = vec![
@@ -146,25 +204,50 @@ async fn tenant_isolation_and_auth_suite() {
         ("empty bearer", Some("Bearer ")),
         ("basic scheme", Some("Basic dXNlcjpwYXNz")),
         ("unknown key", Some("Bearer test-key-unknown-9999")),
-        ("jwt-shaped token", Some("Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln")),
+        (
+            "jwt-shaped token",
+            Some("Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln"),
+        ),
     ];
     for (label, auth) in bad_auth {
         for (method, uri, body) in [
             ("GET", format!("/bundle?run_id={RUN_A}"), None),
-            ("POST", "/evidence".to_string(), Some(discovery_event(RUN_A, "ev-x"))),
+            (
+                "POST",
+                "/evidence".to_string(),
+                Some(discovery_event(RUN_A, "ev-x")),
+            ),
         ] {
             let (s, text) = raw(&app, method, &uri, auth, body.as_ref()).await;
-            assert_eq!(s, StatusCode::UNAUTHORIZED, "{label} {method} {uri} must be 401, got {s}: {text}");
+            assert_eq!(
+                s,
+                StatusCode::UNAUTHORIZED,
+                "{label} {method} {uri} must be 401, got {s}: {text}"
+            );
             if let Some(a) = auth {
                 let token = a.trim_start_matches("Bearer ").trim();
                 if !token.is_empty() && a.starts_with("Bearer") {
-                    assert!(!text.contains(token), "{label}: response must not echo the bearer token");
+                    assert!(
+                        !text.contains(token),
+                        "{label}: response must not echo the bearer token"
+                    );
                 }
             }
         }
     }
 
     // A valid key with a revoked-looking prefix or near-miss value must not authenticate.
-    let (s, _) = send(&app, "GET", &format!("/bundle?run_id={RUN_A}"), &KEY_A[..KEY_A.len() - 1], None).await;
-    assert_eq!(s, StatusCode::UNAUTHORIZED, "truncated key must not authenticate");
+    let (s, _) = send(
+        &app,
+        "GET",
+        &format!("/bundle?run_id={RUN_A}"),
+        &KEY_A[..KEY_A.len() - 1],
+        None,
+    )
+    .await;
+    assert_eq!(
+        s,
+        StatusCode::UNAUTHORIZED,
+        "truncated key must not authenticate"
+    );
 }

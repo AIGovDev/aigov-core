@@ -17,12 +17,18 @@ impl SnapshotLedgerView {
     /// The events of `run_id`, as read from the ledger. Events of other runs are dropped.
     pub fn from_run_events(run_id: &str, events: Vec<EvidenceEvent>) -> Self {
         let events = events.into_iter().filter(|e| e.run_id == run_id).collect();
-        Self { run_id: run_id.to_string(), events }
+        Self {
+            run_id: run_id.to_string(),
+            events,
+        }
     }
 }
 
 impl LedgerView for SnapshotLedgerView {
-    fn iter_events_for_run<'b>(&'b self, run_id: &'b str) -> Box<dyn Iterator<Item = EvidenceEvent> + 'b> {
+    fn iter_events_for_run<'b>(
+        &'b self,
+        run_id: &'b str,
+    ) -> Box<dyn Iterator<Item = EvidenceEvent> + 'b> {
         if run_id != self.run_id {
             return Box::new(std::iter::empty());
         }
@@ -49,7 +55,8 @@ mod tests {
 
     #[test]
     fn snapshot_returns_only_its_run() {
-        let view = SnapshotLedgerView::from_run_events("r1", vec![event("r1", "a"), event("r2", "b")]);
+        let view =
+            SnapshotLedgerView::from_run_events("r1", vec![event("r1", "a"), event("r2", "b")]);
         let got: Vec<String> = view.iter_events_for_run("r1").map(|e| e.event_id).collect();
         assert_eq!(got, vec!["a".to_string()]);
     }
@@ -74,6 +81,9 @@ mod fail_closed_tests {
         // A corrupted record that is not the last line: the ledger cannot be trusted, so the read must fail.
         std::fs::write(&path, "{not json\n{\"event_json\":\"{}\"}\n").unwrap();
         let got = collect_events_for_run(path.to_str().unwrap(), "any-run");
-        assert!(got.is_err(), "an unreadable ledger must be an error, got {got:?}");
+        assert!(
+            got.is_err(),
+            "an unreadable ledger must be an error, got {got:?}"
+        );
     }
 }

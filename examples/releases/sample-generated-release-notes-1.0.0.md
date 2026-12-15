@@ -19,8 +19,8 @@
 - *(none documented)*
 ## Compatibility notes
 
-- See [compatibility-policy.md](docs/releases/compatibility-policy.md) and [versioning-policy.md](docs/releases/versioning-policy.md) for semver intent.
+- See [compatibility-policy.md](../../docs/releases/compatibility-policy.md) and [versioning-policy.md](../../docs/releases/versioning-policy.md) for semver intent.
 ## Upgrade instructions
 
 - Run `make release-readiness-check` on the release candidate commit.
-- Review [release-checklist.md](docs/releases/release-checklist.md) and [release-runbook.md](docs/releases/release-runbook.md).
+- Review release-checklist.md and [release-runbook.md](../../docs/releases/release-runbook.md).

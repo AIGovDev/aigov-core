@@ -821,8 +821,14 @@ fn has_risk_reviewed_approved(
     context: ApprovalEvidenceContext<'_>,
 ) -> Result<bool, PolicyViolation> {
     let ApprovalEvidenceContext {
-        run_id, assessment_id, risk_id, dataset_commitment, ai_system_id, dataset_id,
-        model_version_id, log_path,
+        run_id,
+        assessment_id,
+        risk_id,
+        dataset_commitment,
+        ai_system_id,
+        dataset_id,
+        model_version_id,
+        log_path,
     } = context;
     let Some(reader) = open_reader_if_exists(log_path)? else {
         return Ok(false);
@@ -884,8 +890,14 @@ fn human_approved_event_ok(
     approved_human_event_id: &str,
 ) -> Result<bool, PolicyViolation> {
     let ApprovalEvidenceContext {
-        run_id, assessment_id, risk_id, dataset_commitment, ai_system_id, dataset_id,
-        model_version_id, log_path,
+        run_id,
+        assessment_id,
+        risk_id,
+        dataset_commitment,
+        ai_system_id,
+        dataset_id,
+        model_version_id,
+        log_path,
     } = context;
     let Some(reader) = open_reader_if_exists(log_path)? else {
         return Ok(false);

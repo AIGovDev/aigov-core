@@ -7,7 +7,7 @@ Guides for adopting AIGov Core from **Python**, **TypeScript**, popular **AI/ML 
 - **[Integration matrix](integration-matrix.md)** — pick your stack row, then read the linked guide.
 - **[Python SDK](python-sdk.md)** — `AIGovClient`, `aigov` CLI, timeouts, exit codes.
 - **[TypeScript client](typescript-sdk.md)** — In-repo `@aigov/client` (`typescript-sdk/`, `private: true`, not on npm): audit HTTP + Functions 2.0 read APIs.
-- **[Public SDK packages audit](../reports/public-sdk-packages-audit.md)** — Packaging and naming alignment across Python, TypeScript, and Rust components.
+- **Public SDK packages audit** — Packaging and naming alignment across Python, TypeScript, and Rust components.
 - **[Developer integrations manifest](developer-integrations-manifest.json)** — machine-readable index (`make developer-integrations-manifest`).
 
 ## Automation and CI

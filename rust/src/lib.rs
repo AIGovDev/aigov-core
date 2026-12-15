@@ -1,47 +1,48 @@
 pub mod aigov_env;
+pub mod aigov_environment;
+pub mod audit_export_bundle;
+pub mod audit_export_signing;
+pub mod audit_export_verification;
 pub mod audit_store;
 pub mod bundle;
-pub mod pg_ledger;
-pub mod request_limits;
-pub mod rfc3161;
 pub mod canonical_json;
-pub mod audit_export_signing;
-pub mod audit_export_bundle;
-pub mod audit_export_verification;
-pub mod aigov_environment;
+pub mod decision_trace;
+pub mod execution_authorization;
+pub mod hybrid_export_signing;
 pub mod immutable_store;
+pub mod key_registry;
 pub mod ledger_storage;
+pub mod oidc;
+pub mod pg_ledger;
 pub mod policy;
+pub mod policy_anchor;
 pub mod policy_config;
 pub mod policy_engine;
 pub mod policy_signing;
-pub mod policy_anchor;
-pub mod principals;
-pub mod oidc;
-pub mod key_registry;
-pub mod execution_authorization;
-pub mod policy_watermark;
 pub mod policy_store;
-pub mod schema;
-pub mod decision_trace;
-pub mod verify_chain;
+pub mod policy_watermark;
+pub mod principals;
 pub mod projection;
+pub mod request_limits;
+pub mod rfc3161;
+pub mod schema;
+pub mod verify_chain;
 
-pub mod compliance_summary;
+pub mod aigov_api;
 pub mod audit_export;
-pub mod replay_validation;
-pub mod replay_projection;
-pub mod replay_engine;
+pub mod clock;
+pub mod compliance_summary;
 pub mod epistemic_readiness;
-pub mod trace_verification_plan;
+pub mod governance_graph;
+pub mod ledger_migration;
+pub mod ledger_view;
 pub mod lineage_projection;
 pub mod lineage_validation;
-pub mod governance_graph;
-pub mod ledger_view;
-pub mod clock;
-pub mod ledger_migration;
 pub mod metering;
-pub mod aigov_api;
+pub mod replay_engine;
+pub mod replay_projection;
+pub mod replay_validation;
+pub mod trace_verification_plan;
 
 pub mod ai_decision_audit;
 pub mod ai_decision_integrity;
@@ -52,16 +53,16 @@ pub mod auth;
 pub mod contracts;
 pub mod db;
 pub mod enterprise_api;
+pub mod fencing;
 pub mod governance_mode;
 pub mod http_observability;
 pub mod ops_log;
 pub mod project;
 pub mod rate_limit;
 pub mod rbac;
-pub mod runtime_metrics;
 pub mod runtime_diagnostics;
+pub mod runtime_metrics;
 pub mod trace_context;
-pub mod fencing;
 
 pub mod api_usage;
 pub mod tenant_api_keys;
@@ -84,7 +85,10 @@ pub async fn run() -> Result<(), String> {
     // Fencing authority: acquired before serving. A node that cannot establish authority does not serve (see fencing.rs).
     crate::fencing::init_from_env().await?;
     // Report the address actually bound. With AIGOV_BIND ending in :0 the system chooses the port, and the caller reads it here.
-    let actual = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| bind.clone());
+    let actual = listener
+        .local_addr()
+        .map(|a| a.to_string())
+        .unwrap_or_else(|_| bind.clone());
     eprintln!("aigov listening on http://{actual}");
     axum::serve(listener, app)
         .await

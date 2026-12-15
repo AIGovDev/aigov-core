@@ -579,7 +579,10 @@ pub async fn has_workflow_delegation(
 }
 
 /// Assessments of one team, newest first. Team scoping is the caller's responsibility (`enterprise_api` resolves it).
-pub async fn list_assessments(pool: &DbPool, team_id: Uuid) -> Result<Vec<AssessmentRow>, sqlx::Error> {
+pub async fn list_assessments(
+    pool: &DbPool,
+    team_id: Uuid,
+) -> Result<Vec<AssessmentRow>, sqlx::Error> {
     let rows = sqlx::query(
         r#"
         select id, team_id, created_by, created_at, status, system_name, intended_purpose, risk_class

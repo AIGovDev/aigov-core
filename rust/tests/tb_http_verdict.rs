@@ -13,7 +13,11 @@ const KEY: &str = "tb-key-admin";
 
 /// Posts with the agent key by default; approvals are posted with the approver key.
 async fn post(app: &axum::Router, ev: &Value) -> (u16, Value) {
-    let key = if ev["event_type"] == "human_approved" { "tb-key-approver" } else { KEY };
+    let key = if ev["event_type"] == "human_approved" {
+        "tb-key-approver"
+    } else {
+        KEY
+    };
     let req = Request::builder()
         .method("POST")
         .uri("/evidence")

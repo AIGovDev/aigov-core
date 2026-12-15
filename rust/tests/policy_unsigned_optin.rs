@@ -6,7 +6,11 @@ async fn staging_accepts_unsigned_policy_file_only_with_explicit_opt_in() {
     let ledger = tempfile::tempdir().expect("tempdir");
     let policy_dir = tempfile::tempdir().expect("tempdir");
     let policy = policy_dir.path().join("policy.staging.json");
-    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/policy.staging.json"), &policy).unwrap();
+    std::fs::copy(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/policy.staging.json"),
+        &policy,
+    )
+    .unwrap();
     std::env::set_var("AIGOV_LEDGER_DIR", ledger.path());
     std::env::set_var("AIGOV_API_KEYS", "pol-key-two");
     std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"pol-key-two":"tenant-pol2"}"#);

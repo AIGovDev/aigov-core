@@ -4,7 +4,7 @@ This page is the contributor-facing checklist for proposing new **policy packs**
 
 ## Before you open a pull request
 
-1. **Read the format** — [`../marketplace/policy-pack-format.md`](../marketplace/policy-pack-format.md) and an existing pack such as [`../../examples/marketplace/eu-ai-act-basic/`](../../examples/marketplace/eu-ai-act-basic/).
+1. **Read the format** — [`../marketplace/policy-pack-format.md`](../../marketplace/policy-pack-format.md) and an existing pack such as [`../../examples/marketplace/eu-ai-act-basic/`](../../examples/marketplace/eu-ai-act-basic/).
 2. **Validate locally** — `python3 scripts/validate_policy_pack.py examples/marketplace/<your-pack>` must exit `0`.
 3. **Update catalogs** — if the pack is curated, add it to [`marketplace/manifest.json`](../../marketplace/manifest.json) **and** [`registry/policy-pack-catalog.json`](../../registry/policy-pack-catalog.json) with consistent `id` and `path`.
 4. **Pick capabilities honestly** — only use `capability_ids` defined in [`registry/capability-taxonomy.json`](../../registry/capability-taxonomy.json).

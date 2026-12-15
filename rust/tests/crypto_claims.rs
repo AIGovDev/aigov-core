@@ -1,7 +1,4 @@
-//! Claim lock (Rust mirror of python/tests/test_crypto_claims.py): the only accepted signature algorithm is Ed25519.
-//!
-//! The documented status (docs/security/crypto-agility-and-pqc-plan.md) is that no post-quantum algorithm is implemented.
-//! Adding an algorithm to the allowlist must also update that documentation; this test makes the change visible.
+//! Pin the legacy v3 allowlist. Hybrid exports use a separate verifier.
 
 use aigov_audit::policy_signing::{ALG_ED25519, ALLOWED_SIGNATURE_ALGS};
 

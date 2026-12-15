@@ -15,4 +15,4 @@ Step-by-step guides for **first governance gate**, **evidence packs**, **debuggi
 
 - **Customer patterns:** [`../../examples/customer-repos/README.md`](../../examples/customer-repos/README.md)
 - **Benchmark metadata:** [`../../benchmarks/README.md`](../../benchmarks/README.md)
-- **Community governance:** [`../community/maintainer-guide.md`](../community/maintainer-guide.md)
+- **Community governance:** [CONTRIBUTING.md](../../CONTRIBUTING.md)

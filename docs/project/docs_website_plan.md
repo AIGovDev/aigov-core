@@ -33,5 +33,5 @@ Documentation continues to track the repository default branch; versioned doc se
 
 ## Related
 
-- Audit / completion record: [`../reports/dashboard-docs-help-routes.md`](../reports/dashboard-docs-help-routes.md)
+- Audit / completion record: `../reports/dashboard-docs-help-routes.md`
 - Local preview: [`local_development.md`](local_development.md) (`cd dashboard && npm run dev`)

@@ -25,4 +25,4 @@ Maintainers evaluate registry and marketplace submissions on **safety**, **clari
 
 ## Escalation
 
-Disagreements on risk-sensitive wording go to the maintainer group using [`../community/maintainer-guide.md`](../community/maintainer-guide.md) conventions (transparent decision notes in PR threads).
+Disagreements on risk-sensitive wording go to the maintainer group using [CONTRIBUTING.md](../../CONTRIBUTING.md) conventions (transparent decision notes in PR threads).

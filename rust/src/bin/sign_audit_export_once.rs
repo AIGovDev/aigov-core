@@ -10,8 +10,8 @@
 //! Seed files must not be readable by group or others (Unix).
 
 use aigov_audit::audit_export_signing::{
-    parse_seed_hex_strict, read_seed_hex_file, read_seed_hex_from_reader, sign_audit_export_ed25519,
-    signing_key_from_seed,
+    parse_seed_hex_strict, read_seed_hex_file, read_seed_hex_from_reader,
+    sign_audit_export_ed25519, signing_key_from_seed,
 };
 use serde_json::Value;
 use std::path::PathBuf;
@@ -58,11 +58,23 @@ fn main() {
 
     let (seed, out_path) = if let Some(path) = seed_file {
         let seed = read_seed_hex_file(&path).unwrap_or_else(|e| fail(&format!("seed: {e}")));
-        (seed, positional.get(3).cloned().unwrap_or_else(|| export_path.clone()))
+        (
+            seed,
+            positional
+                .get(3)
+                .cloned()
+                .unwrap_or_else(|| export_path.clone()),
+        )
     } else if seed_stdin {
         let seed = read_seed_hex_from_reader(std::io::stdin())
             .unwrap_or_else(|e| fail(&format!("seed: {e}")));
-        (seed, positional.get(3).cloned().unwrap_or_else(|| export_path.clone()))
+        (
+            seed,
+            positional
+                .get(3)
+                .cloned()
+                .unwrap_or_else(|| export_path.clone()),
+        )
     } else {
         eprintln!(
             "warning: seed given on the command line is visible in process listings and shell history; \
@@ -73,7 +85,13 @@ prefer --seed-file or --seed-stdin"
             .cloned()
             .unwrap_or_else(|| fail(&format!("missing seed argument\n{USAGE}")));
         let seed = parse_seed_hex_strict(&seed_arg).unwrap_or_else(|e| fail(&format!("seed: {e}")));
-        (seed, positional.get(4).cloned().unwrap_or_else(|| export_path.clone()))
+        (
+            seed,
+            positional
+                .get(4)
+                .cloned()
+                .unwrap_or_else(|| export_path.clone()),
+        )
     };
 
     let txt = std::fs::read_to_string(&export_path).unwrap_or_else(|e| {
@@ -96,7 +114,12 @@ prefer --seed-file or --seed-stdin"
             std::process::exit(2);
         });
         let kid = aigov_audit::policy_signing::kid_for_verifying_key(&signing_key.verifying_key());
-        if let Err(e) = aigov_audit::policy_signing::check_signing_key(&trust, &issuer_id, &kid, chrono::Utc::now()) {
+        if let Err(e) = aigov_audit::policy_signing::check_signing_key(
+            &trust,
+            &issuer_id,
+            &kid,
+            chrono::Utc::now(),
+        ) {
             eprintln!("signing refused: {e}");
             std::process::exit(1);
         }

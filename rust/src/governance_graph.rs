@@ -1,6 +1,8 @@
 //! Governance graph projection: nodes, edges, gates, lineage integrity.
 
-use crate::lineage_projection::{project_lineage_records, sort_events_for_lineage, LineageEventRecord};
+use crate::lineage_projection::{
+    project_lineage_records, sort_events_for_lineage, LineageEventRecord,
+};
 use crate::lineage_validation::{validate_lineage_records, LineageValidationReport};
 use crate::schema::EvidenceEvent;
 use serde::{Deserialize, Serialize};
@@ -170,18 +172,33 @@ fn graph_nodes_edges(
                 from: agent_node,
                 to: ev_node.clone(),
                 edge_type: "actor".to_string(),
-                metadata: lin.delegation_reason.as_ref().map(|r| json!({ "reason": r })),
+                metadata: lin
+                    .delegation_reason
+                    .as_ref()
+                    .map(|r| json!({ "reason": r })),
             });
         }
 
         match ev.event_type.as_str() {
             "human_approved" => {
                 governance_gates.insert("human_approval".to_string());
-                add_gate_node(&mut nodes, &mut edges, "gate:human_approval", "human approval", &ev_node);
+                add_gate_node(
+                    &mut nodes,
+                    &mut edges,
+                    "gate:human_approval",
+                    "human approval",
+                    &ev_node,
+                );
             }
             "evaluation_reported" => {
                 governance_gates.insert("evaluation".to_string());
-                add_gate_node(&mut nodes, &mut edges, "gate:evaluation", "evaluation", &ev_node);
+                add_gate_node(
+                    &mut nodes,
+                    &mut edges,
+                    "gate:evaluation",
+                    "evaluation",
+                    &ev_node,
+                );
             }
             "agent_delegated" => {
                 delegation_types.insert("agent_delegated".to_string());
@@ -203,7 +220,10 @@ fn graph_nodes_edges(
                         from: run_node.clone(),
                         to: child_node,
                         edge_type: "delegation".to_string(),
-                        metadata: lin.delegation_reason.as_ref().map(|r| json!({ "reason": r })),
+                        metadata: lin
+                            .delegation_reason
+                            .as_ref()
+                            .map(|r| json!({ "reason": r })),
                     });
                 }
             }
@@ -249,7 +269,13 @@ fn graph_nodes_edges(
     (nodes, edges, delegation_types, governance_gates)
 }
 
-fn add_gate_node(nodes: &mut Vec<GraphNode>, edges: &mut Vec<GraphEdge>, id: &str, label: &str, ev_node: &str) {
+fn add_gate_node(
+    nodes: &mut Vec<GraphNode>,
+    edges: &mut Vec<GraphEdge>,
+    id: &str,
+    label: &str,
+    ev_node: &str,
+) {
     if !nodes.iter().any(|n| n.id == id) {
         nodes.push(GraphNode {
             id: id.to_string(),
@@ -317,8 +343,8 @@ pub fn governance_graph_from_export(export: &Value) -> Result<GovernanceGraphDoc
         .ok_or_else(|| "evidence_events must be an array".to_string())?;
     let mut events = Vec::with_capacity(arr.len());
     for item in arr {
-        let ev: EvidenceEvent =
-            serde_json::from_value(item.clone()).map_err(|e| format!("invalid evidence event: {e}"))?;
+        let ev: EvidenceEvent = serde_json::from_value(item.clone())
+            .map_err(|e| format!("invalid evidence event: {e}"))?;
         events.push(ev);
     }
     Ok(build_governance_graph(&run_id, &events))

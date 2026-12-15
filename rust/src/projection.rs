@@ -614,7 +614,13 @@ mod tests {
         }
     }
 
-    fn discovery(rid: &str, id: &str, openai: bool, transformers: bool, model_artifacts: bool) -> EvidenceEvent {
+    fn discovery(
+        rid: &str,
+        id: &str,
+        openai: bool,
+        transformers: bool,
+        model_artifacts: bool,
+    ) -> EvidenceEvent {
         ev(
             id,
             "ai_discovery_reported",
@@ -824,7 +830,10 @@ mod tests {
             json!({"risk_id": "r1", "decision": "approve"}),
         ));
         let awaiting_human = derive_current_state_from_events(rid, &after_review);
-        assert_eq!(awaiting_human.model.promotion.state, "awaiting_human_approval");
+        assert_eq!(
+            awaiting_human.model.promotion.state,
+            "awaiting_human_approval"
+        );
 
         let mut after_human = after_review.clone();
         after_human.push(ev(
@@ -896,7 +905,10 @@ mod tests {
             ),
         ];
         let state = derive_current_state_from_events(rid, &events);
-        assert_eq!(state.approval.risk_review_decision.as_deref(), Some("approve"));
+        assert_eq!(
+            state.approval.risk_review_decision.as_deref(),
+            Some("approve")
+        );
 
         let risks = state.risks.expect("risk summary");
         assert_eq!(risks.total_risks, 1);

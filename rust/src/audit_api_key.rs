@@ -18,9 +18,9 @@
 //! fail-fast in staging/prod if any key in `AIGOV_API_KEYS_JSON` is missing from
 //! `AIGOV_API_KEYS` (a common operator footgun that yields HTTP 401 INVALID_API_KEY).
 
+use crate::aigov_environment::AIGovEnvironment;
 use crate::api_usage::{self, key_fingerprint, ApiUsageState, UsageChannel};
 use crate::db::DbPool;
-use crate::aigov_environment::AIGovEnvironment;
 
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
@@ -262,15 +262,24 @@ pub fn check_tenant_ledger_collisions(map: &HashMap<String, String>) -> Result<(
 
 /// Refuse a new tenant id whose ledger file would collide with an existing tenant's file.
 /// Used when issuing database keys. `existing` should include environment-configured tenants.
-pub fn check_new_tenant_against_existing(new_tenant: &str, existing: &[String]) -> Result<(), String> {
-    let new_key = crate::project::segment_collision_key(&crate::project::ledger_segment_for_tenant(new_tenant));
+pub fn check_new_tenant_against_existing(
+    new_tenant: &str,
+    existing: &[String],
+) -> Result<(), String> {
+    let new_key = crate::project::segment_collision_key(
+        &crate::project::ledger_segment_for_tenant(new_tenant),
+    );
     for other in existing {
         if other == new_tenant {
             continue;
         }
-        let other_key = crate::project::segment_collision_key(&crate::project::ledger_segment_for_tenant(other));
+        let other_key = crate::project::segment_collision_key(
+            &crate::project::ledger_segment_for_tenant(other),
+        );
         if other_key == new_key {
-            return Err("ledger_tenant_id would share a ledger file with an existing tenant".to_string());
+            return Err(
+                "ledger_tenant_id would share a ledger file with an existing tenant".to_string(),
+            );
         }
     }
     Ok(())
@@ -281,7 +290,9 @@ pub fn check_new_tenant_against_existing(new_tenant: &str, existing: &[String]) 
 pub fn validate_issued_tenant_id(tenant_id: &str) -> Result<(), String> {
     let ok = !tenant_id.is_empty()
         && tenant_id.len() <= 128
-        && tenant_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        && tenant_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     if ok {
         Ok(())
     } else {
@@ -300,9 +311,7 @@ pub fn require_tenant_id_from_api_key_for_ledger(
         Some(t) if !t.is_empty() => t,
         _ => {
             return match deployment_env {
-                AIGovEnvironment::Dev if !runtime_key_lookup_enabled() => {
-                    Ok("default".to_string())
-                }
+                AIGovEnvironment::Dev if !runtime_key_lookup_enabled() => Ok("default".to_string()),
                 _ => Err("missing_api_key".to_string()),
             };
         }
@@ -997,7 +1006,8 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let err = check_tenant_ledger_collisions(&map).expect_err("case-only collision must refuse");
+        let err =
+            check_tenant_ledger_collisions(&map).expect_err("case-only collision must refuse");
         assert!(err.contains("ignoring ASCII case"), "{err}");
     }
 
@@ -1010,14 +1020,18 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        check_tenant_ledger_collisions(&map).expect("distinct tenants and one tenant with two keys are fine");
+        check_tenant_ledger_collisions(&map)
+            .expect("distinct tenants and one tenant with two keys are fine");
     }
 
     #[test]
     fn issued_tenant_id_must_use_only_stable_characters() {
         assert!(validate_issued_tenant_id("team-alpha_01").is_ok());
         for bad in ["", "team.a", "team a", "../x", "a/b", "é", &"x".repeat(129)] {
-            assert!(validate_issued_tenant_id(bad).is_err(), "must reject {bad:?}");
+            assert!(
+                validate_issued_tenant_id(bad).is_err(),
+                "must reject {bad:?}"
+            );
         }
     }
 }

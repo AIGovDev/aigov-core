@@ -14,13 +14,15 @@ fn configure_env(ledger_dir: &std::path::Path) {
     );
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
-    std::env::set_var("AIGOV_POLICY_FILE", concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"));
+    std::env::set_var(
+        "AIGOV_POLICY_FILE",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"),
+    );
     std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
     std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
     std::env::remove_var("AIGOV_DATABASE_URL");
 }
-
 
 #[tokio::test]
 async fn observed_evidence_over_tcp_does_not_authorize_promotion() {
@@ -38,11 +40,20 @@ async fn observed_evidence_over_tcp_does_not_authorize_promotion() {
         "run_id": "hf-http-run", "payload": {"record_sha256": "a".repeat(64),
             "measurement": "caller_reported", "passed": true}
     });
-    let response = client.post(format!("{base}/evidence")).bearer_auth(KEY_A)
-        .json(&observation).send().await.unwrap();
+    let response = client
+        .post(format!("{base}/evidence"))
+        .bearer_auth(KEY_A)
+        .json(&observation)
+        .send()
+        .await
+        .unwrap();
     assert_eq!(response.status().as_u16(), 200);
-    let response = client.get(format!("{base}/bundle?run_id=hf-http-run"))
-        .bearer_auth(KEY_A).send().await.unwrap();
+    let response = client
+        .get(format!("{base}/bundle?run_id=hf-http-run"))
+        .bearer_auth(KEY_A)
+        .send()
+        .await
+        .unwrap();
     assert_eq!(response.status().as_u16(), 200);
     assert!(response.text().await.unwrap().contains("hf-observation-1"));
     let promotion = json!({
@@ -54,11 +65,19 @@ async fn observed_evidence_over_tcp_does_not_authorize_promotion() {
             "dataset_id": "d", "model_version_id": "m", "approved_human_event_id": "missing"
         }
     });
-    let response = client.post(format!("{base}/evidence")).bearer_auth(KEY_A)
-        .json(&promotion).send().await.unwrap();
+    let response = client
+        .post(format!("{base}/evidence"))
+        .bearer_auth(KEY_A)
+        .json(&promotion)
+        .send()
+        .await
+        .unwrap();
     assert!(response.status().is_client_error());
     let body = response.text().await.unwrap();
-    assert!(body.contains("missing_passed_evaluation_for_promotion") ||
-        body.contains("requires prior evaluation_reported"), "{body}");
+    assert!(
+        body.contains("missing_passed_evaluation_for_promotion")
+            || body.contains("requires prior evaluation_reported"),
+        "{body}"
+    );
     server.abort();
 }
