@@ -34,7 +34,10 @@ async fn post(app: &axum::Router, key: &str, body: &Value) -> (StatusCode, Value
     let resp = app.clone().oneshot(req).await.unwrap();
     let status = resp.status();
     let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 fn call(event_id: &str, approval_event_id: &str) -> Value {
@@ -55,11 +58,17 @@ fn call(event_id: &str, approval_event_id: &str) -> Value {
 }
 
 fn code_of(body: &Value) -> String {
-    body.pointer("/error/code").and_then(Value::as_str).unwrap_or("").to_string()
+    body.pointer("/error/code")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
 }
 
 fn message_of(body: &Value) -> String {
-    body.pointer("/error/message").and_then(Value::as_str).unwrap_or("").to_string()
+    body.pointer("/error/message")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
 }
 
 fn ledger_records(ledger: &Path) -> usize {
@@ -75,7 +84,15 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     std::fs::create_dir_all(&ledger).unwrap();
 
     // Issuance on (single-key mode). The built-in dev policy is in force: no policy file.
-    for k in ["AIGOV_POLICY_FILE", "AIGOV_POLICY_DIR", "AIGOV_KEY_REGISTRY_PATH", "AIGOV_KEY_REGISTRY_PATH", "AIGOV_ENVIRONMENT", "AIGOV_ENV", "AIGOV_LEDGER_DIR"] {
+    for k in [
+        "AIGOV_POLICY_FILE",
+        "AIGOV_POLICY_DIR",
+        "AIGOV_KEY_REGISTRY_PATH",
+        "AIGOV_KEY_REGISTRY_PATH",
+        "AIGOV_ENVIRONMENT",
+        "AIGOV_ENV",
+        "AIGOV_LEDGER_DIR",
+    ] {
         std::env::remove_var(k);
     }
     std::env::set_var("AIGOV_ENV", "dev");
@@ -93,12 +110,28 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     let app = build_router(state);
 
     // 1. A made-up approval id is refused, nothing is appended, and no authorization is issued.
-    let (status, body) = post(&app, "agent-k", &call("call-made-up", "human_approved-does-not-exist")).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "unapproved call was accepted: {body}");
+    let (status, body) = post(
+        &app,
+        "agent-k",
+        &call("call-made-up", "human_approved-does-not-exist"),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "unapproved call was accepted: {body}"
+    );
     assert_eq!(code_of(&body), "policy_violation", "{body}");
     assert!(message_of(&body).contains("approval_not_found"), "{body}");
-    assert!(body.get("execution_authorization").is_none(), "authorization issued without approval: {body}");
-    assert_eq!(ledger_records(&ledger), 0, "a refused call was appended to the ledger");
+    assert!(
+        body.get("execution_authorization").is_none(),
+        "authorization issued without approval: {body}"
+    );
+    assert_eq!(
+        ledger_records(&ledger),
+        0,
+        "a refused call was appended to the ledger"
+    );
 
     // 2. An empty approval id is refused for the same reason class.
     let (status, body) = post(&app, "agent-k", &call("call-empty", "")).await;

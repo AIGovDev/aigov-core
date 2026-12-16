@@ -22,5 +22,5 @@ When a deployment binds to AIGov audit evidence, digests in `GET /api/export/:ru
 
 ## Further reading
 
-- [`../marketplace/security-and-trust.md`](../marketplace/security-and-trust.md)
+- `../marketplace/security-and-trust.md`
 - [`../trust-model.md`](../trust-model.md)

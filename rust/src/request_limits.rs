@@ -25,7 +25,10 @@ pub struct Slot(Arc<Shedder>);
 
 impl Shedder {
     pub fn new(max: usize) -> Arc<Self> {
-        Arc::new(Shedder { in_flight: AtomicUsize::new(0), max })
+        Arc::new(Shedder {
+            in_flight: AtomicUsize::new(0),
+            max,
+        })
     }
 
     /// A slot if the count is below the limit, otherwise `None`. Taking a slot is atomic: two requests cannot both take the last one.
@@ -35,7 +38,12 @@ impl Shedder {
             if current >= self.max {
                 return None;
             }
-            match self.in_flight.compare_exchange_weak(current, current + 1, Ordering::AcqRel, Ordering::Acquire) {
+            match self.in_flight.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
                 Ok(_) => return Some(Slot(Arc::clone(self))),
                 Err(seen) => current = seen,
             }
@@ -93,7 +101,11 @@ impl RequestLimits {
     }
 
     /// Pure parser, for tests. `None` means the variable is not set.
-    pub fn parse(timeout: Option<&str>, max_concurrent: Option<&str>, max_body: Option<&str>) -> Result<Self, String> {
+    pub fn parse(
+        timeout: Option<&str>,
+        max_concurrent: Option<&str>,
+        max_body: Option<&str>,
+    ) -> Result<Self, String> {
         let timeout_secs = match timeout {
             None => DEFAULT_TIMEOUT_SECS,
             Some(raw) => bounded(raw, ENV_TIMEOUT_SECS, TIMEOUT_RANGE)?,
@@ -140,16 +152,29 @@ mod tests {
         let s = Shedder::new(2);
         let a = s.try_acquire().expect("first");
         let b = s.try_acquire().expect("second");
-        assert!(s.try_acquire().is_none(), "the third must be refused while two are held");
+        assert!(
+            s.try_acquire().is_none(),
+            "the third must be refused while two are held"
+        );
         drop(a);
-        assert!(s.try_acquire().is_some(), "a released slot is available again");
+        assert!(
+            s.try_acquire().is_some(),
+            "a released slot is available again"
+        );
         drop(b);
-        assert_eq!(s.in_flight(), 0, "every slot is released once its holder is dropped");
+        assert_eq!(
+            s.in_flight(),
+            0,
+            "every slot is released once its holder is dropped"
+        );
     }
 
     #[test]
     fn unset_takes_the_defaults() {
-        assert_eq!(RequestLimits::parse(None, None, None).unwrap(), RequestLimits::default());
+        assert_eq!(
+            RequestLimits::parse(None, None, None).unwrap(),
+            RequestLimits::default()
+        );
     }
 
     #[test]
@@ -162,11 +187,15 @@ mod tests {
 
     #[test]
     fn out_of_range_and_unparseable_values_refuse_startup() {
-        assert!(RequestLimits::parse(Some("0"), None, None).unwrap_err().contains(ENV_TIMEOUT_SECS));
+        assert!(RequestLimits::parse(Some("0"), None, None)
+            .unwrap_err()
+            .contains(ENV_TIMEOUT_SECS));
         assert!(RequestLimits::parse(Some("601"), None, None).is_err());
         assert!(RequestLimits::parse(None, Some("0"), None).is_err());
         assert!(RequestLimits::parse(None, None, Some("1023")).is_err());
-        assert!(RequestLimits::parse(None, Some("many"), None).unwrap_err().contains("must be an integer"));
+        assert!(RequestLimits::parse(None, Some("many"), None)
+            .unwrap_err()
+            .contains("must be an integer"));
         assert!(RequestLimits::parse(None, None, Some("-1")).is_err());
     }
 }

@@ -65,4 +65,4 @@ Policy and export signing keys use `max_active_signing_key_days`, `key_activatio
 ## D. What this runbook does not cover
 - Production values of the trust configuration and TSA endpoints (not in the repository).
 - TLS termination and database `sslmode` (platform configuration, not in the repository).
-- Any post-quantum algorithm. Post-quantum material is planning-only; see the plan document.
+- Post-quantum algorithms beyond the opt-in hybrid audit-export envelope. That envelope (Ed25519 plus ML-DSA-65) has its own trust, activation and revocation procedure in `hybrid-audit-export.md`. No other surface is post-quantum. See the plan document.

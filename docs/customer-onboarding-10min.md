@@ -8,7 +8,7 @@ Goal: go from **zero → `BLOCKED` → `VALID`** using the dashboard wizard or s
 2. Complete **Getting started** (`/getting-started`): organization name, Stripe checkout (Hosted Professional — configure `AIGOV_STRIPE_PRICE_PRO` on the audit service), one-time API key reveal, CI/CLI steps, verdict review, export.
 3. Use the issued API key as `AIGOV_API_KEY` below.
 
-API routes (JWT): `POST /api/onboarding/provision`, `POST /api/onboarding/api-keys`, `POST /api/onboarding/billing/checkout-session`. See [reports/self-service-onboarding-foundation.md](reports/self-service-onboarding-foundation.md).
+API routes (JWT): `POST /api/onboarding/provision`, `POST /api/onboarding/api-keys`, `POST /api/onboarding/billing/checkout-session`. See reports/self-service-onboarding-foundation.md.
 
 ## CLI path (after dashboard provisioning)
 
@@ -25,7 +25,7 @@ If you want background and exact file shape, see [evidence-pack.md](evidence-pac
 
 ## Prereqs
 
-- Python 3.10+
+- Python 3.11+
 - A working hosted AIGov audit backend (operator responsibility):
   - `GET /ready` returns HTTP 200 (not just `/health`)
 

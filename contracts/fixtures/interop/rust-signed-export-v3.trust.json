@@ -1,0 +1,12 @@
+{
+  "schema": "aigov-interop-trust-v1",
+  "description": "Public key only. Signer: rust sign_audit_export_once (test-generated; no secret in repo).",
+  "trust": [
+    {
+      "issuer_id": "interop-issuer",
+      "pubkeys_base64": [
+        "jlcYtYCt7Qd2bC5b8dZ7n8dqwgHMeB9rBwzsZV5gZGQ="
+      ]
+    }
+  ]
+}

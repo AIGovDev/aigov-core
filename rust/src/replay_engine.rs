@@ -1,8 +1,8 @@
 //! Deterministic governance replay from ``aigov.audit_export.v1`` documents.
 
+use crate::governance_graph::build_governance_graph;
 use crate::policy_config::PolicyConfig;
 use crate::replay_projection::{project_governance_state, ReplayProjection};
-use crate::governance_graph::build_governance_graph;
 use crate::replay_validation::{
     events_for_projection, export_run_id, run_export_validations, ReplayValidationReport,
 };
@@ -113,7 +113,8 @@ pub fn replay_audit_export_v1(export: &Value, policy_cfg: &PolicyConfig) -> Repl
         "degraded"
     };
 
-    let replay_consistency = if validation.is_ok() && validation.event_ordering_ok && verdict_match {
+    let replay_consistency = if validation.is_ok() && validation.event_ordering_ok && verdict_match
+    {
         "ok"
     } else {
         "failed"
@@ -373,7 +374,10 @@ mod tests {
         let r = replay_audit_export_v1(&export, &PolicyConfig::default());
         assert_eq!(r.reconstructed_verdict, "BLOCKED");
         let expl = &r.projection.as_ref().expect("projection").explanation;
-        assert!(expl.why_blocked.iter().any(|s| s.contains("approval") || s.contains("Promotion")));
+        assert!(expl
+            .why_blocked
+            .iter()
+            .any(|s| s.contains("approval") || s.contains("Promotion")));
     }
 
     #[test]
@@ -404,7 +408,11 @@ mod tests {
         let r = replay_audit_export_v1(&export, &PolicyConfig::default());
         assert_eq!(r.reconstructed_verdict, "BLOCKED");
         assert!(!r.integrity.verdict_match);
-        assert!(r.validation.errors.iter().any(|e| e.code == "verdict_mismatch"));
+        assert!(r
+            .validation
+            .errors
+            .iter()
+            .any(|e| e.code == "verdict_mismatch"));
     }
 
     #[test]

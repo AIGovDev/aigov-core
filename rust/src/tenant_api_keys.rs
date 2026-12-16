@@ -1,9 +1,9 @@
 //! Database-backed API keys for self-service customers (hash-only storage).
 
+use crate::aigov_environment::AIGovEnvironment;
 use crate::api_usage::key_fingerprint;
 use crate::audit_api_key;
 use crate::db::DbPool;
-use crate::aigov_environment::AIGovEnvironment;
 use axum::http::HeaderMap;
 use sqlx::Row;
 use uuid::Uuid;
@@ -32,7 +32,8 @@ pub async fn resolve_ledger_tenant_for_bearer(
     headers: &HeaderMap,
     deployment_env: AIGovEnvironment,
 ) -> Result<String, String> {
-    let token = audit_api_key::raw_bearer_token(headers).ok_or_else(|| "missing_api_key".to_string())?;
+    let token =
+        audit_api_key::raw_bearer_token(headers).ok_or_else(|| "missing_api_key".to_string())?;
 
     if audit_api_key::env_tenant_map_contains_token(token) {
         return audit_api_key::require_tenant_id_from_api_key_for_ledger(headers, deployment_env);

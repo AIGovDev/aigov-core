@@ -85,7 +85,9 @@ impl AuditExportVerificationResult {
             all_evidence_references_resolve: false,
             replay_validation_passed: false,
             unsigned_dependency_detected: false,
-            overall_status: OverallVerificationStatus::IncompleteManifest.as_str().to_string(),
+            overall_status: OverallVerificationStatus::IncompleteManifest
+                .as_str()
+                .to_string(),
             failures: Vec::new(),
             run_id: None,
             export_schema_version: None,
@@ -130,12 +132,17 @@ fn derive_overall_status(result: &AuditExportVerificationResult) -> OverallVerif
             "canonical_bundle_digest_mismatch" | "zip_tampered" => {
                 return OverallVerificationStatus::BundleTampered;
             }
-            "manifest_file_hash_mismatch" | "export_hash_mismatch" | "events_content_sha256_mismatch"
+            "manifest_file_hash_mismatch"
+            | "export_hash_mismatch"
+            | "events_content_sha256_mismatch"
             | "bundle_sha256_mismatch" => {
                 return OverallVerificationStatus::HashMismatch;
             }
-            "missing_manifest_file" | "missing_evidence_ref" | "missing_finding_ref"
-            | "missing_required_file" | "missing_unsigned_dependency" => {
+            "missing_manifest_file"
+            | "missing_evidence_ref"
+            | "missing_finding_ref"
+            | "missing_required_file"
+            | "missing_unsigned_dependency" => {
                 return OverallVerificationStatus::MissingEvidence;
             }
             "signature_invalid" | "export_unsigned" | "issuer_mismatch" => {
@@ -230,7 +237,12 @@ pub fn verify_audit_export_bundle_bytes(
     }
 
     let recomputed = crate::audit_export_bundle::compute_canonical_bundle_digest(&manifest);
-    if recomputed != manifest.canonical_bundle_digest_sha256.trim().to_ascii_lowercase() {
+    if recomputed
+        != manifest
+            .canonical_bundle_digest_sha256
+            .trim()
+            .to_ascii_lowercase()
+    {
         result.push_failure(
             "manifest",
             "canonical_bundle_digest_mismatch",
@@ -272,11 +284,7 @@ pub fn verify_audit_export_bundle_bytes(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
-    if export
-        .get("schema_version")
-        .and_then(|v| v.as_str())
-        != Some(EXPORT_SCHEMA_V1)
-    {
+    if export.get("schema_version").and_then(|v| v.as_str()) != Some(EXPORT_SCHEMA_V1) {
         result.schema_version_supported = false;
         result.push_failure(
             "export",
@@ -425,10 +433,7 @@ fn verify_reference_paths(
             result.push_failure(
                 "references",
                 "missing_finding_ref",
-                format!(
-                    "finding ref {} -> missing path {}",
-                    fr.finding_id, fr.path
-                ),
+                format!("finding ref {} -> missing path {}", fr.finding_id, fr.path),
             );
         }
     }
@@ -483,7 +488,9 @@ mod tests {
         map.insert("aigov-export-signer".to_string(), vec![vk]);
         PolicyTrustStore {
             ed25519_pubkeys: map,
-            revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default(),
+            revoked_keys: Default::default(),
+            max_active_days: Default::default(),
+            activations: Default::default(),
         }
     }
 
@@ -594,7 +601,8 @@ mod tests {
             finding_refs,
             unsigned_dependencies,
         );
-        let manifest_bytes = crate::audit_export_bundle::build_manifest_json(&manifest).expect("manifest");
+        let manifest_bytes =
+            crate::audit_export_bundle::build_manifest_json(&manifest).expect("manifest");
         entries.insert(DEFAULT_MANIFEST_PATH.to_string(), manifest_bytes);
         build_test_zip(entries)
     }
@@ -806,7 +814,8 @@ mod tests {
         let mut manifest: AuditExportBundleManifest =
             parse_manifest_bytes(entries.get(DEFAULT_MANIFEST_PATH).unwrap()).expect("manifest");
         let mut export: serde_json::Value =
-            serde_json::from_slice(entries.get(DEFAULT_AUDIT_EXPORT_PATH).unwrap()).expect("export");
+            serde_json::from_slice(entries.get(DEFAULT_AUDIT_EXPORT_PATH).unwrap())
+                .expect("export");
         export["evidence_hashes"]["log_chain"] = json!([
             {
                 "event_id": "run-chain-e1",
@@ -920,7 +929,8 @@ mod tests {
         let mut manifest: AuditExportBundleManifest =
             parse_manifest_bytes(entries.get(DEFAULT_MANIFEST_PATH).unwrap()).expect("manifest");
         let mut export: serde_json::Value =
-            serde_json::from_slice(entries.get(DEFAULT_AUDIT_EXPORT_PATH).unwrap()).expect("export");
+            serde_json::from_slice(entries.get(DEFAULT_AUDIT_EXPORT_PATH).unwrap())
+                .expect("export");
         export["evidence_hashes"]["log_chain"] = json!([
             {
                 "event_id": "run-replay-fail-e1",

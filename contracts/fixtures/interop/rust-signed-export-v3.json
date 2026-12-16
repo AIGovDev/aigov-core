@@ -1,0 +1,66 @@
+{
+  "decision": {
+    "evaluation_passed": false,
+    "verdict": "BLOCKED"
+  },
+  "environment": "dev",
+  "evidence_events": [
+    {
+      "actor": "demo",
+      "event_id": "demo-signed-export-e1",
+      "event_type": "ai_discovery_reported",
+      "payload": {
+        "model_artifacts": false,
+        "openai": false,
+        "transformers": false
+      },
+      "run_id": "demo-signed-export",
+      "system": "demo",
+      "ts_utc": "2026-01-01T00:00:01Z"
+    }
+  ],
+  "evidence_hashes": {
+    "bundle_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chain_head_record_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "events_content_sha256": "09e7ddd350196aea46d819c019525b9292eab50eb6d3b072c8949b8be406357a",
+    "log_chain": []
+  },
+  "evidence_requirements": {
+    "missing_evidence": [],
+    "provided_evidence": [],
+    "required_evidence": []
+  },
+  "ok": true,
+  "policy_version": "demo-policy",
+  "run": {
+    "run_id": "demo-signed-export"
+  },
+  "schema_version": "aigov.audit_export.v1",
+  "signatures": [
+    {
+      "alg": "Ed25519",
+      "canonical_payload": {
+        "bundle_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "chain_head_record_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decision_verdict": "BLOCKED",
+        "environment": "dev",
+        "events_content_sha256": "09e7ddd350196aea46d819c019525b9292eab50eb6d3b072c8949b8be406357a",
+        "policy_version": "demo-policy",
+        "run_id": "demo-signed-export",
+        "schema_version": "aigov.audit_export.v1"
+      },
+      "created_at_utc": "2026-12-15T09:30:52Z",
+      "expires_at_utc": null,
+      "issuer_id": "interop-issuer",
+      "kid": "4137ca2ac51860dccd8143505dd94e9f94db478d661efdca62cf42bf6b219a06",
+      "kind": "ed25519",
+      "payload_digest_sha256": "927c2bb07bfcf709d7fcc49a30000cb2a28cc3fcc86db24f16509d00376b5431",
+      "payload_version": 3,
+      "signature": {
+        "encoding": "base64",
+        "value": "IpB3hbc5KABVTeKONFw9XvfjrpNwIfmami2zCJPkhQ3E6BlRNiuNnnNTDic1XkyrGlvWtWwJfg5Z9ld9ot1UCw=="
+      },
+      "signer": "rust-signer"
+    }
+  ]
+}

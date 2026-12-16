@@ -90,7 +90,8 @@ async fn get_jwks(cfg: &AuthConfig) -> Result<Jwks, String> {
     {
         let read = lock.read().await;
         if let Some(cached) = &*read {
-            if cached.jwks_url == want_url && cached.fetched_at.elapsed() < Duration::from_secs(300) {
+            if cached.jwks_url == want_url && cached.fetched_at.elapsed() < Duration::from_secs(300)
+            {
                 return Ok(cached.jwks.clone());
             }
         }
@@ -300,7 +301,12 @@ mod tests {
     }
 
     fn hs256_token(c: &TokenClaims) -> String {
-        encode(&Header::new(Algorithm::HS256), c, &EncodingKey::from_secret(SECRET).expect("hmac key")).expect("encode")
+        encode(
+            &Header::new(Algorithm::HS256),
+            c,
+            &EncodingKey::from_secret(SECRET).expect("hmac key"),
+        )
+        .expect("encode")
     }
 
     /// Same exp/iss rules as production, but with HS256 allowed so the token can be signed in-test.
@@ -325,8 +331,13 @@ mod tests {
         // even with a valid exp and issuer.
         let token = hs256_token(&claims(now() + 3600, ISSUER));
         let key = DecodingKey::from_secret(SECRET).expect("hmac key");
-        let err = decode::<Claims>(&token, &key, &rs256_validation(ISSUER)).expect_err("must reject");
-        assert!(matches!(err.kind(), ErrorKind::InvalidAlgorithm), "got {:?}", err.kind());
+        let err =
+            decode::<Claims>(&token, &key, &rs256_validation(ISSUER)).expect_err("must reject");
+        assert!(
+            matches!(err.kind(), ErrorKind::InvalidAlgorithm),
+            "got {:?}",
+            err.kind()
+        );
     }
 
     #[test]
@@ -342,7 +353,11 @@ mod tests {
         let token = hs256_token(&claims(now().saturating_sub(3600), ISSUER));
         let key = DecodingKey::from_secret(SECRET).expect("hmac key");
         let err = decode::<Claims>(&token, &key, &hs256_policy(ISSUER)).expect_err("must reject");
-        assert!(matches!(err.kind(), ErrorKind::ExpiredSignature), "got {:?}", err.kind());
+        assert!(
+            matches!(err.kind(), ErrorKind::ExpiredSignature),
+            "got {:?}",
+            err.kind()
+        );
     }
 
     #[test]
@@ -350,6 +365,10 @@ mod tests {
         let token = hs256_token(&claims(now() + 3600, "https://evil.example/auth/v1"));
         let key = DecodingKey::from_secret(SECRET).expect("hmac key");
         let err = decode::<Claims>(&token, &key, &hs256_policy(ISSUER)).expect_err("must reject");
-        assert!(matches!(err.kind(), ErrorKind::InvalidIssuer), "got {:?}", err.kind());
+        assert!(
+            matches!(err.kind(), ErrorKind::InvalidIssuer),
+            "got {:?}",
+            err.kind()
+        );
     }
 }

@@ -276,7 +276,7 @@ prefixes and different databases can run on one machine without touching each ot
 ## Packaging and compatibility
 
 - The wheel contains `aigov_py/trusted/` and nothing from `examples/`.
-- Python 3.10 or newer is declared. The wheel was installed and exercised on Python 3.12.3 in a clean environment.
+- Python 3.11 or newer is declared. The wheel was installed and exercised on Python 3.12.3 in a clean environment.
 - The package version is unchanged (0.2.1). A version bump is a release decision.
 - The reference's names keep working through thin adapters (`aigov_agent_reference.core_trusted`, `core_gate`,
   `core_policy`, `service/trust_setup`). They delegate to the SDK. They add the reference's registry and benchmark sandbox

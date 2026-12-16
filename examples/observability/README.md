@@ -4,7 +4,7 @@ This folder demonstrates Phase 17 runtime observability and operational intellig
 
 ## Prerequisites
 
-- Python **3.10+** on `PATH` as `python3`
+- Python **3.11+** on `PATH` as `python3`
 - Repository root as current working directory for paths in the manifest and snapshot
 
 ## Files

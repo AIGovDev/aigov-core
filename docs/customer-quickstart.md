@@ -26,7 +26,7 @@ preset: evidence-demo
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - AIGOV_AUDIT_BASE_URL — base URL of your AIGov Core audit service
 - Optional: AIGOV_API_KEY if your endpoint requires a Bearer token
 

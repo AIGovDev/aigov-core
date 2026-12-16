@@ -47,10 +47,7 @@ fn main() {
             "warning: seed given on the command line is visible in process listings and shell history; \
 prefer --seed-file or --seed-stdin"
         );
-        let arg = positional
-            .first()
-            .cloned()
-            .unwrap_or_else(|| fail(USAGE));
+        let arg = positional.first().cloned().unwrap_or_else(|| fail(USAGE));
         parse_seed_hex_strict(&arg).unwrap_or_else(|e| fail(&format!("seed: {e}")))
     } else {
         fail(&format!(

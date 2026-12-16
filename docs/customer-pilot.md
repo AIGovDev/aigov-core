@@ -12,7 +12,7 @@ This pilot is not a certification and does not establish compliance with any reg
 
 ## What you need
 
-- Python 3.10 or newer (tested on 3.12)
+- Python 3.11 or newer (tested on 3.12)
 - Docker, running
 - This repository, checked out
 - The first run also builds the Core image from this checkout, which takes several minutes (the Rust release build).

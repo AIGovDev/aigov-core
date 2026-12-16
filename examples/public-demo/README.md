@@ -20,5 +20,5 @@ An **evidence pack** ties CI outputs to append-only ledger history through diges
 ## Where to go next
 
 - Hosted onboarding: **[`docs/customer-onboarding-10min.md`](../../docs/customer-onboarding-10min.md)**
-- Pilot program docs: **[`docs/pilots/pilot-onboarding.md`](../../docs/pilots/pilot-onboarding.md)**
+- Pilot program docs: **[`docs/pilots/pilot-onboarding.md`](../../docs/pilot-onboarding.md)**
 - Launch checklist: **[`docs/launch/launch-checklist.md`](../../docs/launch/launch-checklist.md)**

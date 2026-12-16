@@ -105,7 +105,11 @@ fn parse_sizes() -> Vec<usize> {
         .map(|value| {
             value
                 .split(',')
-                .map(|part| part.trim().parse().expect("sizes must be comma-separated integers"))
+                .map(|part| {
+                    part.trim()
+                        .parse()
+                        .expect("sizes must be comma-separated integers")
+                })
                 .collect()
         })
         .unwrap_or_else(|| DEFAULT_SIZES.to_vec());
@@ -256,7 +260,13 @@ fn long_ledger_verification_benchmark() {
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent).expect("create result directory");
     }
-    fs::write(&output, serde_json::to_vec_pretty(&result).expect("serialize benchmark result"))
-        .expect("write benchmark result JSON");
-    println!("ledger verification benchmark results: {}", output.display());
+    fs::write(
+        &output,
+        serde_json::to_vec_pretty(&result).expect("serialize benchmark result"),
+    )
+    .expect("write benchmark result JSON");
+    println!(
+        "ledger verification benchmark results: {}",
+        output.display()
+    );
 }

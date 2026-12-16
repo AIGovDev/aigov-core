@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -99,9 +100,10 @@ def test_unmapped_sql_statement_is_rejected():
 
 
 def test_head_update_removed_is_rejected():
-    stmt = 'sqlx::query("UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1")'
-    assert BODY.count(stmt) == 1
-    start = BODY.index(stmt)
+    pattern = r'sqlx::query\(\s*"UPDATE ledger_heads SET seq = \$2, head_hash = \$3, updated_at = now\(\) WHERE tenant_id = \$1"\s*,?\s*\)'
+    matches = list(re.finditer(pattern, BODY))
+    assert len(matches) == 1
+    start = matches[0].start()
     end = BODY.index(".map_err(store)?;", start) + len(".map_err(store)?;")
     assert _errors(BODY[:start] + BODY[end:]), (
         "removing the head update must fail the check"

@@ -51,12 +51,19 @@ pub fn read_source(path: &Path, tenant: &str) -> Result<SourceLedger, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("cannot read source ledger: {e}"))?;
     let sha256 = hex::encode(Sha256::digest(&bytes));
     if bytes.is_empty() {
-        return Ok(SourceLedger { path: path.to_path_buf(), tenant: tenant.to_string(), sha256, records: Vec::new(), head_hash: GENESIS.to_string() });
+        return Ok(SourceLedger {
+            path: path.to_path_buf(),
+            tenant: tenant.to_string(),
+            sha256,
+            records: Vec::new(),
+            head_hash: GENESIS.to_string(),
+        });
     }
     if !bytes.ends_with(b"\n") {
         return Err("source ledger ends with a partial record; refusing to import it".to_string());
     }
-    let text = std::str::from_utf8(&bytes).map_err(|e| format!("source ledger is not UTF-8: {e}"))?;
+    let text =
+        std::str::from_utf8(&bytes).map_err(|e| format!("source ledger is not UTF-8: {e}"))?;
 
     let mut records = Vec::new();
     let mut prev = GENESIS.to_string();
@@ -64,17 +71,25 @@ pub fn read_source(path: &Path, tenant: &str) -> Result<SourceLedger, String> {
     let mut seen_approvals = std::collections::HashSet::new();
     for (i, line) in text.lines().enumerate() {
         let line_no = i + 1;
-        let stored: StoredRecord = serde_json::from_str(line).map_err(|e| format!("line {line_no}: not a ledger record: {e}"))?;
+        let stored: StoredRecord = serde_json::from_str(line)
+            .map_err(|e| format!("line {line_no}: not a ledger record: {e}"))?;
         if stored.prev_hash != prev {
-            return Err(format!("line {line_no}: chain break (prev_hash does not match the previous record)"));
+            return Err(format!(
+                "line {line_no}: chain break (prev_hash does not match the previous record)"
+            ));
         }
         if record_hash(&stored.prev_hash, &stored.event_json) != stored.record_hash {
-            return Err(format!("line {line_no}: record hash does not match its content"));
+            return Err(format!(
+                "line {line_no}: record hash does not match its content"
+            ));
         }
-        let event: EvidenceEvent =
-            serde_json::from_str(&stored.event_json).map_err(|e| format!("line {line_no}: record is not an evidence event: {e}"))?;
+        let event: EvidenceEvent = serde_json::from_str(&stored.event_json)
+            .map_err(|e| format!("line {line_no}: record is not an evidence event: {e}"))?;
         if !seen_event_ids.insert(event.event_id.clone()) {
-            return Err(format!("line {line_no}: duplicate event_id {}", event.event_id));
+            return Err(format!(
+                "line {line_no}: duplicate event_id {}",
+                event.event_id
+            ));
         }
         let consumes_approval = if event.event_type == "consequential_tool_call" {
             event
@@ -105,13 +120,21 @@ pub fn read_source(path: &Path, tenant: &str) -> Result<SourceLedger, String> {
             consumes_approval,
         });
     }
-    Ok(SourceLedger { path: path.to_path_buf(), tenant: tenant.to_string(), sha256, head_hash: prev, records })
+    Ok(SourceLedger {
+        path: path.to_path_buf(),
+        tenant: tenant.to_string(),
+        sha256,
+        head_hash: prev,
+        records,
+    })
 }
 
 /// The number of records the fault-injection build may import before it fails (test only; absent in the release build).
 #[cfg(feature = "fault-injection")]
 fn fail_after() -> Option<usize> {
-    std::env::var("AIGOV_TEST_MIGRATION_FAIL_AFTER").ok().and_then(|v| v.trim().parse().ok())
+    std::env::var("AIGOV_TEST_MIGRATION_FAIL_AFTER")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
 }
 
 #[cfg(not(feature = "fault-injection"))]
@@ -122,13 +145,20 @@ fn fail_after() -> Option<usize> {
 /// Import one verified source into the database. One transaction for the tenant.
 pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, String> {
     crate::db::verify_sqlx_migrations_complete(pool).await?;
-    if crate::pg_ledger::cutover_state(pool, &src.tenant).await?.as_deref() == Some("retired") {
+    if crate::pg_ledger::cutover_state(pool, &src.tenant)
+        .await?
+        .as_deref()
+        == Some("retired")
+    {
         return Err(format!(
             "tenant {} was retired from the database ledger; re-migrating it is refused. Use a new tenant id, or restore a backup.",
             src.tenant
         ));
     }
-    let mut tx = pool.begin().await.map_err(|e| format!("database unavailable: {e}"))?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|e| format!("database unavailable: {e}"))?;
 
     sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
         .bind(&src.tenant)
@@ -137,11 +167,12 @@ pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, 
         .await
         .map_err(|e| e.to_string())?;
     // The tenant's tail is locked for the whole import: a Core writing this tenant waits, and cannot interleave.
-    let (head_seq, head_hash): (i64, String) = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
-        .bind(&src.tenant)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|e| e.to_string())?;
+    let (head_seq, head_hash): (i64, String) =
+        sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+            .bind(&src.tenant)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
 
     if head_seq != 0 {
         // The database already has records for this tenant. Only the identical ledger is accepted, and then nothing is written.
@@ -155,10 +186,16 @@ pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, 
         let same = rows.len() == src.records.len()
             && head_hash == src.head_hash
             && rows.iter().zip(&src.records).all(|(row, rec)| {
-                row.0 == rec.seq && row.1 == rec.prev_hash && row.2 == rec.record_hash && row.3 == rec.event_json
+                row.0 == rec.seq
+                    && row.1 == rec.prev_hash
+                    && row.2 == rec.record_hash
+                    && row.3 == rec.event_json
             });
         if same {
-            return Ok(ImportOutcome::AlreadyImported { count: src.records.len(), head_hash: src.head_hash.clone() });
+            return Ok(ImportOutcome::AlreadyImported {
+                count: src.records.len(),
+                head_hash: src.head_hash.clone(),
+            });
         }
         return Err(format!(
             "the database already holds a different ledger for tenant {} ({} records, head {}); refusing to import over it",
@@ -196,13 +233,15 @@ pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, 
                 .map_err(|e| format!("approval consumption for record {} failed: {e}", rec.seq))?;
         }
     }
-    sqlx::query("UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1")
-        .bind(&src.tenant)
-        .bind(src.records.len() as i64)
-        .bind(&src.head_hash)
-        .execute(&mut *tx)
-        .await
-        .map_err(|e| e.to_string())?;
+    sqlx::query(
+        "UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1",
+    )
+    .bind(&src.tenant)
+    .bind(src.records.len() as i64)
+    .bind(&src.head_hash)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?;
 
     // Independent check inside the transaction: the rows as the database now holds them must equal the source, record by record.
     let rows: Vec<(i64, String, String, String)> = sqlx::query_as(
@@ -214,7 +253,10 @@ pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, 
     .map_err(|e| e.to_string())?;
     let matches = rows.len() == src.records.len()
         && rows.iter().zip(&src.records).all(|(row, rec)| {
-            row.0 == rec.seq && row.1 == rec.prev_hash && row.2 == rec.record_hash && row.3 == rec.event_json
+            row.0 == rec.seq
+                && row.1 == rec.prev_hash
+                && row.2 == rec.record_hash
+                && row.3 == rec.event_json
         });
     if !matches {
         return Err("the imported rows do not match the source; nothing was committed".to_string());
@@ -227,8 +269,13 @@ pub async fn import(pool: &DbPool, src: &SourceLedger) -> Result<ImportOutcome, 
     .execute(&mut *tx)
     .await
     .map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| format!("commit failed; nothing was imported: {e}"))?;
-    Ok(ImportOutcome::Imported { count: src.records.len(), head_hash: src.head_hash.clone() })
+    tx.commit()
+        .await
+        .map_err(|e| format!("commit failed; nothing was imported: {e}"))?;
+    Ok(ImportOutcome::Imported {
+        count: src.records.len(),
+        head_hash: src.head_hash.clone(),
+    })
 }
 
 /// What retiring a tenant from the database did, or would do.
@@ -246,18 +293,22 @@ pub enum RetireOutcome {
 /// so a write that is in flight either lands first (and the retirement refuses) or waits (and is refused by the fence).
 pub async fn retire(pool: &DbPool, src: &SourceLedger) -> Result<RetireOutcome, String> {
     crate::db::verify_sqlx_migrations_complete(pool).await?;
-    let mut tx = pool.begin().await.map_err(|e| format!("database unavailable: {e}"))?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|e| format!("database unavailable: {e}"))?;
     sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
         .bind(&src.tenant)
         .bind(GENESIS)
         .execute(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
-    let (head_seq, head_hash): (i64, String) = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
-        .bind(&src.tenant)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|e| e.to_string())?;
+    let (head_seq, head_hash): (i64, String) =
+        sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+            .bind(&src.tenant)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
     let latest: Option<(String,)> = sqlx::query_as(
         "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1",
     )
@@ -276,7 +327,9 @@ pub async fn retire(pool: &DbPool, src: &SourceLedger) -> Result<RetireOutcome, 
         ));
     }
     if head_hash != src.head_hash {
-        return Err("the database head does not match the source head; refusing to retire".to_string());
+        return Err(
+            "the database head does not match the source head; refusing to retire".to_string(),
+        );
     }
     let rows: Vec<(i64, String, String, String)> = sqlx::query_as(
         "SELECT seq, prev_hash, record_hash, event_json FROM ledger_events WHERE tenant_id = $1 ORDER BY seq",
@@ -287,10 +340,15 @@ pub async fn retire(pool: &DbPool, src: &SourceLedger) -> Result<RetireOutcome, 
     .map_err(|e| e.to_string())?;
     let same = rows.len() == src.records.len()
         && rows.iter().zip(&src.records).all(|(row, rec)| {
-            row.0 == rec.seq && row.1 == rec.prev_hash && row.2 == rec.record_hash && row.3 == rec.event_json
+            row.0 == rec.seq
+                && row.1 == rec.prev_hash
+                && row.2 == rec.record_hash
+                && row.3 == rec.event_json
         });
     if !same {
-        return Err("the database rows do not equal the source ledger; refusing to retire".to_string());
+        return Err(
+            "the database rows do not equal the source ledger; refusing to retire".to_string(),
+        );
     }
     sqlx::query(
         "INSERT INTO tenant_cutover_log (tenant_id, seq, state, reason)          VALUES ($1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tenant_cutover_log WHERE tenant_id = $1), 'retired', 'rollback before database-mode writes')",
@@ -299,6 +357,11 @@ pub async fn retire(pool: &DbPool, src: &SourceLedger) -> Result<RetireOutcome, 
     .execute(&mut *tx)
     .await
     .map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| format!("commit failed; nothing was retired: {e}"))?;
-    Ok(RetireOutcome::Retired { count: src.records.len(), head_hash: src.head_hash.clone() })
+    tx.commit()
+        .await
+        .map_err(|e| format!("commit failed; nothing was retired: {e}"))?;
+    Ok(RetireOutcome::Retired {
+        count: src.records.len(),
+        head_hash: src.head_hash.clone(),
+    })
 }

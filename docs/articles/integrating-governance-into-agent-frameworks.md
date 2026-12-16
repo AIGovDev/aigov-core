@@ -14,7 +14,7 @@ The interface matrix in the [repository README](../../README.md#integrations) al
 
 ## Run the reference integration
 
-After installing Rust, Python 3.10+, Docker Compose/PostgreSQL and the example's Python extras, follow these commands:
+After installing Rust, Python 3.11+, Docker Compose/PostgreSQL and the example's Python extras, follow these commands:
 
 ```bash
 docker compose up -d db

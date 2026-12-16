@@ -24,7 +24,7 @@ info:
 
     **Internal only:** `GET /` (service banner), `GET /ready` (operational readiness), `GET /metrics` (Prometheus exposition for operators).
 
-    This is the complete HTTP surface **mounted by the `aigov_audit` binary in this repository** (`rust/src/aigov_api.rs`). Billing, pricing, the enterprise `/api/*` console routes (`/api/me`, `/api/assessments`, `/api/compliance-workflow*`), `/api/functions/v2/*`, and the `/v1/runtime/*` preview namespace are **not mounted here** — an earlier version of this document described them as `stable`, which was inaccurate; they belong to the hosted AIGov Platform or were never implemented in Core. See `ENTERPRISE_LAYER.md` and `docs/architecture/platform-vs-core-boundary.md`.
+    This document describes the HTTP routes mounted by the `aigov_audit` binary in `rust/src/aigov_api.rs`. Team API routes use Supabase JWT and stored membership. Billing, pricing, `/api/functions/v2/*`, and the `/v1/runtime/*` preview namespace are outside the Core router. See `ENTERPRISE_LAYER.md` and `docs/architecture/platform-vs-core-boundary.md`.
 
     ## Breaking vs non-breaking changes (v1)
 

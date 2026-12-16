@@ -59,9 +59,15 @@ pub fn export_run_id(export: &Value) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-pub fn parse_evidence_events(export: &Value, report: &mut ReplayValidationReport) -> Vec<EvidenceEvent> {
+pub fn parse_evidence_events(
+    export: &Value,
+    report: &mut ReplayValidationReport,
+) -> Vec<EvidenceEvent> {
     let Some(arr) = export.get("evidence_events").and_then(|v| v.as_array()) else {
-        report.push_error("missing_evidence_events", "evidence_events must be an array");
+        report.push_error(
+            "missing_evidence_events",
+            "evidence_events must be an array",
+        );
         return Vec::new();
     };
     let mut out = Vec::with_capacity(arr.len());
@@ -293,7 +299,10 @@ fn event_index_by_type(events: &[EvidenceEvent], event_type: &str) -> Option<usi
         .map(|(i, _)| i)
 }
 
-pub fn validate_lifecycle_transitions(events: &[EvidenceEvent], report: &mut ReplayValidationReport) {
+pub fn validate_lifecycle_transitions(
+    events: &[EvidenceEvent],
+    report: &mut ReplayValidationReport,
+) {
     let mut ok = true;
     let ordered = {
         let mut v = events.to_vec();
@@ -372,18 +381,17 @@ pub fn run_export_validations(export: &Value) -> (ReplayValidationReport, Vec<Ev
                 known_runs.insert(r);
             }
             if ev.event_type == "agent_delegated" {
-                if let Some(c) = ev
-                    .payload
-                    .get("child_run_id")
-                    .and_then(|v| v.as_str())
-                {
+                if let Some(c) = ev.payload.get("child_run_id").and_then(|v| v.as_str()) {
                     known_runs.insert(c.to_string());
                 }
             }
         }
         let lineage_report = validate_lineage_for_run(&run_id, &events, &known_runs);
         if lineage_report.delegation_cycle_detected {
-            report.push_error("lineage_delegation_cycle", "delegation cycle in run lineage");
+            report.push_error(
+                "lineage_delegation_cycle",
+                "delegation cycle in run lineage",
+            );
         }
         for err in &lineage_report.errors {
             report.push_error(format!("lineage_{}", err.code), err.message.clone());
@@ -415,7 +423,13 @@ mod tests {
     use crate::schema::EvidenceEvent;
     use serde_json::json;
 
-    fn sample_event(id: &str, et: &str, ts: &str, run_id: &str, payload: serde_json::Value) -> EvidenceEvent {
+    fn sample_event(
+        id: &str,
+        et: &str,
+        ts: &str,
+        run_id: &str,
+        payload: serde_json::Value,
+    ) -> EvidenceEvent {
         EvidenceEvent {
             event_id: id.to_string(),
             event_type: et.to_string(),

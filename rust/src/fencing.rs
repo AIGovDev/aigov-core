@@ -56,18 +56,30 @@ pub fn config_from_env() -> Result<Option<Authority>, String> {
         Ok(v) if v.trim().is_empty() => return Ok(None),
         Ok(v) => v,
     };
-    let endpoints: Vec<String> = endpoints.split(',').map(|s| s.trim().trim_end_matches('/').to_string()).filter(|s| !s.is_empty()).collect();
+    let endpoints: Vec<String> = endpoints
+        .split(',')
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
     if endpoints.is_empty() {
         return Err("AIGOV_FENCING_ETCD_ENDPOINTS names no endpoint".to_string());
     }
-    let cluster = std::env::var("AIGOV_FENCING_CLUSTER").map_err(|_| "AIGOV_FENCING_CLUSTER is required with fencing".to_string())?;
-    let node = std::env::var("AIGOV_FENCING_NODE").map_err(|_| "AIGOV_FENCING_NODE is required with fencing".to_string())?;
-    if cluster.trim().is_empty() || node.trim().is_empty() || cluster.contains('/') || node.contains('"') {
+    let cluster = std::env::var("AIGOV_FENCING_CLUSTER")
+        .map_err(|_| "AIGOV_FENCING_CLUSTER is required with fencing".to_string())?;
+    let node = std::env::var("AIGOV_FENCING_NODE")
+        .map_err(|_| "AIGOV_FENCING_NODE is required with fencing".to_string())?;
+    if cluster.trim().is_empty()
+        || node.trim().is_empty()
+        || cluster.contains('/')
+        || node.contains('"')
+    {
         return Err("fencing cluster and node names must be non-empty; the cluster name must not contain '/'".to_string());
     }
     let ttl_secs: u64 = match std::env::var("AIGOV_FENCING_TTL_SECONDS") {
         Err(_) => 5,
-        Ok(v) => v.trim().parse().map_err(|_| "AIGOV_FENCING_TTL_SECONDS must be a whole number of seconds".to_string())?,
+        Ok(v) => v.trim().parse().map_err(|_| {
+            "AIGOV_FENCING_TTL_SECONDS must be a whole number of seconds".to_string()
+        })?,
     };
     if ttl_secs == 0 {
         return Err("AIGOV_FENCING_TTL_SECONDS must be positive".to_string());
@@ -101,9 +113,18 @@ impl Authority {
         let mut last = String::from("no endpoint");
         loop {
             for endpoint in &self.endpoints {
-                match self.client.post(format!("{endpoint}{path}")).json(&body).send().await {
+                match self
+                    .client
+                    .post(format!("{endpoint}{path}"))
+                    .json(&body)
+                    .send()
+                    .await
+                {
                     Ok(resp) if resp.status().is_success() => {
-                        return resp.json::<Value>().await.map_err(|e| format!("fencing {path}: bad reply: {e}"));
+                        return resp
+                            .json::<Value>()
+                            .await
+                            .map_err(|e| format!("fencing {path}: bad reply: {e}"));
                     }
                     Ok(resp) => last = format!("{endpoint}{path}: HTTP {}", resp.status()),
                     Err(e) => last = format!("{endpoint}{path}: {e}"),
@@ -114,7 +135,9 @@ impl Authority {
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        Err(format!("no quorum answer for {path} within {budget:?}: {last}"))
+        Err(format!(
+            "no quorum answer for {path} within {budget:?}: {last}"
+        ))
     }
 
     fn key_b64(&self) -> String {
@@ -129,7 +152,11 @@ impl Authority {
     /// Create the fence record in the fenced state, once per cluster. Returns false when it already exists. Without a record no
     /// authority can be acquired (`fence_required`).
     pub async fn initialize(&self) -> Result<bool, String> {
-        let state = B64.encode(json!({ "state": "fenced", "lease": Value::Null }).to_string().as_bytes());
+        let state = B64.encode(
+            json!({ "state": "fenced", "lease": Value::Null })
+                .to_string()
+                .as_bytes(),
+        );
         let txn = self
             .post(
                 "/v3/kv/txn",
@@ -145,7 +172,9 @@ impl Authority {
 
     /// The fence record's value and mod revision, or `None` when it was never initialized.
     async fn gen_record(&self) -> Result<Option<(Value, u64)>, String> {
-        let reply = self.post("/v3/kv/range", json!({ "key": self.gen_key_b64() })).await?;
+        let reply = self
+            .post("/v3/kv/range", json!({ "key": self.gen_key_b64() }))
+            .await?;
         let Some(kv) = reply["kvs"].as_array().and_then(|a| a.first()) else {
             return Ok(None);
         };
@@ -153,8 +182,11 @@ impl Authority {
             .as_str()
             .and_then(|s| s.parse().ok())
             .ok_or("fencing: fence record has no mod_revision")?;
-        let raw = B64.decode(kv["value"].as_str().unwrap_or("")).map_err(|e| format!("fencing: bad fence record: {e}"))?;
-        let record: Value = serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad fence record: {e}"))?;
+        let raw = B64
+            .decode(kv["value"].as_str().unwrap_or(""))
+            .map_err(|e| format!("fencing: bad fence record: {e}"))?;
+        let record: Value =
+            serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad fence record: {e}"))?;
         Ok(Some((record, mod_revision)))
     }
 
@@ -163,36 +195,66 @@ impl Authority {
         let Some((record, mod_revision)) = self.gen_record().await? else {
             return Ok(None);
         };
-        let state = record["state"].as_str().ok_or("fencing: fence record names no state")?.to_string();
+        let state = record["state"]
+            .as_str()
+            .ok_or("fencing: fence record names no state")?
+            .to_string();
         let lease = record["lease"].as_str().map(str::to_string);
         Ok(Some((state, lease, mod_revision)))
     }
 
     fn node_key_b64(&self, node: &str) -> String {
-        B64.encode(format!("{}/node/{}/fenced", self.key.trim_end_matches("/leader"), node).as_bytes())
+        B64.encode(
+            format!(
+                "{}/node/{}/fenced",
+                self.key.trim_end_matches("/leader"),
+                node
+            )
+            .as_bytes(),
+        )
     }
 
     /// Record that `node` is physically fenced (R-10, RecordFence). The caller must have stopped the node and confirmed the stop.
     pub async fn record_node_fenced(&self, node: &str) -> Result<(), String> {
         let value = B64.encode(json!({ "fenced": true }).to_string().as_bytes());
-        self.post("/v3/kv/put", json!({ "key": self.node_key_b64(node), "value": value })).await?;
+        self.post(
+            "/v3/kv/put",
+            json!({ "key": self.node_key_b64(node), "value": value }),
+        )
+        .await?;
         Ok(())
     }
 
     /// Whether the node's fence record exists (R-10).
     pub async fn node_fenced(&self, node: &str) -> Result<bool, String> {
-        let reply = self.post("/v3/kv/range", json!({ "key": self.node_key_b64(node) })).await?;
+        let reply = self
+            .post("/v3/kv/range", json!({ "key": self.node_key_b64(node) }))
+            .await?;
         let Some(kv) = reply["kvs"].as_array().and_then(|a| a.first()) else {
             return Ok(false);
         };
-        let raw = B64.decode(kv["value"].as_str().unwrap_or("")).map_err(|e| format!("fencing: bad node record: {e}"))?;
-        let record: Value = serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad node record: {e}"))?;
+        let raw = B64
+            .decode(kv["value"].as_str().unwrap_or(""))
+            .map_err(|e| format!("fencing: bad node record: {e}"))?;
+        let record: Value =
+            serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad node record: {e}"))?;
         Ok(record["fenced"].as_bool() == Some(true))
     }
 
     /// Compare-and-set of the fence record. Refused when the record changed since it was read.
-    async fn put_record(&self, expected_mod: u64, state: &str, lease: Option<&str>, node: Option<&str>, what: &str) -> Result<(), String> {
-        let value = B64.encode(json!({ "state": state, "lease": lease, "node": node }).to_string().as_bytes());
+    async fn put_record(
+        &self,
+        expected_mod: u64,
+        state: &str,
+        lease: Option<&str>,
+        node: Option<&str>,
+        what: &str,
+    ) -> Result<(), String> {
+        let value = B64.encode(
+            json!({ "state": state, "lease": lease, "node": node })
+                .to_string()
+                .as_bytes(),
+        );
         let txn = self
             .post(
                 "/v3/kv/txn",
@@ -204,14 +266,22 @@ impl Authority {
             )
             .await?;
         if txn["succeeded"].as_bool() != Some(true) {
-            return Err(format!("fencing: the fence record changed during {what}; retry from the current state"));
+            return Err(format!(
+                "fencing: the fence record changed during {what}; retry from the current state"
+            ));
         }
         Ok(())
     }
 
     async fn lease_alive(&self, lease_id: &str) -> Result<bool, String> {
-        let reply = self.post("/v3/lease/timetolive", json!({ "ID": lease_id })).await?;
-        let ttl = reply["TTL"].as_str().and_then(|s| s.parse::<i64>().ok()).or_else(|| reply["TTL"].as_i64()).unwrap_or(-1);
+        let reply = self
+            .post("/v3/lease/timetolive", json!({ "ID": lease_id }))
+            .await?;
+        let ttl = reply["TTL"]
+            .as_str()
+            .and_then(|s| s.parse::<i64>().ok())
+            .or_else(|| reply["TTL"].as_i64())
+            .unwrap_or(-1);
         Ok(ttl > 0)
     }
 
@@ -225,10 +295,22 @@ impl Authority {
         if state != "fenced" {
             return Err(format!("fence_required: the fence record is {state:?}: the previous holder has not been fenced"));
         }
-        let grant = self.post("/v3/lease/grant", json!({ "TTL": self.ttl.as_secs().to_string() })).await?;
-        let lease_id = grant["ID"].as_str().ok_or("fencing: lease grant returned no ID")?.to_string();
+        let grant = self
+            .post(
+                "/v3/lease/grant",
+                json!({ "TTL": self.ttl.as_secs().to_string() }),
+            )
+            .await?;
+        let lease_id = grant["ID"]
+            .as_str()
+            .ok_or("fencing: lease grant returned no ID")?
+            .to_string();
         let value = B64.encode(json!({ "node": self.node }).to_string().as_bytes());
-        let held_record = B64.encode(json!({ "state": "held", "lease": lease_id, "node": self.node }).to_string().as_bytes());
+        let held_record = B64.encode(
+            json!({ "state": "held", "lease": lease_id, "node": self.node })
+                .to_string()
+                .as_bytes(),
+        );
         let txn = self
             .post(
                 "/v3/kv/txn",
@@ -246,8 +328,13 @@ impl Authority {
             )
             .await?;
         if txn["succeeded"].as_bool() != Some(true) {
-            let _ = self.post("/v3/lease/revoke", json!({ "ID": lease_id })).await;
-            return Err(format!("fencing: another node holds the authority for {}, or the fence record changed", self.key));
+            let _ = self
+                .post("/v3/lease/revoke", json!({ "ID": lease_id }))
+                .await;
+            return Err(format!(
+                "fencing: another node holds the authority for {}, or the fence record changed",
+                self.key
+            ));
         }
         let epoch: u64 = txn["header"]["revision"]
             .as_str()
@@ -266,7 +353,10 @@ impl Authority {
     /// until `fence_current` records the fence. Idempotent for a lease that is already gone.
     pub async fn revoke_lease(&self, lease_id: &str) -> Result<(), String> {
         if self.lease_alive(lease_id).await? {
-            match self.post("/v3/lease/revoke", json!({ "ID": lease_id })).await {
+            match self
+                .post("/v3/lease/revoke", json!({ "ID": lease_id }))
+                .await
+            {
                 Ok(_) => {}
                 // The lease expired between the liveness check and the revocation: it is gone, which is what a revocation means.
                 Err(e) if e.contains("requested lease not found") => {}
@@ -284,14 +374,27 @@ impl Authority {
         let Some((record, mod_revision)) = self.gen_record().await? else {
             return Err("fence_required: the authority is not initialized (run initialize once per cluster)".to_string());
         };
-        let state = record["state"].as_str().ok_or("fencing: fence record names no state")?.to_string();
+        let state = record["state"]
+            .as_str()
+            .ok_or("fencing: fence record names no state")?
+            .to_string();
         if state == "fenced" {
             return Ok(false);
         }
-        let (mut lease_id, mut node, mut mod_revision) =
-            (record["lease"].as_str().map(str::to_string), record["node"].as_str().map(str::to_string), mod_revision);
+        let (mut lease_id, mut node, mut mod_revision) = (
+            record["lease"].as_str().map(str::to_string),
+            record["node"].as_str().map(str::to_string),
+            mod_revision,
+        );
         if state == "held" {
-            self.put_record(mod_revision, "fencing", lease_id.as_deref(), node.as_deref(), "fencing").await?;
+            self.put_record(
+                mod_revision,
+                "fencing",
+                lease_id.as_deref(),
+                node.as_deref(),
+                "fencing",
+            )
+            .await?;
             let Some((record2, mod2)) = self.gen_record().await? else {
                 return Err("fencing: fence record disappeared".to_string());
             };
@@ -304,22 +407,29 @@ impl Authority {
                 self.post("/v3/lease/revoke", json!({ "ID": id })).await?;
             }
             if self.lease_alive(id).await? {
-                return Err("fencing: the holder's lease is still alive after revocation".to_string());
+                return Err(
+                    "fencing: the holder's lease is still alive after revocation".to_string(),
+                );
             }
         }
         let Some(holder) = node.as_deref() else {
             return Err("fence_required: the record names no holder node".to_string());
         };
         if !self.node_fenced(holder).await? {
-            return Err(format!("fence_required: the holder {holder:?} is not recorded as fenced"));
+            return Err(format!(
+                "fence_required: the holder {holder:?} is not recorded as fenced"
+            ));
         }
-        self.put_record(mod_revision, "fenced", None, None, "completing the fence").await?;
+        self.put_record(mod_revision, "fenced", None, None, "completing the fence")
+            .await?;
         Ok(true)
     }
 
     /// The current authority: (epoch, holder node), or `None` when no leader exists. Errors when the quorum cannot answer.
     pub async fn current(&self) -> Result<Option<(u64, String)>, String> {
-        let reply = self.post("/v3/kv/range", json!({ "key": self.key_b64() })).await?;
+        let reply = self
+            .post("/v3/kv/range", json!({ "key": self.key_b64() }))
+            .await?;
         let Some(kv) = reply["kvs"].as_array().and_then(|a| a.first()) else {
             return Ok(None);
         };
@@ -327,15 +437,23 @@ impl Authority {
             .as_str()
             .and_then(|s| s.parse().ok())
             .ok_or("fencing: authority key has no create_revision")?;
-        let raw = B64.decode(kv["value"].as_str().unwrap_or("")).map_err(|e| format!("fencing: bad authority value: {e}"))?;
-        let holder: Value = serde_json::from_slice(&raw).map_err(|e| format!("fencing: bad authority value: {e}"))?;
-        let node = holder["node"].as_str().ok_or("fencing: authority value names no node")?.to_string();
+        let raw = B64
+            .decode(kv["value"].as_str().unwrap_or(""))
+            .map_err(|e| format!("fencing: bad authority value: {e}"))?;
+        let holder: Value = serde_json::from_slice(&raw)
+            .map_err(|e| format!("fencing: bad authority value: {e}"))?;
+        let node = holder["node"]
+            .as_str()
+            .ok_or("fencing: authority value names no node")?
+            .to_string();
         Ok(Some((epoch, node)))
     }
 
     /// Renew the lease once. Errors when the lease is gone or the quorum cannot answer.
     pub async fn renew(&self, held: &Held) -> Result<(), String> {
-        let reply = self.post("/v3/lease/keepalive", json!({ "ID": held.lease_id })).await?;
+        let reply = self
+            .post("/v3/lease/keepalive", json!({ "ID": held.lease_id }))
+            .await?;
         let ttl = reply["result"]["TTL"]
             .as_str()
             .or_else(|| reply["TTL"].as_str())
@@ -364,7 +482,9 @@ pub async fn init_from_env() -> Result<(), String> {
             tokio::time::sleep(renew_every).await;
             match keeper_auth.renew(&keeper_held).await {
                 Ok(()) => *keeper_held.last_renewed.lock().unwrap() = Instant::now(),
-                Err(e) => eprintln!("fencing: keepalive failed ({e}); authority will expire locally"),
+                Err(e) => {
+                    eprintln!("fencing: keepalive failed ({e}); authority will expire locally")
+                }
             }
         }
     });
@@ -384,7 +504,10 @@ pub async fn epoch_for_issuance() -> Result<Option<u64>, String> {
     };
     let age = held.last_renewed.lock().unwrap().elapsed();
     if age > held.ttl {
-        return Err(format!("fencing: no successful keepalive for {:?} (TTL {:?}); authority is expired locally", age, held.ttl));
+        return Err(format!(
+            "fencing: no successful keepalive for {:?} (TTL {:?}); authority is expired locally",
+            age, held.ttl
+        ));
     }
     match authority.current().await? {
         Some((epoch, node)) if epoch == held.epoch && node == held.node => Ok(Some(epoch)),
@@ -398,7 +521,10 @@ pub async fn epoch_for_issuance() -> Result<Option<u64>, String> {
 
 /// The executor's rule, as the Core exposes it for tests and for co-located executors: an authorization is accepted for execution only
 /// when its epoch is the current epoch. Fails closed when the quorum cannot answer.
-pub async fn executor_accepts_epoch(authority: &Authority, authorization_epoch: u64) -> Result<bool, String> {
+pub async fn executor_accepts_epoch(
+    authority: &Authority,
+    authorization_epoch: u64,
+) -> Result<bool, String> {
     Ok(matches!(authority.current().await?, Some((epoch, _)) if epoch == authorization_epoch))
 }
 

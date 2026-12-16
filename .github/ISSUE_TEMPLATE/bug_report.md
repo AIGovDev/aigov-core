@@ -40,7 +40,7 @@ Describe actual behavior.
 
 ## Triage hints (optional)
 
-Maintainers route issues using **[`docs/community/issue-triage.md`](../../docs/community/issue-triage.md)**. Mention if you believe this is **`good first issue`** / **`help wanted`** material.
+Maintainers route issues using **[CONTRIBUTING.md](../../CONTRIBUTING.md)**. Mention if you believe this is **`good first issue`** / **`help wanted`** material.
 
 ## Logs / screenshots
 

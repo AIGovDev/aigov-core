@@ -4,7 +4,7 @@ Deterministic **stdlib** examples for Phase 20: validate the manifest, validate 
 
 ## Prerequisites
 
-Repository root, Python 3.10+.
+Repository root, Python 3.11+.
 
 ## Scripts
 

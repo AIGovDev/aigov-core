@@ -14,7 +14,10 @@ use serde_json::json;
 use std::path::PathBuf;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 fn fail(code: i32, msg: &str) -> ! {
@@ -26,12 +29,17 @@ fn fail(code: i32, msg: &str) -> ! {
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
     let tenant = arg(&args, "--tenant").unwrap_or_else(|| fail(1, "--tenant is required"));
-    let source = PathBuf::from(arg(&args, "--source").unwrap_or_else(|| fail(1, "--source is required")));
-    let manifest = PathBuf::from(arg(&args, "--manifest").unwrap_or_else(|| fail(1, "--manifest is required")));
+    let source =
+        PathBuf::from(arg(&args, "--source").unwrap_or_else(|| fail(1, "--source is required")));
+    let manifest = PathBuf::from(
+        arg(&args, "--manifest").unwrap_or_else(|| fail(1, "--manifest is required")),
+    );
     let dry_run = args.iter().any(|a| a == "--dry-run");
     let retiring = args.iter().any(|a| a == "--retire");
 
-    if std::fs::canonicalize(&manifest).ok() == std::fs::canonicalize(&source).ok() && manifest.exists() {
+    if std::fs::canonicalize(&manifest).ok() == std::fs::canonicalize(&source).ok()
+        && manifest.exists()
+    {
         fail(1, "the manifest path must not be the source ledger");
     }
 
@@ -61,8 +69,13 @@ async fn main() {
         };
         match import(&pool, &src).await {
             Ok(ImportOutcome::Imported { .. }) => outcome_name = "imported".to_string(),
-            Ok(ImportOutcome::AlreadyImported { .. }) => outcome_name = "already_imported".to_string(),
-            Err(e) => fail(2, &format!("import refused or failed: {e}. Nothing was committed.")),
+            Ok(ImportOutcome::AlreadyImported { .. }) => {
+                outcome_name = "already_imported".to_string()
+            }
+            Err(e) => fail(
+                2,
+                &format!("import refused or failed: {e}. Nothing was committed."),
+            ),
         }
     }
 
@@ -77,8 +90,14 @@ async fn main() {
         "dry_run": dry_run,
         "completed_at_utc": chrono::Utc::now().to_rfc3339(),
     });
-    if let Err(e) = std::fs::write(&manifest, serde_json::to_string_pretty(&doc).unwrap_or_default()) {
-        fail(1, &format!("the ledger was {outcome_name} but the manifest could not be written: {e}"));
+    if let Err(e) = std::fs::write(
+        &manifest,
+        serde_json::to_string_pretty(&doc).unwrap_or_default(),
+    ) {
+        fail(
+            1,
+            &format!("the ledger was {outcome_name} but the manifest could not be written: {e}"),
+        );
     }
     println!("{}", serde_json::to_string(&doc).unwrap_or_default());
 }

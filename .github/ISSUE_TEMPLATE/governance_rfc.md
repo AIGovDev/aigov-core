@@ -28,7 +28,7 @@ What other policies or mechanisms did you evaluate?
 
 ## Auditability
 
-- [ ] Identifies whether a new **`docs/reports/*.md`** audit file is required (see **`docs/community/rfc-process.md`**).
+- [ ] Identifies whether a new **`docs/reports/*.md`** audit file is required (see **[RFC process](../../docs/rfcs/README.md)**).
 
 ## Rollout plan
 

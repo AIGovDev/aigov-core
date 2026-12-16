@@ -66,5 +66,5 @@ Authoritative reference: **[`docs/customer-onboarding-10min.md`](../../docs/cust
 
 ## Related
 
-- [Public launch demo script](../../docs/launch/demo-script.md)
+- Public launch demo script
 - [GitHub Action reference](../../docs/github-action.md)

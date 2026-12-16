@@ -7,7 +7,7 @@ An engineer wiring AIGov into CI for the first time.
 ## Prerequisites
 
 - Repository clone of AIGov or a customer repo using the **`aigov`** CLI.
-- Python **3.10+** and the **`python/.venv`** setup from [`../project/local_development.md`](../project/local_development.md).
+- Python **3.11+** and the **`python/.venv`** setup from [`../project/local_development.md`](../project/local_development.md).
 
 ## Steps
 

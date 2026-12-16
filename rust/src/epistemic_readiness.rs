@@ -239,29 +239,74 @@ pub fn evaluate_epistemic_readiness_from_export(
 fn provider_trace_summary(export: &Value) -> Value {
     let null = Value::Null;
     let events = export.get("evidence_events").and_then(Value::as_array);
-    let invocations: Vec<&Value> = events.into_iter().flatten().filter(|ev|
-        ev.get("event_type").and_then(Value::as_str) == Some("model_invocation_recorded")
-    ).collect();
+    let invocations: Vec<&Value> = events
+        .into_iter()
+        .flatten()
+        .filter(|ev| {
+            ev.get("event_type").and_then(Value::as_str) == Some("model_invocation_recorded")
+        })
+        .collect();
     let mut profiles = serde_json::Map::new();
     let mut unknown_metadata = 0usize;
     let mut unavailable_artifacts = 0usize;
     let mut digest_only = 0usize;
-    let mut identities: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> = std::collections::BTreeMap::new();
+    let mut identities: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
     for ev in &invocations {
         let payload = ev.get("payload").unwrap_or(&null);
         let provider = payload.get("provider").unwrap_or(&null);
-        let value = |key: &str| provider.get(key).and_then(Value::as_str).unwrap_or("unknown");
-        let profile = payload.get("capture").and_then(|c| c.get("profile")).and_then(Value::as_str).unwrap_or("unknown");
+        let value = |key: &str| {
+            provider
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+        };
+        let profile = payload
+            .get("capture")
+            .and_then(|c| c.get("profile"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
         let profile_count = profiles.get(profile).and_then(Value::as_u64).unwrap_or(0) + 1;
         profiles.insert(profile.to_string(), json!(profile_count));
-        if profile == "digest_only" { digest_only += 1; }
-        let determinism_unknown = provider.get("determinism").and_then(|d| d.get("status")).and_then(Value::as_str).unwrap_or("unknown") == "unknown";
-        if determinism_unknown || ["name", "endpoint", "requested_model", "reported_model", "api_version", "backend_fingerprint", "provider_request_id"].iter().any(|k| value(k) == "unknown") { unknown_metadata += 1; }
+        if profile == "digest_only" {
+            digest_only += 1;
+        }
+        let determinism_unknown = provider
+            .get("determinism")
+            .and_then(|d| d.get("status"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown")
+            == "unknown";
+        if determinism_unknown
+            || [
+                "name",
+                "endpoint",
+                "requested_model",
+                "reported_model",
+                "api_version",
+                "backend_fingerprint",
+                "provider_request_id",
+            ]
+            .iter()
+            .any(|k| value(k) == "unknown")
+        {
+            unknown_metadata += 1;
+        }
         let key = format!("{}|{}", value("name"), value("requested_model"));
-        if value("backend_fingerprint") != "unknown" { identities.entry(key).or_default().insert(value("backend_fingerprint").to_string()); }
+        if value("backend_fingerprint") != "unknown" {
+            identities
+                .entry(key)
+                .or_default()
+                .insert(value("backend_fingerprint").to_string());
+        }
         for direction in ["request", "response"] {
             if let Some(artifact) = payload.get("capture").and_then(|c| c.get(direction)) {
-                if matches!(artifact.get("availability").and_then(Value::as_str), Some("expired" | "inaccessible" | "unknown")) { unavailable_artifacts += 1; }
+                if matches!(
+                    artifact.get("availability").and_then(Value::as_str),
+                    Some("expired" | "inaccessible" | "unknown")
+                ) {
+                    unavailable_artifacts += 1;
+                }
             }
         }
     }
@@ -543,7 +588,9 @@ fn trace_claim(claim_id: &str, statement: &str, source: &str) -> EpistemicTraceC
     }
 }
 
-pub fn validate_knowledge_continuity(continuity: &KnowledgeContinuity) -> KnowledgeContinuityValidation {
+pub fn validate_knowledge_continuity(
+    continuity: &KnowledgeContinuity,
+) -> KnowledgeContinuityValidation {
     let mut failures = Vec::new();
     if !continuity.chain_continuous {
         failures.push("hash chain continuity failed".to_string());
@@ -585,7 +632,9 @@ fn gap_remediation(code: &str) -> &'static str {
             "Reconcile export verdict with replayed governance projection."
         }
         "missing_policy_reference" => "Include policy_version in export metadata.",
-        "missing_policy_artifact" => "Archive policy bytes or digest with export for years-later replay.",
+        "missing_policy_artifact" => {
+            "Archive policy bytes or digest with export for years-later replay."
+        }
         "unresolved_lineage" => "Resolve delegation lineage or document orphaned runs.",
         "missing_evidence_reference" => "Bind bundle evidence references to export events.",
         "unsigned_dependency" => "Sign required dependencies or record waiver under policy.",
@@ -768,7 +817,13 @@ fn build_decision_knowledge_trace(
         ));
     }
 
-    for slice in [&mut known, &mut evidenced, &mut inferred, &mut changed, &mut unverifiable] {
+    for slice in [
+        &mut known,
+        &mut evidenced,
+        &mut inferred,
+        &mut changed,
+        &mut unverifiable,
+    ] {
         slice.sort_by(|a, b| a.claim_id.cmp(&b.claim_id));
     }
 
@@ -827,7 +882,10 @@ fn external_artifact_paths(export: &Value) -> Vec<String> {
                 .and_then(|p| p.get("artifact_path"))
                 .and_then(|v| v.as_str())
             {
-                if path.starts_with("registry://") || path.starts_with("http://") || path.starts_with("https://") {
+                if path.starts_with("registry://")
+                    || path.starts_with("http://")
+                    || path.starts_with("https://")
+                {
                     paths.push(path.to_string());
                 }
             }
@@ -850,7 +908,10 @@ fn lineage_resolved_from_export(
         return status == "ok";
     }
     if let Some(lineage) = &replay.lineage {
-        if let Some(status) = lineage.get("lineage_integrity_status").and_then(|v| v.as_str()) {
+        if let Some(status) = lineage
+            .get("lineage_integrity_status")
+            .and_then(|v| v.as_str())
+        {
             return status == "ok";
         }
     }
@@ -1131,7 +1192,9 @@ mod tests {
         let r = evaluate(&export, Some(false));
         assert!(r.compliance_verdict_valid);
         assert_eq!(r.status, EpistemicReadinessStatus::Partial);
-        assert!(r.readiness_gaps.contains(&"missing_policy_artifact".to_string()));
+        assert!(r
+            .readiness_gaps
+            .contains(&"missing_policy_artifact".to_string()));
     }
 
     #[test]
@@ -1229,7 +1292,9 @@ mod tests {
             },
         );
         assert_eq!(r.status, EpistemicReadinessStatus::NotReady);
-        assert!(r.readiness_gaps.contains(&"unsigned_dependency".to_string()));
+        assert!(r
+            .readiness_gaps
+            .contains(&"unsigned_dependency".to_string()));
     }
 
     #[test]
@@ -1423,9 +1488,18 @@ mod tests {
         let summary = provider_trace_summary(&export);
         assert_eq!(summary["invocation_count"], json!(3));
         assert_eq!(summary["digest_only_artifact_count"], json!(1));
-        assert_eq!(summary["requested_model_identities_with_backend_fingerprint_changes"], json!(1));
-        assert_eq!(summary["invocations_with_unknown_provider_metadata"], json!(1));
+        assert_eq!(
+            summary["requested_model_identities_with_backend_fingerprint_changes"],
+            json!(1)
+        );
+        assert_eq!(
+            summary["invocations_with_unknown_provider_metadata"],
+            json!(1)
+        );
         assert_eq!(summary["unavailable_or_unknown_artifact_count"], json!(3));
-        assert_eq!(summary["artifact_bytes_fetched_during_readiness"], json!(false));
+        assert_eq!(
+            summary["artifact_bytes_fetched_during_readiness"],
+            json!(false)
+        );
     }
 }

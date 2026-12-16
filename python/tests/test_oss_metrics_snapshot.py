@@ -1,6 +1,6 @@
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
@@ -67,7 +67,7 @@ class OSSMetricsSnapshotTests(unittest.TestCase):
         _, responses = base_responses()
         snapshot = collect_snapshot(
             "AIGovDev/aigov-core",
-            now=datetime(2026, 11, 27, tzinfo=timezone.utc),
+            now=datetime(2026, 11, 27, tzinfo=UTC),
             fetcher=FakeAPI(responses),
         )
 

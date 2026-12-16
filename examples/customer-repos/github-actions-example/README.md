@@ -27,7 +27,7 @@ GitHub Actions job
 - **Evidence-first**: training, evaluation, approval, and promotion events are recorded before deployment is allowed.
 - **Fail-closed**: missing prerequisites surface as **`BLOCKED`** with machine-readable reasons — not silent green builds.
 
-Canonical integration notes live in [`docs/github-action.md`](../../docs/github-action.md) and the published composite action under **`.github/actions/aigov-check/`**.
+Canonical integration notes live in [`docs/github-action.md`](../../../docs/github-action.md) and the published composite action under **`.github/actions/aigov-check/`**.
 
 ## Expected evidence pack flow
 

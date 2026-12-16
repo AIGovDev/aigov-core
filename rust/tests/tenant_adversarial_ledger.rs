@@ -59,13 +59,20 @@ async fn adversarial_tenants_are_isolated_over_http() {
     std::env::set_var("AIGOV_API_KEYS_JSON", Value::Object(map).to_string());
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_POLICY_DIR", env!("CARGO_MANIFEST_DIR"));
-    std::env::set_var("AIGOV_POLICY_FILE", concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"));
+    std::env::set_var(
+        "AIGOV_POLICY_FILE",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/policy.dev.json"),
+    );
     std::env::set_var("AIGOV_API_USAGE_STORE", "memory");
     std::env::remove_var("AIGOV_DATABASE_URL");
     std::env::remove_var("DATABASE_URL");
     std::env::remove_var("AIGOV_LEDGER_LEGACY_TENANTS");
 
-    let app = build_router(build_app_state().await.expect("startup accepts distinct tenants"));
+    let app = build_router(
+        build_app_state()
+            .await
+            .expect("startup accepts distinct tenants"),
+    );
 
     for (i, (key, _)) in tenants.iter().enumerate() {
         let ev = json!({"event_id": format!("ev-{i}"), "event_type": "ai_discovery_reported",
@@ -77,22 +84,39 @@ async fn adversarial_tenants_are_isolated_over_http() {
     for (i, (key, tenant)) in tenants.iter().enumerate() {
         let (s, body) = bundle(&app, key).await;
         assert_eq!(s, 200, "tenant {tenant:?} reads own run");
-        assert!(body.contains(&format!("\"ev-{i}\"")), "tenant {tenant:?} must see its own event");
+        assert!(
+            body.contains(&format!("\"ev-{i}\"")),
+            "tenant {tenant:?} must see its own event"
+        );
         for j in 0..tenants.len() {
             if j != i {
-                assert!(!body.contains(&format!("\"ev-{j}\"")), "tenant {tenant:?} must not see event {j}");
+                assert!(
+                    !body.contains(&format!("\"ev-{j}\"")),
+                    "tenant {tenant:?} must not see event {j}"
+                );
             }
         }
     }
 
     // Every ledger file is directly inside the ledger directory (no traversal, no escape).
-    let all: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().path()).collect();
+    let all: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     for f in &all {
-        assert_eq!(f.parent().unwrap(), dir.path(), "ledger file escaped the ledger directory");
+        assert_eq!(
+            f.parent().unwrap(),
+            dir.path(),
+            "ledger file escaped the ledger directory"
+        );
     }
     let ledgers: Vec<_> = all
         .iter()
         .filter(|f| f.file_name().unwrap().to_string_lossy().ends_with(".jsonl"))
         .collect();
-    assert_eq!(ledgers.len(), tenants.len(), "one ledger per distinct tenant: {ledgers:?}");
+    assert_eq!(
+        ledgers.len(),
+        tenants.len(),
+        "one ledger per distinct tenant: {ledgers:?}"
+    );
 }

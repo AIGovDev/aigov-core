@@ -1,5 +1,5 @@
-use crate::contracts::{AIGovPolicyV1, PolicySignatureV1};
 use crate::aigov_environment::AIGovEnvironment;
+use crate::contracts::{AIGovPolicyV1, PolicySignatureV1};
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -54,7 +54,9 @@ pub fn kid_for_verifying_key(vk: &VerifyingKey) -> String {
 }
 
 pub(crate) fn is_kid(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// Parse an RFC 3339 timestamp. An offset is required (same rule as the Python verifier).
@@ -66,7 +68,9 @@ pub fn parse_rfc3339_utc(s: &str) -> Result<DateTime<Utc>, String> {
 
 /// Canonical v3 timestamp: UTC, whole seconds, literal `Z` (`YYYY-MM-DDTHH:MM:SSZ`).
 pub fn canonical_utc_timestamp(s: &str) -> Result<String, String> {
-    Ok(parse_rfc3339_utc(s)?.format("%Y-%m-%dT%H:%M:%SZ").to_string())
+    Ok(parse_rfc3339_utc(s)?
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string())
 }
 
 /// Refuse any other spelling of a v3 timestamp (equal instants must not yield different digests).
@@ -95,7 +99,11 @@ pub fn is_key_revoked(trust: &PolicyTrustStore, issuer_id: &str, kid: &str) -> b
 }
 
 /// (activated_at_utc, max_active_signing_key_days) from the trust configuration.
-pub fn lifecycle_for(trust: &PolicyTrustStore, issuer_id: &str, kid: &str) -> (Option<String>, Option<i64>) {
+pub fn lifecycle_for(
+    trust: &PolicyTrustStore,
+    issuer_id: &str,
+    kid: &str,
+) -> (Option<String>, Option<i64>) {
     let activated = trust
         .activations
         .get(issuer_id)
@@ -152,7 +160,9 @@ pub fn check_signing_key(
         .get(issuer_id)
         .is_some_and(|keys| keys.iter().any(|vk| kid_for_verifying_key(vk) == kid));
     if !listed {
-        return Err(format!("signing key {kid} is not listed in the trust configuration for issuer {issuer_id}"));
+        return Err(format!(
+            "signing key {kid} is not listed in the trust configuration for issuer {issuer_id}"
+        ));
     }
     if is_key_revoked(trust, issuer_id, kid) {
         return Err(format!("signing key {kid} is revoked and must not sign"));
@@ -232,10 +242,15 @@ pub fn load_trust_store_from_env() -> Result<PolicyTrustStore, String> {
         for a in it.key_activations {
             let kid = a.kid.trim().to_ascii_lowercase();
             if !is_kid(&kid) {
-                return Err(format!("invalid key_activations kid for issuer_id={issuer}"));
+                return Err(format!(
+                    "invalid key_activations kid for issuer_id={issuer}"
+                ));
             }
             let at = parse_rfc3339_utc(&a.activated_at_utc)?;
-            activations.entry(issuer.clone()).or_default().insert(kid, at);
+            activations
+                .entry(issuer.clone())
+                .or_default()
+                .insert(kid, at);
         }
         out.insert(issuer, keys);
     }
@@ -365,7 +380,10 @@ pub fn archival_status(
         if revoked_at.is_some_and(|r| t >= r) {
             return "signed_after_revocation";
         }
-        if !matches!(window_at_verified_time, None | Some("no_limit") | Some("active")) {
+        if !matches!(
+            window_at_verified_time,
+            None | Some("no_limit") | Some("active")
+        ) {
             return "signed_outside_active_period";
         }
         if time_trust == "partially_verified" {
@@ -429,9 +447,18 @@ impl RecordReport {
         }
     }
 
-    pub fn from_facts(index: usize, issuer_id: &str, facts: RecordFacts, trust: &PolicyTrustStore) -> Self {
+    pub fn from_facts(
+        index: usize,
+        issuer_id: &str,
+        facts: RecordFacts,
+        trust: &PolicyTrustStore,
+    ) -> Self {
         let (activated, max_days) = lifecycle_for(trust, issuer_id, &facts.kid);
-        let revoked_at = trust.revoked_keys.get(issuer_id).and_then(|m| m.get(&facts.kid)).copied();
+        let revoked_at = trust
+            .revoked_keys
+            .get(issuer_id)
+            .and_then(|m| m.get(&facts.kid))
+            .copied();
         RecordReport {
             index,
             version: facts.version,
@@ -519,7 +546,8 @@ pub fn apply_timestamp(
     report.time_trust = result.time_trust();
     report.revocation_status = Some(result.revocation_status);
     report.policy_status = Some(result.policy_status);
-    if let (true, Some(t), Some(kid)) = (result.verified(), result.gen_time_utc, report.kid.clone()) {
+    if let (true, Some(t), Some(kid)) = (result.verified(), result.gen_time_utc, report.kid.clone())
+    {
         report.window_at_verified_time =
             Some(key_window_status(trust, &report.issuer_id, &kid, t).to_string());
         report.verified_signing_time_utc = Some(t);
@@ -599,7 +627,9 @@ fn check_policy_record_crypto(
                 _ => return Err(format!("ambiguous trusted keys for kid {kid}")),
             };
             vk.verify_strict(expected.as_bytes(), &sig_obj)
-                .map_err(|_| "ed25519 signature verification failed for the record's key".to_string())?;
+                .map_err(|_| {
+                    "ed25519 signature verification failed for the record's key".to_string()
+                })?;
             Ok(RecordFacts {
                 version: Some(POLICY_PAYLOAD_VERSION_V3),
                 kid,
@@ -650,7 +680,9 @@ fn check_policy_record_crypto(
                 claimed_expires_at_utc: None,
             })
         }
-        Some(other) => Err(format!("unsupported policy signature payload_version {other}")),
+        Some(other) => Err(format!(
+            "unsupported policy signature payload_version {other}"
+        )),
     }
 }
 
@@ -746,7 +778,13 @@ pub fn check_policy_signatures_archival(
             match check_policy_record_crypto(trust, policy, &payload_digest, sig) {
                 Ok(facts) => {
                     let mut report = RecordReport::from_facts(index, &issuer_id, facts, trust);
-                    apply_timestamp(&mut report, trust, &sig.signature.value, sig.timestamp.as_ref(), timestamp);
+                    apply_timestamp(
+                        &mut report,
+                        trust,
+                        &sig.signature.value,
+                        sig.timestamp.as_ref(),
+                        timestamp,
+                    );
                     report
                 }
                 Err(e) => RecordReport::invalid(index, sig.payload_version, &issuer_id, e),

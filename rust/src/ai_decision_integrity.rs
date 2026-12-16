@@ -5,7 +5,16 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
-pub type EventChainRow = (i64, String, String, String, String, String, DateTime<Utc>, Value);
+pub type EventChainRow = (
+    i64,
+    String,
+    String,
+    String,
+    String,
+    String,
+    DateTime<Utc>,
+    Value,
+);
 
 pub const GENESIS_PREV: &str = "GENESIS_ALL_ZERO";
 pub const DIGEST_CANONICAL: &str = "canonical_json_v1";
@@ -344,7 +353,9 @@ pub fn verify_event_chain_rows(
         );
     }
     let mut prev_expected = GENESIS_PREV.to_string();
-    for (index, (seq, etype, digest, prev_stored, hash_stored, algo, created_at, payload)) in rows.iter().enumerate() {
+    for (index, (seq, etype, digest, prev_stored, hash_stored, algo, created_at, payload)) in
+        rows.iter().enumerate()
+    {
         let expected_seq = i64::try_from(index + 1).unwrap_or(i64::MAX);
         if *seq != expected_seq {
             return (

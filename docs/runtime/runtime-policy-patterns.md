@@ -8,7 +8,7 @@ The repository ships a **documentation-only** JSON sample:
 
 - [`../../examples/runtime-governance/sample-runtime-policy.json`](../../examples/runtime-governance/sample-runtime-policy.json)
 
-It is validated by [`scripts/runtime_sdk_check.py`](../../scripts/runtime_sdk_check.py) for presence and schema version only — **not** consumed by the Rust runtime.
+The sample is documentation for integration design. The Rust runtime does not consume this file.
 
 ## Practical patterns
 

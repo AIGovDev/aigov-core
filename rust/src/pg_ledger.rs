@@ -25,7 +25,9 @@ pub const GENESIS: &str = "GENESIS";
 /// whatever was not committed, which is the failure the points exist to test.
 #[cfg(feature = "fault-injection")]
 fn crash_point(name: &str) {
-    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1") && std::env::var("AIGOV_TEST_CRASH_AT").as_deref() == Ok(name) {
+    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1")
+        && std::env::var("AIGOV_TEST_CRASH_AT").as_deref() == Ok(name)
+    {
         std::process::exit(137);
     }
 }
@@ -128,7 +130,10 @@ pub enum AppendError {
 
 /// How long the acknowledgement barrier waits for a synchronous standby to flush the commit. `AIGOV_DB_CONFIRM_TIMEOUT_MS`, default 5000.
 fn confirm_timeout() -> std::time::Duration {
-    let ms = std::env::var("AIGOV_DB_CONFIRM_TIMEOUT_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(5000);
+    let ms = std::env::var("AIGOV_DB_CONFIRM_TIMEOUT_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .unwrap_or(5000);
     std::time::Duration::from_millis(ms)
 }
 
@@ -143,7 +148,10 @@ async fn confirm_standby_flush(pool: &DbPool, mode: DurabilityMode) -> Result<()
     }
     let timeout = confirm_timeout();
     let started = std::time::Instant::now();
-    let (lsn,): (String,) = sqlx::query_as("SELECT pg_current_wal_flush_lsn()::text").fetch_one(pool).await.map_err(store)?;
+    let (lsn,): (String,) = sqlx::query_as("SELECT pg_current_wal_flush_lsn()::text")
+        .fetch_one(pool)
+        .await
+        .map_err(store)?;
     loop {
         let (confirmed,): (i64,) = sqlx::query_as(
             "SELECT count(*)::bigint FROM pg_stat_replication WHERE sync_state IN ('sync', 'quorum') AND flush_lsn >= $1::pg_lsn",
@@ -185,29 +193,42 @@ pub fn durability_mode_from_env() -> Result<DurabilityMode, String> {
         Ok(v) => match v.trim() {
             "" | "sync" => Ok(DurabilityMode::Sync),
             "single_node" => Ok(DurabilityMode::SingleNode),
-            other => Err(format!("AIGOV_DB_DURABILITY={other:?} is not a known mode (use sync or single_node)")),
+            other => Err(format!(
+                "AIGOV_DB_DURABILITY={other:?} is not a known mode (use sync or single_node)"
+            )),
         },
     }
 }
 
 /// Verifies, on the connected server and inside the append transaction, the durability configuration for `mode`.
-async fn verify_durability(conn: &mut sqlx::PgConnection, mode: DurabilityMode) -> Result<(), AppendError> {
+async fn verify_durability(
+    conn: &mut sqlx::PgConnection,
+    mode: DurabilityMode,
+) -> Result<(), AppendError> {
     let unverified = |m: String| AppendError::DurabilityUnverified(m);
     let (in_recovery,): (bool,) = sqlx::query_as("SELECT pg_is_in_recovery()")
         .fetch_one(&mut *conn)
         .await
         .map_err(store)?;
     if in_recovery {
-        return Err(unverified("this server is a standby; it does not issue authorizations".to_string()));
+        return Err(unverified(
+            "this server is a standby; it does not issue authorizations".to_string(),
+        ));
     }
-    let (sync_commit,): (String,) = sqlx::query_as("SHOW synchronous_commit").fetch_one(&mut *conn).await.map_err(store)?;
+    let (sync_commit,): (String,) = sqlx::query_as("SHOW synchronous_commit")
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(store)?;
     if !matches!(sync_commit.as_str(), "on" | "remote_write" | "remote_apply") {
         return Err(unverified(format!(
             "synchronous_commit is {sync_commit:?}: commits would be acknowledged without a standby copy"
         )));
     }
     if mode == DurabilityMode::Sync {
-        let (names,): (String,) = sqlx::query_as("SHOW synchronous_standby_names").fetch_one(&mut *conn).await.map_err(store)?;
+        let (names,): (String,) = sqlx::query_as("SHOW synchronous_standby_names")
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(store)?;
         if names.trim().is_empty() {
             return Err(unverified(
                 "synchronous_standby_names is empty: no standby is required to acknowledge a commit".to_string(),
@@ -219,7 +240,10 @@ async fn verify_durability(conn: &mut sqlx::PgConnection, mode: DurabilityMode) 
                 .await
                 .map_err(store)?;
         if streaming_sync == 0 {
-            return Err(unverified("no synchronous standby is streaming: refusing rather than committing without one".to_string()));
+            return Err(unverified(
+                "no synchronous standby is streaming: refusing rather than committing without one"
+                    .to_string(),
+            ));
         }
     }
     Ok(())
@@ -246,16 +270,25 @@ pub fn record_hash(prev_hash: &str, event_json: &str) -> String {
 }
 
 /// The events of one run, in sequence order, from the database.
-pub async fn events_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Result<Vec<EvidenceEvent>, String> {
-    let rows: Vec<(String,)> = sqlx::query_as("SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq")
-        .bind(tenant)
-        .bind(run_id)
-        .fetch_all(pool)
-        .await
-        .map_err(|e| format!("ledger read failed: {e}"))?;
+pub async fn events_for_run(
+    pool: &DbPool,
+    tenant: &str,
+    run_id: &str,
+) -> Result<Vec<EvidenceEvent>, String> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
+    )
+    .bind(tenant)
+    .bind(run_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| format!("ledger read failed: {e}"))?;
     let mut events: Vec<EvidenceEvent> = rows
         .into_iter()
-        .map(|(json,)| serde_json::from_str::<EvidenceEvent>(&json).map_err(|e| format!("ledger record is not an event: {e}")))
+        .map(|(json,)| {
+            serde_json::from_str::<EvidenceEvent>(&json)
+                .map_err(|e| format!("ledger record is not an event: {e}"))
+        })
         .collect::<Result<_, _>>()?;
     // The same order as the file ledger's readers, so exports and verdicts agree across backends.
     events.sort_by(crate::bundle::stable_event_order);
@@ -272,7 +305,13 @@ pub async fn database_now(pool: &DbPool) -> Result<DateTime<Utc>, String> {
 }
 
 /// Append one event with a fixed event JSON (`req.event_json`). See `append_stamped`.
-pub async fn append<C, F>(pool: &DbPool, req: Request<'_>, pins: Pins<'_>, check: C, sign: Option<F>) -> Result<Appended, AppendError>
+pub async fn append<C, F>(
+    pool: &DbPool,
+    req: Request<'_>,
+    pins: Pins<'_>,
+    check: C,
+    sign: Option<F>,
+) -> Result<Appended, AppendError>
 where
     C: FnOnce(&[EvidenceEvent]) -> Result<(), String>,
     F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
@@ -307,7 +346,10 @@ where
         // statement_timeout does not interrupt it). The disclosure rule is unchanged: nothing is disclosed until a synchronous standby has
         // flushed the WAL position of this commit. A commit that is not yet on the standby is not disclosed, so a failover before the
         // standby has it leaves no disclosed authorization behind.
-        sqlx::query("SET LOCAL synchronous_commit = local").execute(&mut *tx).await.map_err(store)?;
+        sqlx::query("SET LOCAL synchronous_commit = local")
+            .execute(&mut *tx)
+            .await
+            .map_err(store)?;
     }
 
     sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
@@ -317,12 +359,16 @@ where
         .await
         .map_err(store)?;
     // 1. The tenant's tail, and the linearization point. The clock is read after the lock is held.
-    let (head_seq, head_hash): (i64, String) = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
-        .bind(req.tenant)
+    let (head_seq, head_hash): (i64, String) =
+        sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+            .bind(req.tenant)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(store)?;
+    let (now,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()")
         .fetch_one(&mut *tx)
         .await
         .map_err(store)?;
-    let (now,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()").fetch_one(&mut *tx).await.map_err(store)?;
     crash_point("pg_after_lock");
     // The tenant's cutover state, read under the head lock: a retirement (which takes the same lock) is either already visible here,
     // or waits for this transaction.
@@ -345,10 +391,17 @@ where
             .await
             .map_err(|e| AppendError::AnchorUnavailable(format!("policy anchor read failed: {e}")))?;
         let Some((anchored, digest)) = row else {
-            return Err(AppendError::AnchorUnavailable(format!("no policy revision anchor row for {}", pin.policy_id)));
+            return Err(AppendError::AnchorUnavailable(format!(
+                "no policy revision anchor row for {}",
+                pin.policy_id
+            )));
         };
-        let anchored = u64::try_from(anchored)
-            .map_err(|_| AppendError::AnchorUnavailable(format!("anchored revision for {} is negative", pin.policy_id)))?;
+        let anchored = u64::try_from(anchored).map_err(|_| {
+            AppendError::AnchorUnavailable(format!(
+                "anchored revision for {} is negative",
+                pin.policy_id
+            ))
+        })?;
         if anchored > pin.revision {
             return Err(AppendError::AnchorSuperseded(format!(
                 "policy {} revision {} is superseded by anchored revision {}",
@@ -369,13 +422,17 @@ where
         }
     }
     if let Some(reg) = pins.registry {
-        let row: Option<(i64, String)> = sqlx::query_as("SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE")
-            .bind(reg.registry_id)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(|e| AppendError::AnchorUnavailable(format!("registry anchor read failed: {e}")))?;
+        let row: Option<(i64, String)> = sqlx::query_as(
+            "SELECT seq, head_hash FROM key_registry_anchor WHERE registry_id = $1 FOR SHARE",
+        )
+        .bind(reg.registry_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| AppendError::AnchorUnavailable(format!("registry anchor read failed: {e}")))?;
         let Some((seq, anchored_head)) = row else {
-            return Err(AppendError::AnchorUnavailable("no key registry anchor row".to_string()));
+            return Err(AppendError::AnchorUnavailable(
+                "no key registry anchor row".to_string(),
+            ));
         };
         if u64::try_from(seq).ok() != Some(reg.version) || anchored_head != reg.head_hash {
             return Err(AppendError::RegistryStale(format!(
@@ -429,15 +486,20 @@ where
     }
 
     // The run's events, read under the lock, and the caller's policy check against them.
-    let rows: Vec<(String,)> = sqlx::query_as("SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq")
-        .bind(req.tenant)
-        .bind(req.run_id)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(store)?;
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
+    )
+    .bind(req.tenant)
+    .bind(req.run_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(store)?;
     let mut run_events: Vec<EvidenceEvent> = rows
         .iter()
-        .map(|(json,)| serde_json::from_str::<EvidenceEvent>(json).map_err(|e| AppendError::Store(format!("ledger record is not an event: {e}"))))
+        .map(|(json,)| {
+            serde_json::from_str::<EvidenceEvent>(json)
+                .map_err(|e| AppendError::Store(format!("ledger record is not an event: {e}")))
+        })
         .collect::<Result<_, _>>()?;
     run_events.sort_by(crate::bundle::stable_event_order);
     let run_events_before = run_events.len();
@@ -447,8 +509,8 @@ where
     let event_json = stamp(now).map_err(AppendError::Store)?;
     // The stamped record must name the event the request names: the duplicate check and the approval gate use req.event_id and
     // req.event_type, so a mismatch would chain one identity and index another. Refused here, inside the transaction, so nothing is recorded.
-    let stamped: serde_json::Value =
-        serde_json::from_str(&event_json).map_err(|e| AppendError::Store(format!("stamped event is not JSON: {e}")))?;
+    let stamped: serde_json::Value = serde_json::from_str(&event_json)
+        .map_err(|e| AppendError::Store(format!("stamped event is not JSON: {e}")))?;
     if stamped.get("event_id").and_then(|v| v.as_str()) != Some(req.event_id)
         || stamped.get("event_type").and_then(|v| v.as_str()) != Some(req.event_type)
     {
@@ -502,22 +564,29 @@ where
     match inserted {
         Ok(_) => {}
         // Another tenant recorded this event id after our check. Nothing is written; a retry is then answered as a duplicate.
-        Err(e) if is_unique_violation(&e) => return Err(AppendError::Store("event id recorded concurrently; retry".to_string())),
+        Err(e) if is_unique_violation(&e) => {
+            return Err(AppendError::Store(
+                "event id recorded concurrently; retry".to_string(),
+            ))
+        }
         Err(e) => return Err(store(e)),
     }
-    sqlx::query("UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1")
-        .bind(req.tenant)
-        .bind(next_seq)
-        .bind(&hash)
-        .execute(&mut *tx)
-        .await
-        .map_err(store)?;
+    sqlx::query(
+        "UPDATE ledger_heads SET seq = $2, head_hash = $3, updated_at = now() WHERE tenant_id = $1",
+    )
+    .bind(req.tenant)
+    .bind(next_seq)
+    .bind(&hash)
+    .execute(&mut *tx)
+    .await
+    .map_err(store)?;
 
     // 6. The authorization, signed before commit, with the database issue time.
     let mut authorization_json = None;
     let mut expires_at = None;
     if let Some(sign) = sign {
-        let signed = sign(&hash, now).map_err(|e| AppendError::Store(format!("signing refused: {e}")))?;
+        let signed =
+            sign(&hash, now).map_err(|e| AppendError::Store(format!("signing refused: {e}")))?;
         sqlx::query(
             "INSERT INTO issued_authorizations (tenant_id, event_id, authorization_json, issued_at, expires_at, principal_id) \
              VALUES ($1, $2, $3, $4, $5, $6)",
@@ -571,11 +640,12 @@ pub async fn verify_chain(pool: &DbPool, tenant: &str) -> Result<i64, String> {
         }
         prev = hash.clone();
     }
-    let head: Option<(i64, String)> = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1")
-        .bind(tenant)
-        .fetch_optional(pool)
-        .await
-        .map_err(|e| e.to_string())?;
+    let head: Option<(i64, String)> =
+        sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1")
+            .bind(tenant)
+            .fetch_optional(pool)
+            .await
+            .map_err(|e| e.to_string())?;
     if let Some((seq, head_hash)) = head {
         if seq != rows.len() as i64 || head_hash != prev {
             return Err("head does not match the last record".to_string());
@@ -585,7 +655,11 @@ pub async fn verify_chain(pool: &DbPool, tenant: &str) -> Result<i64, String> {
 }
 
 /// The chain positions of a run's records, from the database (the database counterpart of `audit_export::chain_refs_from_file`).
-pub async fn chain_refs_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Result<Vec<crate::audit_export::ChainRef>, String> {
+pub async fn chain_refs_for_run(
+    pool: &DbPool,
+    tenant: &str,
+    run_id: &str,
+) -> Result<Vec<crate::audit_export::ChainRef>, String> {
     let rows: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT event_id, prev_hash, record_hash FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
     )
@@ -596,17 +670,25 @@ pub async fn chain_refs_for_run(pool: &DbPool, tenant: &str, run_id: &str) -> Re
     .map_err(|e| format!("ledger read failed: {e}"))?;
     Ok(rows
         .into_iter()
-        .map(|(event_id, prev_hash, record_hash)| crate::audit_export::ChainRef { event_id, prev_hash, record_hash })
+        .map(
+            |(event_id, prev_hash, record_hash)| crate::audit_export::ChainRef {
+                event_id,
+                prev_hash,
+                record_hash,
+            },
+        )
         .collect())
 }
 
 /// The latest cutover state of a tenant in this database: `Some("database")`, `Some("retired")`, or `None` when the tenant was never
 /// migrated (a database-native tenant).
 pub async fn cutover_state(pool: &DbPool, tenant: &str) -> Result<Option<String>, String> {
-    let row: Option<(String,)> = sqlx::query_as("SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1")
-        .bind(tenant)
-        .fetch_optional(pool)
-        .await
-        .map_err(|e| format!("cutover state read failed: {e}"))?;
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT state FROM tenant_cutover_log WHERE tenant_id = $1 ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(tenant)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| format!("cutover state read failed: {e}"))?;
     Ok(row.map(|r| r.0))
 }

@@ -4,7 +4,7 @@ Use the read-only snapshot script to collect dated repository and package statis
 
 ## Collect a snapshot
 
-From the repository root, using Python 3.10 or newer:
+From the repository root, using Python 3.11 or newer:
 
 ```bash
 python3 scripts/oss_metrics_snapshot.py \

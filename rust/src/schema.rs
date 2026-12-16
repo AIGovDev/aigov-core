@@ -1,7 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 pub type EmptyLineageFields = (
-    Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
 );
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]

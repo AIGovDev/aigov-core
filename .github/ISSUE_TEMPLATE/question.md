@@ -29,4 +29,4 @@ Commands, docs links, or steps you followed.
 
 ## Adoption or docs feedback
 
-If this is **pilot / integration feedback** rather than a defect, see **[`docs/community/adoption-feedback-intake.md`](../../docs/community/adoption-feedback-intake.md)** and **[`docs/reference-integrations.md`](../../docs/reference-integrations.md)**.
+If this is **pilot / integration feedback** rather than a defect, see **[reference integrations](../../docs/reference-integrations.md)**.

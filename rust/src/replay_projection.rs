@@ -77,12 +77,8 @@ pub fn project_governance_state(
     exported_at: Option<String>,
     policy_cfg: &PolicyConfig,
 ) -> ReplayProjection {
-    let state = derive_current_state_from_events_with_context(
-        run_id,
-        events,
-        bundle_sha256,
-        exported_at,
-    );
+    let state =
+        derive_current_state_from_events_with_context(run_id, events, bundle_sha256, exported_at);
     let outcome = derive_verdict_from_state(&state, policy_cfg);
     let lifecycle_transitions = build_lifecycle_transitions(events);
     let explanation = explain_verdict(&state, &outcome, &lifecycle_transitions);
@@ -156,11 +152,15 @@ fn explain_verdict(
     }
 
     if outcome.verdict == "VALID" {
-        what_unlocked.push("All governance gates satisfied; model promotion state is promoted.".to_string());
+        what_unlocked
+            .push("All governance gates satisfied; model promotion state is promoted.".to_string());
         if transitions.iter().any(|t| t.event_type == "human_approved") {
             what_unlocked.push("human_approved evidence recorded.".to_string());
         }
-        if transitions.iter().any(|t| t.event_type == "evaluation_reported") {
+        if transitions
+            .iter()
+            .any(|t| t.event_type == "evaluation_reported")
+        {
             what_unlocked.push("evaluation_reported with passed=true.".to_string());
         }
     } else if outcome.verdict == "BLOCKED" {
