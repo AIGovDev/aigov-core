@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.aigovdev/aigov-core",
+  "name": "io.github.AIGovDev/aigov-core",
   "title": "AIGov Core",
   "description": "Local MCP bridge for AI governance evidence validation and audit records.",
   "repository": {
