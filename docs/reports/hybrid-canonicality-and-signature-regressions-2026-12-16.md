@@ -20,22 +20,20 @@ Follow-up to the post-merge audit of PR #584. The base is `origin/staging` at `a
 
 ## Evaluation gate
 
-Status: pass for the local checks listed below. The GitHub checks on the PR head are the authority for merge.
+Status: pass for every local check listed below, on the branch head after merging `origin/staging` at `1bfd1b77` (PR #590 included). The GitHub checks on the PR head are the authority for merge.
 
 Executed locally, exact commands and results:
 
-- `cargo test --locked --release --test export_integer_range --test hybrid_timestamp_vectors --test hybrid_signature_bitflip --test hybrid_export --test export_signature_binding` in `rust/`: 17 passed, 0 failed.
-- `cargo clippy --locked --lib -- -D warnings` in `rust/`: pass.
 - `cargo fmt --manifest-path rust/Cargo.toml --all -- --check`: pass.
-- Python, through a direct runner, because pytest's disk guard could not start on the host. The test bodies ran with the Rust `hybrid_export_once` binary built from this branch: 62 passed, 0 failed, 0 skipped, covering the new integer, timestamp and bit-flip tests, the existing hybrid tests (including both interoperability directions), the legacy export binding and v3 shared-vector tests, the audit-export signing tests, the crypto-claim tests and the Rust-signed interop test.
-- Python `test_signed_audit_export_bundle_demo.py` (3 tests) ran and passed on an earlier build of this branch, before final formatting. It was not re-run after formatting.
-- Ruff `check` and `format --check` with `--target-version py311` for the five Python files CI lints: pass.
+- `cargo test --locked` in `rust/` (the full suite, debug profile, as `aigov-core-portable` runs it): 581 passed, 0 failed, 47 ignored. The ignored tests need `AIGOV_TEST_PG_ADMIN_URL` and are ignored in CI's portable job too.
+- `cargo clippy --locked --lib -- -D warnings` in `rust/`: pass.
+- Hybrid-crypto pytest, as `hybrid-crypto.yml` runs it, with `AIGOV_HYBRID_RUST_BIN` set to the release `hybrid_export_once` built from this branch: `python -m pytest python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py -q -rs`: 33 passed, 0 failed, 0 skipped. This includes both interoperability directions.
+- Python smoke pytest, as `python-aigov.yml` runs it (the list in its "Python smoke tests" step, from `python/`): 139 passed, 0 failed.
+- Ruff `check` and `format --check` with `--target-version py311` on the hybrid, test and docs-validator files (the hybrid workflow list) and on the smoke-job file list: pass.
+- `uv lock --check` with uv 0.13.15 and a frozen `uv sync` with the `dev`, `pqc`, `runs-postgres` and `agent-reference` extras: pass.
 - `make gate`, `make core-runtime-examples-check`, `make reference-integrations-check`, `make reconstructible-demo-check`, `scripts/validate_docs_links.py`: pass.
 
-Not executed on the host, and left to CI:
-
-- The full Python suite and the full Rust `cargo test --locked` suite. The host has 1.4 GB free, which is not enough for either.
-- Ruff on `python/aigov_py/audit_export_signing.py`. CI does not lint that file, and it already contained import-order findings before this change, so it was not reformatted.
+Not executed locally: the PostgreSQL-gated Rust tests (`AIGOV_TEST_PG_ADMIN_URL` is not set) and the full Python suite. The full Python suite runs nightly (release validation). `audit_export_signing.py` is not in CI's lint list and was not reformatted.
 
 ## Human approval gate
 
