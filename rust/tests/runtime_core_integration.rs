@@ -375,6 +375,56 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     .await;
     assert_eq!(body["verdict"], "BLOCKED");
 
+    // External trace identifiers are correlation metadata, not governance approval.
+    let run_id = "otel-linked-run";
+    let trace = json!({
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "00f067aa0ba902b7",
+        "trace_flags": "01",
+        "propagation": "w3c_traceparent"
+    });
+    let mut ev = discovery_event(run_id, "otel-linked-discovery");
+    ev["payload"]["external_trace"] = trace.clone();
+    let (status, receipt) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
+    assert_eq!(status, StatusCode::OK, "ingest failed: {receipt}");
+    let (_, summary) = send(
+        &app,
+        "GET",
+        &format!("/compliance-summary?run_id={run_id}"),
+        None,
+        "tenant-a-key",
+    )
+    .await;
+    assert_eq!(summary["verdict"], "BLOCKED");
+    let (status, export) = send(
+        &app,
+        "GET",
+        &format!("/api/export/{run_id}"),
+        None,
+        "tenant-a-key",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "export failed: {export}");
+    assert_eq!(export["decision"]["verdict"], "BLOCKED");
+    assert_eq!(
+        export["evidence_events"][0]["payload"]["external_trace"],
+        trace
+    );
+    assert_eq!(
+        export["evidence_hashes"]["log_chain"][0]["record_hash"],
+        receipt["record_hash"]
+    );
+    let (status, verify) = send(
+        &app,
+        "GET",
+        &format!("/verify/{run_id}"),
+        None,
+        "tenant-a-key",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(verify["ok"], true);
+
     // tenant isolation
     let run_id = "iso-run";
     ingest_all(&app, &[discovery_event(run_id, "iso-a")], "tenant-a-key").await;
