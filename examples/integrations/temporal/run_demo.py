@@ -185,9 +185,7 @@ async def main() -> None:
         )
         try:
             state = json.loads(running.state_file.read_text())
-            async with await WorkflowEnvironment.start_local(
-                dev_server_download_version="1.10.2"
-            ) as env:
+            async with await WorkflowEnvironment.start_local() as env:
                 # A separate Core run and executor store for each scenario.
                 for revoke in (False, True):
                     work = root / ("revoked" if revoke else "current")
