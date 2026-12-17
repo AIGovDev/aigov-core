@@ -10,7 +10,7 @@ AIGov Core accepts structured evidence, evaluates configured governance rules, d
 
 [Watch the 32-second MP4](docs/demo/smolagents-trusted-execution.mp4) · [Reproduce the run and verify its signed evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
 
-> **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. The runtime governance mode `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` (`off` by default, `shadow`, `enforced` for allowlisted tenants) is parsed and reported by `GET /ready`, and its decision rules are implemented and unit-tested (`rust/src/governance_mode.rs`). No route applies them yet: the preview endpoint `POST /v1/runtime/evaluate` and its governance overlay are specified in `docs/governance/runtime_enforcement_gate.md` but not implemented. `GET /compliance-summary` is unaffected by the mode.
+> **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. The runtime governance mode `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` (`off` by default, `shadow`, `enforced` for allowlisted tenants) is parsed and reported by `GET /ready`, and its decision rules are implemented and unit-tested (`rust/src/governance_mode.rs`). The internal authenticated `POST /governance-preview` applies the decision rules to a ledger-derived verdict, but cannot authorize execution. The intended preview endpoint `POST /v1/runtime/evaluate` and its governance overlay producers are specified in `docs/governance/runtime_enforcement_gate.md` but not implemented. `GET /compliance-summary` is unaffected by the mode.
 
 ## Why use it?
 
