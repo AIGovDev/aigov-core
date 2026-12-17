@@ -475,6 +475,20 @@ jobs:
             --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_quickstart" \
             --port 18299
 
+      - name: Verify authorization after Temporal Worker replacement
+        run: |
+          set -euo pipefail
+          python -m pip install -r examples/integrations/temporal/requirements.txt
+          python - <<'PYTHON'
+          import os
+          import psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
+              conn.execute("CREATE DATABASE aigov_temporal")
+          PYTHON
+          python examples/integrations/temporal/run_demo.py \
+            --binary "${GITHUB_WORKSPACE}/rust/target/release/aigov_audit" \
+            --database-url "postgresql://aigov_test:aigov_ci_only@127.0.0.1:5432/aigov_temporal"
+
       - name: Validate smolagents against release Core
         run: |
           set -euo pipefail
