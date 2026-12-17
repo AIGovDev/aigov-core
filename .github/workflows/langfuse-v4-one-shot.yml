@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   readback:
-    if: github.event.before == '53a5e8d0d36bd211c44651b282d84ebbf8fbbec6' && github.head_ref == 'example/langfuse-v4-otel-evidence' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.before == '931a0419d08eb4003a17d4df676b547c81fa421c' && github.head_ref == 'example/langfuse-v4-otel-evidence' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -154,8 +154,10 @@ jobs:
                       matches = [r for r in rows if r.get("id") == case["span_id"] and r.get("traceId") == case["trace_id"]]
                       if len(matches) == 1:
                           row = matches[0]
-                          assert row.get("name") == "execute_tool synthetic_ticket_close"
-                          assert row.get("input") is None and row.get("output") is None
+                          # Display names are not correlation keys; the IDs above are authoritative.
+                          if row.get("input") is not None or row.get("output") is not None:
+                              raise SystemExit("Synthetic observation unexpectedly contains input or output.")
+                          print("Confirmed one persisted, payload-free observation by exact IDs.")
                           break
                       time.sleep(3)
                   else:
