@@ -1,0 +1,81 @@
+name: Observe real Kubernetes runtime image digest
+on:
+  push:
+    branches:
+      - feat/kind-observed-oci-manifest-demo
+    paths:
+      - '.github/workflows/kind-runtime-image-observation.yml'
+      - 'examples/integrations/kubernetes-runtime-image/**'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_DB: aigov_kube_observation
+          POSTGRES_USER: aigov_demo
+          POSTGRES_PASSWORD: local_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aigov_demo -d aigov_kube_observation"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: '1.100.1'
+      - name: Build Core, SDK and the dependency-free fixture binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path rust/Cargo.toml --release --locked --bin aigov_audit
+          python -m pip install -e './python[agent-reference]'
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOTOOLCHAIN=local \
+            go build -trimpath -o "$RUNNER_TEMP/probe" examples/integrations/kubernetes-runtime-image/probe.go
+      - name: Create runner-only kind cluster
+        uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-runtime-local
+          wait: 120s
+      - name: Create loopback-only OCI registry and configure kind node
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name aigov-runtime-registry --restart=no -p 127.0.0.1:5001:5000 \
+            registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+          docker network connect kind aigov-runtime-registry
+          node=aigov-runtime-local-control-plane
+          docker exec "$node" mkdir -p /etc/containerd/certs.d/localhost:5001
+          printf '%s\n' '[host."http://aigov-runtime-registry:5000"]' '  capabilities = ["pull", "resolve"]' \
+            | docker exec -i "$node" tee /etc/containerd/certs.d/localhost:5001/hosts.toml
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5001/v2/
+      - name: Compare live Pod states with the verified Core approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          python examples/integrations/kubernetes-runtime-image/run_demo.py \
+            --probe "$RUNNER_TEMP/probe" --binary rust/target/release/aigov_audit \
+            --database-url 'postgresql://aigov_demo:local_ci_only@127.0.0.1:5432/aigov_kube_observation' \
+            | tee "$RUNNER_TEMP/runtime-observation.jsonl"
+      - name: Diagnostics if the integration fails
+        if: failure()
+        run: kubectl --context kind-aigov-runtime-local -n aigov-runtime-observation get pods -o wide || true
+      - name: Remove the disposable registry and cluster
+        if: always()
+        run: |
+          docker rm -f aigov-runtime-registry || true
+          kind delete cluster --name aigov-runtime-local || true
