@@ -44,6 +44,17 @@ request another attempt of a historic run from its GitHub Actions page.
 A hosted rerun executes that run's original commit, not the current branch
 head. There is no local recipe for minting GitHub Actions OIDC attestations.
 
+External teams do not need upstream write access for the offline command.
+For a fresh hosted proof, use a public fork you control with Actions enabled
+and [artifact attestations available](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations).
+Push a reviewable commit changing a file in this example directory to
+`feat/kind-observed-oci-manifest-demo` in that fork; the push branch and path
+must match the workflow filters. Use the fork's own Actions run, not a fork
+pull-request trigger in AIGov. Check that the proof names your fork's workflow,
+branch and exact source commit. The resulting provenance is for your fork,
+not the upstream attestation. This route was documented, not run against a
+new fork; organization Actions policy and runner availability still apply.
+
 See the [branch-only workflow](../../../.github/workflows/kind-runtime-image-observation.yml)
 for the exact commands and pinned setup. The entry points are:
 
