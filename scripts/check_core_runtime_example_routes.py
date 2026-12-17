@@ -37,6 +37,7 @@ MOUNTED_TEMPLATES = (
     "/ready",
     "/status",
     "/evidence",
+    "/governance-preview",
     "/bundle",
     "/bundle/{run_id}",
     "/bundle-hash",
