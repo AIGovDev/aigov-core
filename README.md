@@ -26,6 +26,12 @@ AIGov Core adds:
 
 This is a self-hostable runtime, not a hosted observability backend. It is different from a trace collector: the ledger projection is the source of the recorded governance verdict.
 
+## Run an example
+
+- [Check an agent action in the browser](https://govbase.dev/agent-action-check). Compare approved and observed results with synthetic records; no account or runtime required.
+- [Prefect: independently read back a synthetic ticket update](examples/integrations/prefect/README.md). Local Prefect 3.9.8 pause/resume API, SQLite fixture and [five smoke outcomes](examples/integrations/prefect/smoke-results.jsonl). This example does not call or require AIGov Core and is not production enforcement.
+- [smolagents: reproduce a Core-backed run and verify the evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration).
+
 ## Try it locally
 
 **Fastest real runtime demo:** Docker Compose starts the audit service and PostgreSQL; a small fixture then writes one synthetic event and checks the response, export, and hash chain.
