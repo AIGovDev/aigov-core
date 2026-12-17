@@ -1,12 +1,8 @@
 """Report-only observation of fresh named containers in a disposable kind fixture."""
 import argparse
-import gzip
-import hashlib
-import io
 import json
 import re
 import subprocess
-import tarfile
 import tempfile
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
@@ -14,25 +10,15 @@ from urllib.request import Request, urlopen
 
 from aigov_py.trusted import Decision, Integration, IntegrationConfig, Tool, migrate, start_core, stop_core
 from aigov_py.trusted.tools import args_binding_hash
+from prepare_fixture import CONFIG, LAYER, MANIFEST, descriptor, sha
 
 API = "http://127.0.0.1:5001"
 REPO = "localhost:5001/aigov-fixture"
 CONTEXT = "kind-aigov-runtime-local"
 NODE = "aigov-runtime-local-control-plane"
 NS = "aigov-runtime-observation"
-MANIFEST = "application/vnd.oci.image.manifest.v1+json"
-CONFIG = "application/vnd.oci.image.config.v1+json"
-LAYER = "application/vnd.oci.image.layer.v1.tar+gzip"
 DIGEST = r"sha256:[a-f0-9]{64}"
 TOOL = "declare_expected_manifest"
-
-
-def sha(data):
-    return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
-def encode(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
 
 
 def registry(path, method="GET", data=None, headers=None):
@@ -53,29 +39,46 @@ def blob(data, media):
     return {"digest": digest, "mediaType": media, "size": len(data)}
 
 
-def publish_fixture(probe, variant):
-    tar = io.BytesIO()
-    with tarfile.open(fileobj=tar, mode="w") as archive:
-        for path, data, mode in (("probe", probe, 0o755), ("variant", variant.encode(), 0o444)):
-            info = tarfile.TarInfo(path)
-            info.size, info.mode = len(data), mode
-            archive.addfile(info, io.BytesIO(data))
-    raw = tar.getvalue()
-    config = blob(encode({
-        "architecture": "amd64", "os": "linux",
-        "config": {"Entrypoint": ["/probe"], "User": "65532:65532"},
-        "rootfs": {"type": "layers", "diff_ids": [sha(raw)]},
-        "history": [{"created_by": "runner-local synthetic fixture"}],
-    }), CONFIG)
-    layer = blob(gzip.compress(raw, mtime=0), LAYER)
-    manifest = encode({"schemaVersion": 2, "mediaType": MANIFEST, "config": config, "layers": [layer]})
+def verify_provenance(path, manifest, repo, workflow, source_ref, source_sha):
+    # gh verifies sigstore, issuer, trusted repo/workflow, exact source revision,
+    # GitHub-hosted runner, and SHA-256 of local bytes independently.
+    proof = subprocess.run(
+        ["gh", "attestation", "verify", str(path), "--repo", repo,
+         "--signer-workflow", workflow, "--source-ref", source_ref,
+         "--source-digest", source_sha, "--predicate-type", "https://slsa.dev/provenance/v1",
+         "--deny-self-hosted-runners", "--format", "json"],
+        check=True, stdout=subprocess.PIPE, text=True, timeout=120
+    )
+    subject = sha(manifest).removeprefix("sha256:")
+    matches = [
+        item for result in json.loads(proof.stdout)
+        for item in result["verificationResult"]["statement"]["subject"]
+        if item.get("digest", {}).get("sha256") == subject
+    ]
+    if not matches or path.read_bytes() != manifest:
+        raise RuntimeError("verified provenance subject did not bind these exact OCI manifest bytes")
+    return {"status": "VERIFIED", "subject_sha256": sha(manifest),
+            "predicate_type": "https://slsa.dev/provenance/v1"}
+
+
+def publish_fixture(root, variant, context):
+    path = root / variant / "manifest.json"
+    manifest = path.read_bytes()
+    claims = verify_provenance(path, manifest, *context)
+    config, layer = ((root / variant / p).read_bytes() for p in ("config.json", "layer.tar.gz"))
+    document = json.loads(manifest)
+    if document != {"schemaVersion": 2, "mediaType": MANIFEST,
+                    "config": descriptor(config, CONFIG), "layers": [descriptor(layer, LAYER)]}:
+        raise RuntimeError("manifest did not bind the reconstructed OCI config and layer")
+    for data, media in ((config, CONFIG), (layer, LAYER)):
+        blob(data, media)
     digest = sha(manifest)
     registry("/v2/aigov-fixture/manifests/" + variant, "PUT", manifest,
              {"Content-Type": MANIFEST})
     actual, _ = registry("/v2/aigov-fixture/manifests/" + digest, headers={"Accept": MANIFEST})
     if sha(actual) != digest or actual != manifest:
-        raise RuntimeError("local OCI registry did not return the exact immutable manifest")
-    return digest, config["digest"]
+        raise RuntimeError("local OCI registry did not return the exact attested immutable manifest")
+    return digest, sha(config), claims
 
 
 def kubectl(*args, input=None):
@@ -208,7 +211,11 @@ def core_approval(binary, db, root, approved):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--probe", required=True, type=Path)
+    parser.add_argument("--fixtures", required=True, type=Path)
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--signer-workflow", required=True)
+    parser.add_argument("--source-ref", required=True)
+    parser.add_argument("--source-sha", required=True)
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--database-url", required=True)
     opt = parser.parse_args()
@@ -216,9 +223,9 @@ def main():
     if db.scheme not in {"postgres", "postgresql"} or db.hostname != "127.0.0.1":
         parser.error("use a disposable loopback-only PostgreSQL database")
 
-    probe = opt.probe.read_bytes()
-    a, a_config = publish_fixture(probe, "a")
-    b, b_config = publish_fixture(probe, "b")
+    context = (opt.repo, opt.signer_workflow, opt.source_ref, opt.source_sha)
+    a, a_config, a_proof = publish_fixture(opt.fixtures, "a", context)
+    b, b_config, b_proof = publish_fixture(opt.fixtures, "b", context)
     if a == b or a_config == b_config:
         raise RuntimeError("fixtures must have distinct OCI manifests and configs")
     known = {a: a_config, b: b_config}
@@ -230,14 +237,22 @@ def main():
                                             ("held", a, "UNKNOWN")):
             report = create_and_observe("fixture-" + variant, REPO + "@" + desired, a, known,
                                         ready=variant != "held")
-            observed[variant] = report
+            observed[variant] = {
+                **report,
+                "fixture_manifest": desired,
+                "build_provenance": b_proof if variant == "b" else a_proof,
+                "approval_matches_fixture_manifest": desired == a,
+            }
             if (report["result"] != expected
                     or (expected != "UNKNOWN" and report.get("observed_manifest") != desired)):
                 raise RuntimeError(f"unexpected independent runtime observation {variant}: {report}")
         if len({r["pod_uid"] for r in observed.values()}) != len(observed):
             raise RuntimeError("observations did not identify distinct fresh Pods")
         print(json.dumps({"mode": "report_only", "synthetic_approval": approval,
-                          "build_provenance": "not_attested", "local_oci_manifest_integrity": True,
+                          "build_provenance": "VERIFIED_FOR_EXACT_OCI_MANIFEST_BYTES",
+                          "local_oci_manifest_integrity": True,
+                          "provenance_source": {"repository": opt.repo, "workflow": opt.signer_workflow,
+                                                "ref": opt.source_ref, "commit": opt.source_sha},
                           "observations": observed}, sort_keys=True))
 
 

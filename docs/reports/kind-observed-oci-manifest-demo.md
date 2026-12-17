@@ -2,10 +2,11 @@
 
 ## Evaluation gate
 
-- Added one branch-only disposable CI integration. A/B are actual runner-local OCI images with content-addressed single-platform manifests, not pushed outside the runner and not accompanied by separate build attestations.
-- A real Core signed authorization and ledger verify an approval bound to the exact digest for A. Actual running image observation is separate from build integrity and synthetic approval.
-- The report-only observer requires fresh Pod identity and ready named container state, and fails closed to UNKNOWN when the runtime digest cannot be read or normalized unambiguously. Tested locally with six resolver fixture cases. Live kind outcome is determined by the hosted run, not this report.
+- Adds a branch-only disposable CI integration. Build and signing are separate from read-only authorization and runtime observation. The source branch put no image in an external registry.
+- The previous exact-head [real Core, OCI registry and kind run](https://github.com/AIGovDev/aigov-core/actions/runs/50041513906/job/154264590618) verified separate fresh A/B Pods as MATCH/MISMATCH and held Pod as UNKNOWN. That run did not attest build provenance.
+- The follow-up binds raw OCI manifest bytes to independent GitHub build statements (not a remote image envelope), serves the same manifest from an isolated registry, checks a signed Core approval bound to exact digest, and observes ready named containers, not the Pod spec. Confidence must come from the hosted follow-up run. Local verification of accepted exact subject versus wrong digest, changed bytes and verifier failure used a CLI test double; six runtime resolver cases were tested locally.
+- Authorization, provenance, immutable registry bytes, and observed container are separate stages in the JSON report. There is no external deployment and no support claim for normalizing multi-platform indices.
 
 ## Human approval gate
 
-No real workload, credential, policy change, registry publication, admission control, or external deployment is authorized. A/B run only inside ephemeral kind. No Core executable tool is invoked. Normal CI and review apply.
+No real workload, production credential, policy change, remote registry publication, admission control, or external deployment is authorized. A/B run only inside ephemeral kind with a synthetic approval. No Core executable tool is invoked. Normal CI and review apply.

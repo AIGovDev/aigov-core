@@ -1,4 +1,4 @@
-name: Observe real Kubernetes runtime image digest
+name: Trace attested OCI manifest to approved Kubernetes runtime
 on:
   push:
     branches:
@@ -6,10 +6,45 @@ on:
     paths:
       - '.github/workflows/kind-runtime-image-observation.yml'
       - 'examples/integrations/kubernetes-runtime-image/**'
-permissions:
-  contents: read
+permissions: {}
 jobs:
+  attest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build and assemble exact single-platform OCI fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOTOOLCHAIN=local \
+            go build -trimpath -o "$RUNNER_TEMP/probe" examples/integrations/kubernetes-runtime-image/probe.go
+          python3 examples/integrations/kubernetes-runtime-image/prepare_fixture.py --probe "$RUNNER_TEMP/probe" --output fixtures
+      - name: Attest the exact raw OCI manifest A
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: fixtures/a/manifest.json
+      - name: Attest the exact raw OCI manifest B
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: fixtures/b/manifest.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: exact-attested-oci-fixtures
+          path: fixtures
+          if-no-files-found: error
+          retention-days: 1
   compare:
+    needs: attest
+    permissions:
+      contents: read
+      attestations: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -36,14 +71,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           toolchain: '1.100.1'
-      - name: Build Core, SDK and the dependency-free fixture binary
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: exact-attested-oci-fixtures
+          path: fixtures
+      - name: Build Core and install local SDK
         shell: bash
         run: |
           set -euo pipefail
           cargo build --manifest-path rust/Cargo.toml --release --locked --bin aigov_audit
           python -m pip install -e './python[agent-reference]'
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOTOOLCHAIN=local \
-            go build -trimpath -o "$RUNNER_TEMP/probe" examples/integrations/kubernetes-runtime-image/probe.go
       - name: Create runner-only kind cluster
         uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
         with:
@@ -63,14 +100,25 @@ jobs:
           printf '%s\n' '[host."http://aigov-runtime-registry:5000"]' '  capabilities = ["pull", "resolve"]' \
             | docker exec -i "$node" tee /etc/containerd/certs.d/localhost:5001/hosts.toml
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5001/v2/
-      - name: Compare live Pod states with the verified Core approval
+      - name: Verify the provenance and compare live Pod states with the Core approval
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python examples/integrations/kubernetes-runtime-image/run_demo.py \
-            --probe "$RUNNER_TEMP/probe" --binary rust/target/release/aigov_audit \
+            --fixtures fixtures --binary rust/target/release/aigov_audit \
+            --repo "$GITHUB_REPOSITORY" --signer-workflow "${GITHUB_WORKFLOW_REF%@*}" \
+            --source-ref "$GITHUB_REF" --source-sha "$GITHUB_SHA" \
             --database-url 'postgresql://aigov_demo:local_ci_only@127.0.0.1:5432/aigov_kube_observation' \
             | tee "$RUNNER_TEMP/runtime-observation.jsonl"
+      - name: Upload the provenance-to-runtime report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: provenance-to-running-oci-manifest
+          path: ${{ runner.temp }}/runtime-observation.jsonl
+          retention-days: 1
+          if-no-files-found: error
       - name: Diagnostics if the integration fails
         if: failure()
         run: kubectl --context kind-aigov-runtime-local -n aigov-runtime-observation get pods -o wide || true
