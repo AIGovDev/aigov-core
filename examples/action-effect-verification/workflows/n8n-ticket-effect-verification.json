@@ -1,0 +1,95 @@
+{
+  "name": "AIGov demo - approval vs ticket effect",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5700",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{case:'blocked',approved:false,apply:false},{case:'approved_noop',approved:true,apply:false},{case:'approved_changed',approved:true,apply:true}].map(x=>({json:{...x,before:'open',requested:'resolved'}}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5701",
+      "name": "Seed cases"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({json:x})=>({json:{case:x.case,authorization:x.approved?'APPROVED':'BLOCKED',claimed:x.approved?'success':'blocked',requested:x.requested,before:x.before,fixtureStore:{status:x.approved&&x.apply?x.requested:x.before}}}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5702",
+      "name": "Simulate action"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({json:x})=>{ const observed=x.fixtureStore?.status ?? null; const changed=observed===null?null:observed!==x.before; return {json:{scenario:x.case,authorization:x.authorization,agent_claim:x.claimed,expected_state:x.requested,observed_state:observed,observed_effect:changed,verdict:observed===null?'UNKNOWN':x.authorization==='BLOCKED'?(changed?'UNEXPECTED_EFFECT':'BLOCKED_NO_EFFECT'):changed&&observed===x.requested?'MATCH':'MISMATCH',evidence_source:'synthetic_ticket_store',synthetic:true}}; });"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5703",
+      "name": "Check observed state"
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Seed cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seed cases": {
+      "main": [
+        [
+          {
+            "node": "Simulate action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate action": {
+      "main": [
+        [
+          {
+            "node": "Check observed state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
