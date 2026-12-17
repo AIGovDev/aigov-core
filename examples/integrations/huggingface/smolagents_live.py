@@ -6,6 +6,15 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from smolagents import ToolCallingAgent
+from smolagents.models import (
+    ChatMessage,
+    ChatMessageToolCall,
+    ChatMessageToolCallFunction,
+    MessageRole,
+    Model,
+)
+
 from aigov_py.runtime.adapters.smolagents import (
     invoke_registered_tool,
     make_smolagents_tool,
@@ -19,14 +28,6 @@ from aigov_py.trusted import (
     migrate,
     start_core,
     stop_core,
-)
-from smolagents import ToolCallingAgent
-from smolagents.models import (
-    ChatMessage,
-    ChatMessageToolCall,
-    ChatMessageToolCallFunction,
-    MessageRole,
-    Model,
 )
 
 
