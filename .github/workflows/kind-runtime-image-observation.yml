@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Check checked-in sample from a clean checkout
+        run: python3 examples/integrations/kubernetes-runtime-image/verify_sample.py
       - name: Build and assemble exact single-platform OCI fixtures
         shell: bash
         run: |

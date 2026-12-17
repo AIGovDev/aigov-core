@@ -20,7 +20,29 @@ Provenance remains independently verified for B and in the held A case.
 Pod spec is not accepted as observed state. Verification or integrity errors
 abort and cannot become MISMATCH or UNKNOWN.
 
-## Reproduce
+## One command from a clean checkout: inspect the saved result
+
+Run from the repository root with Python 3 (standard library only):
+
+```sh
+python3 examples/integrations/kubernetes-runtime-image/verify_sample.py
+```
+
+This checks internal consistency of [the redacted saved report](sample-report.json)
+from [the original hosted job](https://github.com/AIGovDev/aigov-core/actions/runs/50042984844/job/154269980009)
+at commit `b7324261b56eaffb580622e95e5bef07119421c4`, with [attestation A](https://github.com/AIGovDev/aigov-core/attestations/82811554)
+and [attestation B](https://github.com/AIGovDev/aigov-core/attestations/82811581).
+It preserves fixture digests and stage results; approval IDs, Pod UIDs,
+container IDs, and raw runtime identifiers are omitted. The projection is not
+a signed evidence bundle, and this offline command does not check signatures,
+start a cluster, or reproduce a fresh observation.
+
+## Reproduce the full hosted run
+
+The branch-only workflow runs on a matching branch push. A maintainer can
+request another attempt of a historic run from its GitHub Actions page.
+A hosted rerun executes that run's original commit, not the current branch
+head. There is no local recipe for minting GitHub Actions OIDC attestations.
 
 See the [branch-only workflow](../../../.github/workflows/kind-runtime-image-observation.yml)
 for the exact commands and pinned setup. The entry points are:
