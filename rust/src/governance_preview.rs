@@ -16,7 +16,10 @@ pub fn preview(
         _ => GovernanceVerdict::Blocked,
     };
     let allowed = !authenticated_tenant.is_empty()
-        && allowlist.split(',').map(str::trim).any(|t| t == authenticated_tenant);
+        && allowlist
+            .split(',')
+            .map(str::trim)
+            .any(|t| t == authenticated_tenant);
     // No trusted overlay producer exists yet. Never accept one from the caller.
     let decision = decide(mode, allowed, base, None);
     let verdict = |v| match v {
@@ -71,7 +74,11 @@ mod tests {
     #[test]
     fn cannot_promote_invalid_blocked_or_unknown() {
         for base in ["INVALID", "BLOCKED", "UNKNOWN"] {
-            for mode in [GovernanceMode::Off, GovernanceMode::Shadow, GovernanceMode::Enforced] {
+            for mode in [
+                GovernanceMode::Off,
+                GovernanceMode::Shadow,
+                GovernanceMode::Enforced,
+            ] {
                 let v = preview("r", base, &[], mode, "a", "a");
                 assert_ne!(v["verdict"], "VALID");
             }
