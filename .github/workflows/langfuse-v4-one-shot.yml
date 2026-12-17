@@ -1,0 +1,164 @@
+name: Langfuse v4 one-shot readback
+
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [staging]
+    paths: [.github/workflows/langfuse-v4-one-shot.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  readback:
+    if: github.event.before == '53a5e8d0d36bd211c44651b282d84ebbf8fbbec6' && github.head_ref == 'example/langfuse-v4-otel-evidence' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Preflight ephemeral runner
+        run: |
+          set -euo pipefail
+          docker compose version
+          test "$(getconf _NPROCESSORS_ONLN)" -ge 4
+          free -mh
+          root="$(docker info --format '{{.DockerRootDir}}')"
+          sudo df -h "$RUNNER_TEMP" "$root"
+          for path in "$RUNNER_TEMP" "$root"; do
+            available="$(sudo df -Pk "$path" | tail -n 1 | awk '{print $4}')"
+            if [[ "$available" -lt 8388608 ]]; then
+              echo "::error::Not enough free disk for isolated Langfuse smoke (8 GiB preflight)."
+              exit 1
+            fi
+          done
+      - name: Build Core and install local demo dependencies
+        run: |
+          set -euo pipefail
+          cargo build --locked --manifest-path rust/Cargo.toml --bin aigov_audit
+          python -m pip install -e ./python -r examples/integrations/langfuse/requirements.txt
+      - name: Verify v4 persistence with two synthetic observations
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d)"
+          export COMPOSE_PROJECT_NAME="lfreadback-${GITHUB_RUN_ID}"
+          pid=""
+          cleanup() {
+            if [[ -s "$dir/compose.json" ]]; then
+              docker compose -f "$dir/compose.json" down --volumes --remove-orphans --timeout 5 || true
+            fi
+            if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+            rm -rf "$dir"
+          }
+          trap cleanup EXIT
+          curl --proto '=https' --fail --silent --show-error --max-time 30 \
+             https://raw.githubusercontent.com/langfuse/langfuse/2ac478029512bec7d637ce970ef35c9bae54eecf/docker-compose.yml \
+             -o "$dir/upstream.yml"
+          export LANGFUSE_IMAGE_TAG=4.99.0 TELEMETRY_ENABLED=false LANGFUSE_AI_GATEWAY_ENABLED=false
+          export NEXTAUTH_URL=http://127.0.0.1:3000
+          export LANGFUSE_INIT_ORG_ID=aigov-synthetic-org LANGFUSE_INIT_PROJECT_ID=aigov-synthetic-project
+          export LANGFUSE_INIT_PROJECT_PUBLIC_KEY="pk-lf-$(openssl rand -hex 16)"
+          export LANGFUSE_INIT_PROJECT_SECRET_KEY="sk-lf-$(openssl rand -hex 32)"
+          export LANGFUSE_PUBLIC_KEY="$LANGFUSE_INIT_PROJECT_PUBLIC_KEY"
+          export LANGFUSE_SECRET_KEY="$LANGFUSE_INIT_PROJECT_SECRET_KEY"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@postgres:5432/postgres"
+          export SALT="$(openssl rand -hex 16)" ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          export NEXTAUTH_SECRET="$(openssl rand -hex 32)" CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+          export REDIS_AUTH="$(openssl rand -hex 16)" MINIO_ROOT_PASSWORD="$(openssl rand -hex 16)"
+          export LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
+          export LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
+          export LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
+          for name in LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY POSTGRES_PASSWORD SALT ENCRYPTION_KEY NEXTAUTH_SECRET CLICKHOUSE_PASSWORD REDIS_AUTH MINIO_ROOT_PASSWORD; do
+            echo "::add-mask::${!name}"
+          done
+          docker compose -f "$dir/upstream.yml" config --format json > "$dir/rendered.json"
+          python - "$dir" <<'PY'
+          import json, pathlib, sys
+          directory = pathlib.Path(sys.argv[1])
+          cfg = json.loads((directory / "rendered.json").read_text())
+          cfg["services"].pop("langfuse-ai-gateway", None)
+          for service in cfg["services"].values():
+              service.pop("ports", None)
+          cfg["services"]["langfuse-web"]["ports"] = ["127.0.0.1:3000:3000"]
+          (directory / "compose.json").write_text(json.dumps(cfg))
+          PY
+          docker compose -f "$dir/compose.json" up -d --wait --wait-timeout 240
+          export LANGFUSE_BASE_URL=http://127.0.0.1:3000 NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
+          ready=""
+          for _ in $(seq 1 50); do
+            if curl --noproxy '*' -fsS --max-time 3 "$LANGFUSE_BASE_URL/api/public/health" >"$dir/health.json"; then ready=yes; break; fi
+            sleep 2
+          done
+          [[ "$ready" == yes ]]
+          python - "$dir/health.json" <<'PY'
+          import json, sys
+          result = json.load(open(sys.argv[1]))
+          assert result.get("status") == "OK", result
+          version = result["version"]
+          assert version.lstrip("v") == "4.99.0", version
+          print(f"Langfuse version {version} healthy.")
+          PY
+          unset DATABASE_URL
+          export AIGOV_API_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$AIGOV_API_KEY"
+          export AIGOV_API_KEYS="$AIGOV_API_KEY"
+          export AIGOV_API_KEYS_JSON="{\"$AIGOV_API_KEY\":\"local-dev\"}"
+          export AIGOV_BIND=127.0.0.1:0 AIGOV_LEDGER_DIR="$dir/ledger"
+          export AIGOV_ENVIRONMENT=dev AIGOV_POLICY_DIR="$GITHUB_WORKSPACE/rust" AIGOV_POLICY_STRICT=true
+          mkdir "$AIGOV_LEDGER_DIR"
+          rust/target/debug/aigov_audit >"$dir/core.log" 2>&1 &
+          pid=$!
+          base=""
+          for _ in $(seq 1 50); do
+            base="$(sed -n 's/^aigov listening on \(http:\/\/127\.0\.0\.1:[0-9][0-9]*\)$/\1/p' "$dir/core.log" | tail -n1)"
+            [[ -n "$base" ]] && curl --noproxy '*' -fsS --max-time 3 "$base/health" >/dev/null && break
+            kill -0 "$pid" 2>/dev/null || { cat "$dir/core.log"; exit 1; }
+            sleep .2
+          done
+          [[ "$base" =~ ^http://127\.0\.0\.1:[0-9]+$ ]]
+          export AIGOV_AUDIT_BASE_URL="$base"
+          python examples/integrations/langfuse/run_demo.py --langfuse > "$dir/result.json"
+          python - "$dir/result.json" <<'PY'
+          import json, os, sys, time
+          from datetime import UTC, datetime, timedelta
+
+          import requests
+
+          cases = json.load(open(sys.argv[1]))["cases"]
+          assert [c["state_changed"] for c in cases] == [True, False]
+          assert all(c["ledger_verified"] is True for c in cases)
+          endpoint = os.environ["LANGFUSE_BASE_URL"] + "/api/public/v2/observations"
+          creds = (os.environ["LANGFUSE_PUBLIC_KEY"], os.environ["LANGFUSE_SECRET_KEY"])
+          started = datetime.now(UTC)
+          with requests.Session() as session:
+              session.trust_env = False
+              for case in cases:
+                  for _ in range(24):
+                      response = session.get(endpoint, auth=creds, timeout=5, allow_redirects=False, params={
+                          "traceId": case["trace_id"], "fields": "core,basic,io",
+                          "fromStartTime": (started - timedelta(minutes=5)).isoformat(),
+                          "toStartTime": (started + timedelta(minutes=5)).isoformat(),
+                      })
+                      if response.status_code != 200:
+                          raise SystemExit(f"Observations v2 HTTP {response.status_code}")
+                      rows = response.json()["data"]
+                      matches = [r for r in rows if r.get("id") == case["span_id"] and r.get("traceId") == case["trace_id"]]
+                      if len(matches) == 1:
+                          row = matches[0]
+                          assert row.get("name") == "execute_tool synthetic_ticket_close"
+                          assert row.get("input") is None and row.get("output") is None
+                          break
+                      time.sleep(3)
+                  else:
+                      raise SystemExit("Expected observation was not retrievable before the readback deadline")
+          print("Two Langfuse v4 observations matched verified Core trace/span pairs; no input/output; SQLite transition/no-op verified.")
+          PY
