@@ -31,8 +31,17 @@ async def exercise(env, integration, effects, *, revoke: bool) -> dict:
     args = {"ticket_id": "demo-" + suffix, "status": "closed"}
 
     request = integration.request_approval(tool, args, call_id)
-    if request.decision is not Decision.REQUIRE_APPROVAL or not request.event_id:
-        raise RuntimeError(f"Expected approval request, got {request.decision}")
+    # ALLOW here means Core recorded a request event, not that it authorized execution.
+    if (
+        request.decision is not Decision.ALLOW
+        or not request.event_id
+        or not request.record_hash
+        or not request.policy_revision
+        or request.authorization is not None
+    ):
+        raise RuntimeError(
+            f"Expected a recorded, non-authorizing approval request: {request.reason}"
+        )
     approval = integration.approve("lead", request, tool, args, call_id)
     if approval.decision is not Decision.ALLOW or not approval.event_id:
         raise RuntimeError(f"Expected approval, got {approval.decision}")
