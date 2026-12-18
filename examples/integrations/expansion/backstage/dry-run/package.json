@@ -1,0 +1,18 @@
+{
+  "name": "aigov-backstage-dry-run",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --no-use-env-proxy --test --test-force-exit smoke.test.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@backstage/backend-test-utils": "1.13.0",
+    "@backstage/plugin-catalog-backend": "4.1.0",
+    "@backstage/plugin-scaffolder-backend": "4.3.2",
+    "@backstage/plugin-scaffolder-backend-module-gitlab": "0.12.5",
+    "yaml": "2.9.1"
+  }
+}
