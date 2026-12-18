@@ -34,6 +34,24 @@ python examples/integrations/huggingface/smolagents_live.py \
 
 The command starts an isolated Core process against that PostgreSQL database and writes `execution-trace.json` plus `audit-export.json` to the output directory. The CI job runs this same script against a release Core and uploads the synthetic outputs as the `smolagents-trusted-execution-demo` artifact.
 
+### Inspect the result
+
+The run also writes three `ticket_controls` rows for synthetic ticket T-17. From the repository root, after running the demo above, inspect those rows with `jq`:
+
+```sh
+jq '.ticket_controls' /tmp/aigov-smolagents-demo/execution-trace.json
+```
+
+| Case | Before | After | Committed state changes |
+| --- | --- | --- | ---: |
+| `denied` | `pending` | `pending` | 0 |
+| `approved` | `pending` | `resolved` | 1 |
+| `approved_noop` | `resolved` | `resolved` | 0 |
+
+Two approved calls yielded one state change. The demo reads SQLite before and after each call, separately from the adapter verdict. The command displays the fixture's recorded observations; it does not rerun those reads or inspect a retained SQLite database. For provenance and evidence limits, see the [auditor note](../../../docs/demo/smolagents-auditor-note.md).
+
+### Render or verify the artifacts
+
 To render a 32-second GIF from the trace produced by that actual run, install the optional media dependency and run:
 
 ```sh
