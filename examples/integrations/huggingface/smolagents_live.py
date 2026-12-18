@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import shutil
 import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 from smolagents import ToolCallingAgent
@@ -84,7 +86,16 @@ def apply_ticket_effect(work, arguments, execution_id):
     return {"success": True, "data": {"changed": bool(changed)}}
 
 
-def exercise_ticket_controls(integration, work):
+def backup_ticket_store(store, destination):
+    # Copy committed database state, not the live file or SQLite sidecars.
+    with (
+        closing(sqlite3.connect(store)) as source,
+        closing(sqlite3.connect(destination)) as target,
+    ):
+        source.backup(target)
+
+
+def exercise_ticket_controls(integration, work, checkpoint_dir=None):
     """Compare reviewer decisions with independent reads of a synthetic ticket store."""
     store = work / "tickets.sqlite"
     with sqlite3.connect(store) as db:
@@ -107,6 +118,10 @@ def exercise_ticket_controls(integration, work):
         description="Resolve a local synthetic support ticket",
         inputs={"ticket_id": {"type": "string", "description": "Ticket identifier"}},
     )
+    if checkpoint_dir is not None:
+        checkpoint_dir.mkdir()
+        backup_ticket_store(store, checkpoint_dir / "00-initial.sqlite")
+
     cases = []
     for case, approved, expectation in (
         ("denied", False, ("pending", 0)),
@@ -157,6 +172,10 @@ def exercise_ticket_controls(integration, work):
         }
         assert (after, observed["effect_count"]) == expectation, observed
         cases.append(observed)
+        if checkpoint_dir is not None:
+            backup_ticket_store(
+                store, checkpoint_dir / f"{len(cases):02d}-{case}.sqlite"
+            )
         print(json.dumps(observed, sort_keys=True))
     return cases
 
@@ -170,7 +189,19 @@ def main():
         type=Path,
         help="Write the synthetic audit export and verified execution trace here.",
     )
+    parser.add_argument(
+        "--keep-evidence",
+        action="store_true",
+        help="Keep four synthetic SQLite checkpoints under OUTPUT_DIR/ticket-evidence.",
+    )
     args = parser.parse_args()
+    evidence_dir = None
+    if args.keep_evidence:
+        if args.output_dir is None:
+            parser.error("--keep-evidence requires --output-dir")
+        evidence_dir = args.output_dir / "ticket-evidence"
+        if evidence_dir.exists() or evidence_dir.is_symlink():
+            parser.error(f"{evidence_dir} already exists; choose a fresh --output-dir")
     config = IntegrationConfig(
         tenant="smolagents-test",
         policy_id="smolagents-test",
@@ -315,7 +346,10 @@ def main():
             assert len(performed) == 2
             print(f"Replay: {replay['decision']}; second execution refused.")
 
-            ticket_controls = exercise_ticket_controls(integration, work)
+            checkpoint_dir = work / "ticket-evidence" if evidence_dir else None
+            ticket_controls = exercise_ticket_controls(
+                integration, work, checkpoint_dir
+            )
             verification = integration.verify(signed_authorizations)
             assert all(check["ok"] for check in verification), verification
             exported = integration.export()
@@ -376,6 +410,8 @@ def main():
                 (args.output_dir / "audit-export.json").write_text(
                     json.dumps(exported, indent=2) + "\n", encoding="utf-8"
                 )
+                if checkpoint_dir is not None:
+                    shutil.copytree(checkpoint_dir, evidence_dir)
                 print(f"Demo evidence written to {args.output_dir}.")
         finally:
             stop_core(root, prefix)

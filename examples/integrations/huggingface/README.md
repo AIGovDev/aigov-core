@@ -34,6 +34,24 @@ python examples/integrations/huggingface/smolagents_live.py \
 
 The command starts an isolated Core process against that PostgreSQL database and writes `execution-trace.json` plus `audit-export.json` to the output directory. The CI job runs this same script against a release Core and uploads the synthetic outputs as the `smolagents-trusted-execution-demo` artifact.
 
+To inspect the ticket store independently of the JSON trace, add `--keep-evidence`
+to the command above and use a fresh output directory for each run. After a successful
+run, `ticket-evidence/` contains four SQLite snapshots. For example, with the
+SQLite CLI installed:
+
+```sh
+for db in /tmp/aigov-smolagents-demo/ticket-evidence/*.sqlite; do
+  printf '%s: ' "${db##*/}"
+  sqlite3 -readonly "$db" "SELECT state, (SELECT count(*) FROM effects) FROM ticket WHERE id = 'T-17';"
+done
+```
+
+Expect `pending|0`, `pending|0`, `resolved|1`, `resolved|1` for the
+initial, denied, approved and approved-no-op checkpoints. The last three
+differences in cumulative effects are **0, 1, 0**. Without the flag the demo
+does not retain SQLite snapshots. The snapshots are local, unsigned synthetic
+fixture data, not proof of a real action or part of Core's signed audit export.
+
 To render a 32-second GIF from the trace produced by that actual run, install the optional media dependency and run:
 
 ```sh
