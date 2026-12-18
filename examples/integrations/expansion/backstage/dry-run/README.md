@@ -8,6 +8,8 @@ authentication rather than production credentials.
 ```sh
 cd examples/integrations/expansion/backstage/dry-run
 npm ci
+# With the disposable Python environment active:
+python3 -m pip install --only-binary=:all: --no-deps PyYAML==6.0.3
 npm test
 ```
 
