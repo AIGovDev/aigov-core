@@ -31,6 +31,5 @@ Links, diagrams, or prior discussion if helpful.
 ## Community pointers
 
 - Runtime quickstart: [`docs/quickstart-runtime.md`](../../docs/quickstart-runtime.md)
-- Contributor funnel: [`docs/community/contributor-funnel.md`](../../docs/community/contributor-funnel.md)
-- Issue triage: [`docs/community/issue-triage.md`](../../docs/community/issue-triage.md)
-- RFC policy (governance changes): [`docs/community/rfc-process.md`](../../docs/community/rfc-process.md)
+- Contribution guidance: [CONTRIBUTING.md](../../CONTRIBUTING.md)
+- RFC policy (governance changes): [RFC process](../../docs/rfcs/README.md)

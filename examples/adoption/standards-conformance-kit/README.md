@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ on your PATH.
+- Python 3.11+ on your PATH.
 - Repository root available (script resolves paths relative to the monorepo).
 
 ## Quickstart

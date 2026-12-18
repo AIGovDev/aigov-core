@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest  # noqa: F401
 
 from test_crash_consistency_core import (
+    BIN,
     _append_injected,
     _approval,
     _consequential,
@@ -29,6 +30,8 @@ from test_crash_consistency_core import (
     free_port,
     Core,
 )
+
+pytestmark = pytest.mark.skipif(not BIN.exists(), reason=f"fault-injection Core binary not built: {BIN}")
 
 
 def _fresh_ledger(d: Path, name: str) -> Path:

@@ -1,5 +1,5 @@
-use crate::contracts::AIGovPolicyV1;
 use crate::aigov_environment::AIGovEnvironment;
+use crate::contracts::AIGovPolicyV1;
 use crate::policy::PolicyViolation;
 use crate::policy_config::{effective_approver_allowlist, PolicyConfig};
 use crate::policy_engine::{
@@ -857,7 +857,10 @@ mod approval_policy_tests {
         // Staging and prod reject event types the policy does not define, so an unapproved call is refused there.
         for env in [AIGovEnvironment::Staging, AIGovEnvironment::Prod] {
             let p = runtime_policy_from_legacy(&cfg, env);
-            assert!(enforce_ingest(&p, &call(), &ledger).is_err(), "{env:?} accepted an undefined event type");
+            assert!(
+                enforce_ingest(&p, &call(), &ledger).is_err(),
+                "{env:?} accepted an undefined event type"
+            );
         }
         // Dev allows unknown event types and defines no approval gate. Core's own check is what refuses here.
         let dev = runtime_policy_from_legacy(&cfg, AIGovEnvironment::Dev);
@@ -875,8 +878,14 @@ mod approval_policy_tests {
     fn a_bundle_that_defines_the_call_without_the_approval_gate_is_accepted_by_policy_alone() {
         // This is the case Core's own check exists for: the policy engine alone would let the call through.
         let mut doc = reference_bundle();
-        let rule = doc.ingest_rules.event_types.get_mut("consequential_tool_call").expect("rule present");
-        rule.gates.retain(|g| g.get("type").and_then(|t| t.as_str()) != Some("requires_unconsumed_approval"));
+        let rule = doc
+            .ingest_rules
+            .event_types
+            .get_mut("consequential_tool_call")
+            .expect("rule present");
+        rule.gates.retain(|g| {
+            g.get("type").and_then(|t| t.as_str()) != Some("requires_unconsumed_approval")
+        });
         let p = load_bundle_doc(&doc).expect("bundle loads");
         assert!(enforce_ingest(&p, &call(), &NoEvents).is_ok());
     }

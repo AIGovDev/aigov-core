@@ -666,6 +666,11 @@ fn huggingface_observation_cannot_satisfy_passed_evaluation_gate() {
     assert!(enforce_ingest_at(&p, &observation, &Ledger(vec![]), now).is_ok());
     let promotion = ev("promote-1", "model_promoted", APPROVED_AT, json!({}));
     assert!(enforce_ingest_at(&p, &promotion, &Ledger(vec![observation]), now).is_err());
-    let evaluation = ev("eval-1", "evaluation_reported", APPROVED_AT, json!({"passed": true}));
+    let evaluation = ev(
+        "eval-1",
+        "evaluation_reported",
+        APPROVED_AT,
+        json!({"passed": true}),
+    );
     assert!(enforce_ingest_at(&p, &promotion, &Ledger(vec![evaluation]), now).is_ok());
 }

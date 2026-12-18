@@ -4,7 +4,7 @@ Concise path from clone to a working audit service, documentation gates, and tes
 
 ## Prerequisites
 
-- Git, Docker with Compose v2, Python **3.10+**, Rust toolchain (`cargo`).
+- Git, Docker with Compose v2, Python **3.11+**, Rust toolchain (`cargo`).
 - Ports **8088** (audit HTTP) and **5432** (Postgres) available locally.
 
 ## 1. Clone

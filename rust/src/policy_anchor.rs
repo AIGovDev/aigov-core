@@ -189,7 +189,10 @@ pub async fn check_in_force_not_superseded(
             )));
         };
         let anchored = u64::try_from(anchored).map_err(|_| {
-            InForceCheckError::Unavailable(format!("anchored revision for {} is negative", p.policy_id))
+            InForceCheckError::Unavailable(format!(
+                "anchored revision for {} is negative",
+                p.policy_id
+            ))
         })?;
         if anchored > want {
             return Err(InForceCheckError::Superseded(format!(
@@ -248,7 +251,9 @@ fn db_err(e: sqlx::Error) -> String {
 /// exits without cleanup, so PostgreSQL rolls back whatever was not committed.
 #[cfg(feature = "fault-injection")]
 fn crash_point(name: &str) {
-    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1") && std::env::var("AIGOV_TEST_CRASH_AT").as_deref() == Ok(name) {
+    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1")
+        && std::env::var("AIGOV_TEST_CRASH_AT").as_deref() == Ok(name)
+    {
         std::process::exit(137);
     }
 }
@@ -572,7 +577,10 @@ mod rotation_regressions {
     #[test]
     fn same_revision_with_different_content_is_refused_after_rotation() {
         let err = decide(Some((7, "d7")), Some((7, "d7")), (7, "other"), true).unwrap_err();
-        assert!(err.contains("same-revision content change refused"), "{err}");
+        assert!(
+            err.contains("same-revision content change refused"),
+            "{err}"
+        );
     }
 
     #[test]

@@ -27,10 +27,9 @@ jobs:
         working-directory: python
         run: |
           set -euo pipefail
-          python -m venv .venv
+          python -m pip install "uv==0.13.15"
+          uv sync --frozen --extra dev --extra agent-reference
           . .venv/bin/activate
-          pip install -U pip
-          pip install -e ".[dev]" smolagents==1.22.0
           python -c "import smolagents"
 
       - name: Python smoke tests
@@ -38,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           . .venv/bin/activate
-          python -m pytest tests/test_standards_conformance.py tests/test_cli_policy_archival.py tests/test_mcp_preexecution_authorization.py tests/test_huggingface_provenance.py tests/test_huggingface_evaluation.py tests/test_huggingface_transformers.py tests/test_huggingface_evaluate.py tests/test_huggingface_submission.py tests/test_smolagents_adapter.py tests/test_oss_metrics_snapshot.py tests/test_ci_workflow_coverage.py tests/test_hf_space_package.py tests/test_pg_refinement_map.py tests/test_partner_consumer_verify.py -q
+          python -m pytest tests/test_rust_signed_interop.py tests/test_export_integer_range.py tests/test_crypto_claims.py tests/test_repo_hygiene.py tests/test_standards_conformance.py tests/test_cli_policy_archival.py tests/test_mcp_preexecution_authorization.py tests/test_huggingface_provenance.py tests/test_huggingface_evaluation.py tests/test_huggingface_transformers.py tests/test_huggingface_evaluate.py tests/test_huggingface_submission.py tests/test_smolagents_adapter.py tests/test_oss_metrics_snapshot.py tests/test_ci_workflow_coverage.py tests/test_hf_space_package.py tests/test_pg_refinement_map.py tests/test_partner_consumer_verify.py -q
           node ../examples/reconstructible-agent-demo/viewer/test_hash_chain.mjs
           ruff check ../mcp/aigov_mcp_server.py ../examples/mcp-trusted-execution/approve_template_request.py ../examples/integrations/huggingface/smolagents_live.py aigov_py/runtime/adapters/smolagents.py tests/test_mcp_preexecution_authorization.py tests/test_smolagents_adapter.py ../scripts/oss_metrics_snapshot.py tests/test_oss_metrics_snapshot.py ../scripts/prepare_hf_space.py tests/test_hf_space_package.py
           ruff format --check ../examples/mcp-trusted-execution/approve_template_request.py ../examples/integrations/huggingface/smolagents_live.py aigov_py/runtime/adapters/smolagents.py tests/test_mcp_preexecution_authorization.py tests/test_smolagents_adapter.py ../scripts/oss_metrics_snapshot.py tests/test_oss_metrics_snapshot.py ../scripts/prepare_hf_space.py tests/test_hf_space_package.py

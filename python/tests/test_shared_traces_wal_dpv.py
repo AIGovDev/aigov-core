@@ -222,6 +222,9 @@ def _setup(tmp_path: Path, tag: str):
 
 @pytest.fixture()
 def wal_env(tmp_path):
+    pg_bin = Path(os.environ.get("DPV_PG_BIN", "/opt/homebrew/opt/postgresql@16/bin"))
+    if not all((pg_bin / name).is_file() for name in ("initdb", "pg_ctl", "pg_basebackup")):
+        pytest.skip("set DPV_PG_BIN to a PostgreSQL bin directory")
     made = []
 
     def make(tag: str):

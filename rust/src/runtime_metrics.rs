@@ -42,11 +42,13 @@ pub fn record_http_request(route_key: &str, status: u16, duration_secs: f64) {
     }
 
     let mut map = per_route().lock().expect("metrics route map poisoned");
-    let e = map.entry(route_key.to_string()).or_insert_with(|| RouteStats {
-        count: AtomicU64::new(0),
-        sum_ns: AtomicU64::new(0),
-        errors: AtomicU64::new(0),
-    });
+    let e = map
+        .entry(route_key.to_string())
+        .or_insert_with(|| RouteStats {
+            count: AtomicU64::new(0),
+            sum_ns: AtomicU64::new(0),
+            errors: AtomicU64::new(0),
+        });
     e.count.fetch_add(1, Ordering::Relaxed);
     e.sum_ns.fetch_add(ns, Ordering::Relaxed);
     if status >= 400 {
@@ -199,7 +201,9 @@ pub fn render_prometheus_text() -> String {
         if !keys.is_empty() {
             out.push_str("# HELP aigov_http_requests_by_route_total Requests per normalized route template.\n");
             out.push_str("# TYPE aigov_http_requests_by_route_total counter\n");
-            out.push_str("# HELP aigov_http_route_errors_total HTTP errors (>=400) per normalized route.\n");
+            out.push_str(
+                "# HELP aigov_http_route_errors_total HTTP errors (>=400) per normalized route.\n",
+            );
             out.push_str("# TYPE aigov_http_route_errors_total counter\n");
             out.push_str("# HELP aigov_http_route_duration_nanoseconds_sum Sum of latency nanoseconds per route.\n");
             out.push_str("# TYPE aigov_http_route_duration_nanoseconds_sum counter\n");

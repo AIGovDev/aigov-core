@@ -22,7 +22,7 @@ There are two architectures. Their results are reported separately and never com
 
 ## Run it
 
-Requires Python 3.10 or newer (tested on 3.12), Docker, and this repository.
+Requires Python 3.11 or newer (tested on 3.12), Docker, and this repository.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate

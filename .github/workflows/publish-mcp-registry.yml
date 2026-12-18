@@ -1,0 +1,34 @@
+name: Publish MCP Registry listing
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.repository == 'AIGovDev/aigov-core' && github.ref == 'refs/heads/staging' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out the reviewed manifest
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify publisher archive and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          archive="$tmp/mcp-publisher_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 60 \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.23/mcp-publisher_linux_amd64.tar.gz \
+            --output "$archive"
+          echo "d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$tmp" mcp-publisher
+          "$tmp/mcp-publisher" login github-oidc
+          "$tmp/mcp-publisher" publish

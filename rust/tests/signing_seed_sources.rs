@@ -42,7 +42,12 @@ fn run_with_stdin(bin: &str, args: &[&str], stdin: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stdin.as_bytes())
+        .unwrap();
     child.wait_with_output().unwrap()
 }
 
@@ -58,7 +63,10 @@ fn pubkey_bin_refuses_seed_on_argv_without_opt_in() {
     let out = Command::new(pubkey_bin()).arg(SEED_HEX).output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("refusing"));
-    assert!(out.stdout.is_empty(), "no key may be printed without a valid source");
+    assert!(
+        out.stdout.is_empty(),
+        "no key may be printed without a valid source"
+    );
     assert_no_seed_leak(&out);
 }
 
@@ -69,7 +77,10 @@ fn pubkey_bin_accepts_argv_seed_only_with_explicit_opt_in_and_warns() {
         .output()
         .unwrap();
     assert!(out.status.success());
-    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), expected_pubkey_b64());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        expected_pubkey_b64()
+    );
     assert!(String::from_utf8_lossy(&out.stderr).contains("visible in process listings"));
 }
 
@@ -81,8 +92,15 @@ fn pubkey_bin_seed_file_with_owner_only_mode_works() {
         .args(["--seed-file", f.to_str().unwrap()])
         .output()
         .unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), expected_pubkey_b64());
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        expected_pubkey_b64()
+    );
     assert_no_seed_leak(&out);
 }
 
@@ -90,7 +108,12 @@ fn pubkey_bin_seed_file_with_owner_only_mode_works() {
 fn pubkey_bin_refuses_seed_file_readable_by_group_or_others() {
     let dir = tempfile::tempdir().unwrap();
     for mode in [0o644u32, 0o640, 0o604] {
-        let f = write_file(dir.path(), &format!("seed-{mode:o}.hex"), &format!("{SEED_HEX}\n"), mode);
+        let f = write_file(
+            dir.path(),
+            &format!("seed-{mode:o}.hex"),
+            &format!("{SEED_HEX}\n"),
+            mode,
+        );
         let out = Command::new(pubkey_bin())
             .args(["--seed-file", f.to_str().unwrap()])
             .output()
@@ -105,14 +128,20 @@ fn pubkey_bin_refuses_seed_file_readable_by_group_or_others() {
 fn pubkey_bin_reads_seed_from_stdin() {
     let out = run_with_stdin(pubkey_bin(), &["--seed-stdin"], &format!("{SEED_HEX}\n"));
     assert!(out.status.success());
-    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), expected_pubkey_b64());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        expected_pubkey_b64()
+    );
     assert_no_seed_leak(&out);
 }
 
 #[test]
 fn malformed_seed_fails_closed_without_echoing_input() {
     // Too short, and non-hex content.
-    for bad in ["0101", "zz01010101010101010101010101010101010101010101010101010101010101"] {
+    for bad in [
+        "0101",
+        "zz01010101010101010101010101010101010101010101010101010101010101",
+    ] {
         let out = run_with_stdin(pubkey_bin(), &["--seed-stdin"], bad);
         assert_eq!(out.status.code(), Some(2));
         assert!(out.stdout.is_empty());
@@ -138,7 +167,10 @@ fn sign_bin_refuses_seed_on_argv_without_opt_in_and_writes_nothing() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
-    assert!(!out_path.exists(), "nothing may be written without a seed source");
+    assert!(
+        !out_path.exists(),
+        "nothing may be written without a seed source"
+    );
     assert_no_seed_leak(&out);
 }
 
@@ -166,7 +198,7 @@ fn sign_bin_refuses_group_readable_seed_file_before_touching_export() {
 
 #[test]
 fn sign_bin_with_seed_file_produces_signature_that_verifies() {
-    use aigov_audit::audit_export_signing::{verify_audit_export_ed25519_signature};
+    use aigov_audit::audit_export_signing::verify_audit_export_ed25519_signature;
     use aigov_audit::policy_signing::PolicyTrustStore;
     use serde_json::{json, Value};
     use std::collections::BTreeMap;
@@ -215,14 +247,23 @@ fn sign_bin_with_seed_file_produces_signature_that_verifies() {
         ])
         .output()
         .unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert_no_seed_leak(&out);
 
     let signed: Value = serde_json::from_str(&fs::read_to_string(&out_path).unwrap()).unwrap();
     let vk = verifying_key_from_seed(&[1u8; 32]);
     let mut map = BTreeMap::new();
     map.insert("aigov-export-signer".to_string(), vec![vk]);
-    let trust = PolicyTrustStore { ed25519_pubkeys: map, revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default() };
+    let trust = PolicyTrustStore {
+        ed25519_pubkeys: map,
+        revoked_keys: Default::default(),
+        max_active_days: Default::default(),
+        activations: Default::default(),
+    };
     let issuer = verify_audit_export_ed25519_signature(&signed, &trust, None)
         .expect("signature must verify against the public key derived from the seed file");
     assert_eq!(issuer, "aigov-export-signer");

@@ -67,7 +67,8 @@ impl TimestampResult {
         if self.revocation_status == REVOCATION_REVOKED || self.policy_status == POLICY_MISMATCHED {
             return TRUST_REJECTED;
         }
-        if self.revocation_status == REVOCATION_NOT_REVOKED && self.policy_status == POLICY_MATCHED {
+        if self.revocation_status == REVOCATION_NOT_REVOKED && self.policy_status == POLICY_MATCHED
+        {
             return TRUST_VERIFIED;
         }
         TRUST_PARTIAL
@@ -189,12 +190,15 @@ fn os(s: &str) -> &std::ffi::OsStr {
 pub fn parse_openssl_time(raw: &str) -> Option<DateTime<Utc>> {
     let normalized = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     let text = normalized.strip_suffix(" GMT").unwrap_or(&normalized);
-    NaiveDateTime::parse_from_str(text, "%b %d %H:%M:%S %Y").ok().map(|n| n.and_utc())
+    NaiveDateTime::parse_from_str(text, "%b %d %H:%M:%S %Y")
+        .ok()
+        .map(|n| n.and_utc())
 }
 
 /// Value after a label at the start of a trimmed line, e.g. "Time stamp:", "Policy OID:".
 fn labelled<'a>(text: &'a str, label: &str) -> Option<&'a str> {
-    text.lines().find_map(|l| l.trim().strip_prefix(label).map(|v| v.trim()))
+    text.lines()
+        .find_map(|l| l.trim().strip_prefix(label).map(|v| v.trim()))
 }
 
 /// Parse the `Time stamp:` line printed by `openssl ts -reply -text`.
@@ -206,12 +210,24 @@ fn normalize_serial(v: &str) -> String {
     let s = v.trim().to_ascii_lowercase();
     let s = s.strip_prefix("0x").unwrap_or(&s);
     let t = s.trim_start_matches('0');
-    if t.is_empty() { "0".to_string() } else { t.to_string() }
+    if t.is_empty() {
+        "0".to_string()
+    } else {
+        t.to_string()
+    }
 }
 
 /// Serial of the SignerInfo certificate (the TSA signing certificate) in a TimeStampToken.
 fn signer_serial(token_der: &Path) -> Option<String> {
-    let out = run_openssl(&[os("cms"), os("-cmsout"), os("-print"), os("-inform"), os("DER"), os("-in"), token_der.as_os_str()])?;
+    let out = run_openssl(&[
+        os("cms"),
+        os("-cmsout"),
+        os("-print"),
+        os("-inform"),
+        os("DER"),
+        os("-in"),
+        token_der.as_os_str(),
+    ])?;
     if !out.status.success() {
         return None;
     }
@@ -232,22 +248,56 @@ fn signer_serial(token_der: &Path) -> Option<String> {
 }
 
 /// (revocation_status, detail) from one PEM CRL. Only a CRL that verifies against the CA is used.
-fn crl_status(crl: &Path, ca_file: &Path, gen: DateTime<Utc>, serial: &str) -> (&'static str, String) {
-    let name = crl.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    let ver = run_openssl(&[os("crl"), os("-in"), crl.as_os_str(), os("-CAfile"), ca_file.as_os_str(), os("-noout")]);
+fn crl_status(
+    crl: &Path,
+    ca_file: &Path,
+    gen: DateTime<Utc>,
+    serial: &str,
+) -> (&'static str, String) {
+    let name = crl
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let ver = run_openssl(&[
+        os("crl"),
+        os("-in"),
+        crl.as_os_str(),
+        os("-CAfile"),
+        ca_file.as_os_str(),
+        os("-noout"),
+    ]);
     let verified = ver.as_ref().is_some_and(|o| {
         o.status.success()
-            && format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)).contains("verify OK")
+            && format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            )
+            .contains("verify OK")
     });
     if !verified {
-        return (REVOCATION_UNKNOWN, format!("CRL {name} does not verify against the configured CA"));
+        return (
+            REVOCATION_UNKNOWN,
+            format!("CRL {name} does not verify against the configured CA"),
+        );
     }
-    let text = run_openssl(&[os("crl"), os("-in"), crl.as_os_str(), os("-noout"), os("-text")])
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
+    let text = run_openssl(&[
+        os("crl"),
+        os("-in"),
+        crl.as_os_str(),
+        os("-noout"),
+        os("-text"),
+    ])
+    .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+    .unwrap_or_default();
     let last = match labelled(&text, "Last Update:").and_then(parse_openssl_time) {
         Some(t) => t,
-        None => return (REVOCATION_UNKNOWN, format!("CRL {name} has no readable Last Update")),
+        None => {
+            return (
+                REVOCATION_UNKNOWN,
+                format!("CRL {name} has no readable Last Update"),
+            )
+        }
     };
     let lines: Vec<&str> = text.lines().collect();
     for (i, line) in lines.iter().enumerate() {
@@ -259,12 +309,21 @@ fn crl_status(crl: &Path, ca_file: &Path, gen: DateTime<Utc>, serial: &str) -> (
                     .find_map(|l| l.trim().strip_prefix("Revocation Date:"));
                 let revoked_at = date.and_then(parse_openssl_time);
                 return match revoked_at {
-                    None => (REVOCATION_UNKNOWN, format!("CRL {name} lists the serial without a readable date")),
+                    None => (
+                        REVOCATION_UNKNOWN,
+                        format!("CRL {name} lists the serial without a readable date"),
+                    ),
                     Some(r) if r <= gen => (
                         REVOCATION_REVOKED,
-                        format!("TSA certificate revoked at {}, before genTime", r.to_rfc3339()),
+                        format!(
+                            "TSA certificate revoked at {}, before genTime",
+                            r.to_rfc3339()
+                        ),
                     ),
-                    Some(_) => (REVOCATION_NOT_REVOKED, "revoked only after genTime".to_string()),
+                    Some(_) => (
+                        REVOCATION_NOT_REVOKED,
+                        "revoked only after genTime".to_string(),
+                    ),
                 };
             }
         }
@@ -282,14 +341,28 @@ fn crl_status(crl: &Path, ca_file: &Path, gen: DateTime<Utc>, serial: &str) -> (
     }
 }
 
-fn revocation(crl_files: &[PathBuf], ca_file: &Path, gen: DateTime<Utc>, serial: Option<&str>) -> (&'static str, String) {
+fn revocation(
+    crl_files: &[PathBuf],
+    ca_file: &Path,
+    gen: DateTime<Utc>,
+    serial: Option<&str>,
+) -> (&'static str, String) {
     if crl_files.is_empty() {
-        return (REVOCATION_UNKNOWN, "no revocation data configured".to_string());
+        return (
+            REVOCATION_UNKNOWN,
+            "no revocation data configured".to_string(),
+        );
     }
     let Some(serial) = serial else {
-        return (REVOCATION_UNKNOWN, "signer serial not found in the token".to_string());
+        return (
+            REVOCATION_UNKNOWN,
+            "signer serial not found in the token".to_string(),
+        );
     };
-    let results: Vec<(&'static str, String)> = crl_files.iter().map(|f| crl_status(f, ca_file, gen, serial)).collect();
+    let results: Vec<(&'static str, String)> = crl_files
+        .iter()
+        .map(|f| crl_status(f, ca_file, gen, serial))
+        .collect();
     if let Some(r) = results.iter().find(|r| r.0 == REVOCATION_REVOKED) {
         return r.clone();
     }
@@ -315,7 +388,15 @@ pub fn verify_timestamp_response(
         Ok(d) => d,
         Err(e) => return TimestampResult::not_verified(e),
     };
-    let result = verify_in_dir(&dir, response_der, request_der, ca_file, untrusted_file, expected_policy_oid, crl_files);
+    let result = verify_in_dir(
+        &dir,
+        response_der,
+        request_der,
+        ca_file,
+        untrusted_file,
+        expected_policy_oid,
+        crl_files,
+    );
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
@@ -337,7 +418,13 @@ fn verify_in_dir(
         return TimestampResult::not_verified("could not write scratch files");
     }
     // genTime is read from the TSA-signed TSTInfo, then the chain is checked at that time (-attime).
-    let shown = match run_openssl(&[os("ts"), os("-reply"), os("-in"), r.as_os_str(), os("-text")]) {
+    let shown = match run_openssl(&[
+        os("ts"),
+        os("-reply"),
+        os("-in"),
+        r.as_os_str(),
+        os("-text"),
+    ]) {
         Some(o) => String::from_utf8_lossy(&o.stdout).to_string(),
         None => return TimestampResult::not_verified("openssl not available: cannot read genTime"),
     };
@@ -363,27 +450,61 @@ fn verify_in_dir(
     }
     let ok = match Command::new("openssl").args(&args).output() {
         Ok(o) => o,
-        Err(_) => return TimestampResult::not_verified("openssl not available: cannot verify TSA signature"),
-    };
-    let text = format!("{}{}", String::from_utf8_lossy(&ok.stdout), String::from_utf8_lossy(&ok.stderr));
-    if !ok.status.success() || !text.contains("Verification: OK") {
-        return TimestampResult::not_verified("TSA response did not verify against the configured CA at its genTime");
-    }
-    let policy_oid = labelled(&shown, "Policy OID:").filter(|v| !v.is_empty()).map(str::to_string);
-    let (policy_status, policy_note) = match expected_policy_oid {
-        None => (POLICY_NOT_CONFIGURED, "no expected TSA policy configured; policy not checked".to_string()),
-        Some(exp) if policy_oid.as_deref() == Some(exp) => {
-            (POLICY_MATCHED, format!("TSA policy {exp} matches the configuration"))
+        Err(_) => {
+            return TimestampResult::not_verified(
+                "openssl not available: cannot verify TSA signature",
+            )
         }
+    };
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&ok.stdout),
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    if !ok.status.success() || !text.contains("Verification: OK") {
+        return TimestampResult::not_verified(
+            "TSA response did not verify against the configured CA at its genTime",
+        );
+    }
+    let policy_oid = labelled(&shown, "Policy OID:")
+        .filter(|v| !v.is_empty())
+        .map(str::to_string);
+    let (policy_status, policy_note) = match expected_policy_oid {
+        None => (
+            POLICY_NOT_CONFIGURED,
+            "no expected TSA policy configured; policy not checked".to_string(),
+        ),
+        Some(exp) if policy_oid.as_deref() == Some(exp) => (
+            POLICY_MATCHED,
+            format!("TSA policy {exp} matches the configuration"),
+        ),
         Some(exp) => (
             POLICY_MISMATCHED,
-            format!("TSA policy {} does not match the configured {exp}", policy_oid.clone().unwrap_or_default()),
+            format!(
+                "TSA policy {} does not match the configured {exp}",
+                policy_oid.clone().unwrap_or_default()
+            ),
         ),
     };
-    let _ = run_openssl(&[os("ts"), os("-reply"), os("-in"), r.as_os_str(), os("-token_out"), os("-out"), tok.as_os_str()]);
-    let serial = if tok.exists() { signer_serial(&tok) } else { None };
+    let _ = run_openssl(&[
+        os("ts"),
+        os("-reply"),
+        os("-in"),
+        r.as_os_str(),
+        os("-token_out"),
+        os("-out"),
+        tok.as_os_str(),
+    ]);
+    let serial = if tok.exists() {
+        signer_serial(&tok)
+    } else {
+        None
+    };
     let (rev_status, rev_note) = if crl_files.is_empty() {
-        (REVOCATION_UNKNOWN, "no revocation data configured".to_string())
+        (
+            REVOCATION_UNKNOWN,
+            "no revocation data configured".to_string(),
+        )
     } else {
         revocation(crl_files, ca_file, gen, serial.as_deref())
     };
@@ -420,7 +541,14 @@ pub fn verify_signature_timestamp(
         Ok(r) => r,
         Err(e) => return TimestampResult::not_verified(format!("timestamp malformed: {e}")),
     };
-    verify_timestamp_response(&response, &request, ca_file, untrusted_file, expected_policy_oid, crl_files)
+    verify_timestamp_response(
+        &response,
+        &request,
+        ca_file,
+        untrusted_file,
+        expected_policy_oid,
+        crl_files,
+    )
 }
 
 #[cfg(test)]
@@ -459,8 +587,16 @@ mod tests {
 
     #[test]
     fn plain_http_is_refused_before_any_connection() {
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let err = rt.block_on(request_timestamp("http://tsa.example.invalid/", &[0x30, 0x00])).unwrap_err();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let err = rt
+            .block_on(request_timestamp(
+                "http://tsa.example.invalid/",
+                &[0x30, 0x00],
+            ))
+            .unwrap_err();
         assert!(err.contains("https"));
     }
 }

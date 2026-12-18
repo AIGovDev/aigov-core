@@ -110,7 +110,9 @@ pub struct IssuerConfig {
 pub fn valid_key_id(raw: &str) -> bool {
     !raw.is_empty()
         && raw.len() <= 64
-        && raw.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+        && raw
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
 }
 
 /// Where authorizations are signed from.
@@ -162,7 +164,9 @@ fn read_ttl() -> Result<i64, String> {
     ttl.parse::<i64>()
         .ok()
         .filter(|t| (1..=3600).contains(t))
-        .ok_or_else(|| "AIGOV_EXECUTION_AUTH_TTL_SECONDS must be an integer from 1 to 3600".to_string())
+        .ok_or_else(|| {
+            "AIGOV_EXECUTION_AUTH_TTL_SECONDS must be an integer from 1 to 3600".to_string()
+        })
 }
 
 /// Issuance settings as read from the environment, before they are checked.
@@ -285,11 +289,15 @@ pub struct Prepared {
 }
 
 /// The active authorization key in the verified registry.
-async fn active_registry_key(r: &RegistryIssuer) -> Result<crate::key_registry::RegistryKey, String> {
+async fn active_registry_key(
+    r: &RegistryIssuer,
+) -> Result<crate::key_registry::RegistryKey, String> {
     let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
     crate::key_registry::active_for(&view, crate::key_registry::PURPOSE_EXECUTION_AUTHORIZATION)
         .cloned()
-        .ok_or_else(|| "no active execution authorization key in the trusted key registry".to_string())
+        .ok_or_else(|| {
+            "no active execution authorization key in the trusted key registry".to_string()
+        })
 }
 
 /// The signing key for `kid`, provided the verified registry still lists it as active and the seed matches its public key.
@@ -317,11 +325,14 @@ async fn signing_key_for(r: &RegistryIssuer, kid: &str) -> Result<SigningKey, St
             .permissions()
             .mode();
         if mode & 0o077 != 0 {
-            return Err(format!("seed file for {kid} must be readable only by its owner"));
+            return Err(format!(
+                "seed file for {kid} must be readable only by its owner"
+            ));
         }
     }
     // The operator tool (`aigov_py.trusted.keys.new_signing_seed`) writes seeds as base64 of the 32-byte Ed25519 seed.
-    let text = std::fs::read_to_string(&path).map_err(|_| format!("seed file for {kid} is unreadable"))?;
+    let text =
+        std::fs::read_to_string(&path).map_err(|_| format!("seed file for {kid} is unreadable"))?;
     let raw = base64::engine::general_purpose::STANDARD
         .decode(text.trim())
         .map_err(|_| format!("seed for {kid} is not base64"))?;
@@ -332,7 +343,9 @@ async fn signing_key_for(r: &RegistryIssuer, kid: &str) -> Result<SigningKey, St
     let key = crate::audit_export_signing::signing_key_from_seed(&bytes);
     let derived = base64::engine::general_purpose::STANDARD.encode(key.verifying_key().to_bytes());
     if derived != rec.public_key_b64 {
-        return Err(format!("seed for {kid} does not match the registry public key"));
+        return Err(format!(
+            "seed for {kid} does not match the registry public key"
+        ));
     }
     Ok(key)
 }
@@ -340,9 +353,17 @@ async fn signing_key_for(r: &RegistryIssuer, kid: &str) -> Result<SigningKey, St
 /// Why Core must not issue an authorization for this consequential call, given the events of its run. `None` when the
 /// approval it names is a real, unrevoked, unused `human_approved` with decision `approve` for this same tool call. The
 /// reasons are stable codes. Core checks this under the ledger lock, so two calls cannot both use one approval.
-pub fn approval_refusal(events: &[crate::schema::EvidenceEvent], call: &crate::schema::EvidenceEvent) -> Option<&'static str> {
+pub fn approval_refusal(
+    events: &[crate::schema::EvidenceEvent],
+    call: &crate::schema::EvidenceEvent,
+) -> Option<&'static str> {
     let text = |e: &crate::schema::EvidenceEvent, k: &str| -> String {
-        e.payload.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string()
+        e.payload
+            .get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string()
     };
     let want = text(call, "approval_event_id");
     if want.is_empty() {
@@ -354,9 +375,10 @@ pub fn approval_refusal(events: &[crate::schema::EvidenceEvent], call: &crate::s
     else {
         return Some("approval_not_found");
     };
-    if events.iter().any(|e| {
-        e.event_type == "human_approval_revoked" && text(e, "approval_event_id") == want
-    }) {
+    if events
+        .iter()
+        .any(|e| e.event_type == "human_approval_revoked" && text(e, "approval_event_id") == want)
+    {
         return Some("approval_revoked");
     }
     if text(approval, "decision") != "approve" {
@@ -383,7 +405,10 @@ pub async fn prepare(now: chrono::DateTime<chrono::Utc>) -> Result<Option<Prepar
     prepare_with(mode(), now).await
 }
 
-async fn prepare_with(mode: Option<&Mode>, now: chrono::DateTime<chrono::Utc>) -> Result<Option<Prepared>, String> {
+async fn prepare_with(
+    mode: Option<&Mode>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<Option<Prepared>, String> {
     let (ttl, signing_kid) = match mode {
         None => return Ok(None),
         Some(Mode::EnvKey(cfg)) => (cfg.ttl_seconds, None),
@@ -412,7 +437,10 @@ pub struct CallBinding<'a> {
 /// Sign the authorization for a call that the ledger has accepted, so the authorization is bound to the ledger entry.
 /// In registry mode the registry is verified again and the key re-checked: a revocation or rotation since `prepare`, a
 /// rolled-back log, or a log that does not match the anchor refuses the signature.
-pub async fn sign_prepared(prepared: &Prepared, call: &CallBinding<'_>) -> Result<Option<SignedAuthorization>, String> {
+pub async fn sign_prepared(
+    prepared: &Prepared,
+    call: &CallBinding<'_>,
+) -> Result<Option<SignedAuthorization>, String> {
     sign_prepared_with(mode(), prepared, call).await
 }
 
@@ -572,8 +600,17 @@ mod registry_issuance_tests {
         p.insert("op".into(), json!(op));
         p.insert("actor".into(), json!(actor));
         p.insert("expected_version".into(), json!(expected));
-        p.insert("nonce".into(), json!(format!("nonce-{:016}", NONCES.fetch_add(1, Ordering::SeqCst))));
-        p.insert("issued_at_utc".into(), json!(chrono::Utc::now().to_rfc3339()));
+        p.insert(
+            "nonce".into(),
+            json!(format!(
+                "nonce-{:016}",
+                NONCES.fetch_add(1, Ordering::SeqCst)
+            )),
+        );
+        p.insert(
+            "issued_at_utc".into(),
+            json!(chrono::Utc::now().to_rfc3339()),
+        );
         for (k, v) in fields.as_object().unwrap() {
             p.insert(k.clone(), v.clone());
         }
@@ -598,8 +635,19 @@ mod registry_issuance_tests {
     /// The anchor records the log as it is now (what a successful commit does).
     fn anchor_to_log(snapshot: &Path, anchor: &AnchorSource) {
         let events = events_of(snapshot);
-        let head = events.last().map(|e| e["hash"].as_str().unwrap().to_string()).unwrap_or_else(|| GENESIS.into());
-        set_anchor(anchor, Some(AnchorState { seq: events.len() as u64, head_hash: head, trust_version: 0, trust_digest: None }));
+        let head = events
+            .last()
+            .map(|e| e["hash"].as_str().unwrap().to_string())
+            .unwrap_or_else(|| GENESIS.into());
+        set_anchor(
+            anchor,
+            Some(AnchorState {
+                seq: events.len() as u64,
+                head_hash: head,
+                trust_version: 0,
+                trust_digest: None,
+            }),
+        );
     }
 
     /// Append a request and anchor the result, as a successful Python writer does.
@@ -624,8 +672,20 @@ mod registry_issuance_tests {
         std::fs::create_dir_all(&seeds).unwrap();
         let root = key(1);
         let trust = trust_for("root-a", &root);
-        let anchor = AnchorSource::memory(Some(AnchorState { seq: 0, head_hash: GENESIS.into(), trust_version: 0, trust_digest: None }));
-        World { _dir: dir, snap, seeds, root, trust, anchor }
+        let anchor = AnchorSource::memory(Some(AnchorState {
+            seq: 0,
+            head_hash: GENESIS.into(),
+            trust_version: 0,
+            trust_digest: None,
+        }));
+        World {
+            _dir: dir,
+            snap,
+            seeds,
+            root,
+            trust,
+            anchor,
+        }
     }
 
     fn write_seed_text(seeds: &Path, kid: &str, text: &str, mode: u32) {
@@ -647,16 +707,37 @@ mod registry_issuance_tests {
     /// The root installs the operator, which then registers and activates a key for the purpose.
     fn install_operator(w: &World, op: &SigningKey) {
         let n = events_of(&w.snap).len() as u64;
-        commit(w, request(&w.root, "root-a", "operator_install", n, json!({
-            "identity": "ops-admin", "public_key_b64": pub_b64(op), "roles": ["keyadmin", "revoker"]})));
+        commit(
+            w,
+            request(
+                &w.root,
+                "root-a",
+                "operator_install",
+                n,
+                json!({
+            "identity": "ops-admin", "public_key_b64": pub_b64(op), "roles": ["keyadmin", "revoker"]}),
+            ),
+        );
     }
 
     fn register_active(w: &World, op: &SigningKey, kid: &str, k: &SigningKey) {
         let n = events_of(&w.snap).len() as u64;
-        commit(w, request(op, "ops-admin", "register", n, json!({
-            "kid": kid, "purpose": "execution_authorization", "public_key_b64": pub_b64(k), "owner": "authz"})));
+        commit(
+            w,
+            request(
+                op,
+                "ops-admin",
+                "register",
+                n,
+                json!({
+            "kid": kid, "purpose": "execution_authorization", "public_key_b64": pub_b64(k), "owner": "authz"}),
+            ),
+        );
         let n = events_of(&w.snap).len() as u64;
-        commit(w, request(op, "ops-admin", "activate", n, json!({"kid": kid})));
+        commit(
+            w,
+            request(op, "ops-admin", "activate", n, json!({"kid": kid})),
+        );
         write_seed(&w.seeds, kid, k);
     }
 
@@ -698,9 +779,15 @@ mod registry_issuance_tests {
         install_operator(&w, &op);
         register_active(&w, &op, "exe-k1", &k1);
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().expect("issuance enabled");
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .expect("issuance enabled");
         assert_eq!(p.signing_kid.as_deref(), Some("exe-k1"));
-        let signed = sign_prepared_with(Some(&m), &p, &call(&"b".repeat(64))).await.unwrap().expect("signed");
+        let signed = sign_prepared_with(Some(&m), &p, &call(&"b".repeat(64)))
+            .await
+            .unwrap()
+            .expect("signed");
         assert_eq!(signed.payload.signing_key_id.as_deref(), Some("exe-k1"));
         let v = VerifyingKey::from_bytes(&k1.verifying_key().to_bytes()).unwrap();
         assert!(verify_signature(&v, &signed).is_ok());
@@ -714,17 +801,46 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         write_seed(&w.seeds, "exe-k2", &k2);
         let n = events_of(&w.snap).len() as u64;
-        commit(&w, request(&op, "ops-admin", "register", n, json!({
-            "kid": "exe-k2", "purpose": "execution_authorization", "public_key_b64": pub_b64(&k2), "owner": "authz"})));
+        commit(
+            &w,
+            request(
+                &op,
+                "ops-admin",
+                "register",
+                n,
+                json!({
+            "kid": "exe-k2", "purpose": "execution_authorization", "public_key_b64": pub_b64(&k2), "owner": "authz"}),
+            ),
+        );
         let m = issuer(&w);
-        let old = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
+        let old = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
         let n = events_of(&w.snap).len() as u64;
-        commit(&w, request(&op, "ops-admin", "rotate", n, json!({"kid": "exe-k1", "successor_kid": "exe-k2"})));
-        let err = sign_prepared_with(Some(&m), &old, &call(&"c".repeat(64))).await.unwrap_err();
+        commit(
+            &w,
+            request(
+                &op,
+                "ops-admin",
+                "rotate",
+                n,
+                json!({"kid": "exe-k1", "successor_kid": "exe-k2"}),
+            ),
+        );
+        let err = sign_prepared_with(Some(&m), &old, &call(&"c".repeat(64)))
+            .await
+            .unwrap_err();
         assert!(err.contains("retired"), "{err}");
-        let new = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
+        let new = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(new.signing_kid.as_deref(), Some("exe-k2"));
-        let signed = sign_prepared_with(Some(&m), &new, &call(&"c".repeat(64))).await.unwrap().unwrap();
+        let signed = sign_prepared_with(Some(&m), &new, &call(&"c".repeat(64)))
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(signed.payload.signing_key_id.as_deref(), Some("exe-k2"));
     }
 
@@ -735,11 +851,25 @@ mod registry_issuance_tests {
         install_operator(&w, &op);
         register_active(&w, &op, "exe-k1", &k1);
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
         let n = events_of(&w.snap).len() as u64;
-        commit(&w, request(&op, "ops-admin", "revoke", n, json!({
-            "kid": "exe-k1", "reason": "exposed", "compromised_from_utc": "2026-11-26T00:00:00+00:00"})));
-        let err = sign_prepared_with(Some(&m), &p, &call(&"d".repeat(64))).await.unwrap_err();
+        commit(
+            &w,
+            request(
+                &op,
+                "ops-admin",
+                "revoke",
+                n,
+                json!({
+            "kid": "exe-k1", "reason": "exposed", "compromised_from_utc": "2026-11-26T00:00:00+00:00"}),
+            ),
+        );
+        let err = sign_prepared_with(Some(&m), &p, &call(&"d".repeat(64)))
+            .await
+            .unwrap_err();
         assert!(err.contains("revoked"), "{err}");
     }
 
@@ -748,8 +878,13 @@ mod registry_issuance_tests {
         let w = world();
         install_operator(&w, &key(2));
         let m = issuer(&w);
-        let err = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap_err();
-        assert!(err.contains("no active execution authorization key"), "{err}");
+        let err = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap_err();
+        assert!(
+            err.contains("no active execution authorization key"),
+            "{err}"
+        );
     }
 
     #[tokio::test]
@@ -760,8 +895,13 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         std::fs::remove_file(w.seeds.join("exe-k1.seed")).unwrap();
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
-        let err = sign_prepared_with(Some(&m), &p, &call(&"e".repeat(64))).await.unwrap_err();
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
+        let err = sign_prepared_with(Some(&m), &p, &call(&"e".repeat(64)))
+            .await
+            .unwrap_err();
         assert!(err.contains("seed file for exe-k1 is missing"), "{err}");
     }
 
@@ -773,8 +913,13 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         write_seed(&w.seeds, "exe-k1", &key(9));
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
-        let err = sign_prepared_with(Some(&m), &p, &call(&"f".repeat(64))).await.unwrap_err();
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
+        let err = sign_prepared_with(Some(&m), &p, &call(&"f".repeat(64)))
+            .await
+            .unwrap_err();
         assert!(err.contains("does not match"), "{err}");
     }
 
@@ -787,8 +932,13 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         write_seed_text(&w.seeds, "exe-k1", &STANDARD.encode(k1.to_bytes()), 0o644);
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
-        let err = sign_prepared_with(Some(&m), &p, &call(&"g".repeat(64))).await.unwrap_err();
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
+        let err = sign_prepared_with(Some(&m), &p, &call(&"g".repeat(64)))
+            .await
+            .unwrap_err();
         assert!(err.contains("owner"), "{err}");
     }
 
@@ -800,8 +950,13 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         write_seed_text(&w.seeds, "exe-k1", &hex::encode(k1.to_bytes()), 0o600);
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
-        let err = sign_prepared_with(Some(&m), &p, &call(&"h".repeat(64))).await.unwrap_err();
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
+        let err = sign_prepared_with(Some(&m), &p, &call(&"h".repeat(64)))
+            .await
+            .unwrap_err();
         assert!(err.contains("must be 32 bytes"), "{err}");
     }
 
@@ -814,14 +969,32 @@ mod registry_issuance_tests {
         let op = key(2);
         install_operator(&w, &op);
         let n = events_of(&w.snap).len() as u64;
-        commit(&w, request(&op, "ops-admin", "register", n, json!({
-            "kid": "exe-py", "purpose": "execution_authorization", "public_key_b64": pub_b64, "owner": "authz"})));
+        commit(
+            &w,
+            request(
+                &op,
+                "ops-admin",
+                "register",
+                n,
+                json!({
+            "kid": "exe-py", "purpose": "execution_authorization", "public_key_b64": pub_b64, "owner": "authz"}),
+            ),
+        );
         let n = events_of(&w.snap).len() as u64;
-        commit(&w, request(&op, "ops-admin", "activate", n, json!({"kid": "exe-py"})));
+        commit(
+            &w,
+            request(&op, "ops-admin", "activate", n, json!({"kid": "exe-py"})),
+        );
         write_seed_text(&w.seeds, "exe-py", seed_b64, 0o600);
         let m = issuer(&w);
-        let p = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap().unwrap();
-        let signed = sign_prepared_with(Some(&m), &p, &call(&"a".repeat(64))).await.unwrap().unwrap();
+        let p = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap()
+            .unwrap();
+        let signed = sign_prepared_with(Some(&m), &p, &call(&"a".repeat(64)))
+            .await
+            .unwrap()
+            .unwrap();
         let pk: [u8; 32] = STANDARD.decode(pub_b64).unwrap().try_into().unwrap();
         assert!(verify_signature(&VerifyingKey::from_bytes(&pk).unwrap(), &signed).is_ok());
     }
@@ -834,13 +1007,27 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         let before_revoke = events_of(&w.snap);
         let n = before_revoke.len() as u64;
-        commit(&w, request(&op, "ops-admin", "revoke", n, json!({
-            "kid": "exe-k1", "reason": "exposed", "compromised_from_utc": "2026-11-26T00:00:00+00:00"})));
+        commit(
+            &w,
+            request(
+                &op,
+                "ops-admin",
+                "revoke",
+                n,
+                json!({
+            "kid": "exe-k1", "reason": "exposed", "compromised_from_utc": "2026-11-26T00:00:00+00:00"}),
+            ),
+        );
         // The writer restores the earlier log, so the revocation is gone from the file.
-        let text: String = before_revoke.iter().map(|e| format!("{}\n", serde_json::to_string(e).unwrap())).collect();
+        let text: String = before_revoke
+            .iter()
+            .map(|e| format!("{}\n", serde_json::to_string(e).unwrap()))
+            .collect();
         std::fs::write(events_path_for(&w.snap), text).unwrap();
         let m = issuer(&w);
-        let err = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap_err();
+        let err = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap_err();
         assert!(err.starts_with("anchor_log_behind"), "{err}");
     }
 
@@ -859,8 +1046,13 @@ mod registry_issuance_tests {
         register_active(&other, &key(8), "exe-evil", &key(9));
         std::fs::copy(events_path_for(&other.snap), events_path_for(&w.snap)).unwrap();
         let m = issuer(&w);
-        let err = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap_err();
-        assert!(err.starts_with("anchor_head_mismatch") || err.starts_with("root_not_authorized"), "{err}");
+        let err = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap_err();
+        assert!(
+            err.starts_with("anchor_head_mismatch") || err.starts_with("root_not_authorized"),
+            "{err}"
+        );
     }
 
     #[tokio::test]
@@ -871,10 +1063,21 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         // A crash between the append and the anchor commit: the log is one event ahead of the anchor.
         let n = events_of(&w.snap).len() as u64;
-        append_event(&w.snap, request(&op, "ops-admin", "revoke", n, json!({
-            "kid": "exe-k1", "reason": "exposed", "compromised_from_utc": "2026-11-26T00:00:00+00:00"})));
+        append_event(
+            &w.snap,
+            request(
+                &op,
+                "ops-admin",
+                "revoke",
+                n,
+                json!({
+            "kid": "exe-k1", "reason": "exposed", "compromised_from_utc": "2026-11-26T00:00:00+00:00"}),
+            ),
+        );
         let m = issuer(&w);
-        let err = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap_err();
+        let err = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap_err();
         assert!(err.starts_with("anchor_log_ahead"), "{err}");
     }
 
@@ -886,20 +1089,31 @@ mod registry_issuance_tests {
         register_active(&w, &op, "exe-k1", &k1);
         set_anchor(&w.anchor, None);
         let m = issuer(&w);
-        let err = prepare_with(Some(&m), chrono::Utc::now()).await.unwrap_err();
+        let err = prepare_with(Some(&m), chrono::Utc::now())
+            .await
+            .unwrap_err();
         assert!(err.starts_with("anchor_missing"), "{err}");
     }
 
     #[tokio::test]
     async fn with_issuance_disabled_nothing_is_reserved_or_signed() {
         let p = prepared_stub();
-        assert!(prepare_with(None, chrono::Utc::now()).await.unwrap().is_none());
-        assert!(sign_prepared_with(None, &p, &call(&"f".repeat(64))).await.unwrap().is_none());
+        assert!(prepare_with(None, chrono::Utc::now())
+            .await
+            .unwrap()
+            .is_none());
+        assert!(sign_prepared_with(None, &p, &call(&"f".repeat(64)))
+            .await
+            .unwrap()
+            .is_none());
     }
 
     #[test]
     fn settings_with_neither_seed_nor_registry_disable_issuance() {
-        assert!(matches!(mode_from_settings(&IssuerSettings::default()), Ok(None)));
+        assert!(matches!(
+            mode_from_settings(&IssuerSettings::default()),
+            Ok(None)
+        ));
     }
 
     #[test]
@@ -917,8 +1131,15 @@ mod registry_issuance_tests {
 
     #[test]
     fn a_registry_without_a_seeds_directory_is_refused() {
-        let s = IssuerSettings { registry_path: "/tmp/registry.json".into(), audience: "executor".into(), ttl_seconds: 60, ..Default::default() };
-        assert!(mode_from_settings(&s).unwrap_err().contains("SEEDS_DIR is required"));
+        let s = IssuerSettings {
+            registry_path: "/tmp/registry.json".into(),
+            audience: "executor".into(),
+            ttl_seconds: 60,
+            ..Default::default()
+        };
+        assert!(mode_from_settings(&s)
+            .unwrap_err()
+            .contains("SEEDS_DIR is required"));
     }
 
     #[test]
@@ -930,7 +1151,9 @@ mod registry_issuance_tests {
             ttl_seconds: 60,
             ..Default::default()
         };
-        assert!(mode_from_settings(&s).unwrap_err().contains("TRUST_FILE is required"));
+        assert!(mode_from_settings(&s)
+            .unwrap_err()
+            .contains("TRUST_FILE is required"));
     }
 
     #[test]
@@ -949,7 +1172,9 @@ mod registry_issuance_tests {
             ttl_seconds: 60,
             ..Default::default()
         };
-        assert!(mode_from_settings(&s).unwrap_err().contains("trust_config_permissions"));
+        assert!(mode_from_settings(&s)
+            .unwrap_err()
+            .contains("trust_config_permissions"));
     }
 
     fn write_seed_text_path(path: &Path, text: &str, mode: u32) {
@@ -965,9 +1190,25 @@ mod registry_issuance_tests {
 
     #[test]
     fn seed_settings_with_an_invalid_key_id_are_refused_and_valid_ones_select_env_mode() {
-        let base = IssuerSettings { seed_hex: hex::encode([12u8; 32]), audience: "executor".into(), ttl_seconds: 60, ..Default::default() };
-        assert!(mode_from_settings(&IssuerSettings { key_id: "bad id!".into(), ..base.clone() }).unwrap_err().contains("KEY_ID"));
-        assert!(matches!(mode_from_settings(&IssuerSettings { key_id: "exe-k1".into(), ..base }), Ok(Some(Mode::EnvKey(_)))));
+        let base = IssuerSettings {
+            seed_hex: hex::encode([12u8; 32]),
+            audience: "executor".into(),
+            ttl_seconds: 60,
+            ..Default::default()
+        };
+        assert!(mode_from_settings(&IssuerSettings {
+            key_id: "bad id!".into(),
+            ..base.clone()
+        })
+        .unwrap_err()
+        .contains("KEY_ID"));
+        assert!(matches!(
+            mode_from_settings(&IssuerSettings {
+                key_id: "exe-k1".into(),
+                ..base
+            }),
+            Ok(Some(Mode::EnvKey(_)))
+        ));
     }
 }
 
@@ -997,7 +1238,11 @@ mod approval_tests {
     }
 
     fn approval(decision: &str, tool_call_id: &str) -> EvidenceEvent {
-        ev("appr-1", "human_approved", json!({"decision": decision, "tool_call_id": tool_call_id}))
+        ev(
+            "appr-1",
+            "human_approved",
+            json!({"decision": decision, "tool_call_id": tool_call_id}),
+        )
     }
 
     fn call(approval_id: &str, tool_call_id: &str) -> EvidenceEvent {
@@ -1010,26 +1255,48 @@ mod approval_tests {
 
     #[test]
     fn a_real_unused_approval_of_this_call_is_accepted() {
-        assert_eq!(approval_refusal(&[approval("approve", "tc-1")], &call("appr-1", "tc-1")), None);
+        assert_eq!(
+            approval_refusal(&[approval("approve", "tc-1")], &call("appr-1", "tc-1")),
+            None
+        );
     }
 
     #[test]
     fn a_missing_or_blank_approval_id_is_refused() {
-        assert_eq!(approval_refusal(&[], &call("", "tc-1")), Some("approval_missing"));
-        assert_eq!(approval_refusal(&[], &call("   ", "tc-1")), Some("approval_missing"));
+        assert_eq!(
+            approval_refusal(&[], &call("", "tc-1")),
+            Some("approval_missing")
+        );
+        assert_eq!(
+            approval_refusal(&[], &call("   ", "tc-1")),
+            Some("approval_missing")
+        );
     }
 
     #[test]
     fn an_approval_that_does_not_exist_is_refused() {
-        assert_eq!(approval_refusal(&[], &call("appr-1", "tc-1")), Some("approval_not_found"));
+        assert_eq!(
+            approval_refusal(&[], &call("appr-1", "tc-1")),
+            Some("approval_not_found")
+        );
         // A different event with the same shape is not an approval.
-        let other = ev("appr-1", "tool_call", json!({"decision": "approve", "tool_call_id": "tc-1"}));
-        assert_eq!(approval_refusal(&[other], &call("appr-1", "tc-1")), Some("approval_not_found"));
+        let other = ev(
+            "appr-1",
+            "tool_call",
+            json!({"decision": "approve", "tool_call_id": "tc-1"}),
+        );
+        assert_eq!(
+            approval_refusal(&[other], &call("appr-1", "tc-1")),
+            Some("approval_not_found")
+        );
     }
 
     #[test]
     fn a_rejection_is_not_an_approval() {
-        assert_eq!(approval_refusal(&[approval("reject", "tc-1")], &call("appr-1", "tc-1")), Some("approval_not_approved"));
+        assert_eq!(
+            approval_refusal(&[approval("reject", "tc-1")], &call("appr-1", "tc-1")),
+            Some("approval_not_approved")
+        );
     }
 
     #[test]
@@ -1038,23 +1305,40 @@ mod approval_tests {
             approval_refusal(&[approval("approve", "tc-other")], &call("appr-1", "tc-1")),
             Some("approval_tool_call_mismatch")
         );
-        assert_eq!(approval_refusal(&[approval("approve", "")], &call("appr-1", "")), Some("approval_tool_call_mismatch"));
+        assert_eq!(
+            approval_refusal(&[approval("approve", "")], &call("appr-1", "")),
+            Some("approval_tool_call_mismatch")
+        );
     }
 
     #[test]
     fn a_revoked_approval_is_refused() {
-        let revoked = ev("rev-1", "human_approval_revoked", json!({"approval_event_id": "appr-1"}));
+        let revoked = ev(
+            "rev-1",
+            "human_approval_revoked",
+            json!({"approval_event_id": "appr-1"}),
+        );
         assert_eq!(
-            approval_refusal(&[approval("approve", "tc-1"), revoked], &call("appr-1", "tc-1")),
+            approval_refusal(
+                &[approval("approve", "tc-1"), revoked],
+                &call("appr-1", "tc-1")
+            ),
             Some("approval_revoked")
         );
     }
 
     #[test]
     fn an_approval_already_used_by_another_call_is_refused() {
-        let earlier = ev("call-0", "consequential_tool_call", json!({"approval_event_id": "appr-1", "tool_call_id": "tc-1"}));
+        let earlier = ev(
+            "call-0",
+            "consequential_tool_call",
+            json!({"approval_event_id": "appr-1", "tool_call_id": "tc-1"}),
+        );
         assert_eq!(
-            approval_refusal(&[approval("approve", "tc-1"), earlier], &call("appr-1", "tc-1")),
+            approval_refusal(
+                &[approval("approve", "tc-1"), earlier],
+                &call("appr-1", "tc-1")
+            ),
             Some("approval_already_consumed")
         );
     }
@@ -1073,8 +1357,14 @@ pub struct IssuancePlan {
 }
 
 pub enum PlannedSigner {
-    Env { key: SigningKey, key_id: Option<String> },
-    Registry { kid: String, key: SigningKey },
+    Env {
+        key: SigningKey,
+        key_id: Option<String>,
+    },
+    Registry {
+        kid: String,
+        key: SigningKey,
+    },
 }
 
 pub struct PlannedRegistry {
@@ -1084,7 +1374,9 @@ pub struct PlannedRegistry {
 }
 
 /// Build the issuance plan for the configured mode. `None` when execution authorization is not enabled.
-pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<IssuancePlan>, String> {
+pub async fn plan_issuance(
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<Option<IssuancePlan>, String> {
     match mode() {
         None => Ok(None),
         Some(Mode::EnvKey(cfg)) => Ok(Some(IssuancePlan {
@@ -1096,14 +1388,23 @@ pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<
                 signing_kid: None,
             },
             audience: cfg.executor_audience.clone(),
-            signer: PlannedSigner::Env { key: cfg.key.clone(), key_id: cfg.key_id.clone() },
+            signer: PlannedSigner::Env {
+                key: cfg.key.clone(),
+                key_id: cfg.key_id.clone(),
+            },
             registry: None,
         })),
         Some(Mode::Registry(r)) => {
-            let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
-            let active = crate::key_registry::active_for(&view, crate::key_registry::PURPOSE_EXECUTION_AUTHORIZATION)
-                .cloned()
-                .ok_or_else(|| "no active execution authorization key in the trusted key registry".to_string())?;
+            let view =
+                crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
+            let active = crate::key_registry::active_for(
+                &view,
+                crate::key_registry::PURPOSE_EXECUTION_AUTHORIZATION,
+            )
+            .cloned()
+            .ok_or_else(|| {
+                "no active execution authorization key in the trusted key registry".to_string()
+            })?;
             let key = signing_key_for(r, &active.kid).await?;
             Ok(Some(IssuancePlan {
                 ttl_seconds: r.ttl_seconds,
@@ -1114,7 +1415,10 @@ pub async fn plan_issuance(now: chrono::DateTime<chrono::Utc>) -> Result<Option<
                     signing_kid: Some(active.kid.clone()),
                 },
                 audience: r.executor_audience.clone(),
-                signer: PlannedSigner::Registry { kid: active.kid.clone(), key },
+                signer: PlannedSigner::Registry {
+                    kid: active.kid.clone(),
+                    key,
+                },
                 registry: Some(PlannedRegistry {
                     registry_id: r.trust.registry_id.clone(),
                     version: view.version,
@@ -1158,10 +1462,13 @@ pub fn sign_planned_at(
 
 /// The registry's record of a key, in registry mode. `Ok(None)` when execution authorization is not in registry mode, or the key is
 /// not in the registry. An unverifiable registry is an error: a status check must not answer from an unverified registry.
-pub async fn registry_key_record(kid: &str) -> Result<Option<crate::key_registry::RegistryKey>, String> {
+pub async fn registry_key_record(
+    kid: &str,
+) -> Result<Option<crate::key_registry::RegistryKey>, String> {
     match mode() {
         Some(Mode::Registry(r)) => {
-            let view = crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
+            let view =
+                crate::key_registry::load_verified(&r.registry_path, &r.trust, &r.anchor).await?;
             Ok(view.keys.get(kid).cloned())
         }
         _ => Ok(None),

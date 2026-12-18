@@ -23,7 +23,7 @@ demo: evidence
 ## Prereqs
 
 - Rust toolchain
-- Python ≥ 3.10
+- Python ≥ 3.11
 - Writable directory for the ledger (`AIGOV_LEDGER_DIR`)
 - PostgreSQL is **optional** (only needed for issued API keys in Postgres or `GET /ready` DB checks)
 

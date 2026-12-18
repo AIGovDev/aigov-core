@@ -38,6 +38,8 @@ fixes: `util-linux` 2.38.1-5+deb12u4 (CVE-2026-53613; `bsdutils`, `libblkid1`, `
 has util-linux 2.38.1-5+deb12u3 and glibc 2.36-9+deb12u14. Test of the snapshot suites in a container: `20261208` still has the
 older versions; `20261209`, `20261210` and `20261211` have the fixed versions. The date moved to `20261209T000000Z`, the earliest tested date. The `20261210T120000Z` snapshot checked for the Compose verification also contained those fixed versions, but the committed runtime image keeps the earlier tested snapshot.
 
+`20261209T000000Z` was superseded on 2026-12-16 (`DEBIAN_SNAPSHOT=20261216T000000Z`). The post-merge `container-runtime` run on the `staging` merge commit `7d417355` (run `49751025443`) failed the Trivy image scan on two HIGH findings with fixes, both from the `shadow-utils` source package: `login` and `passwd`, `CVE-2026-150246`. Installed `1:4.13+dfsg1-1+deb12u2`, fixed `1:4.13.1+dfsg1-0+deb12u1`. The fixed package was first seen in the Debian security archive at `20261215T201358Z`, so the `20261209` snapshot cannot contain it. In the `20261209` `bookworm-security` index there is no `login` at all, and apt's candidate is the vulnerable version. The `20261216` `bookworm-security` index contains `1:4.13.1+dfsg1-0+deb12u1` for both binaries. A simulated `apt-get upgrade` against the pinned base image `debian:bookworm-slim@sha256:734a72b3…` shows the fixed versions as the candidates, and no package is removed. The same upgrade also moves the util-linux family, `glibc`, the PAM packages and two small libraries.
+
 Security fixes reach the image only when the snapshot date moves. The update is a reviewed change:
 
 1. Choose a date for which `snapshot.debian.org` has the bookworm, bookworm-updates and bookworm-security suites.

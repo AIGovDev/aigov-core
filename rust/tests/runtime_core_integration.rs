@@ -31,10 +31,7 @@ fn postgres_url_configured() -> bool {
 /// Isolate ledger-focused integration tests from CI-wide `DATABASE_URL` unless migrations run.
 fn configure_runtime_core_test_env(ledger_dir: &std::path::Path) {
     std::fs::create_dir_all(ledger_dir).expect("ledger parent directory");
-    std::env::set_var(
-        "AIGOV_LEDGER_DIR",
-        ledger_dir.to_string_lossy().to_string(),
-    );
+    std::env::set_var("AIGOV_LEDGER_DIR", ledger_dir.to_string_lossy().to_string());
     if postgres_url_configured() {
         std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
     }
@@ -306,12 +303,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let bytes = resp
-        .into_body()
-        .collect()
-        .await
-        .expect("body")
-        .to_bytes();
+    let bytes = resp.into_body().collect().await.expect("body").to_bytes();
     let text = String::from_utf8(bytes.to_vec()).expect("utf8 metrics");
     assert!(text.contains("aigov_http_requests_total"));
 
@@ -383,14 +375,59 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     .await;
     assert_eq!(body["verdict"], "BLOCKED");
 
-    // tenant isolation
-    let run_id = "iso-run";
-    ingest_all(
+    // External trace identifiers are correlation metadata, not governance approval.
+    let run_id = "otel-linked-run";
+    let trace = json!({
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "00f067aa0ba902b7",
+        "trace_flags": "01",
+        "propagation": "w3c_traceparent"
+    });
+    let mut ev = discovery_event(run_id, "otel-linked-discovery");
+    ev["payload"]["external_trace"] = trace.clone();
+    let (status, receipt) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
+    assert_eq!(status, StatusCode::OK, "ingest failed: {receipt}");
+    let (_, summary) = send(
         &app,
-        &[discovery_event(run_id, "iso-a")],
+        "GET",
+        &format!("/compliance-summary?run_id={run_id}"),
+        None,
         "tenant-a-key",
     )
     .await;
+    assert_eq!(summary["verdict"], "BLOCKED");
+    let (status, export) = send(
+        &app,
+        "GET",
+        &format!("/api/export/{run_id}"),
+        None,
+        "tenant-a-key",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "export failed: {export}");
+    assert_eq!(export["decision"]["verdict"], "BLOCKED");
+    assert_eq!(
+        export["evidence_events"][0]["payload"]["external_trace"],
+        trace
+    );
+    assert_eq!(
+        export["evidence_hashes"]["log_chain"][0]["record_hash"],
+        receipt["record_hash"]
+    );
+    let (status, verify) = send(
+        &app,
+        "GET",
+        &format!("/verify/{run_id}"),
+        None,
+        "tenant-a-key",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(verify["ok"], true);
+
+    // tenant isolation
+    let run_id = "iso-run";
+    ingest_all(&app, &[discovery_event(run_id, "iso-a")], "tenant-a-key").await;
     let (_, body_b) = send(
         &app,
         "GET",
@@ -489,12 +526,14 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     let source = json!({"event_id":"trace-source","event_type":"user_request","ts_utc":"2026-01-01T00:00:08Z","actor":"test","system":"test","run_id":run_id,"payload":{"request_id":"req-1"}});
     let (status, _) = send(&app, "POST", "/evidence", Some(&source), "tenant-a-key").await;
     assert_eq!(status, StatusCode::OK);
-    let invocation = |event_id: &str, invocation_id: &str, fingerprint: &str| json!({
-        "event_id":event_id,"event_type":"model_invocation_recorded","ts_utc":"2026-01-01T00:00:09Z","actor":"test","system":"test","run_id":run_id,
-        "payload":{"schema_version":"aigov.model_invocation.v1","invocation_id":invocation_id,
-            "provider":{"name":"provider-x","endpoint":"https://provider.example/v1/responses","requested_model":"model-x","reported_model":"model-x","api_version":"v1","backend_fingerprint":fingerprint,"provider_request_id":"unknown","determinism":{"status":"unknown","source":"unknown"}},
-            "generation":{"temperature":0,"seed":7},"capture":{"profile":"digest_only","request":{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availability":"retained"},"response":{"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","availability":"retained"}}}
-    });
+    let invocation = |event_id: &str, invocation_id: &str, fingerprint: &str| {
+        json!({
+            "event_id":event_id,"event_type":"model_invocation_recorded","ts_utc":"2026-01-01T00:00:09Z","actor":"test","system":"test","run_id":run_id,
+            "payload":{"schema_version":"aigov.model_invocation.v1","invocation_id":invocation_id,
+                "provider":{"name":"provider-x","endpoint":"https://provider.example/v1/responses","requested_model":"model-x","reported_model":"model-x","api_version":"v1","backend_fingerprint":fingerprint,"provider_request_id":"unknown","determinism":{"status":"unknown","source":"unknown"}},
+                "generation":{"temperature":0,"seed":7},"capture":{"profile":"digest_only","request":{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availability":"retained"},"response":{"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","availability":"retained"}}}
+        })
+    };
     for (i, fp) in [("i1", "backend-a"), ("i2", "backend-b")] {
         let ev = invocation(&format!("trace-{i}"), i, fp);
         let (status, body) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
@@ -504,37 +543,99 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         "payload":{"schema_version":"aigov.decision_reasoning.v1","run_id":run_id,"decision_id":"decision-1","step_id":"step-1","reasoning_type":"action_selection","source":"runtime","rationale_status":"available","rationale":"The recorded policy evidence requires a human approval gate.","representation":"concise_rationale","evidence_refs":[{"event_id":"trace-source"}],"source_event_ids":["trace-source","trace-i2"],"claims":[{"claim":"human approval required","source_event_ids":["trace-source"]}],"reliance":[{"source_event_id":"trace-source","use":"selected approval gate"}],"action_event_ids":[format!("{run_id}-promote")],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
     let (status, body) = send(&app, "POST", "/evidence", Some(&rationale), "tenant-a-key").await;
     assert_eq!(status, StatusCode::OK, "valid reasoning rejected: {body}");
-    let mut malformed = rationale.clone(); malformed["event_id"] = "bad-ref".into(); malformed["payload"]["source_event_ids"][0] = "missing-event".into();
+    let mut malformed = rationale.clone();
+    malformed["event_id"] = "bad-ref".into();
+    malformed["payload"]["source_event_ids"][0] = "missing-event".into();
     let (status, _) = send(&app, "POST", "/evidence", Some(&malformed), "tenant-a-key").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let mut missing_provider = invocation("bad-provider", "i3", "backend-c"); missing_provider["payload"]["provider"].as_object_mut().unwrap().remove("name");
-    let (status, _) = send(&app, "POST", "/evidence", Some(&missing_provider), "tenant-a-key").await;
+    let mut missing_provider = invocation("bad-provider", "i3", "backend-c");
+    missing_provider["payload"]["provider"]
+        .as_object_mut()
+        .unwrap()
+        .remove("name");
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/evidence",
+        Some(&missing_provider),
+        "tenant-a-key",
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let links = json!({"event_id":"trace-links","event_type":"decision_trace_links_recorded","ts_utc":"2026-01-01T00:00:11Z","actor":"test","system":"test","run_id":run_id,
         "payload":{"schema_version":"aigov.decision_trace_links.v1","run_id":run_id,"decision_id":"decision-1","reasoning_event_id":"trace-rationale","action_event_ids":[format!("{run_id}-promote")],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
     let (status, body) = send(&app, "POST", "/evidence", Some(&links), "tenant-a-key").await;
-    assert_eq!(status, StatusCode::OK, "valid late trace links rejected: {body}");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "valid late trace links rejected: {body}"
+    );
 
-    let (_, trace_export) = send(&app, "GET", &format!("/api/export/{run_id}"), None, "tenant-a-key").await;
+    let (_, trace_export) = send(
+        &app,
+        "GET",
+        &format!("/api/export/{run_id}"),
+        None,
+        "tenant-a-key",
+    )
+    .await;
     let events = trace_export["evidence_events"].as_array().unwrap();
-    let invocations: Vec<_> = events.iter().filter(|e| e["event_type"] == "model_invocation_recorded").collect();
+    let invocations: Vec<_> = events
+        .iter()
+        .filter(|e| e["event_type"] == "model_invocation_recorded")
+        .collect();
     assert_eq!(invocations.len(), 2);
-    assert_eq!(invocations[0]["payload"]["provider"]["requested_model"], invocations[1]["payload"]["provider"]["requested_model"]);
-    assert_ne!(invocations[0]["payload"]["provider"]["backend_fingerprint"], invocations[1]["payload"]["provider"]["backend_fingerprint"]);
+    assert_eq!(
+        invocations[0]["payload"]["provider"]["requested_model"],
+        invocations[1]["payload"]["provider"]["requested_model"]
+    );
+    assert_ne!(
+        invocations[0]["payload"]["provider"]["backend_fingerprint"],
+        invocations[1]["payload"]["provider"]["backend_fingerprint"]
+    );
     let (first_replay, _) = aigov_audit::replay_validation::run_export_validations(&trace_export);
     let (second_replay, _) = aigov_audit::replay_validation::run_export_validations(&trace_export);
-    assert!(first_replay.is_ok(), "trace export replay failed: {:?}", first_replay.errors);
-    assert_eq!(first_replay.events_content_sha256_ok, second_replay.events_content_sha256_ok);
-    let governance_first = aigov_audit::replay_engine::replay_audit_export_v1(&trace_export, &aigov_audit::policy_config::PolicyConfig::default());
-    let governance_second = aigov_audit::replay_engine::replay_audit_export_v1(&trace_export, &aigov_audit::policy_config::PolicyConfig::default());
-    assert!(governance_first.ok, "offline governance replay failed: {:?}", governance_first.validation.errors);
-    assert_eq!(governance_first.determinism_digest, governance_second.determinism_digest);
+    assert!(
+        first_replay.is_ok(),
+        "trace export replay failed: {:?}",
+        first_replay.errors
+    );
+    assert_eq!(
+        first_replay.events_content_sha256_ok,
+        second_replay.events_content_sha256_ok
+    );
+    let governance_first = aigov_audit::replay_engine::replay_audit_export_v1(
+        &trace_export,
+        &aigov_audit::policy_config::PolicyConfig::default(),
+    );
+    let governance_second = aigov_audit::replay_engine::replay_audit_export_v1(
+        &trace_export,
+        &aigov_audit::policy_config::PolicyConfig::default(),
+    );
+    assert!(
+        governance_first.ok,
+        "offline governance replay failed: {:?}",
+        governance_first.validation.errors
+    );
+    assert_eq!(
+        governance_first.determinism_digest,
+        governance_second.determinism_digest
+    );
     let mut tampered = trace_export.clone();
-    let idx = tampered["evidence_events"].as_array().unwrap().iter().position(|e| e["event_type"] == "model_invocation_recorded").unwrap();
-    tampered["evidence_events"][idx]["payload"]["provider"]["backend_fingerprint"] = "tampered".into();
+    let idx = tampered["evidence_events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|e| e["event_type"] == "model_invocation_recorded")
+        .unwrap();
+    tampered["evidence_events"][idx]["payload"]["provider"]["backend_fingerprint"] =
+        "tampered".into();
     let (tamper_report, _) = aigov_audit::replay_validation::run_export_validations(&tampered);
-    assert!(!tamper_report.is_ok(), "tampered exported trace must fail integrity validation");
+    assert!(
+        !tamper_report.is_ok(),
+        "tampered exported trace must fail integrity validation"
+    );
 }
 
 fn count_ledger_lines(path: &std::path::Path) -> usize {

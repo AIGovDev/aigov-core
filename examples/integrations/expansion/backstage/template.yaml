@@ -1,0 +1,47 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: aigov-release-evidence-starter
+  title: AIGov release evidence starter
+  description: Creates a test repository with a starter tool ownership policy and smoke test.
+spec:
+  owner: group:default/platform
+  type: service
+  parameters:
+    - title: Starter details
+      required: [name, owner, repoUrl]
+      properties:
+        name:
+          title: Component name
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,62}$'
+        owner:
+          title: Owning team
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,62}$'
+        repoUrl:
+          title: New GitLab repository
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts: [gitlab.com]
+  steps:
+    - id: fetch
+      name: Render starter files
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          owner: ${{ parameters.owner }}
+    - id: publish
+      name: Create the selected GitLab repository
+      action: publish:gitlab
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+        repoVisibility: private
+  output:
+    links:
+      - title: New repository
+        url: ${{ steps.publish.output.remoteUrl }}

@@ -48,15 +48,15 @@ pub async fn check_request_allowed_async(
         return Ok(());
     }
 
-    let key = match crate::tenant_api_keys::resolve_ledger_tenant_for_bearer(pool, headers, env).await
-    {
-        Ok(tid) => tid,
-        Err(e) => {
-            return Err(format!(
-                "rate_limit: missing tenant context for rate limiting: {e}"
-            ));
-        }
-    };
+    let key =
+        match crate::tenant_api_keys::resolve_ledger_tenant_for_bearer(pool, headers, env).await {
+            Ok(tid) => tid,
+            Err(e) => {
+                return Err(format!(
+                    "rate_limit: missing tenant context for rate limiting: {e}"
+                ));
+            }
+        };
 
     match LIMITER.check_key(&key) {
         Ok(_) => Ok(()),

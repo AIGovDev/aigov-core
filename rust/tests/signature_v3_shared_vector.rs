@@ -33,7 +33,11 @@ fn v3_digest_matches_shared_vector() {
             "expires_at_utc": inp["expires_at_utc"],
         });
         let payload = String::from_utf8(canonical_json_bytes(&fields)).expect("utf8");
-        assert_eq!(payload, v["expected"]["canonical_payload"].as_str().unwrap(), "{name}: payload");
+        assert_eq!(
+            payload,
+            v["expected"]["canonical_payload"].as_str().unwrap(),
+            "{name}: payload"
+        );
 
         let digest = policy_signature_digest_v3(
             inp["policy_digest_sha256"].as_str().unwrap(),
@@ -44,7 +48,11 @@ fn v3_digest_matches_shared_vector() {
             inp["alg"].as_str().unwrap(),
             &kid,
         );
-        assert_eq!(digest, v["expected"]["digest_sha256"].as_str().unwrap(), "{name}: digest");
+        assert_eq!(
+            digest,
+            v["expected"]["digest_sha256"].as_str().unwrap(),
+            "{name}: digest"
+        );
     }
 }
 
@@ -53,7 +61,10 @@ fn non_canonical_timestamps_are_rejected() {
     let doc: Value = serde_json::from_str(FIXTURE).expect("fixture json");
     for raw in doc["rejected_timestamps"].as_array().unwrap() {
         let s = raw.as_str().unwrap();
-        assert!(require_canonical_timestamp(s, "created_at_utc").is_err(), "{s} must be rejected");
+        assert!(
+            require_canonical_timestamp(s, "created_at_utc").is_err(),
+            "{s} must be rejected"
+        );
     }
     assert!(require_canonical_timestamp("2026-01-01T00:00:00Z", "created_at_utc").is_ok());
 }

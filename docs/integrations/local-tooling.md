@@ -23,5 +23,5 @@ Scripts live under `scripts/` and use `python3` from the shell. The Makefile exp
 
 ## Failure modes
 
-- **Stale Python** — require 3.10+ per project standards. Mitigation: pin in contributor docs.
+- **Stale Python** — require 3.11+ per project standards. Mitigation: pin in contributor docs.
 - **Running from subdirectories** — relative paths in packs assume repo root. Mitigation: document `cwd` in team playbooks.

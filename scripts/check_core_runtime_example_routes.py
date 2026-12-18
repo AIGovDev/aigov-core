@@ -47,9 +47,12 @@ MOUNTED_TEMPLATES = (
     "/api/export/{run_id}",
     "/verify",
     "/verify/{run_id}",
+    "/metrics",
+    "/execution-authorizations/{run_id}/{authorization_id}/status",
 )
 
-ROUTE_RE = re.compile(r'\.route\("([^"]+)"')
+# rustfmt puts the path on its own line for long route calls, so allow any whitespace after `.route(`.
+ROUTE_RE = re.compile(r'\.route\(\s*"([^"]+)"')
 
 
 def load_mounted_from_router() -> list[str]:

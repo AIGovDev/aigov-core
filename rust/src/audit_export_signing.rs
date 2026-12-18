@@ -3,9 +3,9 @@
 use crate::bundle::portable_evidence_digest_v1;
 use crate::canonical_json::{canonical_json_bytes, sha256_hex_bytes, sort_json_value};
 use crate::policy_signing::{
-    canonical_utc_timestamp, enforce_key_window, expired_at, is_key_revoked, is_kid, kid_for_verifying_key,
-    apply_timestamp, parse_rfc3339_utc, require_canonical_timestamp, PolicyTrustStore, RecordFacts, RecordReport,
-    ALG_ED25519, ALLOWED_SIGNATURE_ALGS,
+    apply_timestamp, canonical_utc_timestamp, enforce_key_window, expired_at, is_key_revoked,
+    is_kid, kid_for_verifying_key, parse_rfc3339_utc, require_canonical_timestamp,
+    PolicyTrustStore, RecordFacts, RecordReport, ALG_ED25519, ALLOWED_SIGNATURE_ALGS,
 };
 use crate::replay_validation::{export_run_id, EXPORT_SCHEMA_V1};
 use crate::schema::EvidenceEvent;
@@ -159,15 +159,19 @@ pub fn audit_export_signing_digest_v3(
 
 /// SHA-256 of the canonical JSON of the whole export, excluding its `signatures` array.
 /// Binds every unsigned-before field (log_chain, run metadata, decision details, ...).
-/// Floating-point numbers are refused: the Rust and Python serializers may format them differently.
+/// Only integers in `[-2^63, 2^64-1]` are accepted (i64 or u64). Floating-point numbers and
+/// larger integers are refused: serde_json stores them as f64 (no arbitrary precision), so
+/// their canonical form would not match Python's. Python enforces the same range.
 pub fn document_digest_sha256(export: &Value) -> Result<String, String> {
-    fn reject_floats(v: &Value) -> Result<(), String> {
+    fn reject_unsupported_numbers(v: &Value) -> Result<(), String> {
         match v {
-            Value::Number(n) if !n.is_i64() && !n.is_u64() => {
-                Err("signed exports must not contain floating-point numbers".to_string())
-            }
-            Value::Array(a) => a.iter().try_for_each(reject_floats),
-            Value::Object(o) => o.values().try_for_each(reject_floats),
+            Value::Number(n) if !n.is_i64() && !n.is_u64() => Err(
+                "signed exports must not contain floating-point numbers or integers outside \
+                 [-9223372036854775808, 18446744073709551615]"
+                    .to_string(),
+            ),
+            Value::Array(a) => a.iter().try_for_each(reject_unsupported_numbers),
+            Value::Object(o) => o.values().try_for_each(reject_unsupported_numbers),
             _ => Ok(()),
         }
     }
@@ -175,7 +179,7 @@ pub fn document_digest_sha256(export: &Value) -> Result<String, String> {
     if let Some(obj) = doc.as_object_mut() {
         obj.remove("signatures");
     }
-    reject_floats(&doc)?;
+    reject_unsupported_numbers(&doc)?;
     Ok(sha256_hex_bytes(&canonical_json_bytes(&doc)))
 }
 
@@ -207,7 +211,8 @@ pub fn validate_export_schema_version(export: &Value) -> Result<(), String> {
 }
 
 pub fn validate_export_run_id_consistency(export: &Value) -> Result<String, String> {
-    let run_id = export_run_id(export).ok_or_else(|| "run.run_id is missing or empty".to_string())?;
+    let run_id =
+        export_run_id(export).ok_or_else(|| "run.run_id is missing or empty".to_string())?;
     let events = export
         .get("evidence_events")
         .and_then(|v| v.as_array())
@@ -271,7 +276,9 @@ pub fn validate_bundle_sha256_field(export: &Value) -> Result<String, String> {
     )
 }
 
-pub fn validate_signed_audit_export_integrity(export: &Value) -> Result<AuditExportSigningPayload, String> {
+pub fn validate_signed_audit_export_integrity(
+    export: &Value,
+) -> Result<AuditExportSigningPayload, String> {
     validate_export_schema_version(export)?;
     let run_id = validate_export_run_id_consistency(export)?;
     validate_events_content_sha256(export, &run_id)?;
@@ -316,7 +323,9 @@ fn check_export_record(
     let expires: Option<String> = match sig_obj.get("expires_at_utc") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        Some(_) => return Err("signature expires_at_utc must be a non-empty string or null".to_string()),
+        Some(_) => {
+            return Err("signature expires_at_utc must be a non-empty string or null".to_string())
+        }
     };
     if let Some(e) = expires.as_deref() {
         parse_rfc3339_utc(e)?;
@@ -328,7 +337,11 @@ fn check_export_record(
     if sig.get("encoding").and_then(|v| v.as_str()) != Some("base64") {
         return Err("unsupported signature encoding".to_string());
     }
-    let sig_b64 = sig.get("value").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let sig_b64 = sig
+        .get("value")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
     if sig_b64.is_empty() {
         return Err("signature value empty".to_string());
     }
@@ -364,7 +377,11 @@ fn check_export_record(
             if !is_kid(&kid) {
                 return Err("signature kid must be 64 lowercase hex chars".to_string());
             }
-            let signer = sig_obj.get("signer").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let signer = sig_obj
+                .get("signer")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
             let created_raw = sig_obj
                 .get("created_at_utc")
                 .and_then(|v| v.as_str())
@@ -395,11 +412,17 @@ fn check_export_record(
                 .collect();
             let vk = match matching.as_slice() {
                 [one] => *one,
-                [] => return Err(format!("no trusted key with kid {kid} for issuer_id={issuer_id}")),
+                [] => {
+                    return Err(format!(
+                        "no trusted key with kid {kid} for issuer_id={issuer_id}"
+                    ))
+                }
                 _ => return Err(format!("ambiguous trusted keys for kid {kid}")),
             };
             vk.verify_strict(expected.as_bytes(), &signature)
-                .map_err(|_| "ed25519 signature verification failed for the record's key".to_string())?;
+                .map_err(|_| {
+                    "ed25519 signature verification failed for the record's key".to_string()
+                })?;
             Ok((
                 issuer_id.clone(),
                 RecordFacts {
@@ -411,7 +434,11 @@ fn check_export_record(
             ))
         }
         Some(PAYLOAD_VERSION_V2) => {
-            let signer = sig_obj.get("signer").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let signer = sig_obj
+                .get("signer")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
             let created_raw = sig_obj
                 .get("created_at_utc")
                 .and_then(|v| v.as_str())
@@ -445,7 +472,10 @@ fn check_export_record(
         None => {
             // Legacy v1: covers the content only; it carries no signed expiry or creation time.
             if expires.is_some() {
-                return Err("legacy signature cannot carry an expiry (its metadata is not signed)".to_string());
+                return Err(
+                    "legacy signature cannot carry an expiry (its metadata is not signed)"
+                        .to_string(),
+                );
             }
             let expected = audit_export_payload_digest_sha256_hex(export);
             if recorded != expected {
@@ -467,7 +497,11 @@ fn check_export_record(
 }
 
 /// Legacy path only: find the key by trial and return its kid.
-fn legacy_trial_kid(keys: &[VerifyingKey], message: &[u8], sig: &Signature) -> Result<String, String> {
+fn legacy_trial_kid(
+    keys: &[VerifyingKey],
+    message: &[u8],
+    sig: &Signature,
+) -> Result<String, String> {
     for vk in keys.iter() {
         if vk.verify(message, sig).is_ok() {
             return Ok(kid_for_verifying_key(vk));
@@ -544,33 +578,38 @@ pub fn check_audit_export_archival(
     Ok(sigs
         .iter()
         .enumerate()
-        .map(|(index, s)| match check_export_record(export, s, trust, None) {
-            Ok((issuer, facts)) => {
-                let mut report = RecordReport::from_facts(index, &issuer, facts, trust);
-                let sig_value = s
-                    .get("signature")
-                    .and_then(|v| v.get("value"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-                // A malformed timestamp object is reported as such; it never yields a time.
-                let ts: Result<Option<crate::policy_signing::TimestampRecordV1>, String> = match s.get("timestamp") {
-                    None | Some(Value::Null) => Ok(None),
-                    Some(v) => serde_json::from_value(v.clone())
-                        .map(Some)
-                        .map_err(|e| format!("timestamp malformed: {e}")),
-                };
-                match ts {
-                    Ok(ts) => apply_timestamp(&mut report, trust, sig_value, ts.as_ref(), timestamp),
-                    Err(e) => report.timestamp_reason = Some(e),
+        .map(
+            |(index, s)| match check_export_record(export, s, trust, None) {
+                Ok((issuer, facts)) => {
+                    let mut report = RecordReport::from_facts(index, &issuer, facts, trust);
+                    let sig_value = s
+                        .get("signature")
+                        .and_then(|v| v.get("value"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    // A malformed timestamp object is reported as such; it never yields a time.
+                    let ts: Result<Option<crate::policy_signing::TimestampRecordV1>, String> =
+                        match s.get("timestamp") {
+                            None | Some(Value::Null) => Ok(None),
+                            Some(v) => serde_json::from_value(v.clone())
+                                .map(Some)
+                                .map_err(|e| format!("timestamp malformed: {e}")),
+                        };
+                    match ts {
+                        Ok(ts) => {
+                            apply_timestamp(&mut report, trust, sig_value, ts.as_ref(), timestamp)
+                        }
+                        Err(e) => report.timestamp_reason = Some(e),
+                    }
+                    report
                 }
-                report
-            }
-            Err(e) => {
-                let issuer = s.get("issuer_id").and_then(|v| v.as_str()).unwrap_or("");
-                let version = s.get("payload_version").and_then(|v| v.as_u64());
-                RecordReport::invalid(index, version, issuer, e)
-            }
-        })
+                Err(e) => {
+                    let issuer = s.get("issuer_id").and_then(|v| v.as_str()).unwrap_or("");
+                    let version = s.get("payload_version").and_then(|v| v.as_u64());
+                    RecordReport::invalid(index, version, issuer, e)
+                }
+            },
+        )
         .collect())
 }
 
@@ -651,8 +690,8 @@ pub fn parse_seed_hex_strict(s: &str) -> Result<[u8; 32], String> {
 
 /// Read a seed from a file. On Unix the file must not be readable by group or others.
 pub fn read_seed_hex_file(path: &std::path::Path) -> Result<[u8; 32], String> {
-    let meta = std::fs::metadata(path)
-        .map_err(|e| format!("cannot read seed file: {}", e.kind()))?;
+    let meta =
+        std::fs::metadata(path).map_err(|e| format!("cannot read seed file: {}", e.kind()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -731,7 +770,9 @@ mod tests {
         let _ = pk_b64;
         PolicyTrustStore {
             ed25519_pubkeys: map,
-            revoked_keys: Default::default(), max_active_days: Default::default(), activations: Default::default(),
+            revoked_keys: Default::default(),
+            max_active_days: Default::default(),
+            activations: Default::default(),
         }
     }
 

@@ -2,7 +2,7 @@
 //!
 //! Schema: `aigov.standards.trace_verification_plan.v1`
 
-use crate::canonical_json::{sort_json_value, sha256_hex_bytes};
+use crate::canonical_json::{sha256_hex_bytes, sort_json_value};
 use crate::epistemic_readiness::{EpistemicReadiness, KnowledgeRequirement};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -122,7 +122,11 @@ fn canonical_trace_plan_preimage(plan: &TraceVerificationPlan) -> Value {
         a.get("requirement_id")
             .and_then(|v| v.as_str())
             .unwrap_or("")
-            .cmp(b.get("requirement_id").and_then(|v| v.as_str()).unwrap_or(""))
+            .cmp(
+                b.get("requirement_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(""),
+            )
     });
 
     let mut fins: Vec<Value> = plan

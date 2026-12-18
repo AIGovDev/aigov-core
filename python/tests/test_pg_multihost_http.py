@@ -57,6 +57,8 @@ def _database_url(name: str) -> str:
 @pytest.fixture()
 def database():
     """A fresh disposable database owned by this run, dropped afterwards. Refused unless the admin server passes pg_guard."""
+    if not ADMIN_URL:
+        pytest.skip("needs AIGOV_TEST_PG_ADMIN_URL")
     import psycopg
 
     import pg_guard

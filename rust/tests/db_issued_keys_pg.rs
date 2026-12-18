@@ -12,7 +12,9 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn explicitly_enabled() -> bool {
-    std::env::var("AIGOV_TEST_PG_AUTH").map(|v| v.trim() == "1").unwrap_or(false)
+    std::env::var("AIGOV_TEST_PG_AUTH")
+        .map(|v| v.trim() == "1")
+        .unwrap_or(false)
 }
 
 fn require_safe_test_database() -> String {
@@ -30,7 +32,9 @@ fn require_safe_test_database() -> String {
         "refusing destructive-capable test against database {db_name:?}: name must contain 'test'"
     );
     assert!(
-        no_query.contains("@localhost") || no_query.contains("@127.0.0.1") || no_query.contains("@[::1]"),
+        no_query.contains("@localhost")
+            || no_query.contains("@127.0.0.1")
+            || no_query.contains("@[::1]"),
         "refusing test against a non-local database host"
     );
     url
@@ -69,7 +73,9 @@ async fn post_with(app: &axum::Router, key: &str, body: &Value) -> (u16, Value) 
 #[tokio::test]
 async fn issued_key_auth_revocation_and_team_scope() {
     if !explicitly_enabled() {
-        eprintln!("NOT RUN: set AIGOV_TEST_PG_AUTH=1 with a disposable test database to run this test");
+        eprintln!(
+            "NOT RUN: set AIGOV_TEST_PG_AUTH=1 with a disposable test database to run this test"
+        );
         return;
     }
     let url = require_safe_test_database();
@@ -104,7 +110,10 @@ async fn issued_key_auth_revocation_and_team_scope() {
     let run = format!("pg-run-{}", Uuid::new_v4().simple());
     let (s, body) = get_with(&app, &format!("/bundle?run_id={run}"), &raw_a).await;
     assert_eq!(s, 404, "active issued key must authenticate: {body}");
-    assert_eq!(body.get("error").and_then(Value::as_str), Some("run_not_found"));
+    assert_eq!(
+        body.get("error").and_then(Value::as_str),
+        Some("run_not_found")
+    );
 
     // Ingest under tenant A; tenant B's issued key must not see it.
     let ev = json!({"event_id": format!("{run}-e1"), "event_type": "ai_discovery_reported",
@@ -121,32 +130,54 @@ async fn issued_key_auth_revocation_and_team_scope() {
     let revoked_by_wrong_team = tenant_api_keys::revoke_api_key(&pool, team_b, row_a.id)
         .await
         .expect("revoke call");
-    assert!(!revoked_by_wrong_team, "another team must not revoke this key");
+    assert!(
+        !revoked_by_wrong_team,
+        "another team must not revoke this key"
+    );
     let (s, _) = get_with(&app, &format!("/bundle?run_id={run}"), &raw_a).await;
-    assert_eq!(s, 200, "key must still work after a rejected cross-team revoke");
+    assert_eq!(
+        s, 200,
+        "key must still work after a rejected cross-team revoke"
+    );
 
     // Revocation by the owning team takes effect immediately.
-    let revoked = tenant_api_keys::revoke_api_key(&pool, team_a, row_a.id).await.expect("revoke");
+    let revoked = tenant_api_keys::revoke_api_key(&pool, team_a, row_a.id)
+        .await
+        .expect("revoke");
     assert!(revoked, "owner team must revoke its own key");
     let (s, body) = get_with(&app, &format!("/bundle?run_id={run}"), &raw_a).await;
     assert_eq!(s, 401, "revoked key must be rejected: {body}");
-    assert!(!body.to_string().contains(&raw_a), "401 body must not echo the key");
+    assert!(
+        !body.to_string().contains(&raw_a),
+        "401 body must not echo the key"
+    );
 
     // Revoking twice is a no-op, not an error.
-    let again = tenant_api_keys::revoke_api_key(&pool, team_a, row_a.id).await.expect("revoke again");
+    let again = tenant_api_keys::revoke_api_key(&pool, team_a, row_a.id)
+        .await
+        .expect("revoke again");
     assert!(!again);
 
     // Other tenant's key is unaffected.
     let (s, _) = get_with(&app, &format!("/bundle?run_id={run}"), &raw_b).await;
-    assert_eq!(s, 404, "tenant B key still authenticates after tenant A revocation");
+    assert_eq!(
+        s, 404,
+        "tenant B key still authenticates after tenant A revocation"
+    );
 
     // Issuance rejects tenant ids that could collide in the ledger file namespace.
     let bad = tenant_api_keys::issue_api_key(&pool, team_a, "team.a", actor, "bad").await;
-    assert!(bad.is_err(), "issuance must reject tenant ids outside [A-Za-z0-9_-]");
+    assert!(
+        bad.is_err(),
+        "issuance must reject tenant ids outside [A-Za-z0-9_-]"
+    );
 
     // Issuance refuses a tenant that differs from an existing one only by ASCII case
     // (the ledger file name would collide on case-insensitive file systems).
     let upper = tenant_a.to_ascii_uppercase();
     let case_clash = tenant_api_keys::issue_api_key(&pool, team_a, &upper, actor, "case").await;
-    assert!(case_clash.is_err(), "case-variant of an existing tenant must be refused at issuance");
+    assert!(
+        case_clash.is_err(),
+        "case-variant of an existing tenant must be refused at issuance"
+    );
 }

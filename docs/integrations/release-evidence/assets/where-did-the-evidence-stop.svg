@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="680" viewBox="0 0 720 680" role="img" aria-labelledby="title description">
+  <title id="title">Where did the evidence stop?</title>
+  <desc id="description">Four checks: identify the action and asset; inspect the actual outcome; verify the signed export against a separate trust source; then compare the verified result with the release decision. A missing stage is unknown, not a pass. Evidence verification does not by itself approve a deployment.</desc>
+  <metadata>SPDX-License-Identifier: AGPL-3.0-only</metadata>
+  <rect x="0" y="0" width="720" height="680" rx="26" fill="#121827"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="42" y="65" font-size="35" font-weight="700" fill="#f3f6fa">Where did the evidence stop?</text>
+    <text x="44" y="101" font-size="19" fill="#c7d0de">A release evidence checklist</text>
+    <g fill="#202c43" stroke="#607096" stroke-width="2">
+      <rect x="42" y="137" width="636" height="92" rx="14"/>
+      <rect x="42" y="248" width="636" height="92" rx="14"/>
+      <rect x="42" y="359" width="636" height="92" rx="14"/>
+      <rect x="42" y="470" width="636" height="92" rx="14"/>
+    </g>
+    <g fill="#91ebd7" font-size="25" font-weight="700">
+      <text x="66" y="174">01</text><text x="66" y="285">02</text>
+      <text x="66" y="396">03</text><text x="66" y="507">04</text>
+    </g>
+    <g fill="#f3f6fa" font-size="23" font-weight="700">
+      <text x="120" y="174">Identify what was attempted</text>
+      <text x="120" y="285">Observe what actually happened</text>
+      <text x="120" y="396">Verify the recorded evidence</text>
+      <text x="120" y="507">Compare to the release decision</text>
+    </g>
+    <g fill="#d4ddea" font-size="17">
+      <text x="120" y="202">Bind the action to the exact subject or revision.</text>
+      <text x="120" y="313">Read the target state independently of the caller.</text>
+      <text x="120" y="424">Use a public key provisioned outside the export.</text>
+      <text x="120" y="535">Do not turn a verified historical record into approval.</text>
+    </g>
+    <text x="44" y="608" font-size="22" font-weight="700" fill="#ffdb88">Missing evidence means unknown, not pass.</text>
+    <text x="44" y="645" font-size="15" fill="#c7d0de">AIGov Core · SPDX: AGPL-3.0-only</text>
+  </g>
+</svg>

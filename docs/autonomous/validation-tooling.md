@@ -5,7 +5,7 @@
 [`../../scripts/autonomous_governance_check.py`](../../scripts/autonomous_governance_check.py) (stdlib only):
 
 - Validates the `autonomous/` JSON bundle, manifest cross-references, required documentation paths, example drivers, and Makefile targets.
-- With `--multi-agent`, additionally validates [`../../examples/autonomous/sample-multi-agent-coordination.json`](../../examples/autonomous/sample-multi-agent-coordination.json) and ensures [`../index.md`](../index.md) links autonomous documentation for discoverability.
+- With `--multi-agent`, additionally validates [`../../examples/autonomous/sample-multi-agent-coordination.json`](../../examples/autonomous/sample-multi-agent-coordination.json) and checks the multi-agent coordination example.
 
 Emit deterministic JSON:
 

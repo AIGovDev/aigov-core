@@ -60,10 +60,14 @@ pub fn validate_lineage_records(
     known_run_ids: &HashSet<String>,
 ) -> LineageValidationReport {
     let mut report = LineageValidationReport::default();
-    let run_records: Vec<&LineageEventRecord> = records.iter().filter(|r| r.run_id == run_id).collect();
+    let run_records: Vec<&LineageEventRecord> =
+        records.iter().filter(|r| r.run_id == run_id).collect();
 
     if run_records.is_empty() {
-        report.push_warning("no_lineage_records", format!("no events for run_id={run_id}"));
+        report.push_warning(
+            "no_lineage_records",
+            format!("no events for run_id={run_id}"),
+        );
         return report;
     }
 
@@ -80,7 +84,11 @@ pub fn validate_lineage_records(
         );
     }
 
-    let expected_root = roots.iter().next().cloned().unwrap_or_else(|| run_id.to_string());
+    let expected_root = roots
+        .iter()
+        .next()
+        .cloned()
+        .unwrap_or_else(|| run_id.to_string());
     if !expected_root.is_empty() && expected_root != run_id {
         // child run may differ; warn if root points elsewhere without parent link
         let has_parent = run_records
@@ -98,9 +106,7 @@ pub fn validate_lineage_records(
     for r in &run_records {
         if let Some(ref parent) = r.lineage.parent_run_id {
             if parent != run_id && !known_run_ids.contains(parent) {
-                report
-                    .missing_parent_runs
-                    .push(parent.clone());
+                report.missing_parent_runs.push(parent.clone());
                 report.push_warning(
                     "missing_parent_run",
                     format!("parent_run_id={parent} not present in export scope"),

@@ -83,7 +83,9 @@ pub fn compute_canonical_bundle_digest(manifest: &AuditExportBundleManifest) -> 
     sha256_hex_bytes(&canonical_json_bytes(&canonical))
 }
 
-pub fn finalize_manifest_digest(mut manifest: AuditExportBundleManifest) -> AuditExportBundleManifest {
+pub fn finalize_manifest_digest(
+    mut manifest: AuditExportBundleManifest,
+) -> AuditExportBundleManifest {
     manifest.canonical_bundle_digest_sha256 = compute_canonical_bundle_digest(&manifest);
     manifest
 }
@@ -209,12 +211,19 @@ mod tests {
 
     #[test]
     fn canonical_digest_changes_when_content_changes() {
-        let base = manifest_from_parts("run-1", "audit_export.json", vec![BundleFileEntry {
-            path: "audit_export.json".to_string(),
-            sha256: "a".repeat(64),
-            required: true,
-            unsigned: false,
-        }], vec![], vec![], vec![]);
+        let base = manifest_from_parts(
+            "run-1",
+            "audit_export.json",
+            vec![BundleFileEntry {
+                path: "audit_export.json".to_string(),
+                sha256: "a".repeat(64),
+                required: true,
+                unsigned: false,
+            }],
+            vec![],
+            vec![],
+            vec![],
+        );
         let mut tampered = base.clone();
         tampered.files[0].sha256 = "b".repeat(64);
         tampered.canonical_bundle_digest_sha256 = compute_canonical_bundle_digest(&tampered);

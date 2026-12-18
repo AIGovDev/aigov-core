@@ -30,6 +30,8 @@ pytestmark = pytest.mark.skipif(not (ETCD.exists() and DIR), reason="needs etcd 
 
 
 def _cluster(cmd: str, *args: str) -> None:
+    if not ETCD.is_file() or not DIR:
+        pytest.skip("needs etcd and FENCING_DIR")
     env = {**os.environ, "FENCING_DIR": DIR}  # FENCING_PORT_BASE and FENCING_CLUSTER_ID are inherited from this invocation
     subprocess.run([str(SCRIPT), cmd, *args], env=env, check=True, capture_output=True, timeout=60)
 

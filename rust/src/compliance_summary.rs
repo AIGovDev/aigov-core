@@ -120,11 +120,13 @@ fn promotion_blocked_reason(promotion_state: &str) -> (String, String) {
         ),
         "awaiting_promotion_execution" => (
             "awaiting_promotion_execution".to_string(),
-            "Approval prerequisites are satisfied; model promotion has not been executed.".to_string(),
+            "Approval prerequisites are satisfied; model promotion has not been executed."
+                .to_string(),
         ),
         _ => (
             "awaiting_approval_or_promotion".to_string(),
-            "Run is not yet promotable: approval/promotion prerequisites are not satisfied.".to_string(),
+            "Run is not yet promotable: approval/promotion prerequisites are not satisfied."
+                .to_string(),
         ),
     }
 }
@@ -239,6 +241,8 @@ mod tests {
         let state = derive_current_state_from_events(rid, &events);
         let outcome = derive_verdict_from_state(&state, &PolicyConfig::default());
         assert_eq!(outcome.verdict, "INVALID");
-        assert!(outcome.reason_codes.contains(&"evaluation_failed".to_string()));
+        assert!(outcome
+            .reason_codes
+            .contains(&"evaluation_failed".to_string()));
     }
 }

@@ -4,7 +4,7 @@ This folder demonstrates **Phase 22** agent governance tooling: a sample delegat
 
 ## Prerequisites
 
-- Python **3.10+** on `PATH` as `python3`
+- Python **3.11+** on `PATH` as `python3`
 - Run commands from the **repository root** so relative paths resolve
 
 ## Files

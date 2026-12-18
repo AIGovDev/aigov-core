@@ -90,6 +90,7 @@ two-volume-rollback:
 
 gate:
 	@python3 scripts/gate_reports.py
+	@python3 scripts/validate_docs_links.py
 
 # Adoption examples must not call platform-only HTTP routes (drift vs aigov_api.rs).
 core-runtime-examples-check:

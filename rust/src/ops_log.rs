@@ -51,7 +51,10 @@ pub fn auth_failure_category(code: &str, method: &str, path_metric_key: &str) {
 pub fn readiness_failure_category(category: &str, detail_redacted: &str) {
     let mut o = base("readiness_failure");
     o.insert("category".into(), json!(category));
-    o.insert("detail".into(), json!(redact_diagnostic_message(detail_redacted)));
+    o.insert(
+        "detail".into(),
+        json!(redact_diagnostic_message(detail_redacted)),
+    );
     emit(Value::Object(o));
 }
 
@@ -71,11 +74,7 @@ pub fn compliance_summary_generated(ledger_scope: &str, run_id_len: usize, verdi
     emit(Value::Object(o));
 }
 
-pub fn ai_trace_event_appended(
-    event_type: &str,
-    ledger_scope: &str,
-    correlation_present: bool,
-) {
+pub fn ai_trace_event_appended(event_type: &str, ledger_scope: &str, correlation_present: bool) {
     let mut o = base("ai_trace_event_appended");
     o.insert("event_type".into(), json!(event_type));
     o.insert("ledger_scope".into(), json!(ledger_scope));
@@ -86,11 +85,14 @@ pub fn ai_trace_event_appended(
 pub fn audit_snapshot_served(ledger_scope: &str, team_id_present: bool) {
     let mut o = base("audit_snapshot_requested");
     o.insert("ledger_scope".into(), json!(ledger_scope));
-    o.insert("team_context".into(), json!(if team_id_present {
-        "resolved"
-    } else {
-        "unknown"
-    }));
+    o.insert(
+        "team_context".into(),
+        json!(if team_id_present {
+            "resolved"
+        } else {
+            "unknown"
+        }),
+    );
     emit(Value::Object(o));
 }
 

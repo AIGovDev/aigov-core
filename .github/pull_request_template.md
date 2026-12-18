@@ -41,8 +41,8 @@ If this PR changes `rust/`, evidence ingest, compliance summary, export, verify,
   - `make core-runtime-examples-check` (if examples or runtime docs changed)
   - `make reference-integrations-check` (if reference integration examples changed)
   - `cd rust && cargo test --locked` (if Rust changed)
-- [ ] For core or governance changes, an audit report exists under `docs/reports/*.md` when required (see [`docs/community/maintainer-guide.md`](../docs/community/maintainer-guide.md)).
-- [ ] Governance RFC followed when required ([`docs/community/rfc-process.md`](../docs/community/rfc-process.md)).
+- [ ] For core or governance changes, an audit report exists under `docs/reports/*.md` when required (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+- [ ] Governance RFC followed when required ([RFC process](../docs/rfcs/README.md)).
 
 CLA overview: [`docs/community/cla.md`](../docs/community/cla.md) · Individual: [`legal/published/individual-contributor-license-agreement.md`](../legal/published/individual-contributor-license-agreement.md) · Corporate: [`legal/published/corporate-contributor-license-agreement.md`](../legal/published/corporate-contributor-license-agreement.md)
 

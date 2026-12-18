@@ -123,7 +123,9 @@ fn lock_for_ledger(log_path: &str) -> Result<Arc<Mutex<()>>, String> {
 /// ledger directory on one host must serialize their writes through it. The in-process mutex above is not enough: two
 /// processes each hold their own mutex, and they interleave appends and corrupt the hash chain. The lock is released when the
 /// descriptor is closed, which happens on drop, including after a panic.
-pub struct LedgerFileLock { _file: File }
+pub struct LedgerFileLock {
+    _file: File,
+}
 
 impl LedgerFileLock {
     pub fn acquire(log_path: &str) -> Result<Self, String> {
@@ -141,12 +143,18 @@ impl LedgerFileLock {
             // SAFETY: `file` is a valid open descriptor for the duration of the call; the lock is blocking.
             let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
             if rc != 0 {
-                return Err(format!("ledger lock failed: {}", std::io::Error::last_os_error()));
+                return Err(format!(
+                    "ledger lock failed: {}",
+                    std::io::Error::last_os_error()
+                ));
             }
         }
         #[cfg(not(unix))]
         {
-            return Err("ledger writes require flock on this platform; refusing to write without the lock".to_string());
+            return Err(
+                "ledger writes require flock on this platform; refusing to write without the lock"
+                    .to_string(),
+            );
         }
         Ok(LedgerFileLock { _file: file })
     }

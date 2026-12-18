@@ -62,7 +62,8 @@ AIGOV_ROUTE_PREFIXES = (
     "/status",
 )
 
-ROUTE_RE = re.compile(r'\.route\("([^"]+)"')
+# rustfmt wraps long `.route(` calls, so allow any whitespace before the path literal.
+ROUTE_RE = re.compile(r'\.route\(\s*"([^"]+)"')
 HTTP_PATH_RE = re.compile(r'["\`]((?:GET|POST|PUT|PATCH|DELETE)\s+)?(/[a-zA-Z0-9_{}/:-]+)')
 KOOVALI_RE = re.compile(r"\bkovali\b", re.IGNORECASE)
 

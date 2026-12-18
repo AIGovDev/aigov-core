@@ -29,7 +29,7 @@ The registry describes **process and file layout expectations**. **Signing and p
 
 ## Submissions and review
 
-Contributors propose packs and registry entries through the community workflow: [submission-guidelines.md](submission-guidelines.md) and [review-process.md](review-process.md). Maintainers use [registry-maintainer-guide.md](../community/registry-maintainer-guide.md).
+Contributors propose packs and registry entries through the community workflow: [submission-guidelines.md](submission-guidelines.md) and [review-process.md](review-process.md). Maintainers follow [the review process](review-process.md).
 
 ## Non-claims
 
