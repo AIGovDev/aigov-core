@@ -22,7 +22,7 @@ info:
 
     **Core stable surface (ledger + reads):** `GET /health`, `GET /status`, `POST /evidence`, `GET /verify`, `GET /bundle`, `GET /bundle-hash`, `GET /compliance-summary`, `GET /api/export/{run_id}`.
 
-    **Internal only:** `GET /` (service banner), `GET /ready` (operational readiness), `GET /metrics` (Prometheus exposition for operators).
+    **Internal only:** `POST /governance-preview` (read-only evaluation, never authorization), `GET /` (service banner), `GET /ready` (operational readiness), `GET /metrics` (Prometheus exposition for operators).
 
     This document describes the HTTP routes mounted by the `aigov_audit` binary in `rust/src/aigov_api.rs`. Team API routes use Supabase JWT and stored membership. Billing, pricing, `/api/functions/v2/*`, and the `/v1/runtime/*` preview namespace are outside the Core router. See `ENTERPRISE_LAYER.md` and `docs/architecture/platform-vs-core-boundary.md`.
 
@@ -317,6 +317,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BundleDocumentError"
+
+  /governance-preview:
+    post:
+      tags: [CoreLedger]
+      summary: Internal read-only governance mode preview
+      operationId: postGovernancePreview
+      x-aigov-surface: internal
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [run_id]
+              properties:
+                run_id:
+                  type: string
+                  minLength: 1
+      responses:
+        "200":
+          description: Internal preview with ledger-derived base verdict; never an execution authorization.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schema_version, run_id, preview, authorizes_execution, base_verdict, verdict, configured_mode, effective_mode, overlay_available, reason_codes]
+                properties:
+                  schema_version:
+                    type: string
+                    enum: [aigov.governance_preview.v1]
+                  run_id:
+                    type: string
+                  preview:
+                    type: boolean
+                    enum: [true]
+                  authorizes_execution:
+                    type: boolean
+                    enum: [false]
+                  base_verdict:
+                    type: string
+                    enum: [VALID, INVALID, BLOCKED]
+                  verdict:
+                    type: string
+                    enum: [VALID, INVALID, BLOCKED]
+                  configured_mode:
+                    type: string
+                    enum: [off, shadow, enforced]
+                  effective_mode:
+                    type: string
+                    enum: [off, shadow, enforced]
+                  overlay_available:
+                    type: boolean
+                    enum: [false]
+                  reason_codes:
+                    type: array
+                    items:
+                      type: string
+        "400":
+          description: Invalid run identifier
+        "401":
+          description: Authenticated tenant required
+        "404":
+          description: Run not found in authenticated tenant
+        "422":
+          description: Invalid request body
+        "503":
+          description: Ledger unavailable
 
   /compliance-summary:
     get:

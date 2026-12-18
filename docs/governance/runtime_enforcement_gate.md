@@ -7,9 +7,24 @@
 - Implemented: the diagnostic report of the configured mode and allowlist in `GET /ready` and `GET /status`
   (`rust/src/runtime_diagnostics.rs`).
 - **Not implemented:** `POST /v1/runtime/evaluate` is not registered in the router, and OpenAPI does not define its request or response.
-  No route applies `governance_mode::decide` yet. The governance overlay producers (`governance_summary`, `control_evaluations`,
+  The separate internal `/governance-preview` route applies `governance_mode::decide` to a tenant-resolved ledger verdict, but is not the Phase 3 endpoint. The governance overlay producers (`governance_summary`, `control_evaluations`,
   `override_ref`) do not exist in the Rust sources. `runtime_decision` ledger enrichment is not implemented.
 - Unchanged: `GET /compliance-summary` and the ledger-derived verdict do not depend on this mode.
+
+## Internal integration seam
+
+`POST /governance-preview` accepts only `{"run_id":"..."}`, requires a tenant
+resolved by authentication middleware, and reads only that tenant's run.
+It passes the ledger-derived base verdict to the mode decision function.
+Because the trusted overlay producers and readiness controls are absent,
+allowlisted enforced-mode preview decisions fail closed as BLOCKED.
+Off/shadow preserve the base verdict; an excluded tenant is treated as shadow.
+Every response is a read-only preview with `authorizes_execution: false`.
+No evidence is written, no action is intercepted, no client-provided verdict
+or tenant is trusted. The existing stable summary endpoint is unchanged.
+This internal seam does not implement the planned runtime evaluate request,
+override authorization, dataset lineage validation, or runtime_decision audit
+enrichment. Production enforcement remains a NO-GO.
 
 The text below is the design and rollout contract. It describes the intended behavior of the not-yet-implemented parts as well.
 
