@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from aigov_py.runtime.adapters.smolagents import (
     take_pending_approval,
 )
 from aigov_py.trusted import (
+    Decision,
     Integration,
     IntegrationConfig,
     Tool,
@@ -70,6 +72,95 @@ def run_agent(tools, plan, task):
     return agent.run(task), model
 
 
+def apply_ticket_effect(work, arguments, execution_id):
+    # The independent oracle reads this store alone, never the adapter verdict.
+    with sqlite3.connect(work / "tickets.sqlite") as db:
+        changed = db.execute(
+            "UPDATE ticket SET state = 'resolved' WHERE id = ? AND state = 'pending'",
+            (arguments["ticket_id"],),
+        ).rowcount
+        if changed:
+            db.execute("INSERT INTO effects VALUES (?)", (execution_id,))
+    return {"success": True, "data": {"changed": bool(changed)}}
+
+
+def exercise_ticket_controls(integration, work):
+    """Compare reviewer decisions with independent reads of a synthetic ticket store."""
+    store = work / "tickets.sqlite"
+    with sqlite3.connect(store) as db:
+        db.execute("CREATE TABLE ticket (id TEXT PRIMARY KEY, state TEXT NOT NULL)")
+        db.execute("CREATE TABLE effects (id TEXT PRIMARY KEY)")
+        db.execute("INSERT INTO ticket VALUES ('T-17', 'pending')")
+
+    def snapshot():
+        with sqlite3.connect(store) as db:
+            state = db.execute("SELECT state FROM ticket WHERE id = 'T-17'").fetchone()[
+                0
+            ]
+            count = db.execute("SELECT count(*) FROM effects").fetchone()[0]
+        return state, count
+
+    tool = make_smolagents_tool(
+        integration.agent,
+        integration.executor,
+        "resolve_ticket",
+        description="Resolve a local synthetic support ticket",
+        inputs={"ticket_id": {"type": "string", "description": "Ticket identifier"}},
+    )
+    cases = []
+    for case, approved, expectation in (
+        ("denied", False, ("pending", 0)),
+        ("approved", True, ("resolved", 1)),
+        ("approved_noop", True, ("resolved", 0)),
+    ):
+        before, count = snapshot()
+        result, _ = run_agent(
+            [tool],
+            [
+                ("resolve_ticket", {"ticket_id": "T-17"}),
+                ("final_answer", {"answer": "request submitted"}),
+            ],
+            "Request resolution for ticket T-17",
+        )
+        assert result == "request submitted"
+        handle = take_pending_approval(tool)
+        assert handle.arguments == {"ticket_id": "T-17"}
+        assert snapshot() == (before, count), "Proposal must not change the ticket"
+        review = integration.approve(
+            "lead",
+            handle.request,
+            handle.tool,
+            handle.arguments,
+            handle.call_id,
+            approve=approved,
+        )
+        assert review.decision is Decision.ALLOW and review.event_id
+        outcome = invoke_registered_tool(
+            integration.agent,
+            integration.executor,
+            handle.tool,
+            handle.arguments,
+            call_id=handle.call_id,
+            approval_event_id=review.event_id,
+        )
+        assert outcome["decision"] == ("ALLOW" if approved else "DENY"), outcome
+        assert outcome["executed"] is approved, outcome
+        if approved:
+            assert outcome["receipt_recorded"], outcome
+        after, final_count = snapshot()
+        observed = {
+            "case": case,
+            "approval": "approved" if approved else "denied",
+            "effect_count": final_count - count,
+            "before": before,
+            "after": after,
+        }
+        assert (after, observed["effect_count"]) == expectation, observed
+        cases.append(observed)
+        print(json.dumps(observed, sort_keys=True))
+    return cases
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
@@ -86,6 +177,7 @@ def main():
         tools=(
             Tool("read_order", "order:read", "read", resource_key="order_id"),
             Tool("refund_order", "order:refund", "write", resource_key="order_id"),
+            Tool("resolve_ticket", "ticket:resolve", "write", resource_key="ticket_id"),
         ),
         approvers={"lead": "lead@example.test"},
         agent_identity="agent:smol",
@@ -94,6 +186,8 @@ def main():
     performed = []
 
     def perform(tool, arguments, execution_id):
+        if tool == "resolve_ticket":
+            return apply_ticket_effect(work, arguments, execution_id)
         performed.append((tool, arguments))
         return {"success": True, "data": {"ok": True}}
 
@@ -171,7 +265,6 @@ def main():
                 "Refund order one",
             )
             assert write_result == "approval required"
-            from aigov_py.trusted import Decision
 
             # Consume the original agent request, arguments, and call ID from
             # host-only state; do not create a second request or expose IDs to the model.
@@ -222,6 +315,7 @@ def main():
             assert len(performed) == 2
             print(f"Replay: {replay['decision']}; second execution refused.")
 
+            ticket_controls = exercise_ticket_controls(integration, work)
             verification = integration.verify(signed_authorizations)
             assert all(check["ok"] for check in verification), verification
             exported = integration.export()
@@ -267,6 +361,7 @@ def main():
                             "executed": replay["executed"],
                         },
                     ],
+                    "ticket_controls": ticket_controls,
                     "verification": verification,
                     "trust_assumptions": [
                         "The Core authorization public key is provisioned to the executor by the local test harness.",
