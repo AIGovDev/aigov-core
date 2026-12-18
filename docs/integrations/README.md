@@ -12,6 +12,7 @@ Guides for adopting AIGov Core from **Python**, **TypeScript**, popular **AI/ML 
 
 ## Automation and CI
 
+- [Release evidence integration guides](release-evidence/README.md) — Argo CD, Flux, Backstage, and the integrator changelog.
 - [GitHub Actions](github-actions.md) — workflow wiring and CI artifacts.
 - [CLI workflows](cli-workflows.md) — `aigov` and Makefile usage from shells.
 - [Automation packs](automation-packs.md) — JSON contract for commands and artifacts.
