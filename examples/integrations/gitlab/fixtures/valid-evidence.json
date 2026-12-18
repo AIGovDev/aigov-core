@@ -1,0 +1,79 @@
+{
+  "ok": true,
+  "schema_version": "aigov.audit_export.v1",
+  "policy_version": "test-policy",
+  "environment": "dev",
+  "exported_at_utc": "2026-01-01T00:00:01Z",
+  "tenant": {
+    "ledger_tenant_id": "t1",
+    "billing_tenant_id": "t1"
+  },
+  "run": {
+    "run_id": "gitlab-synthetic-v1",
+    "policy_version": "test-policy",
+    "log_path": "ledger/t1.jsonl",
+    "model_artifact_path": null,
+    "identifiers": {}
+  },
+  "evidence_hashes": {
+    "bundle_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "events_content_sha256": "6bcd7f16ab5f5978d41f90ac8c546daa372ee1f0d0fd4392ca4b989968746579",
+    "chain_head_record_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "log_chain": []
+  },
+  "decision": {
+    "human_approval": null,
+    "promotion": null,
+    "evaluation_passed": null,
+    "verdict": "BLOCKED",
+    "blocked_reasons": []
+  },
+  "evidence_requirements": {
+    "required_evidence": [],
+    "provided_evidence": [],
+    "missing_evidence": []
+  },
+  "evidence_events": [
+    {
+      "event_id": "gitlab-synthetic-v1-e1",
+      "event_type": "ai_discovery_reported",
+      "ts_utc": "2026-01-01T00:00:01Z",
+      "actor": "test",
+      "system": "test",
+      "run_id": "gitlab-synthetic-v1",
+      "payload": {
+        "openai": false,
+        "transformers": false,
+        "model_artifacts": false
+      }
+    }
+  ],
+  "timestamps": {},
+  "signatures": [
+    {
+      "kind": "ed25519",
+      "payload_version": 3,
+      "alg": "Ed25519",
+      "kid": "1325b850c2871916eae203f0efc3c8987f64e5e3cdb27679e6d1fa97808357e6",
+      "issuer_id": "aigov-gitlab-demo-not-trusted",
+      "signer": "synthetic-gitlab-test",
+      "created_at_utc": "2026-01-01T00:00:00Z",
+      "expires_at_utc": null,
+      "payload_digest_sha256": "bb9a1ea312ab8ef36784fe24758f632f8cf7df8d3d61ca569903bb6fede25240",
+      "canonical_payload": {
+        "schema_version": "aigov.audit_export.v1",
+        "run_id": "gitlab-synthetic-v1",
+        "policy_version": "test-policy",
+        "environment": "dev",
+        "bundle_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_content_sha256": "6bcd7f16ab5f5978d41f90ac8c546daa372ee1f0d0fd4392ca4b989968746579",
+        "chain_head_record_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "decision_verdict": "BLOCKED"
+      },
+      "signature": {
+        "encoding": "base64",
+        "value": "trfe38LMyBb3uBESBVGCiMwhwG/bxRH8CalmnCDkgs8TjoODIKCk4urHfFB+P8/sJiOFkJAkp9F+Ta9/fTdQCQ=="
+      }
+    }
+  ]
+}
