@@ -69,6 +69,7 @@ This document is an inventory and an audit of what exists. It does not claim pos
 - **Verification (Rust):** `verify_signature` (line 80).
 - **Verification (Python):** `python/aigov_py/trusted/authorization.py`: `verify_authorization_signature` (line 31) with `AUTH_DOMAIN` (line 19) and a pinned public key. `verify_authorization_with_registry` (line 44) requires a trusted registry verdict and purpose `execution_authorization`.
 - **Issuer key:** seed from `AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX` (`execution_authorization.rs` line 194) or `<seeds_dir>/<kid>.seed` (`signing_key_for`, line 304; permission check at lines 322–330). The seed is stored in an environment variable or a file on the host. [EXTERNAL] No KMS or HSM integration exists in this repository.
+- **Governance preview (new since the audit snapshot, staging PR #596):** `POST /governance-preview` (`rust/src/aigov_api.rs` `post_governance_preview`, line 1837 at 5326db65) computes a bundle digest with `bundle_sha256`. It signs nothing and verifies nothing; it is an unsigned digest.
 - **Replay:** not in the signature. Replay is refused by Core and the executor store, keyed by authorization identifiers (documentation in `trusted/authorization.py` lines 48–49). [VERIFIED] the Rust code path for that check was not located in this audit (see threat model T-03).
 - **Persistence:** `rust/src/pg_ledger.rs` signs the authorization before commit (step 7 in the module header) and stores it with the consequential record.
 

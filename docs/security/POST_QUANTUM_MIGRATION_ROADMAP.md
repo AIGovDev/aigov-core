@@ -1,6 +1,6 @@
 # Post-quantum migration roadmap
 
-Status: **[PROPOSED]**, for review. Nothing here is implemented except where marked. Companion documents: `CRYPTOGRAPHIC_INVENTORY.md`, `CRYPTOGRAPHIC_TRUST_LAYER.md`, `CRYPTOGRAPHIC_THREAT_MODEL.md`. Baseline: `origin/staging` `695a0482`.
+Status: **[APPROVED ROADMAP, Phases 0 and 1 in progress]**. The architectural decisions of 2026-12-19 are in `CRYPTOGRAPHIC_TRUST_LAYER.md` section 0 and apply to every phase below. Nothing here is implemented except where marked. Companion documents: `CRYPTOGRAPHIC_INVENTORY.md`, `CRYPTOGRAPHIC_TRUST_LAYER.md`, `CRYPTOGRAPHIC_THREAT_MODEL.md`. Baseline: `origin/staging` `695a0482`.
 
 Objective: **independently verifiable, post-quantum-resistant governance evidence and authorization.** The phrase "quantum-safe" is not used for the product in this roadmap. Each phase states what it protects, what it does not, and how a third party verifies the claim.
 
@@ -32,7 +32,7 @@ Each phase lists: scope, acceptance criteria (all must hold), security invariant
   - Documents reviewed and the open decisions in `CRYPTOGRAPHIC_TRUST_LAYER.md` section 9 answered.
   - Rust benchmark added as a separate measurement (not yet run: see section 6).
 - **Regression tests:** none (no behaviour change). The existing suite must stay green.
-- **PR boundary:** one docs PR.
+- **PR boundary:** two PRs. PR 0.1 is this documentation. PR 0.2 adds the reproducible Rust and Python benchmarks (`benchmarks/crypto/`), with recorded results and the environment they were measured in. Neither changes behaviour.
 
 ### Phase 1: Cryptographic Trust Layer core, no behaviour change
 
@@ -52,7 +52,11 @@ Each phase lists: scope, acceptance criteria (all must hold), security invariant
   - hybrid with only the Ed25519 signature refused, and only the ML-DSA-65 signature refused (both as cryptographic-step failures, following `rust/tests/hybrid_signature_bitflip.rs`);
   - digest mismatch refused; expired and not-yet-active key refused;
   - a registry constant changed in one language fails the parity test.
-- **PR boundary:** PR 1.1 registry and vectors (no code). PR 1.2 Rust module. PR 1.3 Python module. Each is independently reviewable.
+- **PR boundary:**
+  - PR 1.1: the trust-file format (purpose and profile fields, canonical form), the domain and profile registry `contracts/crypto-trust/registry.json`, and shared vectors. No verifier code.
+  - PR 1.2: Rust module `rust/src/crypto_trust.rs` and the shared-primitive helpers it needs (refactor of `hybrid_export_signing.rs` to expose its strict Ed25519 and ML-DSA-65 checks; no behaviour change). Rust tests run the shared vectors.
+  - PR 1.3: Python module `python/aigov_py/crypto_trust.py`, reusing the existing `hybrid_export.py` primitives. Python tests run the same vectors. Parity test over the vector set.
+  - Stacking: PR 1.2 and PR 1.3 depend on PR 1.1 only.
 
 ### Phase 2: purpose binding and explicit domains for classical artifacts
 
@@ -66,7 +70,7 @@ Each phase lists: scope, acceptance criteria (all must hold), security invariant
   - The migration note lists which trust files lack purposes.
 - **Security invariants:** I-1, I-4, I-7.
 - **Regression tests:** the cross-purpose case above in both languages; golden-vector stability test; strict-mode-off behaviour identical to Phase 1.
-- **PR boundary:** PR 2.1 purpose field and strict mode (off). PR 2.2 v4 domains (new versions only). Enabling strict mode by default is a separate later PR (Phase 6 decision).
+- **PR boundary:** PR 2.1 explicit migration command for legacy trust files (writes a new purpose-scoped file, refuses to read legacy as new). PR 2.2 purpose-strict verification switch (off). PR 2.3 v4 domains for new versions only. Enabling strict mode by default is a separate later PR (Phase 6 decision).
 
 ### Phase 3: hybrid profile for governance artifacts
 

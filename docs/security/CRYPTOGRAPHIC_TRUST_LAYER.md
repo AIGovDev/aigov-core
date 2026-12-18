@@ -1,8 +1,15 @@
 # Cryptographic Trust Layer (design)
 
-Status: **[PROPOSED]**. No production code changes accompany this document. It must be reviewed before any implementation starts. Companion documents: `CRYPTOGRAPHIC_INVENTORY.md` (what exists), `POST_QUANTUM_MIGRATION_ROADMAP.md` (phases and acceptance criteria), `CRYPTOGRAPHIC_THREAT_MODEL.md` (threats and mitigations).
+Status: **[APPROVED DESIGN, implementation in phases]**. The four architectural decisions in section 0 were approved on 2026-12-19. Implementation is split into the PRs described in `POST_QUANTUM_MIGRATION_ROADMAP.md`. Sections marked [PROPOSED] are not yet implemented. Companion documents: `CRYPTOGRAPHIC_INVENTORY.md` (what exists), `POST_QUANTUM_MIGRATION_ROADMAP.md` (phases and acceptance criteria), `CRYPTOGRAPHIC_THREAT_MODEL.md` (threats and mitigations).
 
 Baseline: `origin/staging` at `695a0482`.
+
+## 0. Approved decisions (2026-12-19)
+
+1. **Envelope.** A canonical, versioned, domain-separated signature envelope binds the **policy bundle digest** and every security-relevant metadata field (purpose, profile, issuer, key identifiers, creation and expiry times, payload digest).
+2. **Algorithms.** ML-DSA-65 is the **only** post-quantum signature algorithm for the initial release. Algorithm agility is preserved: the profile identifier, not the code path, selects the algorithms, so another algorithm can be added later as a new profile without changing the envelope format.
+3. **Trust roots and anchors.** Trust-version anchors are controlled by deployment operators through **independently configured trust roots**. No mandatory centralized AIGov trust service is introduced. Each deployment supplies its own roots and anchor storage.
+4. **Legacy trust configuration.** Legacy trust configurations require **explicit migration**. Historical verification is preserved. A verifier never falls back silently from a new profile to a legacy format, or from a purpose-scoped configuration to an unscoped one.
 
 ## 1. Problem
 
@@ -56,6 +63,7 @@ The purpose string is part of the domain, so a message for one purpose cannot be
   "domain": "aigov.policy_bundle.v4",          // must match the registry entry for the purpose
   "issuer_id": "...",
   "purpose": "policy_bundle",
+  "policy_bundle_digest_sha256": "...",         // present for policy_bundle; SHA-256 of canonical JSON of the bundle (decision 1)
   "payload_digest_sha256": "...",               // SHA-256 of canonical JSON of the payload
   "created_at_utc": "YYYY-MM-DDTHH:MM:SSZ",
   "expires_at_utc": "YYYY-MM-DDTHH:MM:SSZ" | null,
@@ -66,6 +74,7 @@ The purpose string is part of the domain, so a message for one purpose cannot be
 
 - **Signed message:** `domain || canonical_json(envelope without "signatures")`. Both signatures cover the same bytes. This follows the existing hybrid construction, which is already tested in both directions.
 - **Key identifiers:** `kid = SHA-256(raw public key)`, recomputed by the verifier. The envelope never carries key material.
+- **Binding:** the signed message covers `policy_bundle_digest_sha256` (when present), `payload_digest_sha256`, and every other field of the envelope except `signatures`. Changing any of them invalidates both signatures.
 - **Canonical JSON:** the rules now shared by both languages. Sorted keys, compact separators, ASCII timestamps in the exact `YYYY-MM-DDTHH:MM:SSZ` form, integers within `[-2^63, 2^64-1]`, no floating-point numbers.
 
 ### 3.3 Verifier [PROPOSED]
@@ -87,6 +96,7 @@ Signature `verify(envelope, trust_view, policy, now) -> Verdict`, identical in b
 - Each issuer has an ordered list of **key records**: `kid`, `algorithm`, `public_key`, `purposes`, `profile`, `active_from_utc`, `active_until_utc`, `revoked_at_utc` (optional).
 - A hybrid key pair is rotated and revoked as a unit: a `hybrid-v1` record holds both kids, and it is valid only if both algorithms are active.
 - Revocation has an effective time. A verifier that has a trusted time (an anchored event or a verified TSA timestamp) refuses signatures created at or after the effective time. A verifier without a trusted time refuses the key entirely. The current code uses the boolean form only (`revoked` in `hybrid_export_signing.rs` line 85); the effective-time form is new.
+- **Operator-controlled roots (decision 3).** The trust view is loaded from a file or environment that the deployment operator supplies, signed by that operator's own root. The anchor for trust versions is stored in the operator's own database through the existing anchor pattern. Nothing in this design requires a service operated by AIGov.
 - The trust view is **versioned**. Each version is anchored in PostgreSQL through the existing registry anchor (`AnchorState`, `key_registry.rs` line 248), so that historical verification can select the trust version that was in force at a given anchored sequence (section 7).
 
 ### 3.5 Signing [PROPOSED]
@@ -123,9 +133,10 @@ Transport (TLS, section 2.9 of the inventory) is out of this layer. It is handle
 ## 6. Versioning, backward compatibility and profile lifecycle
 
 - **Existing formats are frozen.** Policy v1–v3, export v1–v3 and the hybrid envelope v1 keep their verifiers and messages, unchanged. Their golden vectors stay in the repository.
-- **New writes follow the default profile per purpose.** The default is changed by a configuration decision with an acceptance record, not by code alone.
-- **Dual period.** During migration, a producer may emit both the legacy artifact and the `hybrid-v1` envelope for the same payload. Verifiers accept either; policy decides which is required.
-- **Sunset.** A profile is retired by removing it from the allowed set in a policy version. Verification of historical artifacts with a retired profile remains possible through an archived verifier build (section 7).
+- **Explicit migration (decision 4).** A legacy trust configuration (a trust file without purposes or profiles) is migrated by an explicit command that writes a new trust file with purposes and profiles, and records the old file's digest. Verifiers never read the legacy format as the new format, and never widen a purpose set silently.
+- **No silent fallback.** A `hybrid-v1` artifact is refused when its signature set is incomplete. A new-profile verifier never accepts a legacy envelope in its place. Reading a legacy artifact requires a verifier mode that names the legacy format explicitly and records that it was used.
+- **Profiles are immutable.** A profile id fixes algorithms and rules. A change is a new profile. A retired profile is removed from a policy's allowed set, and historical verification uses an archived verifier build.
+- **Producer behaviour during migration.** A producer may write a legacy artifact and a new-profile artifact for the same payload for a stated window. Which one a deployment requires is a policy setting, changed by configuration with a recorded decision.
 
 ## 7. Historical evidence
 
@@ -146,9 +157,16 @@ Each invariant is checked by a named test (roadmap, Phase 1).
 - **I-6** Canonical rules are identical in both languages (shared vectors; PR #589 already enforces this for integers and timestamps).
 - **I-7** A failed verification never writes state.
 
-## 9. Open decisions for review
+## 9. Decisions taken and remaining questions
 
-1. Whether `policy_bundle` v4 signs the envelope (a single signed object) or the bundle digest (as today). This document proposes the envelope.
-2. Whether ML-DSA-65 is the only post-quantum algorithm in `hybrid-v1`, or whether a second parameter set is added. This document proposes ML-DSA-65 only, because it is the one already implemented and tested.
-3. Who operates the trust-version anchor for historical verification, and where TSA trust roots come from (operator-provided, as today).
-4. Whether the purpose-binding change for legacy v1–v3 is applied to the trust configuration (`AIGOV_POLICY_TRUST_ED25519_JSON`) by a new purpose field with a default that preserves today's behaviour, or by a separate configuration. Either way, legacy verification must not change meaning.
+Answered by the approved decisions in section 0:
+
+1. `policy_bundle` v4 signs the **envelope**, which binds the bundle digest (decision 1).
+2. ML-DSA-65 is the only post-quantum algorithm in the initial release; algorithm agility is through profiles (decision 2).
+3. The trust-version anchor is operated by the deployment, with its own trust roots (decision 3).
+4. Purpose binding for legacy trust files is applied by explicit migration, not by a default that changes meaning (decision 4).
+
+Still open:
+
+- The exact on-disk format of the migrated trust file (fields and canonical form). It is specified in Phase 1, PR 1.1.
+- Whether historical re-sealing (Phase 4) is run by operators or offered as a tool with dry-run output only. Default: tool with dry run; the operator runs it.
