@@ -15,10 +15,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from aigov_py.audit_export_signing import _reject_unsupported_numbers
 from aigov_py.canonical_json import canonical_bytes
@@ -396,13 +397,13 @@ def _verify(
             profile=profile,
             issuer_id=envelope["issuer_id"],
         )
-    base = dict(
-        purpose=purpose,
-        profile=profile,
-        issuer_id=envelope["issuer_id"],
-        kid_ed25519=kid_ed,
-        kid_ml_dsa_65=kid_ml,
-    )
+    base = {
+        "purpose": purpose,
+        "profile": profile,
+        "issuer_id": envelope["issuer_id"],
+        "kid_ed25519": kid_ed,
+        "kid_ml_dsa_65": kid_ml,
+    }
     if record.profile != profile:
         return Verdict(Reason.KID_MISMATCH, **base)
     if purpose not in record.purposes:
