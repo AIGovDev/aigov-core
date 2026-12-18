@@ -1,0 +1,6 @@
+tools:
+  - name: read-ticket
+    effect: read
+  - name: update-ticket
+    effect: write
+    owner: support-platform

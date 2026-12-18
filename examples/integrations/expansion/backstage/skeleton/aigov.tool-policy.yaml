@@ -1,0 +1,6 @@
+# Example ownership schema for the accompanying test, not a Core policy import.
+component: ${{ values.name }}
+tools:
+  - name: test-ticket-update
+    effect: write
+    owner: ${{ values.owner }}
