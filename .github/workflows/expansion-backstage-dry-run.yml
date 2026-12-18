@@ -30,5 +30,7 @@ jobs:
           python-version: "3.11"
       - name: Install locked smoke dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install Python policy smoke dependency
+        run: python3 -m pip install --only-binary=:all: --no-deps PyYAML==6.0.3
       - name: Verify the template against the local Backstage dry-run API
         run: npm test
