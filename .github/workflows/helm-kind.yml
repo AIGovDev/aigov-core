@@ -117,6 +117,9 @@ jobs:
           [core]
           base_url = "http://127.0.0.1:18088"
           expected_build_revision = "$GITHUB_SHA"
+          [retention]
+          operational_logs_days = 14
+          audit_evidence_days = 365
           EOF
           doctor() { python3 examples/operations-starter/ops.py doctor "$1" --probe-postgres; }
           doctor "$RUNNER_TEMP/doctor.toml" | tee "$RUNNER_TEMP/doctor-ok.json"
