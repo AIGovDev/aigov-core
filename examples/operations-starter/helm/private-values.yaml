@@ -1,0 +1,17 @@
+# Apply to deployments/helm/aigov-core. Render only; do not install as-is.
+replicaCount: 1
+image:
+  # Replace with the approved private registry and immutable release tag.
+  repository: registry.example.invalid/aigov-core
+  tag: set-approved-immutable-tag
+  revision: "0f3ed34cda21f2084b56ab846a5b38d54cbaf74a"
+service:
+  type: ClusterIP
+  port: 8088
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 10Gi
+env:
+  AIGOV_ENVIRONMENT: staging
+  AIGOV_AUTO_MIGRATE: "false"
