@@ -1,0 +1,45 @@
+name: Expansion Flux live notification
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - ".github/workflows/expansion-flux-live.yml"
+      - "examples/integrations/expansion/observer.py"
+      - "examples/integrations/expansion/flux/live/**"
+
+permissions:
+  contents: read
+
+jobs:
+  flux-live:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-flux-live
+          wait: 120s
+
+      - name: Reconcile the synthetic workload and verify a delivered Flux notification
+        shell: bash
+        run: bash examples/integrations/expansion/flux/live/run.sh
+
+      - name: Print scoped lab diagnostics on failure
+        if: failure()
+        run: |
+          kubectl --context kind-aigov-flux-live -n flux-system get pods,gitrepositories,kustomizations,providers,alerts || true
+          for controller in source-controller kustomize-controller notification-controller; do
+            kubectl --context kind-aigov-flux-live -n flux-system logs "deployment/$controller" --tail=40 || true
+          done
+
+      - name: Delete the disposable cluster
+        if: always()
+        run: kind delete cluster --name aigov-flux-live

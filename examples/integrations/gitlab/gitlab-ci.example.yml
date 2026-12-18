@@ -1,0 +1,8 @@
+# Copy to .gitlab-ci.yml in a disposable GitLab project containing these files.
+# The shared fixture key below is public, for this test only.
+variables:
+  AIGOV_POLICY_TRUST_ED25519_JSON: '[{"issuer_id":"aigov-gitlab-demo-not-trusted","pubkeys_base64":["oJql9HpnWYAv+VX43C0qFKXJnSO+l/hkEn/5ODRVpPA="]}]'
+include:
+  - component: "$CI_SERVER_FQDN/$CI_PROJECT_PATH/verify-aigov-evidence@$CI_COMMIT_SHA"
+    inputs:
+      evidence_path: "examples/integrations/gitlab/fixtures/valid-evidence.json"
