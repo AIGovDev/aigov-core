@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.monikadvorackova/aigov-core",
   "title": "AIGov Core",
-  "description": "A local stdio MCP bridge for selected AIGov Core evidence and governance workflows. It runs from a local Core checkout and is not a hosted or remote MCP service.",
+  "description": "Local stdio MCP bridge for AIGov Core evidence verification and governance workflows.",
   "repository": {
     "url": "https://github.com/AIGovDev/aigov-core",
     "source": "github"
