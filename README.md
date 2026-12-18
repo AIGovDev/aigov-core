@@ -10,6 +10,8 @@ AIGov Core accepts structured evidence, evaluates configured governance rules, d
 
 [Watch the 32-second MP4](docs/demo/smolagents-trusted-execution.mp4) · [Reproduce the run and verify its signed evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
 
+**Independent community reproduction.** [@hummbl-dev reported](https://github.com/huggingface/smolagents/issues/2117#issuecomment-7838179045) three identical runs of the unmodified synthetic ticket fixture at [PR #594](https://github.com/AIGovDev/aigov-core/pull/594), pinned to [`6320513d40`](https://github.com/AIGovDev/aigov-core/tree/6320513d402b48ad6c0ca7ca70a7971bfbff6a79). The observed effect counts were **0** for a denied call, **1** for an approved call, and **0** for an approved no-op. The fixture read final state directly from SQLite, separately from the adapter verdict. This reproduces the pinned synthetic fixture, not a production deployment or an endorsement by Hugging Face.
+
 > **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. The runtime governance mode `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` (`off` by default, `shadow`, `enforced` for allowlisted tenants) is parsed and reported by `GET /ready`, and its decision rules are implemented and unit-tested (`rust/src/governance_mode.rs`). No route applies them yet: the preview endpoint `POST /v1/runtime/evaluate` and its governance overlay are specified in `docs/governance/runtime_enforcement_gate.md` but not implemented. `GET /compliance-summary` is unaffected by the mode.
 
 ## Why use it?
