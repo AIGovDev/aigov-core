@@ -1,0 +1,52 @@
+"""Cluster-internal event sink only for the disposable Kind fixture."""
+
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Receiver(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(204 if self.path == "/healthz" else 404)
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path != "/events":
+            self.send_error(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_error(400)
+            return
+        if not 0 < length <= 65_536:
+            self.send_error(413)
+            return
+        try:
+            event = json.loads(self.rfile.read(length))
+            obj = event["involvedObject"]
+            metadata = event.get("metadata", {})
+            if not isinstance(obj, dict) or not isinstance(metadata, dict):
+                raise TypeError("invalid event shape")
+            observed = {
+                "involvedObject": {key: obj.get(key) for key in ("kind", "namespace", "name")},
+                "metadata": {
+                    key: value for key, value in metadata.items()
+                    if (key == "revision" or key.endswith("/revision"))
+                    and isinstance(value, str) and len(value) <= 256
+                },
+                "reportingController": event.get("reportingController"),
+                "severity": event.get("severity"),
+            }
+        except (ValueError, KeyError, TypeError, AttributeError):
+            self.send_error(400)
+            return
+        print(json.dumps(observed), flush=True)
+        self.send_response(202)
+        self.end_headers()
+
+    def log_message(self, _format, *args):
+        pass
+
+
+if __name__ == "__main__":
+    HTTPServer(("0.0.0.0", 8080), Receiver).serve_forever()

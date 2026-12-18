@@ -1,0 +1,68 @@
+# Lab-only: an Argo CD Application named aigov-fixture lives in this namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aigov-revision-observer
+  namespace: argocd
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: aigov-revision-observer
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    resourceNames: ["aigov-fixture"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: aigov-revision-observer
+  namespace: argocd
+subjects:
+  - kind: ServiceAccount
+    name: aigov-revision-observer
+    namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: aigov-revision-observer
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aigov-revision-observer
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: aigov-revision-observer
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: observe
+          image: python:3.12-slim
+          command: ["python", "-I", "/fixture/observer.py", "argo-kubernetes", "argocd", "aigov-fixture"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: observer
+              mountPath: /fixture
+              readOnly: true
+      volumes:
+        - name: observer
+          configMap:
+            name: aigov-revision-observer-code
