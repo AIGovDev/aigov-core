@@ -50,8 +50,8 @@ done
 kub -n "$ns" create configmap aigov-flux-sink-code --from-file=receiver.py="$lab/receiver.py"
 kub apply -f "$lab/receiver.yml"
 kub -n "$ns" rollout status deployment/aigov-flux-event-sink --timeout=120s
-kub -n "$ns" wait provider/aigov-flux-event-sink --for=condition=Ready --timeout=90s
-kub -n "$ns" wait alert/aigov-flux-live --for=condition=Ready --timeout=90s
+# Flux Notification Provider/Alert v1 are static resources without status conditions.
+kub -n "$ns" get provider/aigov-flux-event-sink alert/aigov-flux-live
 kub apply -f "$work/source.json"
 kub -n "$ns" wait gitrepository/aigov-flux-live --for=condition=Ready --timeout=180s
 kub apply -f "$lab/reconcile.yml"
@@ -67,5 +67,6 @@ for attempt in {1..20}; do
   fi
   sleep 3
 done
+kub -n "$ns" logs deployment/aigov-flux-event-sink --tail=20 || true
 echo "No matching Flux notification reached the internal observer" >&2
 exit 1
