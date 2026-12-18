@@ -7,6 +7,8 @@ on:
   push:
     paths:
       - "deployments/helm/**"
+      - "examples/operations-starter/helm/**"
+      - "examples/operations-starter/ops.py"
       - "scripts/helm/**"
       - "Dockerfile"
       - "rust/**"
@@ -19,6 +21,18 @@ jobs:
   kind:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: aigov_doctor
+          POSTGRES_PASSWORD: ci_synthetic_only
+          POSTGRES_DB: aigov_doctor
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U aigov_doctor -d aigov_doctor"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
@@ -57,6 +71,8 @@ jobs:
       - name: Install the chart
         run: |
           helm install aigov deployments/helm/aigov-core --namespace aigov --create-namespace \
+            -f examples/operations-starter/helm/private-values.yaml \
+            --set persistence.size=256Mi \
             --set image.repository=aigov-core --set image.tag=kind --set image.pullPolicy=Never \
             --set image.revision="$GITHUB_SHA" \
             --set env.AIGOV_ENVIRONMENT=dev \
@@ -82,6 +98,41 @@ jobs:
           rev="$(kubectl -n aigov get deploy aigov-aigov-core -o jsonpath='{.spec.template.metadata.annotations.aigov\.dev/source-revision}')"
           test "$rev" = "$GITHUB_SHA"
           echo "pod annotation source-revision = $rev"
+
+      - name: Verify the private overlay and run the actual operator doctor
+        env:
+          PGSERVICEFILE: ${{ runner.temp }}/aigov-doctor-pg-service.conf
+          PGSERVICE: aigov-doctor
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+          svc_type="$(kubectl -n aigov get svc aigov-aigov-core -o jsonpath='{.spec.type}')"
+          test "$svc_type" = ClusterIP
+          test -z "$(kubectl -n aigov get ingress -o name)"
+          test -z "$(kubectl -n aigov get svc aigov-aigov-core -o jsonpath='{.spec.externalIPs}')"
+          umask 077
+          printf '[aigov-doctor]\nhost=127.0.0.1\nport=%s\nuser=aigov_doctor\ndbname=aigov_doctor\npassword=ci_synthetic_only\n' "$PGPORT" > "$PGSERVICEFILE"
+          cat > "$RUNNER_TEMP/doctor.toml" <<EOF
+          [core]
+          base_url = "http://127.0.0.1:18088"
+          expected_build_revision = "$GITHUB_SHA"
+          EOF
+          doctor() { python3 examples/operations-starter/ops.py doctor "$1" --probe-postgres; }
+          doctor "$RUNNER_TEMP/doctor.toml" | tee "$RUNNER_TEMP/doctor-ok.json"
+          jq -e '. == {"config":"OK","core_health":"OK","build_revision":"OK","database":"OK"}' "$RUNNER_TEMP/doctor-ok.json"
+          sed 's/^expected_build_revision = .*/expected_build_revision = "0000000000000000000000000000000000000000"/' \
+            "$RUNNER_TEMP/doctor.toml" > "$RUNNER_TEMP/doctor-wrong-revision.toml"
+          set +e
+          doctor "$RUNNER_TEMP/doctor-wrong-revision.toml" > "$RUNNER_TEMP/doctor-rejected.json"
+          rc=$?
+          PGSERVICE=not-configured doctor "$RUNNER_TEMP/doctor.toml" > "$RUNNER_TEMP/doctor-database-unavailable.json"
+          db_rc=$?
+          set -e
+          test "$rc" = 1
+          test "$db_rc" = 1
+          jq -e '.build_revision == "MISMATCH" and .database == "OK"' "$RUNNER_TEMP/doctor-rejected.json"
+          jq -e '.build_revision == "OK" and .database == "UNREACHABLE"' "$RUNNER_TEMP/doctor-database-unavailable.json"
 
       - name: Protected endpoints refuse an unauthenticated request in the cluster
         run: |
