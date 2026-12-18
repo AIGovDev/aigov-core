@@ -237,12 +237,13 @@ def load_trust(document: Mapping[str, Any]) -> TrustStore:
             if set(key) != TRUST_KEY_FIELDS:
                 raise CryptoTrustError(Reason.MALFORMED, "key entry fields")
             profile = key["profile"]
-            if profile not in REGISTRY["profiles"]:
+            if not isinstance(profile, str) or profile not in REGISTRY["profiles"]:
                 raise CryptoTrustError(Reason.UNKNOWN_PROFILE, str(profile))
             purposes = key["purposes"]
             if (
                 not isinstance(purposes, list)
                 or not purposes
+                or not all(isinstance(p, str) for p in purposes)
                 or len(set(purposes)) != len(purposes)
             ):
                 raise CryptoTrustError(
@@ -275,9 +276,13 @@ def load_trust(document: Mapping[str, Any]) -> TrustStore:
                 )
             except _Malformed as exc:
                 raise CryptoTrustError(Reason.MALFORMED, str(exc)) from exc
-        kids = [(r.kid_ed25519, r.kid_ml_dsa_65) for r in records]
-        if len(set(kids)) != len(kids):
-            raise CryptoTrustError(Reason.MALFORMED, "duplicate key in issuer")
+        # No two keys of one issuer may share a component key: identity must be unambiguous.
+        ed_keys = [r.ed25519_public for r in records]
+        ml_keys = [r.ml_dsa_65_public for r in records]
+        if len(set(ed_keys)) != len(ed_keys) or len(set(ml_keys)) != len(ml_keys):
+            raise CryptoTrustError(
+                Reason.MALFORMED, "duplicate component key in issuer"
+            )
         issuers[issuer["issuer_id"]] = tuple(records)
     return TrustStore(issuers=issuers)
 
@@ -323,7 +328,7 @@ def _verify(
         raise _Malformed("signatures must be an object")
     # 2. profile
     profile = envelope["profile"]
-    if profile not in REGISTRY["profiles"]:
+    if not isinstance(profile, str) or profile not in REGISTRY["profiles"]:
         return Verdict(Reason.UNKNOWN_PROFILE)
     if profile not in allowed_profiles:
         return Verdict(Reason.PROFILE_NOT_ALLOWED, profile=profile)
@@ -333,8 +338,11 @@ def _verify(
         return Verdict(Reason.UNKNOWN_PURPOSE, profile=profile)
     if envelope["domain"] != REGISTRY["purposes"][purpose]:
         return Verdict(Reason.DOMAIN_MISMATCH, purpose=purpose, profile=profile)
-    if not isinstance(envelope["issuer_id"], str) or not _LABEL.fullmatch(
-        envelope["signer"] or ""
+    signer = envelope["signer"]
+    if (
+        not isinstance(envelope["issuer_id"], str)
+        or not isinstance(signer, str)
+        or not _LABEL.fullmatch(signer)
     ):
         raise _Malformed(
             "issuer_id must be a string and signer a 1-256 printable ASCII label"
@@ -399,16 +407,20 @@ def _verify(
         return Verdict(Reason.KID_MISMATCH, **base)
     if purpose not in record.purposes:
         return Verdict(Reason.NO_KEY_FOR_PURPOSE, **base)
-    if now < record.active_from:
+    # The key must have been valid when the envelope was created. Evaluating at verification time instead would
+    # refuse evidence made while the key was valid, and accept evidence made before the key became active.
+    if created < record.active_from:
         return Verdict(Reason.KEY_NOT_YET_ACTIVE, **base)
-    if record.active_until is not None and now >= record.active_until:
+    if record.active_until is not None and created >= record.active_until:
         return Verdict(Reason.KEY_EXPIRED, **base)
-    if record.revoked_at is not None and now >= record.revoked_at:
+    if record.revoked_at is not None and created >= record.revoked_at:
         return Verdict(Reason.KEY_REVOKED, **base)
     # 9. signatures: every signature the profile requires, each verified
     required = REGISTRY["profiles"][profile]["signatures"]
     sizes = REGISTRY["profiles"][profile]["signature_bytes"]
     signatures = envelope["signatures"]
+    if not set(signatures) <= set(required):
+        raise _Malformed("signature slot not defined by the profile")
     if set(signatures) != set(required):
         return Verdict(Reason.SIGNATURE_MISSING, **base)
     message = signed_message(envelope)
@@ -477,14 +489,24 @@ def sign_envelope(
         raise CryptoTrustError(
             Reason.NO_KEY_FOR_PURPOSE, f"key is not scoped to {purpose}"
         )
-    if now < record.active_from or (
-        record.active_until is not None and now >= record.active_until
-    ):
+    try:
+        created = _canonical_time(created_at_utc)
+    except _Malformed as exc:
+        raise CryptoTrustError(Reason.MALFORMED, str(exc)) from exc
+    if created < record.active_from:
         raise CryptoTrustError(
-            Reason.KEY_NOT_YET_ACTIVE, "key is not active at signing time"
+            Reason.KEY_NOT_YET_ACTIVE,
+            "key is not yet active at the envelope creation time",
         )
-    if record.revoked_at is not None and now >= record.revoked_at:
-        raise CryptoTrustError(Reason.KEY_REVOKED, "key is revoked")
+    if record.active_until is not None and created >= record.active_until:
+        raise CryptoTrustError(
+            Reason.KEY_EXPIRED, "key had expired at the envelope creation time"
+        )
+    if record.revoked_at is not None and created >= record.revoked_at:
+        raise CryptoTrustError(
+            Reason.KEY_REVOKED,
+            "key was revoked at or before the envelope creation time",
+        )
     envelope: dict[str, Any] = {
         "schema": SCHEMA_ENVELOPE,
         "profile": profile,

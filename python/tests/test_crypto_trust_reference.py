@@ -271,6 +271,18 @@ def test_sign_then_verify_round_trip() -> None:
     )
 
 
+# I-identity: two keys of one issuer may not share a component key (ambiguous identity is refused at load).
+def test_duplicate_component_key_in_issuer_is_refused() -> None:
+    doc = copy.deepcopy(VECTORS["trust"])
+    issuer = doc["issuers"][0]
+    second = copy.deepcopy(issuer["keys"][1])
+    second["ed25519_public_key_base64"] = issuer["keys"][0]["ed25519_public_key_base64"]
+    issuer["keys"].append(second)
+    with pytest.raises(ct.CryptoTrustError) as exc:
+        ct.load_trust(doc)
+    assert exc.value.reason is ct.Reason.MALFORMED
+
+
 # I-strict: the signer label is printable ASCII, 1 to 256 characters.
 def test_signer_label_is_validated() -> None:
     case = next(c for c in VECTORS["cases"] if c["name"] == "ok_policy_bundle")

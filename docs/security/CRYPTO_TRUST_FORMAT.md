@@ -78,7 +78,8 @@ Rules, all enforced at load time:
 - `profile` must be a registry profile. An unknown profile is refused (`unknown_profile`).
 - Every entry of `purposes` must be a registry purpose (`unknown_purpose`). Duplicates are refused.
 - Public keys must decode to the profile's sizes in canonical base64.
-- Within an issuer, no two keys may have the same kid pair.
+- Within an issuer, no two keys may share an Ed25519 public key or an ML-DSA-65 public key. Identity must be
+  unambiguous (`malformed` otherwise).
 - Issuers are operator-defined. The layer requires no central AIGov trust service (design decision 3).
 
 ## 5. Verification order
@@ -95,10 +96,12 @@ a valid Ed25519 signature alone is never accepted.
 6. Bundle binding: a bound digest must equal the caller's policy bundle digest (`policy_digest_mismatch`).
 7. Payload binding: payload digest equals SHA-256 of the canonical payload (`payload_digest_mismatch`).
 8. Issuer and key: issuer known (`unknown_issuer`); a key pair matching both kids (`kid_mismatch`); the key is scoped
-   to the purpose (`no_key_for_purpose`); active at verification time (`key_not_yet_active`, `key_expired`,
-   `key_revoked`).
-9. Signatures: the signature set equals the profile's set (`signature_missing`); Ed25519 verifies
-   (`ed25519_invalid`); ML-DSA-65 verifies (`ml_dsa_65_invalid`).
+   to the purpose (`no_key_for_purpose`); and the key's window is evaluated at `created_at_utc`, not at verification
+   time: not yet active at creation (`key_not_yet_active`), expired at creation (`key_expired`), revoked at or before
+   creation (`key_revoked`). Evidence created while a key was valid stays valid after that key expires or is revoked.
+9. Signatures: a slot the profile does not define is `malformed`; a missing required slot is `signature_missing`;
+   Ed25519 verifies (`ed25519_invalid`); ML-DSA-65 verifies (`ml_dsa_65_invalid`). A partially valid set is never
+   accepted.
 
 Verdict `ok` means every check passed.
 
@@ -119,7 +122,7 @@ Reason strings are part of the contract. Shared vectors fix the expected reason 
 
 ## 8. Shared vectors
 
-`contracts/crypto-trust/vectors.json` holds 42 cases: positive cases for every purpose and a second issuer, and one or
+`contracts/crypto-trust/vectors.json` holds 48 cases: positive cases for every purpose and a second issuer, and one or
 more negative cases for every reason above. Keys are derived from public labels; they are test keys only.
 
 The expected verdict of each case is written by hand in `scripts/crypto-trust/generate_vectors.py`. The generator runs

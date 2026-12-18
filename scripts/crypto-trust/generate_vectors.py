@@ -71,11 +71,14 @@ K5, K5_ED, K5_ML = key(
 )
 K6, K6_ED, K6_ML = key("iss-a/k6", ["evidence_manifest", "execution_authorization"])
 KB, KB_ED, KB_ML = key("iss-b/k1", ["policy_bundle"])
+K7, K7_ED, K7_ML = key(
+    "iss-a/late", ["policy_bundle"], active_from="2029-06-01T00:00:00Z"
+)
 
 TRUST = {
     "schema": ct.SCHEMA_TRUST,
     "issuers": [
-        {"issuer_id": "iss-a", "keys": [K1, K2, K3, K4, K5, K6]},
+        {"issuer_id": "iss-a", "keys": [K1, K2, K3, K4, K5, K6, K7]},
         {"issuer_id": "iss-b", "keys": [KB]},
     ],
 }
@@ -332,7 +335,80 @@ def build_cases() -> list[dict]:
             "key_revoked",
             make("policy_bundle", "iss-a", (K3, K3_ED, K3_ML)),
             "key_revoked",
-            note="revoked before the verification time",
+            note="created after the revocation time",
+        )
+    )
+    cases.append(
+        case(
+            "created_before_key_active",
+            make(
+                "policy_bundle",
+                "iss-a",
+                (K7, K7_ED, K7_ML),
+                created="2029-03-01T00:00:00Z",
+            ),
+            "key_not_yet_active",
+            note="verified later, but the key was not active when created",
+        )
+    )
+    # Historical evidence: created while K3 was valid, verified after its revocation: still valid.
+    cases.append(
+        case(
+            "ok_created_before_revocation",
+            make(
+                "policy_bundle",
+                "iss-a",
+                (K3, K3_ED, K3_ML),
+                created="2029-03-01T00:00:00Z",
+            ),
+            "ok",
+            note="revocation applies to envelopes created at or after it",
+        )
+    )
+    # Ed25519 malleability: S' = S + L (the group order) is a valid-looking non-canonical signature.
+    ed_order = 2**252 + 27742317777372353535851937790883648493
+    malleable = copy.deepcopy(good)
+    raw = bytearray(base64.b64decode(good["signatures"]["ed25519"]))
+    s_value = int.from_bytes(raw[32:], "little")
+    malleable_s = (s_value + ed_order).to_bytes(32, "little")
+    raw[32:] = malleable_s
+    malleable["signatures"]["ed25519"] = base64.b64encode(bytes(raw)).decode("ascii")
+    cases.append(
+        case(
+            "ed25519_malleable_s_plus_l",
+            malleable,
+            "ed25519_invalid",
+            note="non-canonical S is refused by strict verification",
+        )
+    )
+    # Key substitution: this key's identifiers, another key's signatures.
+    other = sign_raw(make("policy_bundle", "iss-a", (K1, K1_ED, K1_ML)), K6_ED, K6_ML)
+    cases.append(
+        case(
+            "signed_by_other_key",
+            other,
+            "ed25519_invalid",
+            note="kids of K1, signatures of K6",
+        )
+    )
+    # Canonical JSON: control characters and non-ASCII must serialize identically in both languages.
+    tricky = {"s": 'a\u0001\u00e9\u007f"\\', "n": None, "b": True}
+    cases.append(
+        case(
+            "ok_payload_control_and_unicode",
+            make("policy_bundle", "iss-a", (K1, K1_ED, K1_ML), payload=tricky),
+            "ok",
+            payload=tricky,
+        )
+    )
+    extra_slot = copy.deepcopy(good)
+    extra_slot["signatures"]["ed25519_backup"] = good["signatures"]["ed25519"]
+    cases.append(
+        case(
+            "extra_signature_slot",
+            extra_slot,
+            "malformed",
+            note="a slot the profile does not define",
         )
     )
     # Time
