@@ -1,0 +1,5 @@
+# Inert, publicly known data solely for helm lint/template. Never install with these values.
+secrets:
+  AIGOV_API_KEYS_JSON: '{"render-only":"test"}'
+  AIGOV_PRINCIPALS_JSON: '{}'
+  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: '0000000000000000000000000000000000000000000000000000000000000000'
