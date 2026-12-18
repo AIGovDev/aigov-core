@@ -67,6 +67,10 @@ refusal. The old binary then restarted on that candidate copy, and
 `/verify/:run_id` plus event/chain digest comparison passed. This is a
 **blocked upgrade**, not an upgraded service or a repaired migration.
 
+For an installation that still uses the historical migration checksums, do not
+start the newer binary against the only copy of the database. Keep the original
+untouched and perform the rehearsal on a separately restored copy.
+
 ## Safe next step: test a versioned, reversible bridge
 
 Do not rewrite `_sqlx_migrations`, skip checksum validation, or blindly
