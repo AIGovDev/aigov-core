@@ -1,0 +1,42 @@
+name: Expansion Terraform mock validation
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - ".github/workflows/expansion-terraform-mock.yml"
+      - "examples/integrations/expansion/terraform/**"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+        working-directory: examples/integrations/expansion/terraform
+    env:
+      TF_IN_AUTOMATION: "true"
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.13.5"
+          terraform_wrapper: false
+
+      - name: Check formatting and initialize without a backend
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+
+      - name: Validate provider schema and run only mock plan tests
+        run: |
+          terraform validate -no-color
+          terraform test -no-color -filter=tests/least-privilege.tftest.hcl

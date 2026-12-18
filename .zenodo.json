@@ -1,0 +1,24 @@
+{
+  "title": "AIGov Core",
+  "description": "Open-source runtime for recording structured AI governance evidence, deriving ledger-based verdicts and verifying audit exports. Includes Python and Rust implementations, synthetic examples and reproducibility protocols. Integrity checks do not establish that real-world actions occurred or that legal requirements are satisfied.",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Dvořáčková, Monika"
+    }
+  ],
+  "license": "AGPL-3.0-only",
+  "access_right": "open",
+  "keywords": [
+    "AI governance",
+    "audit evidence",
+    "runtime verification"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/AIGovDev/aigov-core",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

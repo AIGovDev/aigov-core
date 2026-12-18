@@ -1,0 +1,5 @@
+{"scenario": "effect", "approval_input": "approve", "approval": "APPROVED_INTENT", "attempt": "reported_success", "observation": "OBSERVED_EFFECT"}
+{"scenario": "no_effect", "approval_input": "approve", "approval": "APPROVED_INTENT", "attempt": "reported_success", "observation": "APPROVED_NO_EFFECT"}
+{"scenario": "unreadable", "approval_input": "approve", "approval": "APPROVED_INTENT", "attempt": "reported_success", "observation": "UNKNOWN"}
+{"scenario": "effect", "approval_input": "deny", "approval": "DENIED_OR_MISMATCHED", "attempt": "NOT_ATTEMPTED", "observation": "NOT_ATTEMPTED"}
+{"scenario": "effect", "approval_input": "wrong_scope", "approval": "DENIED_OR_MISMATCHED", "attempt": "NOT_ATTEMPTED", "observation": "NOT_ATTEMPTED"}
