@@ -70,12 +70,23 @@ kub -n "$ns" apply --server-side -f "$work/argocd-install.yaml"
 for resource in applications.argoproj.io appprojects.argoproj.io; do
   kub wait --for=condition=Established --timeout=90s "crd/$resource"
 done
+kub -n "$ns" rollout status deployment/argocd-redis --timeout=180s
 kub -n "$ns" rollout status deployment/argocd-repo-server --timeout=180s
 kub -n "$ns" rollout status statefulset/argocd-application-controller --timeout=180s
 kub -n "$ns" create configmap aigov-revision-observer-code --from-file=observer.py="$base/observer.py"
 kub apply -f "$work/project.json"
 kub apply -f "$work/application.json"
-kub -n "$ns" wait --for='jsonpath={.status.operationState.phase}=Succeeded' --timeout=240s application.argoproj.io/aigov-fixture
+# The Kind action's kubectl client does not support JSONPath in kubectl wait.
+phase=""
+for attempt in {1..60}; do
+  phase=$(kub -n "$ns" get application.argoproj.io/aigov-fixture -o jsonpath='{.status.operationState.phase}')
+  case "$phase" in
+    Succeeded) break ;;
+    Failed|Error) echo "Argo CD sync ended in $phase" >&2; exit 1 ;;
+  esac
+  sleep 4
+done
+[[ "$phase" == Succeeded ]]
 kub -n "$ns" wait --for=condition=Complete --timeout=30s job/aigov-revision-observer
 kub -n "$ns" get application.argoproj.io/aigov-fixture -o json > "$work/app.json"
 kub -n "$ns" get configmap/aigov-argocd-synthetic-workload -o json > "$work/workload.json"
