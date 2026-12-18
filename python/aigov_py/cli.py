@@ -1545,7 +1545,7 @@ def build_parser() -> AIGovArgumentParser:
 
     s_doctor = sub.add_parser(
         "doctor",
-        help="(Deprecated) Alias for `aigov preflight`.",
+        help="Read-only configured operator checks; no-config mode aliases `aigov preflight`.",
     )
     g_doctor_mode = s_doctor.add_mutually_exclusive_group(required=False)
     g_doctor_mode.add_argument(
@@ -1559,6 +1559,17 @@ def build_parser() -> AIGovArgumentParser:
         action="store_true",
         dest="with_submit",
         help="Also submit a fresh evidence pack to the audit service and verify /bundle-hash digest (requires AIGOV_API_KEY).",
+    )
+
+    g_doctor_mode.add_argument(
+        "--config",
+        type=Path,
+        help="Read-only operator checks using a TOML file.",
+    )
+    s_doctor.add_argument(
+        "--probe-postgres",
+        action="store_true",
+        help="With --config, also check PostgreSQL using libpq settings; never writes.",
     )
 
     s_runtime_diag = sub.add_parser(
@@ -2157,6 +2168,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd is None:
         parser.print_help()
         return cli_exit.EX_OK
+
+    if args.cmd == "doctor" and (args.config is not None or args.probe_postgres):
+        if args.config is None:
+            print("error: --probe-postgres requires --config", file=sys.stderr)
+            return cli_exit.EX_USAGE
+
+        from aigov_py.operator_doctor import run_configured_doctor
+
+        return run_configured_doctor(args.config, probe_postgres=args.probe_postgres)
 
     if args.cmd == "standards":
         from aigov_py.standards.cli import dispatch_aigov_standards
