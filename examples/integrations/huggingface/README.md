@@ -63,6 +63,8 @@ python scripts/render_smolagents_demo_gif.py \
 
 The GIF renderer consumes the recorded decisions and verification results; it does not manufacture policy outcomes or run an agent. The committed clip is generated from a successful Core-backed integration run.
 
+### Offline verification
+
 To independently verify a generated trace and audit export offline, provide the expected authorization key from a separately trusted channel and the expected executor audience:
 
 ```sh
@@ -75,6 +77,22 @@ python scripts/verify_smolagents_demo.py \
 
 The trace includes the public key and signed authorizations so the verifier can check the signature, run/audience scope, receipt binding, replay uniqueness, and exported events digest without contacting Core. The key embedded in the trace is not a trust anchor by itself; compare it to a key obtained through a separately trusted channel. The CI job exercises the same verifier using the public key provisioned by its local harness.
 
+
+### Inspect the result
+
+The run also writes three `ticket_controls` rows for synthetic ticket T-17. From the repository root, after running the demo above, inspect those rows with `jq`:
+
+```sh
+jq '.ticket_controls' /tmp/aigov-smolagents-demo/execution-trace.json
+```
+
+| Case | Before | After | Committed state changes |
+| --- | --- | --- | ---: |
+| `denied` | `pending` | `pending` | 0 |
+| `approved` | `pending` | `resolved` | 1 |
+| `approved_noop` | `resolved` | `resolved` | 0 |
+
+Two approved calls yielded one state change. The demo reads SQLite before and after each call, separately from the adapter verdict. The command displays the fixture's recorded observations; it does not rerun those reads or inspect a retained SQLite database. For provenance and evidence limits, see the [auditor note](../../../docs/demo/smolagents-auditor-note.md).
 
 ### Trust assumptions and limitations
 
