@@ -121,6 +121,8 @@ The [auditability failure catalogue](benchmarks/auditability-failures/README.md)
 
 ## Technical articles
 
+- [A readable audit ZIP is not a verified execution record](docs/articles/readable-zip-is-not-verified-evidence.md)
+
 - [Enforcing governance policies in an AI agent workflow](docs/articles/enforcing-agent-workflow-policies.md)
 - [Building independently verifiable AI decision records](docs/articles/independently-verifiable-decision-records.md)
 - [Integrating governance controls into an existing agent framework](docs/articles/integrating-governance-into-agent-frameworks.md)
