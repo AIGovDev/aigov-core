@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>AIGov Core integration changelog</title>
+    <link>https://github.com/AIGovDev/aigov-core</link>
+    <description>Changes that affect collection, retention and inspection of integration evidence.</description>
+    <language>en</language>
+    <item>
+      <title>smolagents SQLite checkpoints available on staging</title>
+      <link>https://github.com/AIGovDev/aigov-core/pull/610</link>
+      <guid isPermaLink="true">https://github.com/AIGovDev/aigov-core/pull/610</guid>
+      <pubDate>Fri, 18 Dec 2026 12:15:04 GMT</pubDate>
+      <description>The synthetic smolagents demo supports an opt-in --keep-evidence flag. Four local SQLite snapshots can be inspected independently. This is a staging change, not a production release or deployment attestation.</description>
+    </item>
+  </channel>
+</rss>

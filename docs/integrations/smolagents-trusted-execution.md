@@ -22,6 +22,16 @@ Never place approver credentials, approval event IDs, executor credentials, or t
 
 The CI workflow runs `examples/integrations/huggingface/smolagents_live.py` with the release Rust binary and an isolated PostgreSQL database. It requires no model API key, downloaded model, or remote code. The example exercises an actual `smolagents.Tool`, a read, a pending write, human approval of that exact request, modified-argument refusal, one authorized execution, and replay refusal. The performer is an in-process test callback; this validates the AIGov authorization boundary, not an external payment or business system.
 
+The same entry point also writes three `ticket_controls` rows into `execution-trace.json`. An independent SQLite read checks synthetic ticket `T-17` before and after each call, and counts committed state changes:
+
+| Case | Review decision | Before → after | Effects |
+| --- | --- | --- | --- |
+| Denied | Reject | pending → pending | 0 |
+| Approved | Approve | pending → resolved | 1 |
+| Approved no-op | Approve | resolved → resolved | 0 |
+
+An accepted approval or execution receipt does not imply a state change. The last case runs the approved callback, records a receipt, and leaves the already-resolved state unchanged. SQLite is the oracle for this local fixture; the trace's snapshot fields are not independent proof of an external effect.
+
 
 The example uses the repository's pinned `smolagents` version from `python/pyproject.toml` (`1.26.0`). The CI workflow is the canonical invocation and installs PostgreSQL and Python test dependencies.
 

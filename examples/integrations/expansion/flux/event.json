@@ -1,0 +1,1 @@
+{"involvedObject":{"kind":"Kustomization","namespace":"flux-system","name":"aigov-fixture"},"metadata":{"kustomize.toolkit.fluxcd.io/revision":"main@sha1:abcdef0123456789"},"reason":"ReconciliationSucceeded"}

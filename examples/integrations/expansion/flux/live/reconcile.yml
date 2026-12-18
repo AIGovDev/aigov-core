@@ -1,0 +1,15 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: aigov-flux-live
+  namespace: flux-system
+spec:
+  interval: 30s
+  timeout: 1m
+  prune: false
+  serviceAccountName: aigov-flux-fixture-deployer
+  targetNamespace: aigov-flux-fixture
+  path: ./examples/integrations/expansion/flux/live/workload
+  sourceRef:
+    kind: GitRepository
+    name: aigov-flux-live

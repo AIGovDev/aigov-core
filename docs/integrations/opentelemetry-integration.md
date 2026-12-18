@@ -22,10 +22,14 @@ AIGov’s Rust audit service may or may not emit OTel in a given deployment; the
 4. **Sampling** — for high-volume evidence posts, use head-based or tail-based sampling policies that still retain error traces.
 5. **Dashboards** — build panels linking `trace_id` from a failed deployment to the `run_id` attribute and the audit export URL (operator-permitted).
 
+## Executable trace-to-evidence reference
+
+Use the optional `aigov_py.runtime.adapters.opentelemetry.with_current_otel_trace` adapter while a span is active. It copies only W3C correlation identifiers into an evidence event before the ledger hashes that event. See the [executable local example](../../examples/integrations/opentelemetry/README.md) for a synthetic tool trace, ledger export correlation, and an intentionally blocked verdict. Trace correlation is not evidence of permissions, external execution or the authenticity of a span.
+
 ## Validation
 
 - Smoke-test: generate a trace with a dev AIGov URL and confirm spans appear in your backend.
-- `python3 scripts/developer_integrations_check.py` for repository documentation completeness.
+- `make reference-integrations-check` for repository documentation completeness.
 - Security review: verify no secrets in span attributes (static analysis or manual checklist).
 
 ## Failure modes
