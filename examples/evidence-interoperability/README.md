@@ -27,6 +27,9 @@ python -B test_interop.py
 The monthly example is supposed to exit 1 with change `CHG-003` missing.
 Replace the inventory with separately sourced release/change records; the example
 cannot tell you whether your inventory lists every release that actually happened.
+For a period with no evidence, supply an intentionally empty (zero-byte) JSONL file;
+the monthly report then lists every expected release as missing. A missing file or
+a file containing a blank or corrupt row is an input error, not an empty batch.
 
 | Action | Entry point | What it establishes |
 | --- | --- | --- |
