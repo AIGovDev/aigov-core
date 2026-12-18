@@ -1,0 +1,28 @@
+{
+  "benchmark": "hybrid-audit-export-python",
+  "operations": {
+    "sign_hybrid_export": {
+      "median_us": 1382.4,
+      "p95_us": 1822.9,
+      "n": 200
+    },
+    "verify_hybrid_export": {
+      "median_us": 569.4,
+      "p95_us": 661.2,
+      "n": 200
+    }
+  },
+  "envelope_bytes_json": 4984,
+  "environment": {
+    "python": "3.13.5",
+    "platform": "macOS-26.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cryptography": "51.0.1",
+    "pynacl": "1.6.2"
+  },
+  "inputs": {
+    "fixture": "contracts/fixtures/interop/rust-signed-export-v3.json",
+    "seeds": "fixed (bytes(range(32)), reversed)"
+  },
+  "note": "Indicative wall-clock medians on the machine recorded above. Not a service benchmark."
+}
