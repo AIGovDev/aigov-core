@@ -87,3 +87,7 @@ fresh install, then require schema readiness, data-count/semantic equivalence
 signature verification, no duplicates on a second run, and a tested rollback
 with the source unchanged. The procedure above does not implement that
 bridge, and this note does not authorize cutting over.
+
+## Follow-up: clean destination rehearsal
+
+[PR #627](https://github.com/AIGovDev/aigov-core/pull/627) records a verified synthetic legacy-to-clean-target copy with the real v0.3 and staging runtimes and PostgreSQL 17.12. It preserved the one ledger record and its content and chain digests, handled idempotence and conflicting destination state, and reverified the restored old instance. This does not resolve or authorize the blocked in-place upgrade.
