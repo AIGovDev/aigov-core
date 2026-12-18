@@ -14,9 +14,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from aigov_py.hybrid_export import public_keys
 
 from aigov_py import crypto_trust as ct
-from aigov_py.hybrid_export import public_keys
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads(

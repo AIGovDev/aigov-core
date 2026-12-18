@@ -25,9 +25,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
 
-from aigov_py import crypto_trust as ct  # noqa: E402
-from aigov_py.canonical_json import canonical_bytes  # noqa: E402
-from aigov_py.hybrid_export import ed25519_sign, ml_dsa_65_sign, public_keys  # noqa: E402
+from aigov_py.canonical_json import canonical_bytes
+from aigov_py.hybrid_export import ed25519_sign, ml_dsa_65_sign, public_keys
+
+from aigov_py import crypto_trust as ct
 
 OUT = ROOT / "contracts/crypto-trust/vectors.json"
 NOW_TEXT = "2030-01-01T00:00:00Z"

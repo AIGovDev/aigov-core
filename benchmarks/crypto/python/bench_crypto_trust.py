@@ -19,8 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "python"))
 
-from aigov_py import crypto_trust as ct  # noqa: E402
-from aigov_py.hybrid_export import public_keys  # noqa: E402
+from aigov_py.hybrid_export import public_keys
+
+from aigov_py import crypto_trust as ct
 
 ED_SEED = bytes([0x11]) * 32
 ML_SEED = bytes([0x22]) * 32
@@ -65,20 +66,20 @@ def main() -> int:
     now = datetime(2030, 1, 1, tzinfo=UTC)
     payload = {"policy": "bench", "rules": [1, 2, 3], "note": "fixed fixture"}
     bundle = "f" * 64
-    sign_kwargs = dict(
-        purpose="policy_bundle",
-        issuer_id="bench",
-        signer="bench",
-        created_at_utc="2029-12-31T00:00:00Z",
-        expires_at_utc=None,
-        payload=payload,
-        ed25519_seed=ED_SEED,
-        ml_dsa_65_seed=ML_SEED,
-        trust=trust,
-        now=now,
-        profile="hybrid-v1",
-        policy_bundle_digest=bundle,
-    )
+    sign_kwargs = {
+        "purpose": "policy_bundle",
+        "issuer_id": "bench",
+        "signer": "bench",
+        "created_at_utc": "2029-12-31T00:00:00Z",
+        "expires_at_utc": None,
+        "payload": payload,
+        "ed25519_seed": ED_SEED,
+        "ml_dsa_65_seed": ML_SEED,
+        "trust": trust,
+        "now": now,
+        "profile": "hybrid-v1",
+        "policy_bundle_digest": bundle,
+    }
     envelope = ct.sign_envelope(**sign_kwargs)
     sign_us: list[float] = []
     verify_us: list[float] = []
