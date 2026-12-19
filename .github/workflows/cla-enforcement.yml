@@ -4,6 +4,8 @@
 name: CLA — Enforcement
 
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review]
     branches: [staging, main]
