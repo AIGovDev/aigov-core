@@ -24,15 +24,59 @@ def json_out(obj):
     print(json.dumps(obj, indent=2, sort_keys=True))
 
 
+def validate_retention(retention):
+    fields = {"operational_logs_days", "audit_evidence_days"}
+    if (
+        not isinstance(retention, dict)
+        or set(retention) != fields
+        or any(type(retention[k]) is not int or retention[k] < 1 for k in fields)
+    ):
+        raise ValueError("retention needs two positive integer day counts")
+    if retention["audit_evidence_days"] < retention["operational_logs_days"]:
+        raise ValueError("evidence retention must not be shorter than operational logs")
+    return retention
+
+
+class YamlDependencyError(ValueError):
+    """The optional YAML parser is unavailable."""
+
+
+def retention_file(path):
+    if path.suffix.lower() not in {".yaml", ".yml"}:
+        return config(path)["retention"]
+
+    try:
+        import yaml
+    except ImportError as exc:
+        raise YamlDependencyError("YAML validation requires optional PyYAML") from exc
+
+    class UniqueMappingLoader(yaml.SafeLoader):
+        def construct_mapping(self, node, deep=False):
+            mapping = {}
+            for key_node, value_node in node.value:
+                key = self.construct_object(key_node, deep=deep)
+                if not isinstance(key, str) or key in mapping:
+                    raise ValueError("YAML mapping keys must be unique strings")
+                mapping[key] = self.construct_object(value_node, deep=deep)
+            return mapping
+
+    with path.open("rb") as stream:
+        raw = stream.read(16_385)
+    if len(raw) > 16_384:
+        raise ValueError("retention YAML is larger than 16 KiB")
+    try:
+        cfg = yaml.load(raw, Loader=UniqueMappingLoader)
+    except yaml.YAMLError as exc:
+        raise ValueError("retention YAML must be a single safe document") from exc
+    if not isinstance(cfg, dict) or set(cfg) != {"retention"}:
+        raise ValueError("retention YAML must contain only the retention mapping")
+    return validate_retention(cfg["retention"])
+
+
 def config(path):
     with path.open("rb") as stream:
         cfg = tomllib.load(stream)
-    r = cfg["retention"]
-    fields = {"operational_logs_days", "audit_evidence_days"}
-    if set(r) != fields or any(type(r[k]) is not int or r[k] < 1 for k in fields):
-        raise ValueError("retention needs two positive integer day counts")
-    if r["audit_evidence_days"] < r["operational_logs_days"]:
-        raise ValueError("evidence retention must not be shorter than operational logs")
+    validate_retention(cfg["retention"])
     pattern = cfg["core"]["expected_build_revision"]
     if not re.fullmatch(r"[a-f0-9]{40}", pattern):
         raise ValueError("expected_build_revision must be a full lowercase Git SHA")
@@ -192,7 +236,7 @@ def main():
         if args.action == "doctor":
             return doctor(args)
         if args.action == "retention":
-            json_out(config(args.path)["retention"])
+            json_out(retention_file(args.path))
         if args.action == "permissions":
             json_out(inventory(args.path))
         if args.action == "verify-transfer":
