@@ -4,6 +4,14 @@ The offline, opt-in `aigov.hybrid-audit-export.v1` envelope requires an Ed25519 
 
 This format is separate from the legacy v3 policy and export signatures. Existing verifiers do not verify the hybrid envelope. Applications requiring hybrid protection must call the hybrid verifier and reject missing or invalid envelopes. The verifier never falls back to a legacy signature.
 
+## Canonical encoding and accepted values
+
+Rust and Python must accept exactly the same records. The rules below are enforced by both, and the shared vectors in `contracts/fixtures/interop/` test them.
+
+- **Timestamps** (`created_at_utc`, `expires_at_utc`, trust activity windows) are `YYYY-MM-DDTHH:MM:SSZ` with ASCII digits only. Leap seconds (`:60`), offsets, fractional seconds, lowercase `z`, surrounding spaces and non-ASCII digits are refused.
+- **Export documents** may contain JSON integers in `[-2^63, 2^64-1]`, which is the range of a signed or unsigned 64-bit integer. Integers outside that range and all floating-point numbers are refused by both verifiers. Values are never converted to floats. Both the hybrid envelope and the legacy v3 export digest use this rule.
+- **Signature slots** are checked in order. A failure reports `Ed25519 verification failed` or `ML-DSA-65 verification failed`, naming the signature that did not verify.
+
 ## Offline use
 
 Build the Rust CLI from the repository root with `cargo build --locked --manifest-path rust/Cargo.toml --bin hybrid_export_once`. The commands below assume a private working directory and an existing valid export JSON. Use current UTC values for the timestamps.

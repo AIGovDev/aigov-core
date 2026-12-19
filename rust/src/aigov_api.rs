@@ -322,6 +322,7 @@ pub fn build_router(state: AppState) -> Router {
     let shedder = crate::request_limits::Shedder::new(limits.max_concurrent);
     let ledger_routes = Router::new()
         .route("/evidence", post(post_evidence))
+        .route("/governance-preview", post(post_governance_preview))
         .route("/bundle", get(get_bundle_query))
         .route("/bundle/{run_id}", get(get_bundle_path))
         .route("/bundle-hash", get(get_bundle_hash_query))
@@ -1825,6 +1826,94 @@ async fn bundle_hash_for_run(
         })),
     )
         .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GovernancePreviewRequest {
+    run_id: String,
+}
+
+async fn post_governance_preview(
+    State(st): State<AppState>,
+    extensions: axum::http::Extensions,
+    Json(req): Json<GovernancePreviewRequest>,
+) -> impl IntoResponse {
+    // This internal preview never uses a tenant header or a client verdict.
+    let Some(ResolvedLedgerTenant(tenant_id)) = extensions.get::<ResolvedLedgerTenant>() else {
+        return api_error(
+            StatusCode::UNAUTHORIZED,
+            "TENANT_AUTH_REQUIRED",
+            "A resolved authenticated ledger tenant is required.",
+            "Authenticate with a tenant-mapped credential.",
+            None,
+        )
+        .into_response();
+    };
+    if req.run_id.trim().is_empty() {
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "VALIDATION_ERROR",
+            "run_id must not be empty.",
+            "Provide an existing run identifier.",
+            None,
+        )
+        .into_response();
+    }
+    let log_path = ledger_path_for_tenant(tenant_id);
+    let events = match read_run_events(&st, tenant_id, &log_path, &req.run_id).await {
+        Ok(events) if !events.is_empty() => events,
+        Ok(_) => {
+            return api_error(
+                StatusCode::NOT_FOUND,
+                "RUN_NOT_FOUND",
+                "No events for this run in the authenticated tenant.",
+                "Provide an existing run identifier.",
+                None,
+            )
+            .into_response()
+        }
+        Err(_) => {
+            return api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "LEDGER_READ_ERROR",
+                "The tenant ledger could not be read.",
+                "Retry after ledger availability is restored.",
+                None,
+            )
+            .into_response()
+        }
+    };
+    let policy_version = active_policy_version(&st, tenant_id);
+    let artifact = find_model_artifact_path(&events);
+    let bundle_hash = bundle_sha256(
+        &req.run_id,
+        &policy_version,
+        &ledger_label(&st, tenant_id, &log_path),
+        artifact.as_deref(),
+        &events,
+    );
+    let current = derive_current_state_from_events_with_context(
+        &req.run_id,
+        &events,
+        Some(bundle_hash),
+        events.last().map(|e| e.ts_utc.clone()),
+    );
+    let outcome = derive_verdict_from_state(&current, &st.legacy_policy);
+    let mode = crate::governance_mode::parse_mode(
+        &std::env::var("AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT").unwrap_or_default(),
+    );
+    let allowlist =
+        std::env::var("AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT_TENANTS").unwrap_or_default();
+    Json(crate::governance_preview::preview(
+        &req.run_id,
+        &outcome.verdict,
+        &outcome.reason_codes,
+        mode,
+        tenant_id,
+        &allowlist,
+    ))
+    .into_response()
 }
 
 async fn get_compliance_summary_query(
