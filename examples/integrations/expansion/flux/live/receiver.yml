@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aigov-flux-event-sink
+  namespace: flux-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aigov-flux-event-sink
+  template:
+    metadata:
+      labels:
+        app: aigov-flux-event-sink
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sink
+          image: python:3.12-slim
+          command: ["python", "-I", "/fixture/receiver.py"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: receiver
+              mountPath: /fixture
+              readOnly: true
+      volumes:
+        - name: receiver
+          configMap:
+            name: aigov-flux-sink-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aigov-flux-event-sink
+  namespace: flux-system
+spec:
+  type: ClusterIP
+  selector:
+    app: aigov-flux-event-sink
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: aigov-flux-event-sink
+  namespace: flux-system
+spec:
+  type: generic
+  address: http://aigov-flux-event-sink.flux-system.svc:8080/events
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Alert
+metadata:
+  name: aigov-flux-live
+  namespace: flux-system
+spec:
+  providerRef:
+    name: aigov-flux-event-sink
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: aigov-flux-live
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aigov-flux-fixture
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aigov-flux-fixture-deployer
+  namespace: flux-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: aigov-flux-fixture-configmaps
+  namespace: aigov-flux-fixture
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: aigov-flux-fixture-configmaps
+  namespace: aigov-flux-fixture
+subjects:
+  - kind: ServiceAccount
+    name: aigov-flux-fixture-deployer
+    namespace: flux-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: aigov-flux-fixture-configmaps

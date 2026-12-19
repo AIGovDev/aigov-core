@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aigov-argocd-synthetic-workload
+  namespace: argocd
+data:
+  fixture: "synthetic-argocd-revision"
