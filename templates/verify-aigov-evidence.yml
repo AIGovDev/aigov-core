@@ -1,0 +1,60 @@
+spec:
+  inputs:
+    evidence_path:
+      type: string
+      description: Project-relative path to a signed aigov.audit_export.v1 JSON export.
+      regex: '\A[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\.json\z'
+    stage:
+      type: string
+      description: Consumer stage that runs after the evidence is available.
+      default: test
+---
+aigov:verify-evidence:
+  stage: $[[ inputs.stage ]]
+  image: python:3.12-slim
+  allow_failure: false
+  script:
+    - |
+      set -eu
+      : "${AIGOV_POLICY_TRUST_ED25519_JSON:?Set a separately managed trust store in GitLab CI/CD variables}"
+      evidence="$(python -I - "$CI_PROJECT_DIR" '$[[ inputs.evidence_path ]]' <<'PY'
+      from pathlib import Path
+      import sys
+
+      project = Path(sys.argv[1]).resolve(strict=True)
+      candidate = project / sys.argv[2]
+      try:
+          evidence = candidate.resolve(strict=True)
+      except OSError:
+          raise SystemExit("Signed evidence file was not found")
+      if not evidence.is_relative_to(project) or not evidence.is_file():
+          raise SystemExit("Signed evidence must be a regular file inside the project directory")
+      print(evidence)
+      PY
+      )"
+      work="$(mktemp -d)"
+      trap 'rm -rf "$work"' EXIT
+      cd "$work"
+      python -I - <<'PY'
+      import hashlib
+      import shutil
+      import tarfile
+      from pathlib import Path
+      from urllib.request import urlopen
+
+      revision = "0f3ed34cda21f2084b56ab846a5b38d54cbaf74a"
+      expected_sha256 = "c2faa4bac64e57dc57fdf2961dbeeda8f70bd988f1ce2507d05ac5e2d24f4b57"
+      archive = Path("core.tar.gz")
+      with urlopen(f"https://codeload.github.com/AIGovDev/aigov-core/tar.gz/{revision}", timeout=60) as response:
+          with archive.open("xb") as output:
+              shutil.copyfileobj(response, output)
+      with archive.open("rb") as source:
+          if hashlib.file_digest(source, "sha256").hexdigest() != expected_sha256:
+              raise SystemExit("Pinned AIGov Core source archive checksum did not match")
+      with tarfile.open(archive, "r:gz") as source:
+          source.extractall(filter="data")
+      PY
+      python -I -m pip --isolated install --disable-pip-version-check --no-cache-dir --target "$work/tooling" 'uv==0.13.15'
+      cd "aigov-core-0f3ed34cda21f2084b56ab846a5b38d54cbaf74a/python"
+      UV_PROJECT_ENVIRONMENT="$PWD/.venv" "$work/tooling/bin/uv" sync --frozen --no-dev --no-editable
+      PYTHONPATH= PYTHONHOME= .venv/bin/aigov verify-audit-export --path "$evidence"

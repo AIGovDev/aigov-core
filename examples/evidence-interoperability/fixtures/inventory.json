@@ -1,0 +1,17 @@
+[
+  {
+    "run_id": "synthetic-release-1",
+    "change_id": "CHG-001",
+    "month": "2026-01"
+  },
+  {
+    "run_id": "synthetic-release-2",
+    "change_id": "CHG-002",
+    "month": "2026-01"
+  },
+  {
+    "run_id": "synthetic-release-3",
+    "change_id": "CHG-003",
+    "month": "2026-01"
+  }
+]

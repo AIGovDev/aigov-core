@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aigov-flux-synthetic-workload
+  namespace: aigov-flux-fixture
+data:
+  fixture: "synthetic-release-fixture"
