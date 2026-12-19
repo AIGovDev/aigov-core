@@ -113,6 +113,8 @@ The smolagents adapter governs only calls routed through its registered wrappers
 
 A valid hash-chain check means the supplied records are internally consistent with the chain head being checked. It does not, by itself, prove who created the records, that a real-world action occurred, or that the chain head came from a trusted party.
 
+See [What does this evidence prove?](docs/evidence-limits.md) for the distinction between approval, reported execution, and observed effects.
+
 For offline signed-bundle verification, configure the trusted public key and follow the [signed export verifier guide](docs/signed-audit-export-verifier.md). The static evidence viewer runs in the browser and checks record-chain consistency; it is not a production verifier and does not establish signer identity. Use synthetic or public examples in hosted viewers.
 
 ## Benchmarks
