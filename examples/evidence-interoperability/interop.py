@@ -134,13 +134,15 @@ def dump(value, stream=None):
     print(json.dumps(value, ensure_ascii=True, sort_keys=True), file=stream or sys.stdout)
 
 
-def jsonl(path, core=None):
+def jsonl(path, core=None, *, allow_empty=False):
     """Validate every line (including empty ones); accumulate errors before output."""
     # Split bytes on LF so invalid UTF-8 is attributed to the actual input row.
     try:
         raw = path.read_bytes()
     except OSError:
         raise Problem("INPUT_UNAVAILABLE") from None
+    if allow_empty and raw == b"":
+        return [], []
     pieces = raw.split(b"\n")
     if not pieces[-1]:
         pieces.pop()
@@ -235,7 +237,7 @@ def main():
             dump({"run_id": result["run_id"], "event": matches[0],
                   "complete_envelope_verified": True, "standalone_proof": False})
             return 0
-        rows, errors = jsonl(args.input, core)
+        rows, errors = jsonl(args.input, core, allow_empty=args.mode == "month")
         if errors:
             dump({"errors": errors}, sys.stderr)
             return 1

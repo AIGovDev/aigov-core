@@ -1,0 +1,4 @@
+# Local validation example; not a legal requirement or a deletion schedule.
+retention:
+  operational_logs_days: 14
+  audit_evidence_days: 365
