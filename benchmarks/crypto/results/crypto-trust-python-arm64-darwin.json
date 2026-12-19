@@ -1,0 +1,24 @@
+{
+  "schema": "aigov.crypto_trust_bench.v1",
+  "language": "python",
+  "profile": "hybrid-v1",
+  "iterations": 200,
+  "envelope_bytes_json": 5138,
+  "operations": {
+    "sign_envelope": {
+      "n": 200,
+      "median_us": 1298.4,
+      "p95_us": 1627.7
+    },
+    "verify_envelope": {
+      "n": 200,
+      "median_us": 537.0,
+      "p95_us": 552.6
+    }
+  },
+  "environment": {
+    "python": "3.13.5",
+    "machine": "arm64",
+    "system": "Darwin"
+  }
+}
