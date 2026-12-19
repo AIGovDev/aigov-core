@@ -152,12 +152,13 @@ pub fn enforce_signed_bundle_only(env: AIGovEnvironment) -> Result<(), String> {
     Ok(())
 }
 
-/// Staging and production must not run verdicts from an unsigned policy *file*.
+/// Staging and production must not run verdicts from an unsigned policy *file*. There is no override.
 ///
 /// Built-in defaults are part of the code and are allowed. A file from `AIGOV_POLICY_FILE` or the
-/// environment-named file is refused unless the operator sets `AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1`,
-/// which prints a warning. Migration: sign the policy as a bundle and load it with
-/// `AIGOV_POLICY_BUNDLE_FILE` (see docs/operations/policy-signing.md).
+/// environment-named file is refused in staging and production. The former opt-in
+/// `AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1` is refused as well: unsigned policy is a development-only
+/// convenience (Dev is the only environment that reads a policy file). Migration: sign the policy as a
+/// bundle and load it with `AIGOV_POLICY_BUNDLE_FILE` (see docs/operations/policy-signing.md).
 pub fn enforce_policy_file_trust(
     deployment_env: AIGovEnvironment,
     source: &policy_config::PolicySource,
@@ -168,18 +169,14 @@ pub fn enforce_policy_file_trust(
     if matches!(source.kind, policy_config::PolicySourceKind::Defaults) {
         return Ok(());
     }
-    let allowed = std::env::var("AIGOV_ALLOW_UNSIGNED_POLICY_FILE")
-        .map(|v| v.trim() == "1")
-        .unwrap_or(false);
-    if allowed {
-        eprintln!(
-            "warning: running staging/prod verdicts from an unsigned policy file (AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1)"
-        );
-        return Ok(());
+    if std::env::var_os("AIGOV_ALLOW_UNSIGNED_POLICY_FILE").is_some() {
+        return Err(format!(
+            "refusing to start: AIGOV_ALLOW_UNSIGNED_POLICY_FILE is not permitted in {}; sign the policy as a bundle and set AIGOV_POLICY_BUNDLE_FILE",
+            deployment_env.as_str()
+        ));
     }
     Err(format!(
-        "refusing to start: unsigned policy file ({:?}) in {}; sign the policy as a bundle and set \
-         AIGOV_POLICY_BUNDLE_FILE, or set AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1 explicitly",
+        "refusing to start: unsigned policy file ({:?}) in {}; sign the policy as a bundle and set AIGOV_POLICY_BUNDLE_FILE",
         source.kind,
         deployment_env.as_str()
     ))

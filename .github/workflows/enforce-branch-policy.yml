@@ -1,6 +1,8 @@
 name: PR branch policy
 
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
     branches:
@@ -16,8 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Enforce AIGov branch workflow
+        env:
+          MG_BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
           set -euo pipefail
+
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            # The queue only targets staging. The head-branch rule for main was applied to the pull request
+            # itself; a queue group for main is not configured, so it fails closed.
+            BASE="${MG_BASE_REF#refs/heads/}"
+            if [ "$BASE" != "staging" ]; then
+              echo "::error::Merge queue group targets '${BASE}'; only 'staging' is configured for the queue."
+              exit 1
+            fi
+            echo "AIGov branch policy passed (merge queue group for staging)."
+            exit 0
+          fi
 
           BASE="${{ github.base_ref }}"
           HEAD="${{ github.head_ref }}"

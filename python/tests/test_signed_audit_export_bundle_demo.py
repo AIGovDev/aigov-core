@@ -81,3 +81,28 @@ def test_generate_script_roundtrip(tmp_path: Path) -> None:
     assert proc.returncode == 0
     assert out.is_file()
     assert trust.is_file()
+
+
+def test_offline_verifier_challenge(verifier_binary: Path, tmp_path: Path) -> None:
+    report = tmp_path / "challenge.json"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "benchmarks/offline-verifier-challenge/run.py"),
+            "--binary",
+            str(verifier_binary),
+            "--output",
+            str(report),
+        ],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == 0, (proc.stderr, report.read_text() if report.exists() else proc.stdout)
+    result = json.loads(report.read_text(encoding="utf-8"))
+    assert result["all_expected"] is True
+    assert {row["case"]: row["observed"] for row in result["cases"]} == {
+        "intact": "accept",
+        "wrong_expected_issuer": "reject",
+        "changed_export_bytes": "reject",
+        "missing_export": "reject",
+    }
+    assert all(row["zip_readable"] for row in result["cases"])

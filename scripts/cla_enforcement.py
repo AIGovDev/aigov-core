@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -182,9 +183,19 @@ def publish(repo, sha, state, description):
     if mode in ("check", "both"):
         set_check_run(repo, sha, state, description)
 
-def check(repo, number):
+MERGE_QUEUE_REF = re.compile(r"^(?:refs/heads/)?gh-readonly-queue/staging/pr-([1-9][0-9]*)-([0-9a-f]{40})$")
+
+def queue_pull_request(head_ref):
+    """PR number for a staging merge-queue group. The group branch name encodes the PR that was queued."""
+    match = MERGE_QUEUE_REF.fullmatch(head_ref or "")
+    if not match:
+        raise trusted_audit.AuditError("Merge group does not name a single staging pull request")
+    return int(match.group(1))
+
+def check(repo, number, status_sha=None):
     pr = request("GET", f"/repos/{repo}/pulls/{number}")
-    sha = (pr.get("head") or {}).get("sha")
+    # A merge group publishes on the group commit, which the queue requires; a pull request publishes on its head.
+    sha = status_sha or (pr.get("head") or {}).get("sha")
     try:
         _, missing = audit(repo, number)
         state = "failure" if missing else "success"
@@ -215,6 +226,13 @@ def main():
         number = event["pull_request"]["number"]
     elif kind == "workflow_dispatch":
         number = int(os.environ["PR_NUMBER"])
+    elif kind == "merge_group":
+        group = event.get("merge_group") or {}
+        number = queue_pull_request(group.get("head_ref"))
+        sha = group.get("head_sha")
+        if not isinstance(sha, str) or len(sha) != 40:
+            raise trusted_audit.AuditError("Merge group head SHA is missing")
+        return 0 if check(repo, number, status_sha=sha) else 1
     else:
         raise trusted_audit.AuditError("Unsupported event")
     return 0 if check(repo, number) else 1

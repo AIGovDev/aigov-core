@@ -8,6 +8,8 @@ on:
     # No path filter: the compliance gate must run on every pull request into main or staging, so its required checks are
     # never left Expected. The change-flag job decides what is required for each change.
     branches: [main, staging]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 env:
@@ -57,13 +59,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
           BEFORE_EVENT: ${{ github.event.before }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           EVENT_ACTOR: ${{ github.actor }}
           EVENT_PR_USER: ${{ github.event.pull_request.user.login }}
           EVENT_PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
 
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            # The queue group's base is the staging tip the group was built on; the head is the group commit.
+            BASE_SHA="${MG_BASE_SHA:?}"
+            HEAD_SHA="$(git rev-parse HEAD)"
+            if [ "$(git rev-parse HEAD)" != "${MG_HEAD_SHA:?}" ]; then
+              echo "::error::Checked-out commit does not match the merge group head."; exit 1
+            fi
+            REPORTS_CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'docs/reports/**')"
+            CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"
+          elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             git fetch origin "${BASE_REF}"
             BASE_SHA="$(git merge-base HEAD "origin/${BASE_REF}")"
             HEAD_SHA="$(git rev-parse HEAD)"
