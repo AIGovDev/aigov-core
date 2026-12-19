@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Generator
 
 import pytest
+
+from governance_fixture import PolicyIssuer
 import urllib.request
 import urllib.error
 
@@ -158,14 +160,22 @@ def two_tenant_server() -> Generator[tuple[str, str, str], None, None]:
     key_a = secrets.token_urlsafe(24)
     key_b = secrets.token_urlsafe(24)
 
+    # Staging runs only from a signed policy bundle, and a signed bundle requires the PostgreSQL policy-revision
+    # anchor. Without a database this fixture cannot start staging, so it skips with that reason.
+    database_url = os.environ.get("AIGOV_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if not database_url:
+        pytest.skip("staging requires a signed policy bundle and a PostgreSQL anchor: set AIGOV_DATABASE_URL")
+    issuer = PolicyIssuer()
+    bundle = issuer.bundle(Path(tempfile.mkdtemp(prefix="aigov-staging-bundle-")) / "policy.bundle.json", "1")
     env = os.environ.copy()
     env.update(_principals_env({key_a: TENANT_A, key_b: TENANT_B}))
     env.update({
         "AIGOV_LEDGER_DIR": ledger,
 
         "AIGOV_ENVIRONMENT": "staging",
-        # Test fixture uses the repository policy file (unsigned). Production must sign policy verdicts.
-        "AIGOV_ALLOW_UNSIGNED_POLICY_FILE": "1",
+        "AIGOV_POLICY_BUNDLE_FILE": str(bundle),
+        "AIGOV_DATABASE_URL": database_url,
+        "AIGOV_POLICY_TRUST_ED25519_JSON": issuer.trust_env(),
         "AIGOV_BIND": f"127.0.0.1:{port}",
         "AIGOV_POLICY_STRICT": "false",
         "AIGOV_POLICY_DIR": POLICY_DIR,
