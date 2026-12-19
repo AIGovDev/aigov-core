@@ -1,0 +1,4 @@
+tools:
+  - name: update-ticket
+    effect: write
+    owner: "  "

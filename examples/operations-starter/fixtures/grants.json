@@ -1,0 +1,4 @@
+[
+  {"principal":"release-auditor","role":"evidence-read","scope":"staging/release"},
+  {"principal":"release-service","role":"evidence-append","scope":"staging/release"}
+]
