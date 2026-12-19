@@ -160,21 +160,35 @@ def audit_export_signing_digest_v3(
     return hashlib.sha256(canonical_bytes(obj)).hexdigest()
 
 
-def _reject_floats(value: Any) -> None:
+# Interoperable integer range for signed export documents. Rust parses JSON integers into
+# i64 or u64 and refuses anything else (it has no arbitrary-precision integers), so Python
+# must refuse the same values. A value outside this range is refused, never converted.
+EXPORT_INTEGER_MIN = -(2**63)
+EXPORT_INTEGER_MAX = 2**64 - 1
+
+
+def _reject_unsupported_numbers(value: Any) -> None:
+    if isinstance(value, bool):
+        return
     if isinstance(value, float):
         raise ValueError("signed exports must not contain floating-point numbers")
+    if isinstance(value, int) and not (EXPORT_INTEGER_MIN <= value <= EXPORT_INTEGER_MAX):
+        raise ValueError(
+            f"signed exports must not contain integers outside "
+            f"[{EXPORT_INTEGER_MIN}, {EXPORT_INTEGER_MAX}]"
+        )
     if isinstance(value, dict):
         for v in value.values():
-            _reject_floats(v)
+            _reject_unsupported_numbers(v)
     elif isinstance(value, list):
         for v in value:
-            _reject_floats(v)
+            _reject_unsupported_numbers(v)
 
 
 def document_digest_sha256(export_doc: dict[str, Any]) -> str:
     """SHA-256 of canonical JSON of the export without its ``signatures`` array (mirror of Rust)."""
     doc = {k: v for k, v in export_doc.items() if k != "signatures"}
-    _reject_floats(doc)
+    _reject_unsupported_numbers(doc)
     return hashlib.sha256(canonical_bytes(doc)).hexdigest()
 
 

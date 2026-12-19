@@ -1,0 +1,8 @@
+[core]
+base_url = "http://127.0.0.1:8088"
+expected_build_revision = "0f3ed34cda21f2084b56ab846a5b38d54cbaf74a"
+
+# Example operator policy, not legal requirements or an automatic deletion job.
+[retention]
+operational_logs_days = 14
+audit_evidence_days = 365
