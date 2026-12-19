@@ -4,13 +4,15 @@ An open-source runtime for recording and verifying governance decisions made by 
 
 AIGov Core accepts structured evidence, evaluates configured governance rules, derives a `VALID`, `INVALID`, or `BLOCKED` result from the recorded evidence, and exposes an audit export whose hash chain can be checked. It is for engineering teams that need a reviewable decision record alongside their agent, model, or CI workflow.
 
-[Quickstart](docs/quickstart-5min.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer)
+[Quickstart](docs/quickstart-5min.md) · [Independent replication](docs/research/independent-replication.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) · [Glama MCP listing](https://glama.ai/mcp/servers/AIGovDev/aigov-core)
 
 ![Recorded Core-backed smolagents trusted-execution demonstration](docs/demo/smolagents-trusted-execution.gif)
 
 [Watch the 32-second MP4](docs/demo/smolagents-trusted-execution.mp4) · [Reproduce the run and verify its signed evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration)
 
-> **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. The runtime governance mode `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` (`off` by default, `shadow`, `enforced` for allowlisted tenants) is parsed and reported by `GET /ready`, and its decision rules are implemented and unit-tested (`rust/src/governance_mode.rs`). No route applies them yet: the preview endpoint `POST /v1/runtime/evaluate` and its governance overlay are specified in `docs/governance/runtime_enforcement_gate.md` but not implemented. `GET /compliance-summary` is unaffected by the mode.
+**Independent community reproduction.** [@hummbl-dev reported](https://github.com/huggingface/smolagents/issues/2117#issuecomment-7838179045) three identical runs of the unmodified synthetic ticket fixture at [PR #594](https://github.com/AIGovDev/aigov-core/pull/594), pinned to [`6320513d40`](https://github.com/AIGovDev/aigov-core/tree/6320513d402b48ad6c0ca7ca70a7971bfbff6a79). The observed effect counts were **0** for a denied call, **1** for an approved call, and **0** for an approved no-op. The fixture read final state directly from SQLite, separately from the adapter verdict. This reproduces the pinned synthetic fixture, not a production deployment or an endorsement by Hugging Face.
+
+> **Scope:** AIGov Core provides runtime and evidence infrastructure. It does not by itself establish compliance with the EU AI Act or any other law. The runtime governance mode `AIGOV_RUNTIME_GOVERNANCE_ENFORCEMENT` (`off` by default, `shadow`, `enforced` for allowlisted tenants) is parsed and reported by `GET /ready`, and its decision rules are implemented and unit-tested (`rust/src/governance_mode.rs`). The internal authenticated `POST /governance-preview` applies the decision rules to a ledger-derived verdict, but cannot authorize execution. The intended preview endpoint `POST /v1/runtime/evaluate` and its governance overlay producers are specified in `docs/governance/runtime_enforcement_gate.md` but not implemented. `GET /compliance-summary` is unaffected by the mode.
 
 ## Why use it?
 
@@ -25,6 +27,12 @@ AIGov Core adds:
 - **Interfaces for existing systems:** HTTP API, Python SDK and CLI, GitHub Action patterns, and a local stdio MCP bridge.
 
 This is a self-hostable runtime, not a hosted observability backend. It is different from a trace collector: the ledger projection is the source of the recorded governance verdict.
+
+## Run an example
+
+- [Check an agent action in the browser](https://govbase.dev/agent-action-check). Compare approved and observed results with synthetic records; no account or runtime required.
+- [Prefect: independently read back a synthetic ticket update](examples/integrations/prefect/README.md). Local Prefect 3.9.8 pause/resume API, SQLite fixture and [five smoke outcomes](examples/integrations/prefect/smoke-results.jsonl). This example does not call or require AIGov Core and is not production enforcement.
+- [smolagents: reproduce a Core-backed run and verify the evidence](examples/integrations/huggingface/README.md#reproducible-smolagents-trusted-execution-demonstration).
 
 ## Try it locally
 
