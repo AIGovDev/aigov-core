@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+  id="aigov_fixture_definitions" targetNamespace="https://govbase.dev/examples">
+  <bpmn:process id="aigov_approval_and_observation" name="Approval and observation are separate" isExecutable="true">
+    <bpmn:startEvent id="Start"><bpmn:outgoing>F_Start</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:userTask id="Approve" name="Record the human decision">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:input source="= null" target="approver_decision" />
+          <zeebe:output source="= if is defined(approver_decision) then approver_decision else null" target="approval" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>F_Start</bpmn:incoming><bpmn:outgoing>F_Decide</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Decide" name="Explicitly approved?" default="F_Deny">
+      <bpmn:incoming>F_Decide</bpmn:incoming><bpmn:outgoing>F_Yes</bpmn:outgoing><bpmn:outgoing>F_Deny</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Observe" name="Read synthetic result independently">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="aigov-observe-fixture" retries="1" />
+        <zeebe:ioMapping><zeebe:output source="= observation" target="verification_result" /></zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>F_Yes</bpmn:incoming><bpmn:outgoing>F_Result</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Finished" name="Observation recorded">
+      <bpmn:incoming>F_Result</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="NotAttempted" name="Not attempted">
+      <bpmn:incoming>F_Deny</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_Start" sourceRef="Start" targetRef="Approve" />
+    <bpmn:sequenceFlow id="F_Decide" sourceRef="Approve" targetRef="Decide" />
+    <bpmn:sequenceFlow id="F_Yes" sourceRef="Decide" targetRef="Observe">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= if is defined(approval) then approval = "approved" else false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_Deny" sourceRef="Decide" targetRef="NotAttempted" />
+    <bpmn:sequenceFlow id="F_Result" sourceRef="Observe" targetRef="Finished" />
+  </bpmn:process>
+</bpmn:definitions>

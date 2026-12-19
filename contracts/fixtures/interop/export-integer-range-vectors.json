@@ -1,0 +1,86 @@
+{
+  "schema": "aigov-export-integer-range-vectors-v1",
+  "range": {
+    "min": -9223372036854775808,
+    "max": 18446744073709551615
+  },
+  "description": "document_text is raw JSON. Parsers must see the literal, so this file is not parsed as JSON as a whole.",
+  "cases": [
+    {
+      "name": "zero",
+      "document_text": "{\"v\": 0}",
+      "expect": "accept",
+      "document_sha256": "ec4f95abcb4e2e3dbe856c3eb2f81995eacb3823d40aa2e78ed4c5e1798f664d"
+    },
+    {
+      "name": "minus_one",
+      "document_text": "{\"v\": -1}",
+      "expect": "accept",
+      "document_sha256": "ee1008644d75e38156c87a8a35e19344e4b959bea6af1f050bff56c204b3dcae"
+    },
+    {
+      "name": "i64_min",
+      "document_text": "{\"v\": -9223372036854775808}",
+      "expect": "accept",
+      "document_sha256": "9e52feb18cdc447ae70062ecd2e763c4d1cfac1607ac1b1499738f28cae639fb"
+    },
+    {
+      "name": "i64_max",
+      "document_text": "{\"v\": 9223372036854775807}",
+      "expect": "accept",
+      "document_sha256": "4d5d642a64e3c1a8e596e38aee8553a52eac57e39cf8c545a0960260c9a9af7d"
+    },
+    {
+      "name": "u64_max",
+      "document_text": "{\"v\": 18446744073709551615}",
+      "expect": "accept",
+      "document_sha256": "846afd99dea73da7038d6689d7f3295477e36ca591b3f7e5d2a7c10aef8d601a"
+    },
+    {
+      "name": "u64_max_nested",
+      "document_text": "{\"a\": [{\"b\": 18446744073709551615}]}",
+      "expect": "accept",
+      "document_sha256": "a66b77c868505be06373202c28c44066d7b9823a6d6980225890123d8b111603"
+    },
+    {
+      "name": "i64_min_minus_one",
+      "document_text": "{\"v\": -9223372036854775809}",
+      "expect": "refuse"
+    },
+    {
+      "name": "u64_max_plus_one",
+      "document_text": "{\"v\": 18446744073709551616}",
+      "expect": "refuse"
+    },
+    {
+      "name": "huge_integer",
+      "document_text": "{\"v\": 123456789012345678901234567890}",
+      "expect": "refuse"
+    },
+    {
+      "name": "huge_negative_nested",
+      "document_text": "{\"a\": [{\"b\": -123456789012345678901234567890}]}",
+      "expect": "refuse"
+    },
+    {
+      "name": "float_decimal",
+      "document_text": "{\"v\": 1.0}",
+      "expect": "refuse"
+    },
+    {
+      "name": "float_exponent",
+      "document_text": "{\"v\": 1e3}",
+      "expect": "refuse"
+    },
+    {
+      "name": "nan_token",
+      "document_text": "{\"v\": NaN}",
+      "expect": "refuse"
+    },
+    {
+      "name": "infinity_token",
+      "document_text": "{\"v\": Infinity}",
+      "expect": "refuse"
+    }
+  ]
+}
