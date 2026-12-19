@@ -1,0 +1,27 @@
+{
+  "@context": "https://w3id.org/codemeta/3.1",
+  "@type": "SoftwareSourceCode",
+  "name": "AIGov Compliance Engine",
+  "alternateName": "AIGov Core",
+  "description": "Open-source, self-hosted audit runtime that records governance evidence, derives decisions from configured rules, and exports reviewable audit records for AI systems.",
+  "codeRepository": "https://github.com/AIGovDev/aigov-core",
+  "url": "https://github.com/AIGovDev/aigov-core",
+  "license": "https://spdx.org/licenses/AGPL-3.0-only",
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Monika",
+      "familyName": "Dvorackova"
+    }
+  ],
+  "keywords": [
+    "AI governance",
+    "audit evidence",
+    "compliance",
+    "deterministic validation"
+  ],
+  "programmingLanguage": [
+    "Rust",
+    "Python"
+  ]
+}
