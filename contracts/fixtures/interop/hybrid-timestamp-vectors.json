@@ -1,0 +1,86 @@
+{
+  "schema": "aigov-hybrid-timestamp-vectors-v1",
+  "description": "created_at_utc candidates. Both verifiers must agree on accept or refuse. Non-ASCII characters are JSON escapes.",
+  "cases": [
+    {
+      "name": "canonical_2029",
+      "created_at_utc": "2029-12-31T00:00:00Z",
+      "expect": "accept"
+    },
+    {
+      "name": "canonical_2000_start",
+      "created_at_utc": "2000-01-01T00:00:00Z",
+      "expect": "accept"
+    },
+    {
+      "name": "canonical_leap_day",
+      "created_at_utc": "2028-02-29T12:34:56Z",
+      "expect": "accept"
+    },
+    {
+      "name": "canonical_end_of_day",
+      "created_at_utc": "2029-02-28T23:59:59Z",
+      "expect": "accept"
+    },
+    {
+      "name": "arabic_indic_digits",
+      "created_at_utc": "\u0662\u0660\u0662\u0669-12-31T00:00:00Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "fullwidth_digits",
+      "created_at_utc": "\uff12\uff10\uff12\uff19-12-31T00:00:00Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "arabic_digit_in_time",
+      "created_at_utc": "2029-12-31T00:00:0\u0660Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "leading_space",
+      "created_at_utc": " 2029-12-31T00:00:00Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "trailing_space",
+      "created_at_utc": "2029-12-31T00:00:00Z ",
+      "expect": "refuse"
+    },
+    {
+      "name": "lowercase_z",
+      "created_at_utc": "2029-12-31T00:00:00z",
+      "expect": "refuse"
+    },
+    {
+      "name": "numeric_offset",
+      "created_at_utc": "2029-12-31T00:00:00+00:00",
+      "expect": "refuse"
+    },
+    {
+      "name": "fractional_seconds",
+      "created_at_utc": "2029-12-31T00:00:00.000Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "leap_second",
+      "created_at_utc": "2029-12-31T23:59:60Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "invalid_day",
+      "created_at_utc": "2029-02-30T00:00:00Z",
+      "expect": "refuse"
+    },
+    {
+      "name": "missing_zone",
+      "created_at_utc": "2029-12-31T00:00:00",
+      "expect": "refuse"
+    },
+    {
+      "name": "date_only",
+      "created_at_utc": "2029-12-31",
+      "expect": "refuse"
+    }
+  ]
+}

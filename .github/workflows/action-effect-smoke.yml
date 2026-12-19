@@ -1,0 +1,53 @@
+name: Isolated action-effect smoke
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/action-effect-smoke.yml"
+      - "examples/action-effect-verification/public-tests/oci-roundtrip.sh"
+      - "examples/action-effect-verification/workflows/tools/observe-release.py"
+      - "examples/action-effect-verification/workflows/tests/smoke_observe_kind.sh"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Create a disposable test cluster
+        uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-effect-smoke
+          wait: 120s
+      - name: Check post-deploy and post-rollback manifests
+        run: bash examples/action-effect-verification/workflows/tests/smoke_observe_kind.sh
+      - name: Preserve observation reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aigov-kind-observation-reports
+          path: ${{ runner.temp }}/aigov-kind-observation/*.json
+          if-no-files-found: warn
+          retention-days: 7
+  loopback-oci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install checksum-pinned Cosign
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 90 https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64 -o "$RUNNER_TEMP/cosign"
+          echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  $RUNNER_TEMP/cosign" | sha256sum --check -
+          chmod 700 "$RUNNER_TEMP/cosign"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Sign and verify against a disposable loopback registry
+        run: bash examples/action-effect-verification/public-tests/oci-roundtrip.sh

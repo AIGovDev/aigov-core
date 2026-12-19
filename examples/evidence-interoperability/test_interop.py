@@ -91,6 +91,21 @@ class InteropTest(unittest.TestCase):
         self.assertEqual((result["expected"], result["verified"]), (3, 2))
         self.assertEqual(result["missing"][0]["change_id"], "CHG-003")
 
+    def test_month_reports_all_missing_for_an_explicitly_empty_batch(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "empty.jsonl"
+            path.touch()
+            result = self.run_cli("month", path, "2026-01",
+                                  "--inventory", FIXTURES / "inventory.json", "--trust", TRUST, status=1)
+            self.assertEqual((result["expected"], result["verified"]), (3, 0))
+            self.assertEqual([x["change_id"] for x in result["missing"]],
+                             ["CHG-001", "CHG-002", "CHG-003"])
+            path.write_bytes(b"\n")
+            result = self.run_cli("month", path, "2026-01",
+                                  "--inventory", FIXTURES / "inventory.json", "--trust", TRUST, status=1)
+            self.assertEqual(result["errors"][0]["code"], "INVALID_JSON")
+            self.assertEqual(result["errors"][0]["line"], 1)
+
     def test_formula_like_external_change_id_remains_text(self):
         with tempfile.TemporaryDirectory() as work:
             inventory = Path(work) / "inventory.json"

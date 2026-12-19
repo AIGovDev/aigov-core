@@ -159,15 +159,19 @@ pub fn audit_export_signing_digest_v3(
 
 /// SHA-256 of the canonical JSON of the whole export, excluding its `signatures` array.
 /// Binds every unsigned-before field (log_chain, run metadata, decision details, ...).
-/// Floating-point numbers are refused: the Rust and Python serializers may format them differently.
+/// Only integers in `[-2^63, 2^64-1]` are accepted (i64 or u64). Floating-point numbers and
+/// larger integers are refused: serde_json stores them as f64 (no arbitrary precision), so
+/// their canonical form would not match Python's. Python enforces the same range.
 pub fn document_digest_sha256(export: &Value) -> Result<String, String> {
-    fn reject_floats(v: &Value) -> Result<(), String> {
+    fn reject_unsupported_numbers(v: &Value) -> Result<(), String> {
         match v {
-            Value::Number(n) if !n.is_i64() && !n.is_u64() => {
-                Err("signed exports must not contain floating-point numbers".to_string())
-            }
-            Value::Array(a) => a.iter().try_for_each(reject_floats),
-            Value::Object(o) => o.values().try_for_each(reject_floats),
+            Value::Number(n) if !n.is_i64() && !n.is_u64() => Err(
+                "signed exports must not contain floating-point numbers or integers outside \
+                 [-9223372036854775808, 18446744073709551615]"
+                    .to_string(),
+            ),
+            Value::Array(a) => a.iter().try_for_each(reject_unsupported_numbers),
+            Value::Object(o) => o.values().try_for_each(reject_unsupported_numbers),
             _ => Ok(()),
         }
     }
@@ -175,7 +179,7 @@ pub fn document_digest_sha256(export: &Value) -> Result<String, String> {
     if let Some(obj) = doc.as_object_mut() {
         obj.remove("signatures");
     }
-    reject_floats(&doc)?;
+    reject_unsupported_numbers(&doc)?;
     Ok(sha256_hex_bytes(&canonical_json_bytes(&doc)))
 }
 

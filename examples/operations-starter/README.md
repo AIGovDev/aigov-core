@@ -114,6 +114,19 @@ python3 "$OPS/ops.py" permissions "$OPS/fixtures/grants.json"
   values are example operator choices, not legal requirements. The helper
   validates positive whole days and rejects evidence retention shorter than
   log retention. It never schedules deletion or alters storage.
+  The separate [YAML retention fixture](fixtures/retention.yaml) contains the
+  same choices without Core health settings. To validate it, use an environment
+  with the optional `PyYAML` library and run:
+
+  ```sh
+  python3 "$OPS/ops.py" retention "$OPS/fixtures/retention.yaml"
+  ```
+
+  The YAML output must match the TOML command above: 14 days for operational
+  logs and 365 days for audit evidence. The YAML validator rejects duplicate
+  keys, malformed documents, and files over 16 KiB. Existing TOML validation
+  and `doctor` still need only the Python standard library. The retention
+  helper does not apply either file to a deployment.
 - **27:** the report accepts an explicitly scoped list of grants, not raw API
   key mappings. An administrator can export approved identity/role/scope rows
   from their access system and check the report for duplicate or malformed
