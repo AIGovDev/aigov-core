@@ -65,10 +65,15 @@ def _label(value: Any) -> None:
         raise ValueError("identifiers must be nonempty printable ASCII without spaces")
 
 
+# ASCII digits only. `\d` would also match Unicode decimal digits, which the Rust
+# verifier refuses (chrono parses ASCII only), so such records could not interoperate.
+_CANONICAL_TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
+)
+
+
 def _time(value: Any) -> datetime:
-    if not isinstance(value, str) or not re.fullmatch(
-        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", value
-    ):
+    if not isinstance(value, str) or not _CANONICAL_TIMESTAMP.fullmatch(value):
         raise ValueError("timestamp must be canonical UTC with whole seconds")
     try:
         return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
@@ -192,15 +197,17 @@ def verify_hybrid_export(
     ):
         raise ValueError("hybrid document or key identifier mismatch")
     message = _message(record)
+    # Same messages as the Rust verifier, so a failure names the slot that did not verify.
+    ed_sig = _decode(record["ed25519_signature_base64"], 64)
+    ml_sig = _decode(record["ml_dsa_65_signature_base64"], 3309)
     try:
-        VerifyKey(ed_pub).verify(
-            message, _decode(record["ed25519_signature_base64"], 64)
-        )
-        MLDSA65PublicKey.from_public_bytes(ml_pub).verify(
-            _decode(record["ml_dsa_65_signature_base64"], 3309), message
-        )
-    except (BadSignatureError, InvalidSignature) as exc:
-        raise ValueError("hybrid signature verification failed") from exc
+        VerifyKey(ed_pub).verify(message, ed_sig)
+    except BadSignatureError as exc:
+        raise ValueError("Ed25519 verification failed") from exc
+    try:
+        MLDSA65PublicKey.from_public_bytes(ml_pub).verify(ml_sig, message)
+    except InvalidSignature as exc:
+        raise ValueError("ML-DSA-65 verification failed") from exc
 
 
 def _read_seed(path: str) -> bytes:

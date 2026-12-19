@@ -1,0 +1,37 @@
+name: Verify observed release digest (staging)
+on:
+  workflow_call:
+    inputs:
+      approved_digest:
+        required: true
+        type: string
+      deployment:
+        required: true
+        type: string
+      container:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: [self-hosted, aigov-staging-readonly]
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Observe runtime state
+        env:
+          EXPECTED_DIGEST: ${{ inputs.approved_digest }}
+          DEPLOYMENT: ${{ inputs.deployment }}
+          CONTAINER: ${{ inputs.container }}
+        run: python3 tools/observe-release.py
+      - name: Upload verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aigov-release-verification
+          path: aigov-release-verification.json
+          if-no-files-found: warn
+          retention-days: 7

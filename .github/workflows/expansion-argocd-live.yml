@@ -1,0 +1,45 @@
+name: Expansion Argo CD live PostSync
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - ".github/workflows/expansion-argocd-live.yml"
+      - "examples/integrations/expansion/observer.py"
+      - "examples/integrations/expansion/argocd/**"
+
+permissions:
+  contents: read
+
+jobs:
+  argocd-live:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-argocd-live
+          wait: 120s
+
+      - name: Run existing PostSync observer against one synthetic application
+        shell: bash
+        run: bash examples/integrations/expansion/argocd/live/run.sh
+
+      - name: Print scoped lab diagnostics on failure
+        if: failure()
+        run: |
+          kubectl --context kind-aigov-argocd-live -n argocd get pods,application,jobs || true
+          kubectl --context kind-aigov-argocd-live -n argocd get application aigov-fixture -o json || true
+          kubectl --context kind-aigov-argocd-live -n argocd logs job/aigov-revision-observer --tail=20 || true
+          kubectl --context kind-aigov-argocd-live -n argocd logs statefulset/argocd-application-controller --tail=40 || true
+
+      - name: Delete the disposable cluster
+        if: always()
+        run: kind delete cluster --name aigov-argocd-live
