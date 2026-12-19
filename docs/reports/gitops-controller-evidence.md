@@ -15,3 +15,10 @@ These are results for one synthetic workload per controller on a short-lived tes
 
 - Flux: [PR #622](https://github.com/AIGovDev/aigov-core/pull/622) · [passing hosted job](https://github.com/AIGovDev/aigov-core/actions/runs/50337764939/job/155281940621) · [fixture notes](expansion-flux-live-notification.md).
 - Argo CD: [PR #624](https://github.com/AIGovDev/aigov-core/pull/624) · [passing hosted job](https://github.com/AIGovDev/aigov-core/actions/runs/50341565427/job/155295206807) · [fixture notes](expansion-argocd-live-postsync.md).
+
+
+## Evaluation gate
+The linked hosted jobs provide the synthetic controller observations described above. They do not establish production guarantees. CI for this documentation revision must pass before integration.
+
+## Human approval gate
+Pending repository review; no human approval is asserted by this report.
