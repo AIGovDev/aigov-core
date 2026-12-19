@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "source": {
+    "job": "https://github.com/AIGovDev/aigov-core/actions/runs/50042984844/job/154269980009",
+    "commit": "b7324261b56eaffb580622e95e5bef07119421c4",
+    "attestations": {
+      "a": "https://github.com/AIGovDev/aigov-core/attestations/82811554",
+      "b": "https://github.com/AIGovDev/aigov-core/attestations/82811581"
+    }
+  },
+  "mode": "report_only",
+  "local_oci_manifest_integrity": true,
+  "signed_input_binding_verified": true,
+  "ledger_verified": true,
+  "observations": {
+    "a": {
+      "approval_matches_fixture_manifest": true,
+      "approved_manifest": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4",
+      "build_provenance": {
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "status": "VERIFIED",
+        "subject_sha256": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4"
+      },
+      "evidence_type": "pod_status_manifest_reference",
+      "fixture_manifest": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4",
+      "observed_manifest": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4",
+      "result": "MATCH"
+    },
+    "b": {
+      "approval_matches_fixture_manifest": false,
+      "approved_manifest": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4",
+      "build_provenance": {
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "status": "VERIFIED",
+        "subject_sha256": "sha256:87f8282c1c1a32391057282011b5ced58e1757c6ccc34cd7ea30ccec68d075ec"
+      },
+      "evidence_type": "pod_status_manifest_reference",
+      "fixture_manifest": "sha256:87f8282c1c1a32391057282011b5ced58e1757c6ccc34cd7ea30ccec68d075ec",
+      "observed_manifest": "sha256:87f8282c1c1a32391057282011b5ced58e1757c6ccc34cd7ea30ccec68d075ec",
+      "result": "MISMATCH"
+    },
+    "held": {
+      "approval_matches_fixture_manifest": true,
+      "approved_manifest": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4",
+      "build_provenance": {
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "status": "VERIFIED",
+        "subject_sha256": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4"
+      },
+      "fixture_manifest": "sha256:895e8730bcd155644508e5692ac3f9847368d0cacae4957e6382b774355515a4",
+      "reason": "pod_identity_or_running_state_unavailable",
+      "result": "UNKNOWN"
+    }
+  }
+}
