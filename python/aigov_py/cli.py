@@ -1545,7 +1545,7 @@ def build_parser() -> AIGovArgumentParser:
 
     s_doctor = sub.add_parser(
         "doctor",
-        help="(Deprecated) Alias for `aigov preflight`.",
+        help="Read-only configured operator checks; no-config mode aliases `aigov preflight`.",
     )
     g_doctor_mode = s_doctor.add_mutually_exclusive_group(required=False)
     g_doctor_mode.add_argument(
@@ -1559,6 +1559,17 @@ def build_parser() -> AIGovArgumentParser:
         action="store_true",
         dest="with_submit",
         help="Also submit a fresh evidence pack to the audit service and verify /bundle-hash digest (requires AIGOV_API_KEY).",
+    )
+
+    g_doctor_mode.add_argument(
+        "--config",
+        type=Path,
+        help="Read-only operator checks using a TOML file.",
+    )
+    s_doctor.add_argument(
+        "--probe-postgres",
+        action="store_true",
+        help="With --config, also check PostgreSQL using libpq settings; never writes.",
     )
 
     s_runtime_diag = sub.add_parser(
@@ -1804,6 +1815,19 @@ def build_parser() -> AIGovArgumentParser:
         "--trust-json",
         default=os.environ.get("AIGOV_POLICY_TRUST_ED25519_JSON"),
         help="Trusted Ed25519 public keys JSON (default: env AIGOV_POLICY_TRUST_ED25519_JSON).",
+    )
+
+    s_evidence = sub.add_parser("evidence", help="Inspect trusted evidence offline.")
+    s_evidence_sub = s_evidence.add_subparsers(dest="evidence_cmd", required=True)
+    s_evidence_diff = s_evidence_sub.add_parser(
+        "diff", help="Compare signed export run ID, policy and recorded decision."
+    )
+    s_evidence_diff.add_argument("before", type=Path, help="Older signed audit export JSON.")
+    s_evidence_diff.add_argument("after", type=Path, help="Newer signed audit export JSON.")
+    s_evidence_diff.add_argument(
+        "--trust-json",
+        default=os.environ.get("AIGOV_POLICY_TRUST_ED25519_JSON"),
+        help="External trusted Ed25519 public keys (default: env AIGOV_POLICY_TRUST_ED25519_JSON).",
     )
 
     s_replay_export = sub.add_parser(
@@ -2157,6 +2181,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd is None:
         parser.print_help()
         return cli_exit.EX_OK
+
+    if args.cmd == "doctor" and (args.config is not None or args.probe_postgres):
+        if args.config is None:
+            print("error: --probe-postgres requires --config", file=sys.stderr)
+            return cli_exit.EX_USAGE
+
+        from aigov_py.operator_doctor import run_configured_doctor
+
+        return run_configured_doctor(args.config, probe_postgres=args.probe_postgres)
 
     if args.cmd == "standards":
         from aigov_py.standards.cli import dispatch_aigov_standards
@@ -3218,6 +3251,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             print(f"error: sign-audit-export failed: {e}", file=sys.stderr)
             return cli_exit.EX_ERR
+        return cli_exit.EX_OK
+
+    if args.cmd == "evidence" and args.evidence_cmd == "diff":
+        from aigov_py.evidence_diff import diff_signed_exports
+
+        trust_raw = str(args.trust_json or "").strip()
+        if not trust_raw:
+            print("error: --trust-json or AIGOV_POLICY_TRUST_ED25519_JSON required", file=sys.stderr)
+            return cli_exit.EX_USAGE
+        try:
+            diff = diff_signed_exports(args.before, args.after, trust_json=trust_raw)
+        except ValueError as exc:
+            print(f"error: evidence diff: {exc}", file=sys.stderr)
+            return cli_exit.EX_ERR
+        _print_json(diff, compact=False)
         return cli_exit.EX_OK
 
     if args.cmd == "verify-audit-export":
