@@ -223,6 +223,11 @@ jobs:
           set -euo pipefail
           make lineage-governance-check
 
+      - name: E2B sandbox build provenance unit tests (offline)
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_e2b_build_provenance_check.py' -v
+
       - name: CLA enforcement, audit and evidence unit tests (stdlib only, no tokens)
         run: |
           set -euo pipefail

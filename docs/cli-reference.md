@@ -65,6 +65,43 @@ Related:
 - **`aigov submit-evidence-pack`** — POST every event from `<dir>/<run_id>.json` to **`POST /evidence`**.
 - **`aigov preflight`** — Local validation and optional `--with-submit` against the audit service (see `--help`).
 
+## Configured operator doctor
+
+The opt-in `aigov doctor --config operator.toml` reports configuration,
+Core health, and the exact build revision as separate JSON fields. A minimal
+`operator.toml` contains:
+
+```toml
+[core]
+base_url = "http://127.0.0.1:8088"
+expected_build_revision = "0f3ed34cda21f2084b56ab846a5b38d54cbaf74a"
+```
+
+Replace the example revision with the full lowercase Git SHA expected for your
+Core deployment. Use an HTTPS origin for remote Core, or HTTP on loopback.
+The probe reads only `/health`, does not follow redirects or use proxy
+environment settings, and never prints credentials or response bodies.
+
+The default mode does not contact PostgreSQL. With
+`aigov doctor --config operator.toml --probe-postgres`, install `psql` and
+select the intended database with protected libpq settings (such as
+`PGSERVICE` and `PGPASSFILE`). It attempts only a read-only `SELECT 1` with
+bounded connect, statement, and process timeouts and reports the status
+separately. This verifies the database selected by libpq, not that Core itself
+uses the same database, nor schema compatibility or write access.
+
+| Field | Example outcomes |
+| ------ | ---------------- |
+| `config` | `OK`, `INVALID` (no network checks attempted) |
+| `core_health` | `OK`, `UNREACHABLE`, `HTTP_ERROR`, `UNHEALTHY`, `INVALID_RESPONSE` |
+| `build_revision` | `OK`, `MISMATCH`, `UNKNOWN` |
+| `database` | `NOT_PROBED`, `OK`, `CLIENT_UNAVAILABLE`, `CONNECTION_FAILED`, `PROBE_FAILED`, `TIMEOUT` |
+
+Exit codes: 0 if all selected checks pass, 1 for an unsuccessful probe or
+revision mismatch, 4 for invalid configuration or command usage. The old
+`doctor` forms without `--config` still delegate to the deprecated
+`preflight` alias. Legacy mode flags cannot be combined with configured mode.
+
 ## Report generation
 
 | Command | Purpose |
