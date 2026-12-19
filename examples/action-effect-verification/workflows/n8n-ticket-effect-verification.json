@@ -1,0 +1,143 @@
+{
+  "name": "Verify whether an approved agent action changed a ticket (synthetic replay)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5700",
+      "name": "Start safe local replay"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{case:'blocked',approved:false,apply:false},{case:'approved_noop',approved:true,apply:false},{case:'approved_changed',approved:true,apply:true}].map(x=>({json:{...x,before:'open',requested:'resolved'}}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5701",
+      "name": "Load three synthetic ticket scenarios"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({json:x})=>({json:{case:x.case,authorization:x.approved?'APPROVED':'BLOCKED',claimed:x.approved?'success':'blocked',requested:x.requested,before:x.before,fixtureStore:{status:x.approved&&x.apply?x.requested:x.before}}}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5702",
+      "name": "Simulate approval and update the fixture store"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({json:x})=>{ const observed=x.fixtureStore?.status ?? null; const changed=observed===null?null:observed!==x.before; return {json:{scenario:x.case,authorization:x.authorization,agent_claim:x.claimed,expected_state:x.requested,observed_state:observed,observed_effect:changed,verdict:observed===null?'UNKNOWN':x.authorization==='BLOCKED'?(changed?'UNEXPECTED_EFFECT':'BLOCKED_NO_EFFECT'):changed&&observed===x.requested?'MATCH':'MISMATCH',evidence_source:'synthetic_ticket_store',synthetic:true}}; });"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5703",
+      "name": "Compare observed ticket state with requested state"
+    },
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps automation teams distinguish an approved AI action from a change that actually took place. Starting it manually replays three synthetic updates to a support ticket: a blocked action, an approved action with no state change, and an approved action with the requested state change. The final node reports the authorization, the agent’s claim, the observed state and a verdict. The ticket store is simulated; the workflow never connects to a support platform.\n\n### Setup\nImport this JSON into a fresh n8n workflow and run it manually. No accounts, credentials or other configuration are needed. Open the last node and expect `BLOCKED_NO_EFFECT`, `MISMATCH` and `MATCH`, in that order.\n\n### Customization\nFor a real workflow, replace the simulated ticket snapshot with a read-only observation from the destination system. Keep authorization, claim and observed state separate. This template does not connect to or change live tickets.",
+        "height": 350,
+        "width": 1020,
+        "color": 1
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -160
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5704",
+      "name": "Overview and setup"
+    },
+    {
+      "parameters": {
+        "content": "## Load replay fixtures\nStart the workflow manually to load three ticket scenarios.",
+        "height": 250,
+        "width": 450,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        240
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5705",
+      "name": "Fixture inputs"
+    },
+    {
+      "parameters": {
+        "content": "## Compare claimed and observed outcomes\nThe rightmost step reports the verdict from the simulated ticket snapshot.",
+        "height": 250,
+        "width": 510,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        240
+      ],
+      "id": "be83d4db-46e1-4ee2-9dc0-e6571bab5706",
+      "name": "Simulated action and evidence"
+    }
+  ],
+  "connections": {
+    "Start safe local replay": {
+      "main": [
+        [
+          {
+            "node": "Load three synthetic ticket scenarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load three synthetic ticket scenarios": {
+      "main": [
+        [
+          {
+            "node": "Simulate approval and update the fixture store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate approval and update the fixture store": {
+      "main": [
+        [
+          {
+            "node": "Compare observed ticket state with requested state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

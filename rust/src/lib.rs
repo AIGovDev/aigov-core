@@ -55,6 +55,7 @@ pub mod db;
 pub mod enterprise_api;
 pub mod fencing;
 pub mod governance_mode;
+pub mod governance_preview;
 pub mod http_observability;
 pub mod ops_log;
 pub mod project;
