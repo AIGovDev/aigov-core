@@ -1,5 +1,6 @@
 import contextlib
 import json
+from importlib.util import find_spec
 import os
 import sqlite3
 import subprocess
@@ -37,6 +38,30 @@ class Tests(unittest.TestCase):
         p = self.root / "bad.toml"
         p.write_text(BASE_CONFIG.replace("365", "2"))
         self.assertEqual(self.run_cli("retention", p).returncode, 2)
+
+    @unittest.skipUnless(find_spec("yaml"), "optional PyYAML is not installed")
+    def test_retention_yaml_matches_toml(self):
+        toml = self.run_cli("retention", HERE / "fixtures/config.toml")
+        yaml = self.run_cli("retention", HERE / "fixtures/retention.yaml")
+        self.assertEqual(toml.returncode, 0, toml.stderr)
+        self.assertEqual(yaml.returncode, 0, yaml.stderr)
+        self.assertEqual(yaml.stdout, toml.stdout)
+
+    @unittest.skipUnless(find_spec("yaml"), "optional PyYAML is not installed")
+    def test_retention_rejects_bad_yaml(self):
+        source = (HERE / "fixtures/retention.yaml").read_text()
+        for invalid in (
+            source.replace("365", "2"),
+            source.replace("14", "true"),
+            source + "  audit_evidence_days: 1\n",
+            source + "unrelated: true\n",
+            source + "---\nretention: {}\n",
+            source + "#" * 16_385,
+        ):
+            with self.subTest(case=invalid[:256]):
+                path = self.root / "invalid.yaml"
+                path.write_text(invalid, encoding="utf-8")
+                self.assertEqual(self.run_cli("retention", path).returncode, 2)
 
     def test_permissions_report(self):
         r = self.run_cli("permissions", HERE / "fixtures/grants.json")
