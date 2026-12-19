@@ -113,13 +113,19 @@ The smolagents adapter governs only calls routed through its registered wrappers
 
 A valid hash-chain check means the supplied records are internally consistent with the chain head being checked. It does not, by itself, prove who created the records, that a real-world action occurred, or that the chain head came from a trusted party.
 
+See [What does this evidence prove?](docs/evidence-limits.md) for the distinction between approval, reported execution, and observed effects.
+
 For offline signed-bundle verification, configure the trusted public key and follow the [signed export verifier guide](docs/signed-audit-export-verifier.md). The static evidence viewer runs in the browser and checks record-chain consistency; it is not a production verifier and does not establish signer identity. Use synthetic or public examples in hosted viewers.
 
 ## Benchmarks
 
+- [Offline audit verifier challenge](benchmarks/offline-verifier-challenge/README.md): a four-case synthetic conformance test with raw verification results and independent replication protocol (not a performance benchmark or independent validation).
+
 The [auditability failure catalogue](benchmarks/auditability-failures/README.md) is a deterministic regression suite, not a performance benchmark. A separate [Rust file-backed ledger verification run](docs/evidence/benchmarks/ledger-verification-report-2026-11-30.md) measured the production verifier on synthetic 1k/10k/100k-record ledgers; the [raw output](docs/evidence/benchmarks/ledger-verification-run-2026-11-30.json) and command are published with environment and limitations. On one GitHub-hosted Linux x86_64 run, 100k intact records had a 165.3 ms median and 174.7 ms nearest-rank p95 (five repetitions). This excludes HTTP, PostgreSQL, concurrency, and durability; it is not a capacity guarantee or product comparison.
 
 ## Technical articles
+
+- [A readable audit ZIP is not a verified execution record](docs/articles/readable-zip-is-not-verified-evidence.md)
 
 - [Enforcing governance policies in an AI agent workflow](docs/articles/enforcing-agent-workflow-policies.md)
 - [Building independently verifiable AI decision records](docs/articles/independently-verifiable-decision-records.md)

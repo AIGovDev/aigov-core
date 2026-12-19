@@ -49,6 +49,32 @@ fn decode(value: &str) -> Result<Vec<u8>, String> {
         .map_err(|_| "invalid base64".to_string())
 }
 
+/// Strict Ed25519 verification (`verify_strict`, which refuses malleable and small-order encodings).
+/// Shared with `crate::crypto_trust`; the messages are part of the hybrid contract.
+pub fn ed25519_verify_strict(
+    public_key: &[u8],
+    message: &[u8],
+    signature: &[u8],
+) -> Result<(), String> {
+    let key = VerifyingKey::from_bytes(
+        public_key
+            .try_into()
+            .map_err(|_| "invalid Ed25519 key".to_string())?,
+    )
+    .map_err(|_| "invalid Ed25519 key".to_string())?;
+    let sig =
+        Signature::from_slice(signature).map_err(|_| "invalid Ed25519 signature".to_string())?;
+    key.verify_strict(message, &sig)
+        .map_err(|_| "Ed25519 verification failed".to_string())
+}
+
+/// ML-DSA-65 verification (FIPS 204) through aws-lc-rs. Shared with `crate::crypto_trust`.
+pub fn ml_dsa_65_verify(public_key: &[u8], message: &[u8], signature: &[u8]) -> Result<(), String> {
+    UnparsedPublicKey::new(&ML_DSA_65, public_key)
+        .verify(message, signature)
+        .map_err(|_| "ML-DSA-65 verification failed".to_string())
+}
+
 fn metadata_message(sig: &HybridExportSignature) -> Vec<u8> {
     let metadata = json!({
         "schema": sig.schema,
@@ -185,21 +211,8 @@ pub fn verify_hybrid_export(
         return Err("hybrid document or key identifier mismatch".to_string());
     }
     let message = metadata_message(sig);
-    let ed_key = VerifyingKey::from_bytes(
-        ed_pub
-            .as_slice()
-            .try_into()
-            .map_err(|_| "invalid Ed25519 key")?,
-    )
-    .map_err(|_| "invalid Ed25519 key".to_string())?;
-    let ed_sig = Signature::from_slice(&decode(&sig.ed25519_signature_base64)?)
-        .map_err(|_| "invalid Ed25519 signature".to_string())?;
-    ed_key
-        .verify_strict(&message, &ed_sig)
-        .map_err(|_| "Ed25519 verification failed".to_string())?;
-    UnparsedPublicKey::new(&ML_DSA_65, &ml_pub)
-        .verify(&message, &decode(&sig.ml_dsa_65_signature_base64)?)
-        .map_err(|_| "ML-DSA-65 verification failed".to_string())
+    ed25519_verify_strict(&ed_pub, &message, &decode(&sig.ed25519_signature_base64)?)?;
+    ml_dsa_65_verify(&ml_pub, &message, &decode(&sig.ml_dsa_65_signature_base64)?)
 }
 
 /// Derive raw public keys for provisioning from independently generated seeds.

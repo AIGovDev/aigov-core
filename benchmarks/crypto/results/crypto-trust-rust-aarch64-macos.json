@@ -1,0 +1,24 @@
+{
+  "envelope_bytes_json": 5110,
+  "environment": {
+    "arch": "aarch64",
+    "build": "release",
+    "os": "macos"
+  },
+  "iterations": 200,
+  "language": "rust",
+  "operations": {
+    "sign_envelope": {
+      "median_us": 198.5,
+      "n": 200,
+      "p95_us": 288.8
+    },
+    "verify_envelope": {
+      "median_us": 55.0,
+      "n": 200,
+      "p95_us": 64.9
+    }
+  },
+  "profile": "hybrid-v1",
+  "schema": "aigov.crypto_trust_bench.v1"
+}
