@@ -159,14 +159,41 @@ def sign_hybrid_export(
         "ml_dsa_65_kid": _kid(ml_pub),
     }
     message = _message(record)
-    record["ed25519_signature_base64"] = _b64(
-        SigningKey(ed_seed).sign(message).signature
-    )
-    record["ml_dsa_65_signature_base64"] = _b64(
-        MLDSA65PrivateKey.from_seed_bytes(ml_seed).sign(message)
-    )
+    record["ed25519_signature_base64"] = _b64(ed25519_sign(ed_seed, message))
+    record["ml_dsa_65_signature_base64"] = _b64(ml_dsa_65_sign(ml_seed, message))
     verify_hybrid_export(export, record, trust, now)
     return record
+
+
+# Primitive operations. Shared with aigov_py.crypto_trust so that no other module calls the
+# Ed25519 or ML-DSA-65 implementations directly. The failure messages are part of the
+# contract: tests assert them to show the cryptographic step (not schema validation) refused.
+
+
+def ed25519_sign(seed: bytes, message: bytes) -> bytes:
+    """Ed25519 signature (64 bytes) over `message` with a 32-byte seed."""
+    return SigningKey(seed).sign(message).signature
+
+
+def ed25519_verify(public_key: bytes, message: bytes, signature: bytes) -> None:
+    """Strict Ed25519 verification (libsodium). Raises ValueError with the slot message on failure."""
+    try:
+        VerifyKey(public_key).verify(message, signature)
+    except BadSignatureError as exc:
+        raise ValueError("Ed25519 verification failed") from exc
+
+
+def ml_dsa_65_sign(seed: bytes, message: bytes) -> bytes:
+    """ML-DSA-65 signature (3309 bytes) over `message` with a 32-byte seed (FIPS 204)."""
+    return MLDSA65PrivateKey.from_seed_bytes(seed).sign(message)
+
+
+def ml_dsa_65_verify(public_key: bytes, message: bytes, signature: bytes) -> None:
+    """ML-DSA-65 verification. Raises ValueError with the slot message on failure."""
+    try:
+        MLDSA65PublicKey.from_public_bytes(public_key).verify(signature, message)
+    except InvalidSignature as exc:
+        raise ValueError("ML-DSA-65 verification failed") from exc
 
 
 def verify_hybrid_export(
@@ -198,16 +225,10 @@ def verify_hybrid_export(
         raise ValueError("hybrid document or key identifier mismatch")
     message = _message(record)
     # Same messages as the Rust verifier, so a failure names the slot that did not verify.
-    ed_sig = _decode(record["ed25519_signature_base64"], 64)
-    ml_sig = _decode(record["ml_dsa_65_signature_base64"], 3309)
-    try:
-        VerifyKey(ed_pub).verify(message, ed_sig)
-    except BadSignatureError as exc:
-        raise ValueError("Ed25519 verification failed") from exc
-    try:
-        MLDSA65PublicKey.from_public_bytes(ml_pub).verify(ml_sig, message)
-    except InvalidSignature as exc:
-        raise ValueError("ML-DSA-65 verification failed") from exc
+    ed25519_verify(ed_pub, message, _decode(record["ed25519_signature_base64"], 64))
+    ml_dsa_65_verify(
+        ml_pub, message, _decode(record["ml_dsa_65_signature_base64"], 3309)
+    )
 
 
 def _read_seed(path: str) -> bytes:
