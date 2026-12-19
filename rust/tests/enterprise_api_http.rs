@@ -218,8 +218,17 @@ async fn enterprise_team_api_membership_rbac_and_workflow() {
     assert_eq!(b["teams"].as_array().unwrap().len(), 1);
     assert_eq!(b["teams"][0]["id"], ta);
     assert_eq!(b["teams"][0]["role"], "admin");
-    let (_, b) = call(&app, "GET", "/api/me", Some(&tok(f.carol)), None, None).await;
-    assert_eq!(b["teams"].as_array().unwrap().len(), 2);
+    let (s, b) = call(&app, "GET", "/api/me", Some(&tok(f.carol)), None, None).await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    let teams = b["teams"].as_array().unwrap();
+    assert_eq!(teams.len(), 2);
+    let a = teams.iter().find(|t| t["id"] == ta).expect("team A");
+    let b = teams.iter().find(|t| t["id"] == tb).expect("team B");
+    assert_eq!(a["role"], "compliance_officer");
+    assert_eq!(a["permissions"]["promotion_action"], true);
+    assert_eq!(b["role"], "viewer");
+    assert_eq!(b["permissions"]["promotion_action"], false);
+    assert_eq!(b["permissions"]["decision_submit"], false);
 
     // 3. Membership: no membership is denied; several memberships need an explicit selector; a malformed selector is refused.
     let (s, b) = call(

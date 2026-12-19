@@ -1,0 +1,11 @@
+[package]
+name = "aigov-crypto-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Standalone benchmark crate. It calls the reviewed hybrid implementation in the core crate and does not change it.
+[dependencies]
+aigov_audit = { path = "../../../rust" }
+chrono = { version = "0.4", features = ["serde"] }
+serde_json = "1"

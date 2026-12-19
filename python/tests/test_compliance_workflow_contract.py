@@ -77,7 +77,9 @@ def test_makefile_ensure_evidence_strict_disables_ci_fallback() -> None:
 def test_release_promotion_emit_run_id_stays_unique_per_workflow_run() -> None:
     lines = _compliance_yml().splitlines()
     body = _workflow_job_declaration_body(lines, "evidence_pack")
-    assert "echo \"run_id=release-promotion-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"" in body
+    assert (
+        'echo "run_id=release-promotion-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"' in body
+    )
 
 
 def test_staging_to_main_release_promotion_skips_duplicate_report_requirement() -> None:
@@ -101,7 +103,9 @@ def test_release_promotion_without_new_report_emits_release_run_id() -> None:
     body = _workflow_job_declaration_body(lines, "evidence_pack")
     assert 'if [ "${c}" -eq 0 ]; then' in body
     assert 'if [ "${is_release_promotion}" = "true" ]; then' in body
-    assert 'echo "run_id=release-promotion-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"' in body
+    assert (
+        'echo "run_id=release-promotion-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"' in body
+    )
 
 
 def test_dependabot_dependency_only_pr_skips_report_and_artifact_gate() -> None:
@@ -121,7 +125,8 @@ def test_compliance_pull_request_trigger_has_no_activity_types_filter() -> None:
     """A narrow `types:` list can skip runs so the PR head SHA never gets required check-runs."""
     text = _compliance_yml()
     on_block = text[text.index("on:") : text.index("\njobs:")]
-    pr_segment = on_block.split("push:", 1)[0]
+    # The pull_request trigger ends at the next trigger (push, or merge_group for the merge queue).
+    pr_segment = on_block.split("push:", 1)[0].split("merge_group:", 1)[0]
     assert "pull_request:" in pr_segment
     assert "types:" not in pr_segment
 
@@ -150,13 +155,18 @@ def test_required_jobs_always_run_so_branch_checks_resolve() -> None:
             if s.startswith("name:"):
                 got_name = s.split(":", 1)[1].strip() == job_key
                 break
-        assert got_name, f"{job_key} must set name: {job_key} as first-class required check title"
+        assert got_name, (
+            f"{job_key} must set name: {job_key} as first-class required check title"
+        )
         assert "if: ${{ always() }}" in decl, job_key
         assert "!cancelled()" not in decl, job_key
         job_level_if_lines = [
-            ln.rstrip() for ln in decl.splitlines() if ln.startswith("    if:") and not ln.startswith("      ")
+            ln.rstrip()
+            for ln in decl.splitlines()
+            if ln.startswith("    if:") and not ln.startswith("      ")
         ]
-        assert job_level_if_lines == ["    if: ${{ always() }}"], (job_key, job_level_if_lines)
-        assert (
-            "Branch protection prelude (upstream must succeed)" in decl
-        ), job_key
+        assert job_level_if_lines == ["    if: ${{ always() }}"], (
+            job_key,
+            job_level_if_lines,
+        )
+        assert "Branch protection prelude (upstream must succeed)" in decl, job_key

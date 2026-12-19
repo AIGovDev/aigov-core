@@ -11,6 +11,8 @@
 name: agent-reference
 
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request:
     branches: [main, staging]
   # Full validation after merge and on a schedule: every event that is not a pull request runs every component (see the scope job).
@@ -48,13 +50,16 @@ jobs:
       - id: detect
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           set -uo pipefail
           components="build-release-core in-process core-service customer-pilot crash-consistency sdk-wheel"
           set_all() { for c in $components; do echo "$c=true" >> "$GITHUB_OUTPUT"; done; }
-          if [ "${EVENT_NAME}" != "pull_request" ] || [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
+          if [ "${EVENT_NAME}" != "pull_request" ] && [ "${EVENT_NAME}" != "merge_group" ]; then
+            set_all; echo "scope: every component (event ${EVENT_NAME})"; exit 0
+          fi
+          if [ -z "${BASE_SHA}" ] || [ -z "${HEAD_SHA}" ]; then
             set_all; echo "scope: every component (event ${EVENT_NAME})"; exit 0
           fi
           if ! changed="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"; then
