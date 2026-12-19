@@ -6,6 +6,7 @@ pub mod audit_export_verification;
 pub mod audit_store;
 pub mod bundle;
 pub mod canonical_json;
+pub mod crypto_trust;
 pub mod decision_trace;
 pub mod execution_authorization;
 pub mod hybrid_export_signing;
