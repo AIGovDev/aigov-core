@@ -28,11 +28,14 @@ jobs:
         run: |
           cargo test --locked --test hybrid_export
           cargo build --locked --bin hybrid_export_once
+          cargo test --locked --test crypto_trust_vectors --test crypto_trust_invariants
+          cargo build --locked --bin crypto_trust_once
       - name: Check hybrid Python code
         run: |
-          ruff check --target-version py311 python/aigov_py/hybrid_export.py python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py python/tests/test_docs_links_validator.py scripts/validate_docs_links.py
-          ruff format --check --target-version py311 python/aigov_py/hybrid_export.py python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py python/tests/test_docs_links_validator.py scripts/validate_docs_links.py
+          ruff check --target-version py311 python/aigov_py/hybrid_export.py python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py python/aigov_py/crypto_trust.py python/tests/test_crypto_trust_reference.py python/tests/test_crypto_trust_interop.py scripts/crypto-trust/generate_vectors.py benchmarks/crypto/python/bench_crypto_trust.py python/tests/test_docs_links_validator.py scripts/validate_docs_links.py
+          ruff format --check --target-version py311 python/aigov_py/hybrid_export.py python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py python/aigov_py/crypto_trust.py python/tests/test_crypto_trust_reference.py python/tests/test_crypto_trust_interop.py scripts/crypto-trust/generate_vectors.py benchmarks/crypto/python/bench_crypto_trust.py python/tests/test_docs_links_validator.py scripts/validate_docs_links.py
       - name: Test both interoperability directions
         env:
           AIGOV_HYBRID_RUST_BIN: ${{ github.workspace }}/rust/target/debug/hybrid_export_once
-        run: python -m pytest python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py -q -rs
+          AIGOV_CRYPTO_TRUST_RUST_BIN: ${{ github.workspace }}/rust/target/debug/crypto_trust_once
+        run: python -m pytest python/tests/test_hybrid_export.py python/tests/test_hybrid_signature_bitflip.py python/tests/test_hybrid_timestamp_vectors.py python/tests/test_export_integer_range.py python/tests/test_crypto_trust_reference.py python/tests/test_crypto_trust_interop.py -q -rs

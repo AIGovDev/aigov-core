@@ -1,0 +1,26 @@
+{
+  "benchmark": "hybrid-audit-export-rust",
+  "envelope_bytes_json": 4965,
+  "environment": {
+    "machine": "aarch64",
+    "platform": "macos",
+    "profile": "release"
+  },
+  "inputs": {
+    "fixture": "contracts/fixtures/interop/rust-signed-export-v3.json",
+    "seeds": "fixed (0..32, reversed)"
+  },
+  "note": "Indicative wall-clock medians on the machine recorded above. Not a service benchmark.",
+  "operations": {
+    "sign_hybrid_export": {
+      "median_us": 184.9,
+      "n": 200,
+      "p95_us": 300.5
+    },
+    "verify_hybrid_export": {
+      "median_us": 65.0,
+      "n": 200,
+      "p95_us": 77.9
+    }
+  }
+}

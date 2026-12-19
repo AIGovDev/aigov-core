@@ -6,7 +6,7 @@ Updates only the package-index introduction and `[project.urls]` in the Python p
 
 ## Evaluation gate
 
-Built a local wheel and source distribution for `aigov-py 0.4.0rc1` from staging `6f41f2e3321f98268ca6dc31e92618e1bb38fbb0` with the PR metadata edits applied. Read the wheel `METADATA` and sdist `PKG-INFO`; both declared Markdown and contained the same exact Homepage, Source, Documentation, Issues and Changelog URLs, and the intended README introduction and resource links. A semantic TOML comparison to staging found no change outside the URL table. No release, upload, network service, or production run was performed.
+Built a local wheel and source distribution for `aigov-py 0.4.0rc1` from staging `d682d73d05742ac47b2118f6d25badbf119e91eb` with the PR metadata edits applied. Read the wheel `METADATA` and sdist `PKG-INFO`; both declared Markdown and contained the same exact Homepage, Source, Documentation, Issues and Changelog URLs, and the intended README introduction and resource links. A semantic TOML comparison to staging found no change outside the URL table. No release, upload, network service, or production run was performed.
 
 ## Human approval gate
 

@@ -1,0 +1,20 @@
+{
+  "schema": "aigov.crypto_trust_registry.v1",
+  "description": "Domains, purposes and profiles of the Cryptographic Trust Layer. Both implementations embed these values; a test fails when they differ. Domain strings are the exact signed prefixes, written with JSON escapes for the NUL terminator.",
+  "profiles": {
+    "hybrid-v1": {
+      "signatures": ["ed25519", "ml_dsa_65"],
+      "public_key_bytes": {"ed25519": 32, "ml_dsa_65": 1952},
+      "signature_bytes": {"ed25519": 64, "ml_dsa_65": 3309},
+      "description": "Ed25519 and ML-DSA-65 (FIPS 204). Both signatures are required."
+    }
+  },
+  "purposes": {
+    "policy_bundle": {"domain": "aigov.policy_bundle.v4\u0000"},
+    "audit_export": {"domain": "aigov.audit_export.v4\u0000"},
+    "hybrid_audit_export": {"domain": "AIGOV-HYBRID-AUDIT-EXPORT-V1\u0000"},
+    "ledger_checkpoint": {"domain": "aigov.ledger_checkpoint.v1\u0000"},
+    "evidence_manifest": {"domain": "aigov.evidence_manifest.v1\u0000"},
+    "execution_authorization": {"domain": "aigov.execution_authorization.v2\u0000"}
+  }
+}

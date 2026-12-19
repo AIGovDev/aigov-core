@@ -7,6 +7,8 @@ permissions:
   pull-requests: read
 
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request:
     branches: [main, staging]
   workflow_dispatch:
@@ -31,6 +33,8 @@ jobs:
         run: |
           if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
             "${RUNNER_TEMP}/bin/gitleaks" git               --redact               --verbose               --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"               .
+          elif [[ "${GITHUB_EVENT_NAME}" == "merge_group" ]]; then
+            "${RUNNER_TEMP}/bin/gitleaks" git               --redact               --verbose               --log-opts="${{ github.event.merge_group.base_sha }}..${{ github.event.merge_group.head_sha }}"               .
           else
             "${RUNNER_TEMP}/bin/gitleaks" git               --redact               --verbose               --log-opts="-1"               .
           fi
