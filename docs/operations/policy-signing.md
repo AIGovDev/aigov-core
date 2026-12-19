@@ -11,8 +11,8 @@ is verified against an explicit trust store at startup. No policy file is read i
 | Input | Production | Staging | Development |
 |-------|------------|---------|-------------|
 | Signed policy bundle (`AIGOV_POLICY_BUNDLE_FILE`, or `policy.bundle.prod.json` / `policy.bundle.json` in `AIGOV_POLICY_DIR`) | **Required**, verified, sole source | Verified, sole source when present | Verified when present |
-| Unsigned policy file (`AIGOV_POLICY_FILE`, `policy.<env>.json`) | **Refused, not read** | Refused unless `AIGOV_ALLOW_UNSIGNED_POLICY_FILE=1` (unchanged) | Allowed (compatibility path) |
-| `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` | **Refused at startup** | Opt-in (unchanged) | Ignored |
+| Unsigned policy file (`AIGOV_POLICY_FILE`, `policy.<env>.json`) | **Refused, not read** | **Refused, not read. No override.** | Allowed (compatibility path, development only) |
+| `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` | **Refused at startup** | **Refused at startup (no opt-in)** | Ignored |
 | `AIGOV_APPROVER_ALLOWLIST` | **Refused at startup** | Overrides the file allowlist (unchanged) | Overrides (unchanged) |
 | Built-in defaults | Used for export readiness only | Unchanged | Unchanged |
 

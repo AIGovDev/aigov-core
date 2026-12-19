@@ -5,6 +5,7 @@ export
 AIGOV_MODE ?= ci
 
 .PHONY: \
+	crypto-bench \
 	crash-consistency-gate fault-absence-check two-volume-rollback \
 	FORCE \
 	audit audit_bg audit_stop audit_restart audit_logs require_audit_url \
@@ -72,6 +73,11 @@ env_check:
 # Release gates for the fault-injection work. The crash tests need a build with the fault-injection feature, built into
 # target-fault/ so the normal release build is not touched. The artifact check fails if a normal build contains crash points.
 PY ?= python3
+
+# Reproducible hybrid-envelope benchmarks (Rust and Python). Writes benchmarks/crypto/results/. Not a CI gate.
+crypto-bench:
+	python/.venv/bin/python benchmarks/crypto/python/bench_hybrid.py --out benchmarks/crypto/results
+	cd benchmarks/crypto/rust && CARGO_TARGET_DIR=$${CARGO_TARGET_DIR:-/tmp/aigov-crypto-bench-target} cargo run --release --locked -- ../results
 
 crash-consistency-gate:
 	cd rust && cargo build --release --locked --bin aigov_audit
