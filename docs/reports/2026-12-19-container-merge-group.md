@@ -11,3 +11,9 @@ Static inspection confirms the trigger and existing non-PR scope behavior. The i
 
 ## Acceptance criteria
 Required checks pass on the revised commit, and the container gate reports on a merge-group commit without bypassing branch protection or enabling auto-merge.
+
+## Evaluation gate
+Status: pending. Required CI and merge-group container validation must pass before integration. Static inspection alone is insufficient.
+
+## Human approval gate
+Status: pending. No human approval is asserted. Existing review and branch protection requirements remain unchanged.
