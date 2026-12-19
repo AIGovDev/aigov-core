@@ -1806,6 +1806,19 @@ def build_parser() -> AIGovArgumentParser:
         help="Trusted Ed25519 public keys JSON (default: env AIGOV_POLICY_TRUST_ED25519_JSON).",
     )
 
+    s_evidence = sub.add_parser("evidence", help="Inspect trusted evidence offline.")
+    s_evidence_sub = s_evidence.add_subparsers(dest="evidence_cmd", required=True)
+    s_evidence_diff = s_evidence_sub.add_parser(
+        "diff", help="Compare signed export run ID, policy and recorded decision."
+    )
+    s_evidence_diff.add_argument("before", type=Path, help="Older signed audit export JSON.")
+    s_evidence_diff.add_argument("after", type=Path, help="Newer signed audit export JSON.")
+    s_evidence_diff.add_argument(
+        "--trust-json",
+        default=os.environ.get("AIGOV_POLICY_TRUST_ED25519_JSON"),
+        help="External trusted Ed25519 public keys (default: env AIGOV_POLICY_TRUST_ED25519_JSON).",
+    )
+
     s_replay_export = sub.add_parser(
         "replay-audit-export",
         help="Deterministic governance replay from aigov.audit_export.v1 JSON.",
@@ -3218,6 +3231,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         except Exception as e:  # noqa: BLE001
             print(f"error: sign-audit-export failed: {e}", file=sys.stderr)
             return cli_exit.EX_ERR
+        return cli_exit.EX_OK
+
+    if args.cmd == "evidence" and args.evidence_cmd == "diff":
+        from aigov_py.evidence_diff import diff_signed_exports
+
+        trust_raw = str(args.trust_json or "").strip()
+        if not trust_raw:
+            print("error: --trust-json or AIGOV_POLICY_TRUST_ED25519_JSON required", file=sys.stderr)
+            return cli_exit.EX_USAGE
+        try:
+            diff = diff_signed_exports(args.before, args.after, trust_json=trust_raw)
+        except ValueError as exc:
+            print(f"error: evidence diff: {exc}", file=sys.stderr)
+            return cli_exit.EX_ERR
+        _print_json(diff, compact=False)
         return cli_exit.EX_OK
 
     if args.cmd == "verify-audit-export":

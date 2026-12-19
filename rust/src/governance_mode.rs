@@ -2,7 +2,7 @@
 //! `docs/governance/runtime_enforcement_gate.md`.
 //!
 //! This module holds the decision rules only: how a mode and a tenant allowlist entry change a base verdict, given the
-//! governance overlay that was computed for the request. It does not evaluate the overlay, and no route calls it yet. The
+//! governance overlay that was computed for the request. It does not evaluate the overlay. The internal read-only governance preview calls it. The
 //! preview endpoint and the overlay producers are not implemented (see the spec's status note and the PR that adds this module).
 //!
 //! Rules (from the spec):
