@@ -71,7 +71,10 @@ fn check_label(label: &str) -> Result<(), String> {
 }
 
 fn require_canonical_timestamp(value: &str, label: &str) -> Result<(), String> {
-    if canonical_utc_timestamp(value)? != value {
+    // The canonical form is `YYYY-MM-DDTHH:MM:SSZ`, whole seconds. Leap seconds (`:60`) are
+    // refused: Python's datetime cannot represent them, and chrono would otherwise accept `60`
+    // because it formats leap seconds that way, so the round-trip check alone does not catch them.
+    if value.get(17..19) == Some("60") || canonical_utc_timestamp(value)? != value {
         return Err(format!("{label} must be canonical UTC with whole seconds"));
     }
     Ok(())

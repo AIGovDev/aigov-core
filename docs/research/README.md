@@ -6,6 +6,7 @@ This section supports **reproducible**, **citable**, and **publication-ready** u
 
 | Topic | Document |
 | --- | --- |
+| Independent runnable replication and extensions | [independent-replication.md](independent-replication.md) |
 | Benchmark design and statistical framing | [benchmark-methodology.md](benchmark-methodology.md) |
 | Replication, environment pins, and artefact retention | [reproducibility.md](reproducibility.md) |
 | Hypotheses, measures, and analysis boundaries | [experimental-design.md](experimental-design.md) |
