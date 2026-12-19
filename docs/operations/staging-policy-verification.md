@@ -91,9 +91,9 @@ Bundle loading and trust (staging):
 
 Unsigned and production overrides:
 
-- an unsigned policy file is refused in staging without the explicit opt-in;
+- an unsigned policy file is refused in staging; there is no opt-in;
 - `AIGOV_POLICY_FILE` is refused in production;
-- `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` is refused in production;
+- `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` is refused in staging and production;
 - `AIGOV_APPROVER_ALLOWLIST` is refused in production;
 - production without a signed bundle is refused;
 - development still starts with an unsigned file (compatibility control).
