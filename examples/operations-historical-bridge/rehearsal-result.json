@@ -1,0 +1,25 @@
+{
+  "status": "PASS_SYNTHETIC_ISOLATED_BRIDGE_AND_ROLLBACK",
+  "historical_commit": "15472594da57da715785c1e812a1716d0b512829",
+  "target_commit": "0f3ed34cda21f2084b56ab846a5b38d54cbaf74a",
+  "target_artifact": 17226093203,
+  "postgresql_version": "17.12",
+  "metadata": {
+    "row_counts": {"aigov_api_key_usage": 2, "aigov_issued_api_keys": 2},
+    "source_migration_count": 2,
+    "target_migration_count": 11,
+    "status": "COPIED_TO_DISPOSABLE_DB"
+  },
+  "dry_run_supported": true,
+  "idempotent": true,
+  "conflicting_target_refused": true,
+  "exact_ledger_bytes_copied": true,
+  "preserved_events": 1,
+  "content_and_chain_hashes_match": true,
+  "chain_verified_target_and_rollback": true,
+  "active_key_accepted_both_versions": true,
+  "revoked_status_legacy": 401,
+  "revoked_status_candidate": 401,
+  "decision_semantics_unchanged": true,
+  "in_place_upgrade_repaired": false
+}
