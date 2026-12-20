@@ -399,6 +399,29 @@ pub fn verify_envelope(
     allowed_profiles: &[&str],
     policy_bundle_digest: Option<&str>,
 ) -> Reason {
+    verify_envelope_with_key_time(
+        envelope,
+        payload,
+        trust,
+        now,
+        allowed_profiles,
+        policy_bundle_digest,
+        None,
+    )
+}
+
+/// As `verify_envelope`, with the key window (active_from, active_until, revoked_at) evaluated at `key_time`
+/// when given, and otherwise at the envelope's creation time. A runtime verifier passes its own clock: the
+/// creation time is signer-supplied and cannot establish key validity at use.
+pub fn verify_envelope_with_key_time(
+    envelope: &Value,
+    payload: &Value,
+    trust: &TrustStore,
+    now: DateTime<Utc>,
+    allowed_profiles: &[&str],
+    policy_bundle_digest: Option<&str>,
+    key_time: Option<DateTime<Utc>>,
+) -> Reason {
     verify_inner(
         envelope,
         payload,
@@ -406,6 +429,7 @@ pub fn verify_envelope(
         now,
         allowed_profiles,
         policy_bundle_digest,
+        key_time,
     )
     .unwrap_or(Reason::Malformed)
 }
@@ -417,6 +441,7 @@ fn verify_inner(
     now: DateTime<Utc>,
     allowed_profiles: &[&str],
     policy_bundle_digest: Option<&str>,
+    key_time: Option<DateTime<Utc>>,
 ) -> Check<Reason> {
     // 1. structure
     let env = envelope.as_object().ok_or(Malformed)?;
@@ -512,13 +537,14 @@ fn verify_inner(
         return Ok(Reason::NoKeyForPurpose);
     }
     // The key must have been valid when the envelope was created (see the format document, section 5).
-    if created < record.active_from {
+    let key_at = key_time.unwrap_or(created);
+    if key_at < record.active_from {
         return Ok(Reason::KeyNotYetActive);
     }
-    if record.active_until.is_some_and(|until| created >= until) {
+    if record.active_until.is_some_and(|until| key_at >= until) {
         return Ok(Reason::KeyExpired);
     }
-    if record.revoked_at.is_some_and(|revoked| created >= revoked) {
+    if record.revoked_at.is_some_and(|revoked| key_at >= revoked) {
         return Ok(Reason::KeyRevoked);
     }
 

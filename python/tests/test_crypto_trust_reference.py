@@ -36,6 +36,7 @@ def _verify(case: dict):
         now=NOW,
         allowed_profiles=case["allowed_profiles"],
         policy_bundle_digest=case["policy_bundle_digest"],
+        key_time=NOW if case.get("key_time") == "now" else None,
     )
 
 
