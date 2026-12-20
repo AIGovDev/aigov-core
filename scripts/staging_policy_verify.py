@@ -1572,14 +1572,14 @@ def run_local(ev: Evidence, work: Path) -> None:
         work,
         keys,
         "override.unsigned_file.refused_in_staging",
-        "unsigned policy file is refused in staging without the explicit opt-in",
+        "unsigned policy files are refused in staging; there is no opt-in",
         environment="staging",
         policy_dir=policy_dir,
         bundle=None,
         trust=trust,
         extra_env={"AIGOV_POLICY_FILE": str(policy_file)},
         expect_start=False,
-        expect_substring="unsigned policy file",
+        expect_substring="signed policy bundle",
     )
 
     _startup_scenario(
