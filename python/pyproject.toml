@@ -28,8 +28,9 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/AIGovDev/aigov-core"
-Repository = "https://github.com/AIGovDev/aigov-core"
+Source = "https://github.com/AIGovDev/aigov-core"
 Documentation = "https://github.com/AIGovDev/aigov-core/tree/main/docs"
+Issues = "https://github.com/AIGovDev/aigov-core/issues"
 Changelog = "https://github.com/AIGovDev/aigov-core/blob/main/CHANGELOG.md"
 
 [project.scripts]

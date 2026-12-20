@@ -1,8 +1,10 @@
 # aigov-py
 
-Python package for AIGov Core: CLI (`aigov`), audit HTTP client helpers, standards validators, and evidence tooling.
+`aigov-py` is the Python client and command-line package for the self-hosted AIGov Core audit runtime. It provides HTTP helpers for submitting and inspecting audit evidence, the `aigov` CLI, and utilities for local validation of supported evidence formats. The Rust audit service is a separate component and is not started by installing this package.
 
-Full repository documentation: [README.md](../README.md).
+- [Source repository](https://github.com/AIGovDev/aigov-core)
+- [AIGov Core documentation](https://github.com/AIGovDev/aigov-core/tree/main/docs)
+- [Report an issue](https://github.com/AIGovDev/aigov-core/issues)
 
 ## Reproducible development
 
