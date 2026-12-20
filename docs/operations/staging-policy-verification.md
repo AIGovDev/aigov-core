@@ -91,6 +91,7 @@ Bundle loading and trust (staging):
 
 Unsigned and production overrides:
 
+- staging refuses to start without a signed policy bundle; there is no unsigned or default-policy start;
 - an unsigned policy file is refused in staging; there is no opt-in;
 - `AIGOV_POLICY_FILE` is refused in production;
 - `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` is refused in staging and production;

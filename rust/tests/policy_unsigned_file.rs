@@ -26,5 +26,5 @@ async fn staging_refuses_unsigned_policy_file() {
         .await
         .err()
         .expect("unsigned policy must fail closed in staging");
-    assert!(err.contains("unsigned policy"), "{err}");
+    assert!(err.contains("signed policy bundle"), "{err}");
 }
