@@ -1,113 +1,57 @@
-# Contributor Quickstart
+# First contribution to AIGov Core
 
-This guide helps new contributors make their first AIGov contribution. For the **canonical** machine-oriented setup (venv location, Compose, gates, tests), prefer **[`local_development.md`](local_development.md)** — this page stays aligned with that flow.
+This guide is for the public [AIGov Core repository](https://github.com/AIGovDev/aigov-core). The default contribution target is `staging`; the hosted platform and commercial integration layers are separate. See [CONTRIBUTING](../../CONTRIBUTING.md) and [open-source scope](../../OPEN_SOURCE_SCOPE.md).
 
-**Documentation changes:** Canonical Markdown lives under `docs/`. The dashboard serves a curated subset at `/docs` and `/help` via `dashboard/lib/publicSite/publicDocsRegistry.ts` — add or update registry entries when introducing reader-facing pages.
+## 1. Pick a small task
 
-## 1. Fork and clone
+- **No code:** [#598: independently reproduce the local evidence-verification fixture](https://github.com/AIGovDev/aigov-core/issues/598). Docker Compose v2, curl and Python 3; no hosted keys or model API.
+- **Rust documentation:** [#138](https://github.com/AIGovDev/aigov-core/issues/138).
+- **Integration validation:** [Argo CD #612](https://github.com/AIGovDev/aigov-core/issues/612), [Flux #613](https://github.com/AIGovDev/aigov-core/issues/613), or [Backstage #614](https://github.com/AIGovDev/aigov-core/issues/614). These require relevant domain experience and disposable environments.
 
-Fork the repository on GitHub, then clone your fork.
+Check the issue is open and unclaimed. Leave a short comment describing your intended approach if you plan to submit a change. Independent negative or inconclusive results are welcome. Never publish secrets, private data, or undisclosed vulnerabilities; see [SECURITY](../../SECURITY.md).
 
-```bash
-git clone https://github.com/<your-username>/aigov-compliance-engine.git
-cd aigov-compliance-engine
-```
+## 2. Fork and clone the public repo
 
-## 2. Create a feature branch
-
-Do not work directly on `main` or `staging`.
+Fork AIGovDev/aigov-core on GitHub, then replace YOUR-USERNAME below with your GitHub login.
 
 ```bash
-git fetch origin
-git switch -c feat/my-contribution origin/staging
+git clone https://github.com/YOUR-USERNAME/aigov-core.git
+cd aigov-core
+git remote add upstream https://github.com/AIGovDev/aigov-core.git
+git fetch upstream staging
+git switch -c docs/my-first-contribution upstream/staging
 ```
 
-Open pull requests **to `staging`** for normal work. See **[`contributor_workflow.md`](contributor_workflow.md)** and **[`GOVERNANCE.md`](../../GOVERNANCE.md)**.
+For reproducibility-only work, follow the [pinned replication protocol](../research/independent-replication.md) rather than changing the code or treating the moving staging branch as a fixed reference.
 
-## 3. Install Python tooling (canonical layout)
+## 3. Validate only the relevant scope
 
-The CLI and tests live under **`python/`**. Create the venv **inside** `python/` (matches `Makefile` targets):
+For Markdown, inspect changed links and run:
 
 ```bash
-cd python
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -U pip
-python -m pip install -e ".[dev]"
-cd ..
+git diff --check
 ```
 
-## 4. Run tests
-
-With **`python/.venv`** activated:
+For Rust changes, from the repository root with the Rust toolchain installed:
 
 ```bash
-cd python
-python -m pytest
-cd ..
+cargo test --locked --manifest-path rust/Cargo.toml
 ```
 
-Rust workspace:
+If the task requires a live service, follow the [runtime quickstart](../quickstart-runtime.md). For existing Python reference tooling, use the [local development instructions](local_development.md). Do not extend product wrappers in Core as part of a first-contributor task.
+
+Core-affecting PRs may require an artifact-bound audit report. Follow [contributor workflow](contributor_workflow.md) and run `make gate` when applicable. Explicitly identify skipped tests and their prerequisites; do not report skipped tests as passing.
+
+## 4. Open a focused pull request
 
 ```bash
-cargo test --manifest-path rust/Cargo.toml
+git add PATH-TO-CHANGED-FILE
+git commit -m "docs: describe the focused change"
+git push -u origin HEAD
 ```
 
-## 5. Documentation report gate (repository root)
+Open the pull request from your fork to **AIGovDev/aigov-core:staging**. Link the issue, summarize the change and include the actual validation output. Preserve ledger integrity, tenant isolation, fail-closed behavior, and determinism.
 
-Uses system **`python3`** (same as CI helpers):
+External code contributors must accept the [applicable CLA](../community/cla.md). Read the agreement and follow the GitHub comment instructions; do not sign on another person's behalf. A reproducibility report as an issue comment is not a code pull request.
 
-```bash
-python3 scripts/gate_reports.py
-make gate
-```
-
-## 5b. OSS diagnostics and OSS diagnostics gate
-
-From the repository root (system **`python3`**, no venv required for these scripts):
-
-```bash
-make oss-diagnostics   # one JSON line: layout, file checks, strict links, docs/reports vs origin/staging
-make oss-diagnostics      # includes oss-diagnostics, repo health, metrics, strict doc links, then make gate
-make enterprise-readiness-check      # security-trust documentation bundle check, then oss-diagnostics (matches OSS CI)
-```
-
-**`make local-demo`** is read-only (no keys, no evidence). **`make fail-closed-demo`** proves the BLOCKED / exit-code-3 contract when the audit stack is running — see **`examples/local-demo/CONTRACT.md`**. CI also publishes **`repo-health.json`**, **`docs-links.json`**, and **`oss-diagnostics.json`** (workflow **`oss-developer-experience`**).
-
-## 6. Pick an issue
-
-Good first contribution areas:
-
-- documentation improvements
-- examples
-- architecture diagrams
-- GitHub Actions examples
-- local development setup
-
-Look for issues labeled: **good first issue**, **help wanted**, **documentation**, **examples**.
-
-## 7. Make a focused change
-
-Keep the first PR small and reviewable when possible.
-
-## 8. Open a pull request
-
-Your PR should include:
-
-- summary of the change
-- linked issue when possible
-- validation steps
-- screenshots or logs if relevant
-- documentation updates if needed
-
-## 9. Governance-sensitive changes
-
-If your change affects enforcement behavior, audit evidence, tenant isolation, approvals, or policy evaluation, explain the governance impact clearly.
-
-AIGov prioritizes:
-
-- deterministic behavior
-- fail-closed enforcement
-- auditability
-- traceability
-- evidence continuity
+Maintainers review proposed changes before merge. No star, payment, or endorsement is required to contribute.
