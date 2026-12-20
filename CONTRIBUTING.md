@@ -52,6 +52,10 @@ External code contributions to this Covered Project require acceptance of an AIM
 
 Sign by commenting on the pull request (see **[docs/community/cla.md](docs/community/cla.md)**). The required status check name is `CLA / agreement`.
 
+## First contribution
+
+Start with the [public contributor quickstart](docs/project/contributor_quickstart.md). For a report without a code change, see [independent replication](docs/research/independent-replication.md). External feedback and negative results are welcome; never publish secrets or unpatched vulnerabilities.
+
 ## Development workflow
 
 See **[docs/project/contributor_workflow.md](docs/project/contributor_workflow.md)**.
