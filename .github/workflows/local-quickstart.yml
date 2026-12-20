@@ -1,0 +1,28 @@
+name: One-command local quickstart
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'scripts/quickstart-local.sh'
+      - '.github/workflows/local-quickstart.yml'
+      - 'examples/basic-runtime-client/**'
+      - 'docker-compose.yml'
+      - 'Dockerfile'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: bash -n scripts/quickstart-local.sh
+      - name: Run actual disposable Core quickstart
+        run: bash scripts/quickstart-local.sh
+      - name: Diagnostic output on failure
+        if: failure()
+        run: docker compose --project-name aigov-quickstart logs --tail=100
+      - name: Clean disposable runner stack
+        if: always()
+        run: docker compose --project-name aigov-quickstart down --volumes
