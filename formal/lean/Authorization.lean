@@ -55,7 +55,10 @@ def consume (r : Request) : Request :=
 
 theorem no_second_authorization (r : Request) (h : eligible r = true) :
     eligible (consume r) = false := by
-  simp [consume, h, eligible]
+  have hc : consume r = { r with unused := false } := by
+    simp [consume, h]
+  rw [hc]
+  simp [eligible]
 
 /-- Complete mediation is an explicit assumption relating observed effects
     to the model gate. An unregistered path is outside this assumption. -/
