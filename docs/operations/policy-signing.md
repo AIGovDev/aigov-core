@@ -10,13 +10,13 @@ is verified against an explicit trust store at startup. No policy file is read i
 
 | Input | Production | Staging | Development |
 |-------|------------|---------|-------------|
-| Signed policy bundle (`AIGOV_POLICY_BUNDLE_FILE`, or `policy.bundle.prod.json` / `policy.bundle.json` in `AIGOV_POLICY_DIR`) | **Required**, verified, sole source | Verified, sole source when present | Verified when present |
+| Signed policy bundle (`AIGOV_POLICY_BUNDLE_FILE`, or `policy.bundle.<env>.json` / `policy.bundle.json` in `AIGOV_POLICY_DIR`) | **Required**, verified, sole source | **Required**, verified, sole source. Startup refuses without it | Verified when present |
 | Unsigned policy file (`AIGOV_POLICY_FILE`, `policy.<env>.json`) | **Refused, not read** | **Refused, not read. No override.** | Allowed (compatibility path, development only) |
 | `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` | **Refused at startup** | **Refused at startup (no opt-in)** | Ignored |
 | `AIGOV_APPROVER_ALLOWLIST` | **Refused at startup** | Overrides the file allowlist (unchanged) | Overrides (unchanged) |
 | Built-in defaults | Used for export readiness only | Unchanged | Unchanged |
 
-Production refuses to start, with a message naming the cause, when any of these hold: no bundle is
+Staging and production refuse to start, with a message naming the cause, when any of these hold: no signed bundle is configured; the bundle does not govern the request tenant (its signed `selectors.tenants` must name the tenant or `*`); the bundle is unsigned or malformed. Production also refuses when any of these hold: no bundle is
 configured; `AIGOV_POLICY_FILE`, `AIGOV_ALLOW_UNSIGNED_POLICY_FILE`, or `AIGOV_APPROVER_ALLOWLIST` is
 set; the trust store is missing or empty; the bundle is unsigned, malformed, expired, or signed by an
 untrusted key; the bundle does not satisfy the production contract below.

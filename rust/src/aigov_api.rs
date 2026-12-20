@@ -149,6 +149,13 @@ pub fn enforce_signed_bundle_only(env: AIGovEnvironment) -> Result<(), String> {
                 .to_string(),
         );
     }
+    // Staging and production both require a signed bundle; neither runs without one.
+    if !signed_bundle_configured(env) {
+        return Err(format!(
+            "refusing to start: {label} requires a signed policy bundle (AIGOV_POLICY_BUNDLE_FILE, or policy.bundle.{}.json / policy.bundle.json in AIGOV_POLICY_DIR)",
+            env.as_str()
+        ));
+    }
     Ok(())
 }
 
@@ -192,7 +199,7 @@ pub async fn build_app_state() -> Result<AppState, String> {
     crate::principals::init_principals(deployment_env)?;
     let bundle_only = match deployment_env {
         AIGovEnvironment::Prod => true,
-        AIGovEnvironment::Staging => signed_bundle_configured(deployment_env),
+        AIGovEnvironment::Staging => true,
         AIGovEnvironment::Dev => false,
     };
     let resolved = if bundle_only {
@@ -399,10 +406,11 @@ fn ledger_path_for_tenant(tenant_id: &str) -> String {
 }
 
 fn active_policy_version(st: &AppState, tenant_id: &str) -> String {
+    // Informational. Ingest refuses an uncovered tenant itself, so this marker is never a verdict.
     st.policy_store
-        .resolve_for_request(tenant_id)
-        .version()
-        .to_string()
+        .resolve_for_request_checked(tenant_id)
+        .map(|p| p.version().to_string())
+        .unwrap_or_else(|_| "uncovered".to_string())
 }
 
 async fn get_root() -> Json<Value> {
