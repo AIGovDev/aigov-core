@@ -143,6 +143,18 @@ The [auditability failure catalogue](benchmarks/auditability-failures/README.md)
 - [Security policy](SECURITY.md)
 - [Release checklist](docs/releases/release-checklist.md)
 
+## Start contributing
+
+New to AIGov Core? You can start with a local reproduction or a small documentation change; you do not need a hosted account or an external model API.
+
+- [First contribution guide](docs/project/contributor_quickstart.md) — public fork, test commands, and PR workflow.
+- [Reproduce the evidence-verification fixture (#598)](https://github.com/AIGovDev/aigov-core/issues/598) — report successes, failures, or setup friction.
+- [Improve Rust API documentation (#138)](https://github.com/AIGovDev/aigov-core/issues/138) — a focused first documentation contribution.
+- [Integration validation tasks](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3Aintegration-request+label%3A%22help+wanted%22) — for Argo CD, Flux, and Backstage practitioners.
+- [All open good first issues](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+
+Please report security vulnerabilities privately using [SECURITY.md](SECURITY.md). External replication reports do not establish production guarantees, certification, or endorsements.
+
 ## Contribute
 
 Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), review [GOVERNANCE.md](GOVERNANCE.md) and [SECURITY.md](SECURITY.md), and check whether the relevant behavior is part of Core or the separate hosted platform. External code contributions require the project’s [CLA](docs/community/cla.md).
