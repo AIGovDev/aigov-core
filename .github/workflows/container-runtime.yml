@@ -8,6 +8,8 @@ name: container-runtime
 # and Postgres instance on the runner.
 
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request:
     branches: [staging]
   push:
