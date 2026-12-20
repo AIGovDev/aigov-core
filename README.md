@@ -41,36 +41,17 @@ This is a self-hostable runtime, not a hosted observability backend. It is diffe
 You need Docker with Compose v2, `curl`, and Python 3. **You do not need to install Rust or the AIGov Python package on your machine.** Docker builds the Rust service on first launch, which can take a few minutes.
 
 ```bash
-git clone https://github.com/AIGovDev/aigov-core.git
-cd aigov-core
-docker compose up --build -d
+git clone https://github.com/AIGovDev/aigov-core.git && cd aigov-core && bash scripts/quickstart-local.sh
 ```
 
-Wait until the service is ready:
-
-```bash
-for i in $(seq 1 60); do
-  curl -fsS http://127.0.0.1:8088/health >/dev/null && break
-  sleep 2
-done
-curl -fsS http://127.0.0.1:8088/health
-```
-
-Send the sample event and verify the recorded run:
-
-```bash
-AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088 \
-AIGOV_API_KEY=test-key \
-AIGOV_RUN_ID="try-$(date +%s)" \
-bash examples/basic-runtime-client/smoke-runtime.sh
-```
+Already cloned? Run `bash scripts/quickstart-local.sh`. Use a local Docker Engine with port 8088 available. The script starts the dedicated `aigov-quickstart` Compose project, waits for local liveness, creates a fresh synthetic run, and fails if any smoke assertion fails. It does not need hosted credentials. It leaves the local stack running and retains the data volume.
 
 The script checks `POST /evidence`, the ledger-derived `BLOCKED` verdict, the audit export, and `/verify`. **`BLOCKED` is expected:** the sample contains one synthetic discovery event and does not provide the evidence needed for promotion. This demo makes no live model call, does not act on an external system, and does not establish legal compliance.
 
 Stop the local services when finished:
 
 ```bash
-docker compose down
+docker compose --project-name aigov-quickstart down
 ```
 
 The Compose file sets `AIGOV_ENVIRONMENT=dev`, binds the demo API to localhost, and uses the development key `test-key`. Keep it local; do not expose it to a network or use it for a deployed environment.
@@ -142,6 +123,18 @@ The [auditability failure catalogue](benchmarks/auditability-failures/README.md)
 - [Test scope and limitations](docs/test-scope.md)
 - [Security policy](SECURITY.md)
 - [Release checklist](docs/releases/release-checklist.md)
+
+## Start contributing
+
+New to AIGov Core? You can start with a local reproduction or a small documentation change; you do not need a hosted account or an external model API.
+
+- [First contribution guide](docs/project/contributor_quickstart.md) — public fork, test commands, and PR workflow.
+- [Reproduce the evidence-verification fixture (#598)](https://github.com/AIGovDev/aigov-core/issues/598) — report successes, failures, or setup friction.
+- [Improve Rust API documentation (#138)](https://github.com/AIGovDev/aigov-core/issues/138) — a focused first documentation contribution.
+- [Integration validation tasks](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3Aintegration-request+label%3A%22help+wanted%22) — for Argo CD, Flux, and Backstage practitioners.
+- [All open good first issues](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+
+Please report security vulnerabilities privately using [SECURITY.md](SECURITY.md). External replication reports do not establish production guarantees, certification, or endorsements.
 
 ## Contribute
 
