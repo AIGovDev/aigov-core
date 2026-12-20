@@ -1,0 +1,30 @@
+name: Lean authorization abstraction
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'formal/lean/**'
+      - '.github/workflows/lean-authorization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Fetch and verify Lean 4.19.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe  $RUNNER_TEMP/lean.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+      - name: Verify the abstraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/lean-4.19.0-linux/bin/lean" --version
+          "$RUNNER_TEMP/lean-4.19.0-linux/bin/lean" formal/lean/Authorization.lean | tee "$RUNNER_TEMP/lean-proof.log"
+          if grep -F 'sorryAx' "$RUNNER_TEMP/lean-proof.log"; then exit 1; fi
