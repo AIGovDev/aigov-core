@@ -13,4 +13,4 @@ This complements, rather than replaces, [the existing bounded TLA+ authorization
 
 ## Verified run (2026-12-20)
 
-Lean 4.19.0 (Linux x86_64, compiler commit `6caaee842e94`): the command above exited 0; all seven named theorems and six executable examples elaborated. The four printed axiom reports contain only `propext`, no `sorryAx`. Official downloaded compiler archive SHA-256: `6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe`.
+Lean 4.19.0 (Linux x86_64, compiler commit `6caaee842e94`): the command above exited 0; all eight named theorems and six executable examples elaborated. The four printed axiom reports contain only `propext`, no `sorryAx`. Official downloaded compiler archive SHA-256: `6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe`.
