@@ -1,5 +1,5 @@
 cff-version: "1.2.0"
-title: "AIGov Compliance Engine"
+title: "AIGov Core"
 message: "If you use this software, please cite it using these metadata."
 type: software
 authors:
@@ -8,8 +8,6 @@ authors:
 repository-code: "https://github.com/AIGovDev/aigov-core"
 url: "https://github.com/AIGovDev/aigov-core"
 license: "AGPL-3.0-only"
-version: "0.4.0-rc.1"
-date-released: "2026-05-11"
 keywords:
   - "AI governance"
   - "audit evidence"
