@@ -36,7 +36,7 @@ Changelog = "https://github.com/AIGovDev/aigov-core/blob/main/CHANGELOG.md"
 aigov = "aigov_py.cli:main"
 
 [project.optional-dependencies]
-pqc = ["cryptography>=47,<52"]
+pqc = ["cryptography>=51.0.1,<52"]
 server = [
   "fastapi>=0.168.1",
   "uvicorn>=0.58.0"
