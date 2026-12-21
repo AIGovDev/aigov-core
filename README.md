@@ -1,5 +1,7 @@
 # AIGov Core
 
+**Permission is all you need.**
+
 An open-source runtime for recording and verifying governance decisions made by AI systems.
 
 AIGov Core accepts structured evidence, evaluates configured governance rules, derives a `VALID`, `INVALID`, or `BLOCKED` result from the recorded evidence, and exposes an audit export whose hash chain can be checked. It is for engineering teams that need a reviewable decision record alongside their agent, model, or CI workflow.
