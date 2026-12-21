@@ -28,6 +28,12 @@ AIGov Core adds:
 
 This is a self-hostable runtime, not a hosted observability backend. It is different from a trace collector: the ledger projection is the source of the recorded governance verdict.
 
+### When you probably do not need Core
+
+If your question is only which component ran, how long it took, or what it returned, start with the logs and traces you already collect. If you need only a searchable history, a conventional audit log may be enough. Consider Core when you need a governance verdict derived from recorded evidence; controlling an operation still requires an enforcement point on the path to the side effect.
+
+[Where to put the check](docs/governance/evidence-and-enforcement-boundaries.md) · [Public results and limitations](docs/research/public-evidence-index.md)
+
 ## Run an example
 
 - [Check an agent action in the browser](https://govbase.dev/agent-action-check). Compare approved and observed results with synthetic records; no account or runtime required.
