@@ -299,24 +299,37 @@ def verify_envelope(
     now: datetime,
     allowed_profiles: Iterable[str] = DEFAULT_ALLOWED_PROFILES,
     policy_bundle_digest: str | None = None,
+    key_time: datetime | None = None,
 ) -> Verdict:
     """Verify one envelope against a payload and a trust store. Returns a Verdict; never raises for a decision.
 
     Checks run in the order of docs/security/CRYPTO_TRUST_FORMAT.md section 5. The first failing check is the reason.
     Every required signature is checked; a valid Ed25519 signature alone is never accepted.
+
+    The key window (active_from, active_until, revoked_at) is evaluated at `key_time` when given, and otherwise
+    at the envelope's creation time. A runtime verifier passes its own clock as `key_time`: the creation time is
+    signer-supplied and cannot establish that a key was valid, or was not yet revoked, when the envelope is used.
     """
     if now.tzinfo is None:
         raise ValueError("verification time must be timezone aware")
+    if key_time is not None and key_time.tzinfo is None:
+        raise ValueError("key time must be timezone aware")
     try:
         return _verify(
-            envelope, payload, trust, now, tuple(allowed_profiles), policy_bundle_digest
+            envelope,
+            payload,
+            trust,
+            now,
+            tuple(allowed_profiles),
+            policy_bundle_digest,
+            key_time,
         )
     except _Malformed:
         return Verdict(Reason.MALFORMED)
 
 
 def _verify(
-    envelope, payload, trust, now, allowed_profiles, policy_bundle_digest
+    envelope, payload, trust, now, allowed_profiles, policy_bundle_digest, key_time=None
 ) -> Verdict:
     # 1. structure
     if (
@@ -410,11 +423,12 @@ def _verify(
         return Verdict(Reason.NO_KEY_FOR_PURPOSE, **base)
     # The key must have been valid when the envelope was created. Evaluating at verification time instead would
     # refuse evidence made while the key was valid, and accept evidence made before the key became active.
-    if created < record.active_from:
+    key_at = created if key_time is None else key_time
+    if key_at < record.active_from:
         return Verdict(Reason.KEY_NOT_YET_ACTIVE, **base)
-    if record.active_until is not None and created >= record.active_until:
+    if record.active_until is not None and key_at >= record.active_until:
         return Verdict(Reason.KEY_EXPIRED, **base)
-    if record.revoked_at is not None and created >= record.revoked_at:
+    if record.revoked_at is not None and key_at >= record.revoked_at:
         return Verdict(Reason.KEY_REVOKED, **base)
     # 9. signatures: every signature the profile requires, each verified
     required = REGISTRY["profiles"][profile]["signatures"]

@@ -49,6 +49,7 @@ def test_rust_verdict_matches_shared_vector(case: dict, tmp_path: Path) -> None:
             "now": NOW_TEXT,
             "allowed_profiles": case["allowed_profiles"],
             "policy_bundle_digest": case["policy_bundle_digest"],
+            "key_time": NOW_TEXT if case.get("key_time") == "now" else None,
         },
         tmp_path,
     )

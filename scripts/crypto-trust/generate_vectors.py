@@ -141,7 +141,9 @@ def case(
     bundle=BUNDLE_DIGEST,
     allowed=("hybrid-v1",),
     note: str = "",
+    key_time: str | None = None,
 ) -> dict:
+    # key_time "now": the key window is evaluated at the verification time (runtime mode), not at created_at_utc.
     return {
         "name": name,
         "envelope": envelope,
@@ -150,6 +152,7 @@ def case(
         "allowed_profiles": list(allowed),
         "expect": expect,
         "note": note,
+        "key_time": key_time,
     }
 
 
@@ -296,6 +299,35 @@ def build_cases() -> list[dict]:
     idx = alphabet.index(sig[-3])
     noncanon["signatures"]["ed25519"] = sig[:-3] + alphabet[idx ^ 1] + sig[-2:]
     cases.append(case("ed25519_noncanonical_base64", noncanon, "ed25519_invalid"))
+    # Runtime mode: the creation time is signer-supplied. Validity is judged at the verifier's clock.
+    cases.append(
+        case(
+            "runtime_key_late_activation_ok",
+            make(
+                "policy_bundle",
+                "iss-a",
+                (K7, K7_ED, K7_ML),
+                created="2029-03-01T00:00:00Z",
+            ),
+            "ok",
+            key_time="now",
+            note="signer claims a time before the key was active; the key is active now",
+        )
+    )
+    cases.append(
+        case(
+            "runtime_key_revoked_after_creation",
+            make(
+                "policy_bundle",
+                "iss-a",
+                (K3, K3_ED, K3_ML),
+                created="2029-03-01T00:00:00Z",
+            ),
+            "key_revoked",
+            key_time="now",
+            note="created before revocation but judged now: revoked",
+        )
+    )
     # Issuers, keys, purposes
     cases.append(
         case(
@@ -520,6 +552,7 @@ def main() -> int:
             now=NOW,
             allowed_profiles=c["allowed_profiles"],
             policy_bundle_digest=c["policy_bundle_digest"],
+            key_time=NOW if c.get("key_time") == "now" else None,
         )
         if verdict.reason.value != c["expect"]:
             print(
