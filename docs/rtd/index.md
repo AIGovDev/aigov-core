@@ -3,6 +3,10 @@ title: "AIGov Core: What does this evidence prove?"
 lang: en
 ---
 
+**Permission is all you need.**
+
+AIGov Core records and verifies policy evidence; execution authorization requires an enforcement point on the path to the side effect.
+
 This index points to the documentation from the same commit used to build this page. Start with the record you have and the question you need to answer.
 
 | If you need to know… | Start here |
