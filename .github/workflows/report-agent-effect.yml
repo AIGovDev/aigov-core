@@ -1,0 +1,39 @@
+name: Report agent effect
+on:
+  workflow_call:
+    inputs:
+      decision:
+        description: Caller-reported authorization decision, ALLOW or DENY.
+        type: string
+        required: true
+      observation:
+        description: Caller-reported observation, CHANGED, UNCHANGED, UNKNOWN or NOT_ATTEMPTED.
+        type: string
+        required: true
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Summarize decision and observation as separate facts
+        shell: bash
+        env:
+          AIGOV_DECISION: ${{ inputs.decision }}
+          AIGOV_OBSERVATION: ${{ inputs.observation }}
+        run: |
+          set -euo pipefail
+          case "$AIGOV_DECISION" in
+            ALLOW|DENY) ;;
+            *) printf 'Invalid decision\n' >&2; exit 2 ;;
+          esac
+          case "$AIGOV_OBSERVATION" in
+            CHANGED|UNCHANGED|UNKNOWN|NOT_ATTEMPTED) ;;
+            *) printf 'Invalid observation\n' >&2; exit 2 ;;
+          esac
+          {
+            printf '### Agent action report\n\n'
+            printf 'Authorization decision (provided): **%s**\n\n' "$AIGOV_DECISION"
+            printf 'Observed result (provided): **%s**\n\n' "$AIGOV_OBSERVATION"
+            printf 'This reporter does not verify provenance, authorize execution, or infer a state change.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
