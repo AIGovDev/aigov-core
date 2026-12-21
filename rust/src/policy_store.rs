@@ -90,11 +90,9 @@ impl PolicyStore {
             let raw = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
             let doc: AIGovPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
             if !matches!(deployment_env, AIGovEnvironment::Dev) {
-                let trust = policy_signing::load_trust_store_from_env()?;
-                if trust.ed25519_pubkeys.is_empty() {
-                    return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
-                }
-                policy_signing::verify_policy_signatures(deployment_env, &trust, &doc)?;
+                let raw_value: serde_json::Value =
+                    serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+                policy_signing::verify_bundle_for_deployment(deployment_env, &raw_value, &doc)?;
                 enforce_production_contract(deployment_env, &doc)?;
                 to_anchor.push(doc.clone());
             }
@@ -124,11 +122,9 @@ impl PolicyStore {
                 let raw = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
                 let doc: AIGovPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
                 if !matches!(deployment_env, AIGovEnvironment::Dev) {
-                    let trust = policy_signing::load_trust_store_from_env()?;
-                    if trust.ed25519_pubkeys.is_empty() {
-                        return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
-                    }
-                    policy_signing::verify_policy_signatures(deployment_env, &trust, &doc)?;
+                    let raw_value: serde_json::Value =
+                        serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+                    policy_signing::verify_bundle_for_deployment(deployment_env, &raw_value, &doc)?;
                     enforce_production_contract(deployment_env, &doc)?;
                     to_anchor.push(doc.clone());
                 }

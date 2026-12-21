@@ -182,3 +182,26 @@ against one ledger.
 - Staging still reads the unsigned policy file when the opt-in is set. That path is a risk
   acceptance for staging, not a production option.
 - Key custody is file-based. KMS-backed signing is not part of this change.
+
+
+## Verification profiles and hybrid-v1 bundles
+
+`AIGOV_POLICY_PROFILE` selects how a bundle is verified. The operator sets it; it is never inferred from the bundle.
+
+| Value | Counts | Refuses |
+|---|---|---|
+| unset, or `classical` (default, current behaviour) | a valid Ed25519 record (`AIGOV_POLICY_TRUST_ED25519_JSON`) | an unknown profile value refuses startup |
+| `hybrid-v1` | a valid `hybrid-v1` record whose trust-layer envelope verifies (`AIGOV_TRUST_LAYER_FILE`) | a classical-only bundle, with no fallback to classical |
+
+A `hybrid-v1` record carries a trust-layer envelope (`aigov.signed.v2`, purpose `policy_bundle`). Its payload is the bundle as stored on disk, without `signatures`. The envelope must name the bundle's issuer and the record's signer, and its digest must match the bundle. Both signatures (Ed25519 and ML-DSA-65) must verify, and the key must be active and unrevoked at the verifier's clock. The creation time in the record is not used to judge the key.
+
+### Migration (explicit; nothing is automatic)
+
+1. Create the trust-layer trust file (`contracts/crypto-trust` format, schema `aigov.crypto_trust.v2`). Each key lists its purposes explicitly, including `policy_bundle`, and its active window. Set `AIGOV_TRUST_LAYER_FILE` to it.
+2. Add a hybrid record to each bundle with `aigov_py.policy_hybrid.add_hybrid_record`. It keeps the classical records and refuses unless the trust layer accepts the envelope.
+3. Verify the migrated bundle with `policy_bundle_verify_once BUNDLE.json TRUST.json`. It must print `ok`.
+4. Only then set `AIGOV_POLICY_PROFILE=hybrid-v1`. Staging and production then refuse any bundle without a valid hybrid record.
+
+Rollback: unset `AIGOV_POLICY_PROFILE` (or set `classical`). Classical records remain in the bundle, so classical verification resumes without re-signing.
+
+Revocation and expiry: a revoked or expired trust-layer key is refused at the verifier's clock. Historical verification uses a trusted anchored time, not a claimed creation time.
