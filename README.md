@@ -41,36 +41,17 @@ This is a self-hostable runtime, not a hosted observability backend. It is diffe
 You need Docker with Compose v2, `curl`, and Python 3. **You do not need to install Rust or the AIGov Python package on your machine.** Docker builds the Rust service on first launch, which can take a few minutes.
 
 ```bash
-git clone https://github.com/AIGovDev/aigov-core.git
-cd aigov-core
-docker compose up --build -d
+git clone https://github.com/AIGovDev/aigov-core.git && cd aigov-core && bash scripts/quickstart-local.sh
 ```
 
-Wait until the service is ready:
-
-```bash
-for i in $(seq 1 60); do
-  curl -fsS http://127.0.0.1:8088/health >/dev/null && break
-  sleep 2
-done
-curl -fsS http://127.0.0.1:8088/health
-```
-
-Send the sample event and verify the recorded run:
-
-```bash
-AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088 \
-AIGOV_API_KEY=test-key \
-AIGOV_RUN_ID="try-$(date +%s)" \
-bash examples/basic-runtime-client/smoke-runtime.sh
-```
+Already cloned? Run `bash scripts/quickstart-local.sh`. Use a local Docker Engine with port 8088 available. The script starts the dedicated `aigov-quickstart` Compose project, waits for local liveness, creates a fresh synthetic run, and fails if any smoke assertion fails. It does not need hosted credentials. It leaves the local stack running and retains the data volume.
 
 The script checks `POST /evidence`, the ledger-derived `BLOCKED` verdict, the audit export, and `/verify`. **`BLOCKED` is expected:** the sample contains one synthetic discovery event and does not provide the evidence needed for promotion. This demo makes no live model call, does not act on an external system, and does not establish legal compliance.
 
 Stop the local services when finished:
 
 ```bash
-docker compose down
+docker compose --project-name aigov-quickstart down
 ```
 
 The Compose file sets `AIGOV_ENVIRONMENT=dev`, binds the demo API to localhost, and uses the development key `test-key`. Keep it local; do not expose it to a network or use it for a deployed environment.
