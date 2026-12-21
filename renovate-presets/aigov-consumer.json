@@ -1,0 +1,24 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Review compatible AIGov Core integration updates together without automerging.",
+  "packageRules": [
+    {
+      "description": "Group minor and patch runtime-integration dependencies from the official Core and SDK sources.",
+      "matchManagers": [
+        "pip_requirements",
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "aigov-py",
+        "AIGovDev/aigov-core"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "AIGov Core integration dependencies",
+      "groupSlug": "aigov-core-integration",
+      "automerge": false
+    }
+  ]
+}
