@@ -1,0 +1,736 @@
+{
+  "generated_by": "Core aigov_py.policy_bundle_signing (canonical)",
+  "vectors": [
+    {
+      "name": "valid_no_limit",
+      "description": "Signature by a trusted key; no revocation list, no active-period limit.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "accept",
+      "core_reason": "",
+      "note": ""
+    },
+    {
+      "name": "revoked_key",
+      "description": "Signature by a key listed in revoked_keys must be refused.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ],
+          "revoked_keys": [
+            {
+              "kid": "10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d",
+              "revoked_at_utc": "2026-01-02T00:00:00Z"
+            }
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "key 10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d is revoked; signatures by this key are refused",
+      "note": ""
+    },
+    {
+      "name": "revoked_one_of_two_refused",
+      "description": "Signature by the revoked key must not fall back to the other trusted key.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc=",
+            "oJql9HpnWYAv+VX43C0qFKXJnSO+l/hkEn/5ODRVpPA="
+          ],
+          "revoked_keys": [
+            {
+              "kid": "10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d",
+              "revoked_at_utc": "2026-01-02T00:00:00Z"
+            }
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "key 10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d is revoked; signatures by this key are refused",
+      "note": ""
+    },
+    {
+      "name": "revoked_one_of_two_other_key_valid",
+      "description": "Signature by the non-revoked key of the same issuer is accepted.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc=",
+            "oJql9HpnWYAv+VX43C0qFKXJnSO+l/hkEn/5ODRVpPA="
+          ],
+          "revoked_keys": [
+            {
+              "kid": "10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d",
+              "revoked_at_utc": "2026-01-02T00:00:00Z"
+            }
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "y4dAcazWYz3GnrSVOvbDeIy7LCU1C3G+88xsutgNkREGWjYkY/rqtenvJOgb7qKdpljBukTHEH7iNCLuSZm7Cg=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "accept",
+      "core_reason": "",
+      "note": ""
+    },
+    {
+      "name": "legacy_record_with_past_expiry",
+      "description": "v1 record carrying an expiry in the past. Core refuses any expiry on v1.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": "2000-01-01T00:00:00Z",
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "legacy policy signature cannot carry expires_at_utc; re-sign with payload_version 3",
+      "note": ""
+    },
+    {
+      "name": "legacy_record_with_future_expiry",
+      "description": "v1 record carrying a far-future expiry. Core still refuses it: v1 cannot carry expiry.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": "2099-01-01T00:00:00Z",
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "legacy policy signature cannot carry expires_at_utc; re-sign with payload_version 3",
+      "note": ""
+    },
+    {
+      "name": "window_not_yet_active",
+      "description": "Key activation in the future with a max-age limit: not yet usable.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ],
+          "max_active_signing_key_days": 30,
+          "key_activations": [
+            {
+              "kid": "10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d",
+              "activated_at_utc": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "signing key 10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d is not usable: not_yet_active",
+      "note": ""
+    },
+    {
+      "name": "window_max_age_exceeded",
+      "description": "Key activated long ago with a 30-day limit: no longer usable.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ],
+          "max_active_signing_key_days": 30,
+          "key_activations": [
+            {
+              "kid": "10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d",
+              "activated_at_utc": "2000-01-01T00:00:00Z"
+            }
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "signing key 10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d is not usable: max_age_exceeded",
+      "note": ""
+    },
+    {
+      "name": "window_active",
+      "description": "Key activated long ago with a very large limit: within its active period.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ],
+          "max_active_signing_key_days": 100000,
+          "key_activations": [
+            {
+              "kid": "10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d",
+              "activated_at_utc": "2000-01-01T00:00:00Z"
+            }
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "accept",
+      "core_reason": "",
+      "note": ""
+    },
+    {
+      "name": "window_limit_without_activation_record",
+      "description": "A max-age limit is configured but the key has no activation record.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ],
+          "max_active_signing_key_days": 30
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "signing key 10ba682c8ad13513971e8b56881aab8bd702bb807796eca81932c735a94d6e6d is not usable: no_activation_record",
+      "note": ""
+    },
+    {
+      "name": "tampered_policy",
+      "description": "Policy changed after signing: digest mismatch.",
+      "trust": [
+        {
+          "issuer_id": "issuer1",
+          "pubkeys_base64": [
+            "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc="
+          ]
+        }
+      ],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "other"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "policy signature payload_digest_sha256 mismatch",
+      "note": ""
+    },
+    {
+      "name": "no_trust",
+      "description": "No trusted keys for the issuer.",
+      "trust": [],
+      "policy": {
+        "schema": "aigov.policy.v1",
+        "policy_id": "p1",
+        "version": "1",
+        "created_at_utc": "2026-01-01T00:00:00Z",
+        "issuer": {
+          "issuer_id": "issuer1",
+          "display_name": "Issuer"
+        },
+        "selectors": {
+          "tenants": [
+            "*"
+          ],
+          "environments": [
+            "dev"
+          ]
+        },
+        "inherits": [],
+        "ingest_rules": {
+          "unknown_event_types": {
+            "behavior": "reject"
+          },
+          "event_types": {}
+        },
+        "verdict_rules": {
+          "required_evidence_codes": [],
+          "invalid_conditions": []
+        },
+        "signatures": [
+          {
+            "kind": "ed25519",
+            "signer": "tester",
+            "created_at_utc": "2026-01-01T00:00:00Z",
+            "expires_at_utc": null,
+            "payload_digest_sha256": "ecfe384ed7167782eb145715ef5886ad9d49ef8578b9a5777676b0528248f3ba",
+            "signature": {
+              "encoding": "base64",
+              "value": "hbSJbhF6TsRxUS9UQKYPM3hYbgKNyVjKpuNur/K0zdW+OlGSkqicCq/EIi2GE3RlRVfBAqOe9fUse2WqiCb4DA=="
+            },
+            "sigstore": null
+          }
+        ]
+      },
+      "core_outcome": "refuse",
+      "core_reason": "no trusted key verified the signature",
+      "note": ""
+    }
+  ]
+}
