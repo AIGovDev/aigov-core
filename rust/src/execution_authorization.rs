@@ -353,7 +353,27 @@ async fn signing_key_for(r: &RegistryIssuer, kid: &str) -> Result<SigningKey, St
 /// Why Core must not issue an authorization for this consequential call, given the events of its run. `None` when the
 /// approval it names is a real, unrevoked, unused `human_approved` with decision `approve` for this same tool call. The
 /// reasons are stable codes. Core checks this under the ledger lock, so two calls cannot both use one approval.
+/// The gate for consequential calls. Runs the existing checks, then the approval-evidence binding checks
+/// (`crate::approval_evidence`). With no trusted approver configured, every v2 approval is refused.
 pub fn approval_refusal(
+    events: &[crate::schema::EvidenceEvent],
+    call: &crate::schema::EvidenceEvent,
+) -> Option<&'static str> {
+    let trust = crate::approval_evidence::ApprovalTrust::default();
+    let ctx = crate::approval_evidence::ApprovalContext {
+        tenant_id: "",
+        now: chrono::Utc::now(),
+        policy_digests: &[],
+        trust: &trust,
+        require_v2: false,
+        max_lifetime_seconds: crate::approval_evidence::DEFAULT_MAX_LIFETIME_SECONDS,
+    };
+    crate::approval_evidence::refusal(events, call, &ctx)
+}
+
+/// The existing checks only: the approval exists, is not revoked, approves this call, and is unused.
+/// Used by `crate::approval_evidence::refusal`, which adds the v2 binding checks.
+pub fn approval_refusal_base(
     events: &[crate::schema::EvidenceEvent],
     call: &crate::schema::EvidenceEvent,
 ) -> Option<&'static str> {
