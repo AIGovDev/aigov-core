@@ -72,6 +72,10 @@ def add_hybrid_record(
         record["expires_at_utc"] = expires_at_utc
     out = dict(bundle)
     out["signatures"] = [*bundle.get("signatures", []), record]
+    scope = tenant_scope_error(out, trust=trust)
+    if scope is not None:
+        # Fail closed at migration time: never write a record the verifier will refuse.
+        raise ct.CryptoTrustError(ct.Reason.NO_KEY_FOR_PURPOSE, scope)
     return out
 
 
@@ -107,6 +111,50 @@ def verify_hybrid_policy(
             key_time=now,
         )
         if verdict.ok:
-            return ct.Reason.OK
+            key = ct.key_for_envelope(trust, envelope)
+            scope = (
+                "hybrid-v1 envelope names no registered key"
+                if key is None
+                else ct.key_covers_tenants(key, _selector_tenants(bundle))
+            )
+            if scope is None:
+                return ct.Reason.OK
+            # A tenant-scope refusal has no envelope reason; it is reported as "no key covers this bundle".
+            # `tenant_scope_error` gives the message. Accept/refuse matches the Rust verifier.
+            last = ct.Reason.NO_KEY_FOR_PURPOSE
+            continue
         last = verdict.reason
+    return last
+
+
+def _selector_tenants(bundle: dict[str, Any]) -> list[str]:
+    selectors = bundle.get("selectors") or {}
+    tenants = selectors.get("tenants") or []
+    return [t for t in tenants if isinstance(t, str)]
+
+
+def tenant_scope_error(bundle: dict[str, Any], *, trust: ct.TrustStore) -> str | None:
+    """The tenant-scope refusal for the bundle's hybrid records, or None when some record is covered (mirrors Rust)."""
+    payload = payload_of(bundle)
+    digest = ct.payload_digest(payload)
+    issuer_id = bundle["issuer"]["issuer_id"].strip()
+    last: str | None = "no hybrid-v1 record"
+    for record in bundle.get("signatures", []):
+        if record.get("kind") != HYBRID_KIND or not isinstance(
+            record.get("envelope"), dict
+        ):
+            continue
+        if str(record.get("payload_digest_sha256", "")).lower() != digest:
+            continue
+        envelope = record["envelope"]
+        if envelope.get("issuer_id") != issuer_id:
+            continue
+        key = ct.key_for_envelope(trust, envelope)
+        if key is None:
+            last = "hybrid-v1 envelope names no registered key"
+            continue
+        scope = ct.key_covers_tenants(key, _selector_tenants(bundle))
+        if scope is None:
+            return None
+        last = scope
     return last

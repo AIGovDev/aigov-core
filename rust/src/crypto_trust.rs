@@ -21,6 +21,9 @@ use crate::hybrid_export_signing::{ed25519_verify_strict, ml_dsa_65_verify};
 
 pub const SCHEMA_ENVELOPE: &str = "aigov.signed.v2";
 pub const SCHEMA_TRUST: &str = "aigov.crypto_trust.v2";
+/// Tenant-scoped registry: every key names the tenants it may sign for. Introduced with explicit tenant binding;
+/// v2 files carry no tenant binding and are refused for any tenant-bound decision.
+pub const SCHEMA_TRUST_V3: &str = "aigov.crypto_trust.v3";
 pub const DEFAULT_ALLOWED_PROFILES: &[&str] = &["hybrid-v1"];
 
 /// Embedded copy of `contracts/crypto-trust/registry.json`. `tests/crypto_trust_vectors.rs` fails if they differ.
@@ -154,6 +157,8 @@ pub struct KeyRecord {
     pub ed25519_public: Vec<u8>,
     pub ml_dsa_65_public: Vec<u8>,
     pub purposes: BTreeSet<String>,
+    /// Tenants this key may sign for. `*` covers all tenants. Empty means no tenant binding (v2 registries).
+    pub tenants: Vec<String>,
     pub active_from: DateTime<Utc>,
     pub active_until: Option<DateTime<Utc>>,
     pub revoked_at: Option<DateTime<Utc>>,
@@ -278,10 +283,18 @@ fn signed_message(envelope: &Map<String, Value>) -> Check<Vec<u8>> {
 pub fn load_trust(document: &Value) -> Result<TrustStore, CryptoTrustError> {
     let doc = document
         .as_object()
-        .filter(|m| {
-            has_exact_keys(m, TRUST_FILE_FIELDS) && m["schema"].as_str() == Some(SCHEMA_TRUST)
-        })
+        .filter(|m| has_exact_keys(m, TRUST_FILE_FIELDS))
         .ok_or_else(|| CryptoTrustError::new(Reason::Malformed, "trust file schema"))?;
+    let v3 = match doc["schema"].as_str() {
+        Some(SCHEMA_TRUST) => false,
+        Some(SCHEMA_TRUST_V3) => true,
+        _ => {
+            return Err(CryptoTrustError::new(
+                Reason::Malformed,
+                "trust file schema",
+            ))
+        }
+    };
     let issuers = doc["issuers"]
         .as_array()
         .ok_or_else(|| CryptoTrustError::new(Reason::Malformed, "issuers must be a list"))?;
@@ -306,7 +319,7 @@ pub fn load_trust(document: &Value) -> Result<TrustStore, CryptoTrustError> {
             .ok_or_else(|| CryptoTrustError::new(Reason::Malformed, "keys must be a list"))?;
         let mut records = Vec::with_capacity(keys.len());
         for key in keys {
-            records.push(parse_key_record(key)?);
+            records.push(parse_key_record(key, v3)?);
         }
         let mut ed_seen = BTreeSet::new();
         let mut ml_seen = BTreeSet::new();
@@ -325,11 +338,57 @@ pub fn load_trust(document: &Value) -> Result<TrustStore, CryptoTrustError> {
     Ok(store)
 }
 
-fn parse_key_record(key: &Value) -> Result<KeyRecord, CryptoTrustError> {
+/// Tenant binding of a v3 key: a non-empty list of distinct labels, or exactly `*`. Ambiguous lists are refused.
+fn parse_tenants(value: &Value) -> Result<Vec<String>, CryptoTrustError> {
+    let bad = |d: &str| CryptoTrustError::new(Reason::Malformed, d.to_string());
+    let items = value
+        .as_array()
+        .ok_or_else(|| bad("tenants must be a list"))?;
+    if items.is_empty() {
+        return Err(bad(
+            "tenants must not be empty (a key without tenant binding is refused)",
+        ));
+    }
+    let mut out: Vec<String> = Vec::with_capacity(items.len());
+    for item in items {
+        let t = item
+            .as_str()
+            .ok_or_else(|| bad("tenant must be a string"))?;
+        if t != "*" && !is_label(t) {
+            return Err(bad("tenant must be a printable label or *"));
+        }
+        if out.iter().any(|x| x == t) {
+            return Err(bad("duplicate tenant in key binding"));
+        }
+        out.push(t.to_string());
+    }
+    if out.iter().any(|t| t == "*") && out.len() > 1 {
+        return Err(bad(
+            "* cannot be combined with named tenants (ambiguous binding)",
+        ));
+    }
+    Ok(out)
+}
+
+fn parse_key_record(key: &Value, v3: bool) -> Result<KeyRecord, CryptoTrustError> {
+    let expected: Vec<&str> = if v3 {
+        TRUST_KEY_FIELDS
+            .iter()
+            .copied()
+            .chain(std::iter::once("tenants"))
+            .collect()
+    } else {
+        TRUST_KEY_FIELDS.to_vec()
+    };
     let key = key
         .as_object()
-        .filter(|m| has_exact_keys(m, TRUST_KEY_FIELDS))
+        .filter(|m| m.len() == expected.len() && expected.iter().all(|f| m.contains_key(*f)))
         .ok_or_else(|| CryptoTrustError::new(Reason::Malformed, "key entry fields"))?;
+    let tenants = if v3 {
+        parse_tenants(&key["tenants"])?
+    } else {
+        Vec::new()
+    };
     let profile = key["profile"]
         .as_str()
         .ok_or_else(|| CryptoTrustError::new(Reason::UnknownProfile, "profile"))?;
@@ -383,10 +442,47 @@ fn parse_key_record(key: &Value) -> Result<KeyRecord, CryptoTrustError> {
         ed25519_public: ed,
         ml_dsa_65_public: ml,
         purposes: set,
+        tenants,
         active_from,
         active_until,
         revoked_at,
     })
+}
+
+/// The key record an envelope names (issuer, and the key identifiers it carries), if the registry holds it.
+pub fn key_for_envelope<'a>(trust: &'a TrustStore, envelope: &Value) -> Option<&'a KeyRecord> {
+    let issuer = envelope.get("issuer_id")?.as_str()?;
+    let ed = envelope.get("kid_ed25519")?.as_str()?;
+    let ml = envelope.get("kid_ml_dsa_65")?.as_str()?;
+    trust
+        .issuers
+        .get(issuer)?
+        .iter()
+        .find(|r| r.kid_ed25519() == ed && r.kid_ml_dsa_65() == ml)
+}
+
+/// Tenant-scope check. A key covers a bundle only when its binding names every tenant the bundle selects
+/// (`*` covers all). Fails closed on an unbound key (v2) and on a bundle that names no tenant.
+pub fn key_covers_tenants(key: &KeyRecord, bundle_tenants: &[String]) -> Result<(), String> {
+    if key.tenants.is_empty() {
+        return Err(
+            "signing key has no tenant binding; tenant-bound bundles refuse it".to_string(),
+        );
+    }
+    if bundle_tenants.is_empty() {
+        return Err(
+            "bundle names no tenant; a tenant-bound bundle must name its tenants".to_string(),
+        );
+    }
+    if key.tenants.iter().any(|t| t == "*") {
+        return Ok(());
+    }
+    for t in bundle_tenants {
+        if !key.tenants.iter().any(|k| k == t) {
+            return Err(format!("signing key is not bound to tenant {t}"));
+        }
+    }
+    Ok(())
 }
 
 /// Verify one envelope. Returns the reason; `Reason::Ok` only when every required signature verified.
