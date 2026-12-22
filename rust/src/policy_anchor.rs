@@ -630,3 +630,21 @@ pub async fn accepted_at(
     .map_err(db_err)?;
     Ok(row.map(|(t,)| t))
 }
+
+/// Every recorded acceptance for a policy revision (at most one, by the table's primary key). Used by historical
+/// verification, which must refuse when the recorded digest differs from the document it is given.
+pub async fn history_for_revision(
+    pool: &DbPool,
+    policy_id: &str,
+    revision: u64,
+) -> Result<Vec<(String, chrono::DateTime<chrono::Utc>)>, String> {
+    let rows: Vec<(String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "select digest_sha256, accepted_at from policy_revision_history where policy_id = $1 and revision = $2",
+    )
+    .bind(policy_id)
+    .bind(revision as i64)
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?;
+    Ok(rows)
+}
