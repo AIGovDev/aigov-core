@@ -91,11 +91,13 @@ def canonical_json(value: Any) -> str:
     - sorted keys
     - no whitespace
     """
+    # allow_nan=False: NaN and Infinity are not JSON and are refused (canonical_json_v2).
     return json.dumps(
         value,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
 
 

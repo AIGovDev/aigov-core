@@ -1,0 +1,295 @@
+{
+ "contract": "aigov.canonical_json_vectors",
+ "version": "canonical_json_v1",
+ "cases_sha256": "a0ebabfb9e6d8681ef8cb887ce8405fd1c06a44451787ca4260704d2c511f32d",
+ "vectors": [
+  {
+   "name": "sorted_keys",
+   "audit": {
+    "hex": "7b2261223a322c2262223a317d"
+   },
+   "standards": {
+    "hex": "7b2261223a322c2262223a317d"
+   },
+   "policy": {
+    "hex": "7b2261223a322c2262223a317d"
+   }
+  },
+  {
+   "name": "nested_sorted",
+   "audit": {
+    "hex": "7b2261223a6e756c6c2c227a223a7b2279223a5b332c7b2261223a302c2262223a317d5d7d7d"
+   },
+   "standards": {
+    "hex": "7b2261223a6e756c6c2c227a223a7b2279223a5b332c7b2261223a302c2262223a317d5d7d7d"
+   },
+   "policy": {
+    "hex": "7b2261223a6e756c6c2c227a223a7b2279223a5b332c7b2261223a302c2262223a317d5d7d7d"
+   }
+  },
+  {
+   "name": "unicode_keys_codepoint_order",
+   "audit": {
+    "hex": "7b2265223a322c22c3a9223a312c22c3a978223a337d"
+   },
+   "standards": {
+    "hex": "7b2265223a322c22c3a9223a312c22c3a978223a337d"
+   },
+   "policy": {
+    "hex": "7b2265223a322c22c3a9223a312c22c3a978223a337d"
+   }
+  },
+  {
+   "name": "emoji_surrogate_pair",
+   "audit": {
+    "hex": "7b2273223a22f09f9880227d"
+   },
+   "standards": {
+    "hex": "7b2273223a22f09f9880227d"
+   },
+   "policy": {
+    "hex": "7b2273223a22f09f9880227d"
+   }
+  },
+  {
+   "name": "control_characters",
+   "audit": {
+    "hex": "7b2273223a225c75303030305c75303031665c225c5c2f227d"
+   },
+   "standards": {
+    "hex": "7b2273223a225c75303030305c75303031665c225c5c2f227d"
+   },
+   "policy": {
+    "hex": "7b2273223a225c75303030305c75303031665c225c5c2f227d"
+   }
+  },
+  {
+   "name": "float_integral",
+   "audit": {
+    "hex": "7b2278223a312e307d"
+   },
+   "standards": {
+    "hex": "7b2278223a312e307d"
+   },
+   "policy": {
+    "hex": "7b2278223a312e307d"
+   }
+  },
+  {
+   "name": "float_point_one",
+   "audit": {
+    "hex": "7b2278223a302e317d"
+   },
+   "standards": {
+    "hex": "7b2278223a302e317d"
+   },
+   "policy": {
+    "hex": "7b2278223a302e317d"
+   }
+  },
+  {
+   "name": "float_1e16",
+   "audit": {
+    "hex": "7b2278223a31652b31367d"
+   },
+   "standards": {
+    "hex": "7b2278223a31652b31367d"
+   },
+   "policy": {
+    "hex": "7b2278223a31652b31367d"
+   }
+  },
+  {
+   "name": "float_1e_minus_7",
+   "audit": {
+    "hex": "7b2278223a31652d30377d"
+   },
+   "standards": {
+    "hex": "7b2278223a31652d30377d"
+   },
+   "policy": {
+    "hex": "7b2278223a31652d30377d"
+   }
+  },
+  {
+   "name": "float_negative_zero",
+   "audit": {
+    "hex": "7b2278223a2d302e307d"
+   },
+   "standards": {
+    "hex": "7b2278223a2d302e307d"
+   },
+   "policy": {
+    "hex": "7b2278223a2d302e307d"
+   }
+  },
+  {
+   "name": "float_huge",
+   "audit": {
+    "hex": "7b2278223a312e35652b3330307d"
+   },
+   "standards": {
+    "hex": "7b2278223a312e35652b3330307d"
+   },
+   "policy": {
+    "hex": "7b2278223a312e35652b3330307d"
+   }
+  },
+  {
+   "name": "int_2_pow_64",
+   "audit": {
+    "hex": "7b2278223a31383434363734343037333730393535313631367d"
+   },
+   "standards": {
+    "hex": "7b2278223a31383434363734343037333730393535313631367d"
+   },
+   "policy": {
+    "hex": "7b2278223a31383434363734343037333730393535313631367d"
+   }
+  },
+  {
+   "name": "int_min_64",
+   "audit": {
+    "hex": "7b2278223a2d393232333337323033363835343737353830387d"
+   },
+   "standards": {
+    "hex": "7b2278223a2d393232333337323033363835343737353830387d"
+   },
+   "policy": {
+    "hex": "7b2278223a2d393232333337323033363835343737353830387d"
+   }
+  },
+  {
+   "name": "bool_vs_int",
+   "audit": {
+    "hex": "7b2266223a66616c73652c226f6e65223a312c2274223a747275652c227a65726f223a307d"
+   },
+   "standards": {
+    "hex": "7b2266223a66616c73652c226f6e65223a312c2274223a747275652c227a65726f223a307d"
+   },
+   "policy": {
+    "hex": "7b2266223a66616c73652c226f6e65223a312c2274223a747275652c227a65726f223a307d"
+   }
+  },
+  {
+   "name": "nan_value",
+   "audit": {
+    "hex": "7b2278223a4e614e7d"
+   },
+   "standards": {
+    "hex": "7b2278223a4e614e7d"
+   },
+   "policy": {
+    "hex": "7b2278223a4e614e7d"
+   }
+  },
+  {
+   "name": "infinity_value",
+   "audit": {
+    "hex": "7b2278223a496e66696e6974797d"
+   },
+   "standards": {
+    "hex": "7b2278223a496e66696e6974797d"
+   },
+   "policy": {
+    "hex": "7b2278223a496e66696e6974797d"
+   }
+  },
+  {
+   "name": "negative_infinity_value",
+   "audit": {
+    "hex": "7b2278223a2d496e66696e6974797d"
+   },
+   "standards": {
+    "hex": "7b2278223a2d496e66696e6974797d"
+   },
+   "policy": {
+    "hex": "7b2278223a2d496e66696e6974797d"
+   }
+  },
+  {
+   "name": "integer_keys_coerced",
+   "audit": {
+    "hex": "7b2231223a2261222c2232223a2262227d"
+   },
+   "standards": {
+    "hex": "7b2231223a2261222c2232223a2262227d"
+   },
+   "policy": {
+    "hex": "7b2231223a2261222c2232223a2262227d"
+   }
+  },
+  {
+   "name": "mixed_key_types",
+   "audit": {
+    "error": "TypeError"
+   },
+   "standards": {
+    "error": "TypeError"
+   },
+   "policy": {
+    "error": "TypeError"
+   }
+  },
+  {
+   "name": "lone_surrogate",
+   "audit": {
+    "error": "UnicodeEncodeError"
+   },
+   "standards": {
+    "error": "UnicodeEncodeError"
+   },
+   "policy": {
+    "error": "UnicodeEncodeError"
+   }
+  },
+  {
+   "name": "tuple_as_array",
+   "audit": {
+    "hex": "7b2278223a5b312c325d7d"
+   },
+   "standards": {
+    "hex": "7b2278223a5b312c325d7d"
+   },
+   "policy": {
+    "hex": "7b2278223a5b312c325d7d"
+   }
+  },
+  {
+   "name": "empty_object_and_array",
+   "audit": {
+    "hex": "7b2261223a5b5d2c226f223a7b7d7d"
+   },
+   "standards": {
+    "hex": "7b2261223a5b5d2c226f223a7b7d7d"
+   },
+   "policy": {
+    "hex": "7b2261223a5b5d2c226f223a7b7d7d"
+   }
+  },
+  {
+   "name": "null_top_level",
+   "audit": {
+    "hex": "6e756c6c"
+   },
+   "standards": {
+    "hex": "6e756c6c"
+   },
+   "policy": {
+    "hex": "7b2276223a6e756c6c7d"
+   }
+  },
+  {
+   "name": "string_top_level",
+   "audit": {
+    "hex": "22c3a922"
+   },
+   "standards": {
+    "hex": "22c3a922"
+   },
+   "policy": {
+    "hex": "7b2276223a22c3a9227d"
+   }
+  }
+ ]
+}
