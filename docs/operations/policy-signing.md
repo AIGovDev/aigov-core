@@ -197,7 +197,7 @@ A `hybrid-v1` record carries a trust-layer envelope (`aigov.signed.v2`, purpose 
 
 ### Migration (explicit; nothing is automatic)
 
-1. Create the trust-layer trust file with `python -m aigov_py.trust_migration --legacy LEGACY.json --mapping MAP.json --purposes policy_bundle --active-from 2026-01-01T00:00:00Z --out TRUST.json`. The mapping pairs each legacy Ed25519 key with its ML-DSA-65 public key, and may carry `active_until_utc` and `revoked_at_utc`. The tool refuses an unmapped or orphaned key, a missing or unknown purpose, and an existing output file. Set `AIGOV_TRUST_LAYER_FILE` to the result.
+1. Create the trust-layer trust file with `python -m aigov_py.trust_migration --legacy LEGACY.json --mapping MAP.json --purposes policy_bundle --tenants "*" --active-from 2026-01-01T00:00:00Z --out TRUST.json`. The mapping pairs each legacy Ed25519 key with its ML-DSA-65 public key, and may carry `active_until_utc` and `revoked_at_utc`. The tool refuses an unmapped or orphaned key, a missing or unknown purpose, and an existing output file. Set `AIGOV_TRUST_LAYER_FILE` to the result.
 2. Add a hybrid record to each bundle with `aigov_py.policy_hybrid.add_hybrid_record`. It keeps the classical records and refuses unless the trust layer accepts the envelope.
 3. Verify the migrated bundle with `policy_bundle_verify_once BUNDLE.json TRUST.json`. It must print `ok`.
 4. Only then set `AIGOV_POLICY_PROFILE=hybrid-v1`. Staging and production then refuse any bundle without a valid hybrid record.
@@ -205,3 +205,17 @@ A `hybrid-v1` record carries a trust-layer envelope (`aigov.signed.v2`, purpose 
 Rollback: unset `AIGOV_POLICY_PROFILE` (or set `classical`). Classical records remain in the bundle, so classical verification resumes without re-signing.
 
 Revocation and expiry: a revoked or expired trust-layer key is refused at the verifier's clock. Historical verification uses a trusted anchored time, not a claimed creation time.
+
+
+## Tenant-bound signing keys (trust registry v3)
+
+A `hybrid-v1` key in a `aigov.crypto_trust.v3` registry names the tenants it may sign for. `*` covers every tenant. A
+key with no tenant binding, an empty or repeated binding, or a `*` combined with named tenants is refused when the
+registry loads. A v2 registry has no tenant binding, and tenant-bound bundles refuse its keys.
+
+A hybrid bundle is accepted only when its signing key's binding covers every tenant the bundle selects in its signed
+`selectors.tenants`. A bundle that names no tenant is refused. The check runs after both signatures verify, against the
+registry key the envelope names, so a bundle whose selectors were changed after signing fails on the digest first.
+
+The migration step requires the tenants explicitly: `--tenants` has no default. `add_hybrid_record` refuses to write a
+record that the tenant check would reject.

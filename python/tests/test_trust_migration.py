@@ -42,6 +42,7 @@ def test_migration_produces_a_strict_v2_file_with_explicit_purposes() -> None:
         _legacy(ED),
         _mapping(_pair(ED, ML)),
         purposes=["policy_bundle"],
+        tenants=["*"],
         active_from_utc="2026-01-01T00:00:00Z",
     )
     trust = ct.load_trust(doc)  # the strict loader accepts it
@@ -63,6 +64,7 @@ def test_retirement_and_revocation_are_carried_over_only_when_named() -> None:
             )
         ),
         purposes=["policy_bundle"],
+        tenants=["*"],
         active_from_utc="2026-01-01T00:00:00Z",
     )
     key = doc["issuers"][0]["keys"][0]
@@ -79,6 +81,7 @@ def test_refuses_missing_repeated_or_unknown_purposes(purposes) -> None:
             _legacy(ED),
             _mapping(_pair(ED, ML)),
             purposes=purposes,
+            tenants=["*"],
             active_from_utc="2026-01-01T00:00:00Z",
         )
 
@@ -91,6 +94,7 @@ def test_refuses_a_legacy_key_without_an_ml_dsa_mapping() -> None:
             _legacy(ED, ED2),
             _mapping(_pair(ED, ML)),
             purposes=["policy_bundle"],
+            tenants=["*"],
             active_from_utc="2026-01-01T00:00:00Z",
         )
 
@@ -103,6 +107,7 @@ def test_refuses_an_orphaned_mapping_that_would_swap_a_key() -> None:
             _legacy(ED),
             _mapping(_pair(ED, ML), _pair(ED2, ML2)),
             purposes=["policy_bundle"],
+            tenants=["*"],
             active_from_utc="2026-01-01T00:00:00Z",
         )
 
@@ -113,6 +118,7 @@ def test_refuses_an_issuer_the_legacy_file_does_not_list() -> None:
             _legacy(ED),
             {ISSUER: [_pair(ED, ML)], "someone-else": [_pair(ED2, ML2)]},
             purposes=["policy_bundle"],
+            tenants=["*"],
             active_from_utc="2026-01-01T00:00:00Z",
         )
 
@@ -123,6 +129,7 @@ def test_refuses_a_non_canonical_activation_time() -> None:
             _legacy(ED),
             _mapping(_pair(ED, ML)),
             purposes=["policy_bundle"],
+            tenants=["*"],
             active_from_utc="2026-01-01",
         )
 
@@ -145,6 +152,8 @@ def test_cli_refuses_to_overwrite_an_existing_output(tmp_path: Path) -> None:
         str(mapping),
         "--purposes",
         "policy_bundle",
+        "--tenants",
+        "*",
         "--active-from",
         "2026-01-01T00:00:00Z",
         "--out",
@@ -169,6 +178,8 @@ def test_cli_writes_nothing_when_refused(tmp_path: Path) -> None:
             str(mapping),
             "--purposes",
             "policy_bundle",
+            "--tenants",
+            "*",
             "--active-from",
             "2026-01-01T00:00:00Z",
             "--out",
@@ -177,3 +188,30 @@ def test_cli_writes_nothing_when_refused(tmp_path: Path) -> None:
     )
     assert code == 1
     assert not out.exists()
+
+
+def test_migration_writes_a_tenant_bound_v3_file() -> None:
+    doc = migrate_trust(
+        _legacy(ED),
+        _mapping(_pair(ED, ML)),
+        purposes=["policy_bundle"],
+        tenants=["tenant-a"],
+        active_from_utc="2026-01-01T00:00:00Z",
+    )
+    assert doc["schema"] == "aigov.crypto_trust.v3"
+    assert doc["issuers"][0]["keys"][0]["tenants"] == ["tenant-a"]
+    ct.load_trust(doc)
+
+
+@pytest.mark.parametrize(
+    "tenants", [[], ["*", "tenant-a"], ["tenant-a", "tenant-a"], ["bad tenant"]]
+)
+def test_refuses_missing_ambiguous_or_repeated_tenants(tenants) -> None:
+    with pytest.raises(MigrationError):
+        migrate_trust(
+            _legacy(ED),
+            _mapping(_pair(ED, ML)),
+            purposes=["policy_bundle"],
+            tenants=tenants,
+            active_from_utc="2026-01-01T00:00:00Z",
+        )

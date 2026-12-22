@@ -33,6 +33,8 @@ from aigov_py.hybrid_export import (
 
 SCHEMA_ENVELOPE = "aigov.signed.v2"
 SCHEMA_TRUST = "aigov.crypto_trust.v2"
+# Tenant-scoped registry: every key names the tenants it may sign for. v2 carries no tenant binding.
+SCHEMA_TRUST_V3 = "aigov.crypto_trust.v3"
 
 # Embedded copy of contracts/crypto-trust/registry.json. tests/test_crypto_trust_reference.py fails if they differ.
 REGISTRY: dict[str, Any] = {
@@ -81,6 +83,7 @@ TRUST_KEY_FIELDS = frozenset(
         "revoked_at_utc",
     }
 )
+TRUST_KEY_FIELDS_V3 = TRUST_KEY_FIELDS | {"tenants"}
 TRUST_FILE_FIELDS = frozenset({"schema", "issuers"})
 TRUST_ISSUER_FIELDS = frozenset({"issuer_id", "keys"})
 
@@ -143,6 +146,8 @@ class KeyRecord:
     active_from: datetime
     active_until: datetime | None
     revoked_at: datetime | None
+    # Tenants this key may sign for; "*" covers all. Empty means no tenant binding (v2 registries).
+    tenants: tuple[str, ...] = ()
 
     @property
     def kid_ed25519(self) -> str:
@@ -220,15 +225,68 @@ def payload_digest(payload: Any) -> str:
 # ---------------------------------------------------------------- trust file
 
 
+def _parse_tenants(value: Any) -> tuple[str, ...]:
+    """Tenant binding of a v3 key: a non-empty list of distinct labels, or exactly "*". Ambiguity is refused."""
+    if not isinstance(value, list):
+        raise CryptoTrustError(Reason.MALFORMED, "tenants must be a list")
+    if not value:
+        raise CryptoTrustError(
+            Reason.MALFORMED,
+            "tenants must not be empty (a key without tenant binding is refused)",
+        )
+    out: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or (item != "*" and not _LABEL.fullmatch(item)):
+            raise CryptoTrustError(
+                Reason.MALFORMED, "tenant must be a printable label or *"
+            )
+        if item in out:
+            raise CryptoTrustError(Reason.MALFORMED, "duplicate tenant in key binding")
+        out.append(item)
+    if "*" in out and len(out) > 1:
+        raise CryptoTrustError(
+            Reason.MALFORMED,
+            "* cannot be combined with named tenants (ambiguous binding)",
+        )
+    return tuple(out)
+
+
+def key_for_envelope(trust: TrustStore, envelope: Any) -> KeyRecord | None:
+    """The registry key an envelope names (issuer and key identifiers), if the registry holds it."""
+    if not isinstance(envelope, dict):
+        return None
+    for record in trust.issuers.get(envelope.get("issuer_id"), ()):
+        if record.kid_ed25519 == envelope.get(
+            "kid_ed25519"
+        ) and record.kid_ml_dsa_65 == envelope.get("kid_ml_dsa_65"):
+            return record
+    return None
+
+
+def key_covers_tenants(key: KeyRecord, bundle_tenants: list[str]) -> str | None:
+    """Tenant-scope check, mirroring Rust `key_covers_tenants`. Returns the refusal message, or None when covered."""
+    if not key.tenants:
+        return "signing key has no tenant binding; tenant-bound bundles refuse it"
+    if not bundle_tenants:
+        return "bundle names no tenant; a tenant-bound bundle must name its tenants"
+    if "*" in key.tenants:
+        return None
+    for tenant in bundle_tenants:
+        if tenant not in key.tenants:
+            return f"signing key is not bound to tenant {tenant}"
+    return None
+
+
 def load_trust(document: Mapping[str, Any]) -> TrustStore:
     """Parse a trust file (schema aigov.crypto_trust.v2). Strict: unknown fields and unknown purposes or profiles
     are refused. Raises CryptoTrustError with Reason.MALFORMED, UNKNOWN_PROFILE or UNKNOWN_PURPOSE."""
     if (
         not isinstance(document, dict)
         or set(document) != TRUST_FILE_FIELDS
-        or document.get("schema") != SCHEMA_TRUST
+        or document.get("schema") not in (SCHEMA_TRUST, SCHEMA_TRUST_V3)
     ):
         raise CryptoTrustError(Reason.MALFORMED, "trust file schema")
+    v3 = document["schema"] == SCHEMA_TRUST_V3
     issuers: dict[str, tuple[KeyRecord, ...]] = {}
     for issuer in document["issuers"]:
         if set(issuer) != TRUST_ISSUER_FIELDS or not isinstance(
@@ -239,8 +297,9 @@ def load_trust(document: Mapping[str, Any]) -> TrustStore:
             raise CryptoTrustError(Reason.MALFORMED, "issuer identifier")
         records = []
         for key in issuer["keys"]:
-            if set(key) != TRUST_KEY_FIELDS:
+            if set(key) != (TRUST_KEY_FIELDS_V3 if v3 else TRUST_KEY_FIELDS):
                 raise CryptoTrustError(Reason.MALFORMED, "key entry fields")
+            tenants = _parse_tenants(key["tenants"]) if v3 else ()
             profile = key["profile"]
             if not isinstance(profile, str) or profile not in REGISTRY["profiles"]:
                 raise CryptoTrustError(Reason.UNKNOWN_PROFILE, str(profile))
@@ -270,6 +329,7 @@ def load_trust(document: Mapping[str, Any]) -> TrustStore:
                             key["ml_dsa_65_public_key_base64"], sizes["ml_dsa_65"]
                         ),
                         purposes=frozenset(purposes),
+                        tenants=tenants,
                         active_from=_canonical_time(key["active_from_utc"]),
                         active_until=None
                         if key["active_until_utc"] is None
