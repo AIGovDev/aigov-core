@@ -256,6 +256,14 @@ fn policy_err(detail: impl std::fmt::Display) -> String {
 pub fn load_for_deployment(
     deployment_env: AIGovEnvironment,
 ) -> Result<ResolvedPolicyConfig, String> {
+    // Defence in depth: a legacy, unsigned policy file never loads outside Dev, whichever caller asks. Staging and
+    // production govern only from a verified signed bundle (see policy_store and aigov_api).
+    if !matches!(deployment_env, AIGovEnvironment::Dev) {
+        return Err(format!(
+            "refusing to load a legacy policy file in {}: a verified signed policy bundle is required",
+            deployment_env.as_str()
+        ));
+    }
     let allow_fallback = allow_runtime_policy_fallback(deployment_env);
     let override_path = std::env::var("AIGOV_POLICY_FILE")
         .ok()
@@ -643,10 +651,20 @@ mod tests {
             policies.path().to_string_lossy().as_ref(),
         );
         std::env::set_current_dir(empty_cwd.path()).unwrap();
-        let r = super::load_for_deployment(AIGovEnvironment::Staging).unwrap();
-        assert!(!r.config.enforce_approver_allowlist);
+        // Outside Dev the legacy file never loads: staging refuses, whatever the directory contains.
+        let refused = super::load_for_deployment(AIGovEnvironment::Staging).unwrap_err();
+        assert!(
+            refused.contains("signed policy bundle is required"),
+            "{refused}"
+        );
+        fs::write(
+            policies.path().join("policy.dev.json"),
+            r#"{"require_approval":true,"block_if_missing_evidence":true,"enforce_approver_allowlist":false}"#,
+        )
+        .unwrap();
+        let r = super::load_for_deployment(AIGovEnvironment::Dev).unwrap();
         assert_eq!(r.source.kind, PolicySourceKind::EnvFile);
-        assert_eq!(r.source.path.as_deref(), Some("policy.staging.json"));
+        assert_eq!(r.source.path.as_deref(), Some("policy.dev.json"));
     }
 
     #[test]
