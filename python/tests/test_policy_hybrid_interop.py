@@ -194,3 +194,37 @@ def test_revoked_signer_is_refused_by_both(tmp_path: Path) -> None:
     )
     assert result.returncode == 1
     assert "key_revoked" in result.stderr
+
+
+def test_keys_from_a_migrated_legacy_trust_file_verify_in_rust(tmp_path: Path) -> None:
+    from aigov_py.trust_migration import migrate_trust
+
+    ed_pub, ml_pub = public_keys(ED, ML)
+    legacy = [{"issuer_id": POLICY_ISSUER, "pubkeys_base64": [ed_pub]}]
+    mapping = {
+        POLICY_ISSUER: [
+            {"ed25519_public_key_base64": ed_pub, "ml_dsa_65_public_key_base64": ml_pub}
+        ]
+    }
+    migrated = migrate_trust(
+        legacy,
+        mapping,
+        purposes=["policy_bundle"],
+        active_from_utc="2020-01-01T00:00:00Z",
+    )
+    trust = ct.load_trust(migrated)
+    signed = ph.add_hybrid_record(
+        _bundle(),
+        trust=trust,
+        ed25519_seed=ED,
+        ml_dsa_65_seed=ML,
+        signer="gov-ci",
+        created_at_utc=CREATED,
+        now=NOW,
+    )
+    result = _verify_rust(
+        _write(tmp_path, "bundle.json", signed),
+        _write(tmp_path, "trust.json", migrated),
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "ok"

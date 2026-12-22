@@ -223,7 +223,11 @@ def payload_digest(payload: Any) -> str:
 def load_trust(document: Mapping[str, Any]) -> TrustStore:
     """Parse a trust file (schema aigov.crypto_trust.v2). Strict: unknown fields and unknown purposes or profiles
     are refused. Raises CryptoTrustError with Reason.MALFORMED, UNKNOWN_PROFILE or UNKNOWN_PURPOSE."""
-    if set(document) != TRUST_FILE_FIELDS or document.get("schema") != SCHEMA_TRUST:
+    if (
+        not isinstance(document, dict)
+        or set(document) != TRUST_FILE_FIELDS
+        or document.get("schema") != SCHEMA_TRUST
+    ):
         raise CryptoTrustError(Reason.MALFORMED, "trust file schema")
     issuers: dict[str, tuple[KeyRecord, ...]] = {}
     for issuer in document["issuers"]:

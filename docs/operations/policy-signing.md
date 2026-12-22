@@ -197,7 +197,7 @@ A `hybrid-v1` record carries a trust-layer envelope (`aigov.signed.v2`, purpose 
 
 ### Migration (explicit; nothing is automatic)
 
-1. Create the trust-layer trust file (`contracts/crypto-trust` format, schema `aigov.crypto_trust.v2`). Each key lists its purposes explicitly, including `policy_bundle`, and its active window. Set `AIGOV_TRUST_LAYER_FILE` to it.
+1. Create the trust-layer trust file with `python -m aigov_py.trust_migration --legacy LEGACY.json --mapping MAP.json --purposes policy_bundle --active-from 2026-01-01T00:00:00Z --out TRUST.json`. The mapping pairs each legacy Ed25519 key with its ML-DSA-65 public key, and may carry `active_until_utc` and `revoked_at_utc`. The tool refuses an unmapped or orphaned key, a missing or unknown purpose, and an existing output file. Set `AIGOV_TRUST_LAYER_FILE` to the result.
 2. Add a hybrid record to each bundle with `aigov_py.policy_hybrid.add_hybrid_record`. It keeps the classical records and refuses unless the trust layer accepts the envelope.
 3. Verify the migrated bundle with `policy_bundle_verify_once BUNDLE.json TRUST.json`. It must print `ok`.
 4. Only then set `AIGOV_POLICY_PROFILE=hybrid-v1`. Staging and production then refuse any bundle without a valid hybrid record.
