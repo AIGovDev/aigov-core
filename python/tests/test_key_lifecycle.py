@@ -1,109 +1,272 @@
-"""Key lifecycle for policy signatures: active-period limit, activation record, revocation, archival report."""
+"""Key lifecycle tooling: generation never prints a seed; every write is atomic and refused on rollback or edit."""
+
+from __future__ import annotations
 
 import base64
 import json
-from datetime import datetime, timedelta, timezone
+import os
+import stat
+from pathlib import Path
 
 import pytest
-from aigov_py.policy_bundle_signing import (
-    check_policy_bundle_archival,
-    key_id_for_public_key,
-    load_trust_from_env_json,
-    sign_policy_bundle_ed25519,
-    verify_policy_bundle_ed25519,
-)
-from nacl.signing import SigningKey
+from aigov_py.hybrid_export import public_keys
 
-SEED = bytes(range(1, 33))
-SK = SigningKey(SEED)
-PK_B64 = base64.b64encode(bytes(SK.verify_key)).decode("ascii")
-KID = key_id_for_public_key(bytes(SK.verify_key))
-ISSUER = "acme-lifecycle"
+from aigov_py import crypto_trust as ct
+from aigov_py import key_lifecycle as kl
+
+ISSUER = "lifecycle-issuer"
+ED_A, ML_A = bytes(range(32)), bytes(reversed(range(32)))
+ED_B, ML_B = bytes(range(1, 33)), bytes(reversed(range(1, 33)))
 
 
-def _ts(days_from_now: float) -> str:
-    return (datetime.now(timezone.utc) + timedelta(days=days_from_now)).strftime("%Y-%m-%dT%H:%M:%SZ")
+def _registry(path: Path, keys: list[dict]) -> None:
+    doc = {
+        "schema": ct.SCHEMA_TRUST_V3,
+        "issuers": [{"issuer_id": ISSUER, "keys": keys}],
+    }
+    ct.load_trust(doc)
+    path.write_text(json.dumps(doc), encoding="utf-8")
 
 
-def _trust(*, activated_days_ago=None, max_days=90, revoked=False, record_activation=True):
-    entry = {"issuer_id": ISSUER, "pubkeys_base64": [PK_B64]}
-    if max_days is not None:
-        entry["max_active_signing_key_days"] = max_days
-    if record_activation and activated_days_ago is not None:
-        entry["key_activations"] = [{"kid": KID, "activated_at_utc": _ts(-activated_days_ago)}]
-    if revoked:
-        entry["revoked_keys"] = [{"kid": KID, "revoked_at_utc": _ts(-1)}]
-    return load_trust_from_env_json(json.dumps([entry]))
+def _key(ed_seed: bytes, ml_seed: bytes, **over) -> dict:
+    ed, ml = public_keys(ed_seed, ml_seed)
+    base = {
+        "profile": "hybrid-v1",
+        "ed25519_public_key_base64": ed,
+        "ml_dsa_65_public_key_base64": ml,
+        "purposes": ["policy_bundle"],
+        "tenants": ["*"],
+        "active_from_utc": "2026-01-01T00:00:00Z",
+        "active_until_utc": None,
+        "revoked_at_utc": None,
+    }
+    base.update(over)
+    return base
 
 
-def _sign(tmp_path, trust_list):
-    src = tmp_path / "policy.json"
-    src.write_text(json.dumps({"schema": "aigov.policy.v1", "issuer": {"issuer_id": ISSUER}, "rules": []}))
-    out = tmp_path / "signed.json"
-    sign_policy_bundle_ed25519(
-        src,
-        out_path=out,
-        issuer_id=ISSUER,
-        signer="ci",
-        private_key_base64=base64.b64encode(SEED).decode("ascii"),
-        created_at_utc=_ts(0),
-        trust=trust_list,
+def _pubs(seed_ed: bytes, seed_ml: bytes) -> tuple[str, str]:
+    return public_keys(seed_ed, seed_ml)
+
+
+@pytest.fixture
+def registry(tmp_path: Path) -> Path:
+    path = tmp_path / "trust.json"
+    _registry(path, [_key(ED_A, ML_A)])
+    return path
+
+
+def test_generate_writes_private_seeds_with_owner_only_mode_and_prints_no_seed(
+    tmp_path: Path, capsys
+) -> None:
+    result = kl.generate(tmp_path / "keys")
+    printed = capsys.readouterr().out
+    assert not {
+        k for k in result if k.endswith("seed")
+    }  # seed files are paths, never seed material
+    for name in ("ed25519.seed", "ml_dsa_65.seed"):
+        path = tmp_path / "keys" / name
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        seed = path.read_bytes()
+        assert len(seed) == 32
+        assert base64.b64encode(seed).decode() not in printed
+        assert base64.b64encode(seed).decode() not in json.dumps(result)
+    ed, ml = public_keys(
+        (tmp_path / "keys" / "ed25519.seed").read_bytes(),
+        (tmp_path / "keys" / "ml_dsa_65.seed").read_bytes(),
     )
-    return json.loads(out.read_text(encoding="utf-8"))
+    assert (
+        result["ed25519_public_key_base64"] == ed
+        and result["ml_dsa_65_public_key_base64"] == ml
+    )
 
 
-def test_signing_refused_after_max_active_period(tmp_path):
-    with pytest.raises(ValueError, match="max_age_exceeded"):
-        _sign(tmp_path, _trust(activated_days_ago=100, max_days=90))
+def test_generate_never_overwrites_an_existing_seed(tmp_path: Path) -> None:
+    kl.generate(tmp_path / "keys")
+    with pytest.raises(FileExistsError):
+        kl.generate(tmp_path / "keys")
 
 
-def test_signing_allowed_inside_active_period(tmp_path):
-    doc = _sign(tmp_path, _trust(activated_days_ago=10, max_days=90))
-    assert doc["signatures"][0]["kid"] == KID
+def test_register_adds_a_key_and_writes_state(registry: Path) -> None:
+    ed, ml = _pubs(ED_B, ML_B)
+    kl.register(
+        registry,
+        issuer=ISSUER,
+        ed_pub=ed,
+        ml_pub=ml,
+        purposes=["policy_bundle"],
+        tenants=["tenant-a"],
+        active_from="2026-06-01T00:00:00Z",
+    )
+    doc = json.loads(registry.read_text())
+    assert len(doc["issuers"][0]["keys"]) == 2
+    assert Path(str(registry) + ".state.json").exists()
+    ct.load_trust(doc)
 
 
-def test_live_verification_refused_once_window_has_passed(tmp_path):
-    doc = _sign(tmp_path, _trust(activated_days_ago=10, max_days=90))
-    verify_policy_bundle_ed25519(doc, trust=_trust(activated_days_ago=10, max_days=90))
-    with pytest.raises(ValueError, match="max_age_exceeded"):
-        verify_policy_bundle_ed25519(doc, trust=_trust(activated_days_ago=200, max_days=90))
+def test_a_key_is_registered_once(registry: Path) -> None:
+    ed, ml = _pubs(ED_A, ML_A)
+    with pytest.raises(kl.LifecycleError, match="already listed"):
+        kl.register(
+            registry,
+            issuer=ISSUER,
+            ed_pub=ed,
+            ml_pub=ml,
+            purposes=["policy_bundle"],
+            tenants=["*"],
+            active_from="2026-06-01T00:00:00Z",
+        )
 
 
-def test_live_verification_requires_activation_record_when_limit_configured(tmp_path):
-    doc = _sign(tmp_path, _trust(activated_days_ago=10, max_days=90))
-    with pytest.raises(ValueError, match="no_activation_record"):
-        verify_policy_bundle_ed25519(doc, trust=_trust(record_activation=False, max_days=90))
+def test_rotation_ends_the_old_key_and_starts_the_new_one_at_the_same_instant(
+    registry: Path,
+) -> None:
+    old_ed, _ = _pubs(ED_A, ML_A)
+    new_ed, new_ml = _pubs(ED_B, ML_B)
+    kl.rotate(
+        registry,
+        issuer=ISSUER,
+        old_ed_pub=old_ed,
+        new_ed_pub=new_ed,
+        new_ml_pub=new_ml,
+        cutover="2026-06-01T00:00:00Z",
+    )
+    keys = json.loads(registry.read_text())["issuers"][0]["keys"]
+    old = next(k for k in keys if k["ed25519_public_key_base64"] == old_ed)
+    new = next(k for k in keys if k["ed25519_public_key_base64"] == new_ed)
+    assert old["active_until_utc"] == "2026-06-01T00:00:00Z"
+    assert new["active_from_utc"] == "2026-06-01T00:00:00Z"
+    assert new["tenants"] == old["tenants"] and new["purposes"] == old["purposes"]
 
 
-def test_no_limit_configured_means_no_window_check(tmp_path):
-    doc = _sign(tmp_path, _trust(activated_days_ago=10, max_days=None))
-    verify_policy_bundle_ed25519(doc, trust=_trust(activated_days_ago=5000, max_days=None))
+def test_rotation_refuses_a_cutover_before_the_old_key_was_active(
+    registry: Path,
+) -> None:
+    old_ed, _ = _pubs(ED_A, ML_A)
+    new_ed, new_ml = _pubs(ED_B, ML_B)
+    with pytest.raises(kl.LifecycleError, match="after the old key became active"):
+        kl.rotate(
+            registry,
+            issuer=ISSUER,
+            old_ed_pub=old_ed,
+            new_ed_pub=new_ed,
+            new_ml_pub=new_ml,
+            cutover="2025-01-01T00:00:00Z",
+        )
 
 
-def test_archival_reports_lifecycle_without_claiming_signing_time(tmp_path):
-    doc = _sign(tmp_path, _trust(activated_days_ago=10, max_days=90))
-    # Archival verification does not refuse on an expired window; it reports and labels the time.
-    (report,) = check_policy_bundle_archival(doc, trust=_trust(activated_days_ago=200, max_days=90))
-    assert report.signature_valid is True
-    assert report.status == "signature_valid_time_unverified"
-    assert report.key_activated_at_utc is not None
-    assert report.max_active_signing_key_days == 90
-    assert report.signing_time_verified is False
+def test_revocation_is_final(registry: Path) -> None:
+    ed, _ = _pubs(ED_A, ML_A)
+    kl.revoke(registry, issuer=ISSUER, ed_pub=ed, revoked_at="2026-07-01T00:00:00Z")
+    with pytest.raises(kl.LifecycleError, match="already revoked"):
+        kl.revoke(registry, issuer=ISSUER, ed_pub=ed, revoked_at="2026-08-01T00:00:00Z")
+    key = json.loads(registry.read_text())["issuers"][0]["keys"][0]
+    assert key["revoked_at_utc"] == "2026-07-01T00:00:00Z"
 
 
-def test_revoked_key_refused_live_and_reported_archival(tmp_path):
-    doc = _sign(tmp_path, _trust(activated_days_ago=10, max_days=90))
-    with pytest.raises(ValueError, match="revoked"):
-        verify_policy_bundle_ed25519(doc, trust=_trust(activated_days_ago=10, max_days=90, revoked=True))
-    (report,) = check_policy_bundle_archival(doc, trust=_trust(activated_days_ago=10, max_days=90, revoked=True))
-    assert report.status == "key_revoked_time_unverified"
+def test_a_rolled_back_registry_is_refused(registry: Path) -> None:
+    older = registry.read_text()  # the registry before any change
+    ed, _ = _pubs(ED_A, ML_A)
+    kl.revoke(registry, issuer=ISSUER, ed_pub=ed, revoked_at="2026-07-01T00:00:00Z")
+    registry.write_text(older, encoding="utf-8")  # swap the older copy back in
+    with pytest.raises(kl.LifecycleError, match="rolled back|edited outside"):
+        kl.revoke(registry, issuer=ISSUER, ed_pub=ed, revoked_at="2026-07-02T00:00:00Z")
 
 
-def test_activation_for_unlisted_key_is_rejected_at_load():
-    bad = [{
-        "issuer_id": ISSUER,
-        "pubkeys_base64": [PK_B64],
-        "key_activations": [{"kid": "0" * 64, "activated_at_utc": _ts(-1)}],
-    }]
-    with pytest.raises(ValueError, match="not a listed public key"):
-        load_trust_from_env_json(json.dumps(bad))
+def test_an_out_of_band_edit_is_detected(registry: Path) -> None:
+    ed, ml = _pubs(ED_B, ML_B)
+    kl.register(
+        registry,
+        issuer=ISSUER,
+        ed_pub=ed,
+        ml_pub=ml,
+        purposes=["policy_bundle"],
+        tenants=["*"],
+        active_from="2026-06-01T00:00:00Z",
+    )
+    doc = json.loads(registry.read_text())
+    doc["issuers"][0]["keys"][0]["purposes"] = [
+        "audit_export"
+    ]  # a real edit made outside the tool
+    registry.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(kl.LifecycleError, match="edited outside"):
+        kl.register(
+            registry,
+            issuer=ISSUER,
+            ed_pub=_pubs(bytes([7]) * 32, bytes([8]) * 32)[0],
+            ml_pub=_pubs(bytes([7]) * 32, bytes([8]) * 32)[1],
+            purposes=["policy_bundle"],
+            tenants=["*"],
+            active_from="2026-06-01T00:00:00Z",
+        )
+
+
+def test_a_failed_write_leaves_the_registry_unchanged(
+    registry: Path, monkeypatch
+) -> None:
+    before = registry.read_text()
+    ed, ml = _pubs(ED_B, ML_B)
+
+    def boom(src, dst):
+        raise OSError("simulated crash before the rename")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        kl.register(
+            registry,
+            issuer=ISSUER,
+            ed_pub=ed,
+            ml_pub=ml,
+            purposes=["policy_bundle"],
+            tenants=["*"],
+            active_from="2026-06-01T00:00:00Z",
+        )
+    assert registry.read_text() == before
+    assert not list(registry.parent.glob("*.tmp")), "no temp file is left behind"
+
+
+def test_an_unloadable_registry_is_never_edited(tmp_path: Path) -> None:
+    path = tmp_path / "trust.json"
+    path.write_text(
+        json.dumps({"schema": "aigov.crypto_trust.v2", "issuers": []}) + "x",
+        encoding="utf-8",
+    )
+    with pytest.raises((kl.LifecycleError, ValueError, ct.CryptoTrustError)):
+        kl.revoke(
+            path,
+            issuer=ISSUER,
+            ed_pub=_pubs(ED_A, ML_A)[0],
+            revoked_at="2026-07-01T00:00:00Z",
+        )
+
+
+def test_cli_reports_refusals_with_a_nonzero_status(registry: Path, capsys) -> None:
+    ed, _ = _pubs(ED_A, ML_A)
+    code = kl._main(
+        [
+            "revoke",
+            "--registry",
+            str(registry),
+            "--issuer",
+            ISSUER,
+            "--ed25519-public",
+            ed,
+            "--revoked-at",
+            "2026-07-01T00:00:00Z",
+        ]
+    )
+    assert code == 0
+    code = kl._main(
+        [
+            "revoke",
+            "--registry",
+            str(registry),
+            "--issuer",
+            ISSUER,
+            "--ed25519-public",
+            ed,
+            "--revoked-at",
+            "2026-07-01T00:00:00Z",
+        ]
+    )
+    assert code == 1
+    assert "refused" in capsys.readouterr().err
