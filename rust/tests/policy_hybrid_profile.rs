@@ -236,3 +236,26 @@ fn the_hybrid_profile_cannot_run_without_its_trust_roots() {
     .expect_err("no trust roots, no verification");
     assert!(err.contains("AIGOV_TRUST_LAYER_FILE required"), "{err}");
 }
+
+#[test]
+fn historical_validity_follows_the_trusted_acceptance_time_not_the_claimed_one() {
+    use aigov_audit::policy_signing::verify_hybrid_policy_as_of;
+    // The key is revoked on 2029-06-01. The envelope claims a creation time before the revocation.
+    let trust = trust_with(
+        common::ISSUER,
+        &["policy_bundle"],
+        "2020-01-01T00:00:00Z",
+        None,
+        Some("2029-06-01T00:00:00Z"),
+    );
+    let doc = signed_bundle("policy_bundle", common::ISSUER, &valid_trust());
+    let policy: AIGovPolicyV1 = serde_json::from_value(doc.clone()).unwrap();
+    // Accepted before the revocation (trusted history says so): historically valid.
+    let before: DateTime<Utc> = "2029-03-01T00:00:00Z".parse().unwrap();
+    verify_hybrid_policy_as_of(&trust, &doc, &policy, before).expect("accepted before revocation");
+    // Accepted after the revocation: refused, whatever creation time the signer claimed.
+    let after: DateTime<Utc> = "2029-07-01T00:00:00Z".parse().unwrap();
+    let err = verify_hybrid_policy_as_of(&trust, &doc, &policy, after)
+        .expect_err("accepted after revocation");
+    assert!(err.contains("key_revoked"), "{err}");
+}

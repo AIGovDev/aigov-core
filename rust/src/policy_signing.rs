@@ -892,6 +892,29 @@ pub fn verify_hybrid_policy(
     policy: &AIGovPolicyV1,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
+    verify_hybrid_policy_at(trust, raw, policy, now, now)
+}
+
+/// Historical verification: was this bundle valid when it was accepted? `accepted_at` must come from the
+/// append-only revision history (`policy_anchor::accepted_at`), never from a signer-claimed time. Signature
+/// expiry and key validity are both judged at that trusted time, so a key revoked after acceptance does not
+/// invalidate evidence accepted before the revocation, and a key revoked before acceptance refuses it.
+pub fn verify_hybrid_policy_as_of(
+    trust: &crate::crypto_trust::TrustStore,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+    accepted_at: DateTime<Utc>,
+) -> Result<(), String> {
+    verify_hybrid_policy_at(trust, raw, policy, accepted_at, accepted_at)
+}
+
+fn verify_hybrid_policy_at(
+    trust: &crate::crypto_trust::TrustStore,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+    now: DateTime<Utc>,
+    key_time: DateTime<Utc>,
+) -> Result<(), String> {
     let payload = hybrid_payload(raw)?;
     let bundle_digest = crate::crypto_trust::payload_digest(&payload)
         .map_err(|e| format!("policy bundle payload refused: {}", e.reason.as_str()))?;
@@ -929,7 +952,7 @@ pub fn verify_hybrid_policy(
             now,
             &["hybrid-v1"],
             Some(&bundle_digest),
-            Some(now),
+            Some(key_time),
         );
         if reason == crate::crypto_trust::Reason::Ok {
             return Ok(());

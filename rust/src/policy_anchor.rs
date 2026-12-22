@@ -357,6 +357,7 @@ pub async fn reconcile_all_and_commit(
                 .execute(&mut *tx)
                 .await
                 .map_err(db_err)?;
+                record_acceptance(&mut tx, &p.policy_id, candidate_rev, &p.digest_sha256).await?;
             }
             DbAction::Advance => {
                 sqlx::query(
@@ -368,6 +369,7 @@ pub async fn reconcile_all_and_commit(
                 .execute(&mut *tx)
                 .await
                 .map_err(db_err)?;
+                record_acceptance(&mut tx, &p.policy_id, candidate_rev, &p.digest_sha256).await?;
             }
         }
     }
@@ -588,4 +590,43 @@ mod rotation_regressions {
         let plan = decide(Some((7, "d7")), Some((7, "d7")), (8, "d8"), true).unwrap();
         assert_eq!(plan.db, super::DbAction::Advance);
     }
+}
+
+/// Record when a revision was first accepted, by the database clock. Append-only: a revision is recorded once.
+async fn record_acceptance(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    policy_id: &str,
+    revision: u64,
+    digest_sha256: &str,
+) -> Result<(), String> {
+    sqlx::query(
+        "insert into policy_revision_history (policy_id, revision, digest_sha256) values ($1, $2, $3) on conflict do nothing",
+    )
+    .bind(policy_id)
+    .bind(revision as i64)
+    .bind(digest_sha256)
+    .execute(&mut **tx)
+    .await
+    .map(|_| ())
+    .map_err(db_err)
+}
+
+/// The trusted time a policy revision was first accepted, from the append-only history. `None` when the
+/// revision was never accepted under this digest. This is the only time a historical verification may use.
+pub async fn accepted_at(
+    pool: &DbPool,
+    policy_id: &str,
+    revision: u64,
+    digest_sha256: &str,
+) -> Result<Option<chrono::DateTime<chrono::Utc>>, String> {
+    let row: Option<(chrono::DateTime<chrono::Utc>,)> = sqlx::query_as(
+        "select accepted_at from policy_revision_history where policy_id = $1 and revision = $2 and digest_sha256 = $3",
+    )
+    .bind(policy_id)
+    .bind(revision as i64)
+    .bind(digest_sha256)
+    .fetch_optional(pool)
+    .await
+    .map_err(db_err)?;
+    Ok(row.map(|(t,)| t))
 }
