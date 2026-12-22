@@ -11,8 +11,7 @@
 //! evaluated under the ledger lock on every consequential call. Because it reads the durable ledger, it
 //! holds across concurrent requests and process restarts.
 //!
-//! Legacy approvals (no `approval_schema`) keep their historical behaviour. Set
-//! `AIGOV_APPROVAL_REQUIRE_V2=1` to refuse them for consequential calls.
+//! v2 is required by default. Legacy approvals are refused unless `AIGOV_APPROVAL_ALLOW_LEGACY=1` is set.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -134,9 +133,12 @@ pub fn max_lifetime_from_env() -> i64 {
         .unwrap_or(DEFAULT_MAX_LIFETIME_SECONDS)
 }
 
+/// v2 is required by default. Legacy approvals (no `approval_schema`) authorize nothing unless the operator
+/// explicitly sets `AIGOV_APPROVAL_ALLOW_LEGACY=1`. The legacy path exists only to keep historical records
+/// verifiable; it is not a fallback for new protected operations.
 pub fn require_v2_from_env() -> bool {
-    matches!(
-        std::env::var("AIGOV_APPROVAL_REQUIRE_V2").ok().as_deref().map(str::trim),
+    !matches!(
+        std::env::var("AIGOV_APPROVAL_ALLOW_LEGACY").ok().as_deref().map(str::trim),
         Some("1") | Some("true")
     )
 }
