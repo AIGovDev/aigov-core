@@ -27,6 +27,7 @@ pub mod policy_store;
 pub mod policy_watermark;
 pub mod principals;
 pub mod projection;
+pub mod registry_snapshot;
 pub mod request_limits;
 pub mod rfc3161;
 pub mod schema;
