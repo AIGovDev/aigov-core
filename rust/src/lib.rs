@@ -19,6 +19,7 @@ pub mod policy;
 pub mod policy_anchor;
 pub mod policy_config;
 pub mod policy_engine;
+pub mod policy_historical;
 pub mod policy_signing;
 pub mod policy_store;
 pub mod policy_watermark;
