@@ -433,7 +433,24 @@ async fn get_health() -> Json<Value> {
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {
-    let body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    let mut body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    // Additive: the policy revisions in force, so a caller can bind an approval to the revision Core enforces.
+    // Clients that ignore unknown fields are unaffected.
+    if let Some(obj) = body.as_object_mut() {
+        let revisions: Vec<Value> = st
+            .policy_store
+            .in_force_revisions()
+            .iter()
+            .map(|a| {
+                json!({
+                    "policy_id": a.policy_id,
+                    "version": a.version_raw,
+                    "digest_sha256": a.digest_sha256,
+                })
+            })
+            .collect();
+        obj.insert("policy_revisions_in_force".to_string(), Value::Array(revisions));
+    }
     Json(body)
 }
 

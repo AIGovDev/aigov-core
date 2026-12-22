@@ -314,3 +314,50 @@ pub fn refusal_for_tenant(
     };
     Ok(refusal(events, call, &ctx))
 }
+
+/// Ingest-time check of a v2 approval. It proves the approval is well formed, validly signed by a trusted and
+/// unrevoked approver key, and inside its window. Binding to a particular call happens at execution time,
+/// where `refusal` runs under the ledger lock. Returns a stable reason code on refusal.
+pub fn check_at_ingest(
+    approval: &EvidenceEvent,
+    now: DateTime<Utc>,
+    trust: &ApprovalTrust,
+    max_lifetime_seconds: i64,
+) -> Result<(), &'static str> {
+    if text(approval, "approval_id") != approval.event_id {
+        return Err("approval_id_mismatch");
+    }
+    let message = binding_message(approval)?;
+    let issued = DateTime::parse_from_rfc3339(text(approval, "issued_at_utc"))
+        .map_err(|_| "approval_fields_missing")?
+        .with_timezone(&Utc);
+    let expires = DateTime::parse_from_rfc3339(text(approval, "expires_at_utc"))
+        .map_err(|_| "approval_fields_missing")?
+        .with_timezone(&Utc);
+    if expires <= issued || (expires - issued).num_seconds() > max_lifetime_seconds {
+        return Err("approval_lifetime_exceeded");
+    }
+    if now < issued {
+        return Err("approval_not_yet_valid");
+    }
+    if now >= expires {
+        return Err("approval_expired");
+    }
+    let kid = text(approval, "signing_kid").to_ascii_lowercase();
+    let approver = text(approval, "approver_id");
+    let Some(entry) = trust.entries.iter().find(|e| e.approvers.contains(approver)) else {
+        return Err("approval_approver_unauthorized");
+    };
+    if entry.revoked_kids.contains(&kid) {
+        return Err("approval_key_revoked");
+    }
+    let Some((_, key)) = entry.keys.iter().find(|(k, _)| *k == kid) else {
+        return Err("approval_key_untrusted");
+    };
+    let sig_raw = base64::engine::general_purpose::STANDARD
+        .decode(text(approval, "signature"))
+        .map_err(|_| "approval_signature_invalid")?;
+    let sig_bytes: [u8; 64] = sig_raw.as_slice().try_into().map_err(|_| "approval_signature_invalid")?;
+    key.verify_strict(&message, &Signature::from_bytes(&sig_bytes))
+        .map_err(|_| "approval_signature_invalid")
+}

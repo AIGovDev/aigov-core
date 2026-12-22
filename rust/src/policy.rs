@@ -416,6 +416,20 @@ fn enforce_human_approved(
     cfg: &PolicyConfig,
 ) -> Result<(), PolicyViolation> {
     let p = &event.payload;
+    // A tool-call approval (approval-evidence v2) is validated by its own contract: the model-lifecycle fields
+    // below do not apply to it. Execution-time binding is checked when the call is made (approval_evidence::refusal).
+    if p.get("approval_schema").is_some() {
+        let trust = crate::approval_evidence::trust_from_env().map_err(|e| {
+            PolicyViolation::new("approval_trust_invalid", format!("approval trust configuration invalid: {e}"))
+        })?;
+        return crate::approval_evidence::check_at_ingest(
+            event,
+            chrono::Utc::now(),
+            trust,
+            crate::approval_evidence::max_lifetime_from_env(),
+        )
+        .map_err(|reason| PolicyViolation::new(reason, format!("human approval refused: {reason}")));
+    }
 
     let scope_ok = matches!(
         p.get("scope").and_then(|v| v.as_str()),
