@@ -270,3 +270,137 @@ def test_cli_reports_refusals_with_a_nonzero_status(registry: Path, capsys) -> N
     )
     assert code == 1
     assert "refused" in capsys.readouterr().err
+
+
+def _crash_on_replace(monkeypatch, n: int) -> None:
+    """Fail the n-th atomic rename of the next operation, simulating a crash at that step."""
+    real = os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] == n:
+            raise OSError("simulated crash")
+        return real(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+
+
+def test_a_concurrent_operation_is_refused_while_the_registry_is_locked(
+    registry: Path,
+) -> None:
+    import fcntl
+
+    ed, ml = _pubs(ED_B, ML_B)
+    lock = registry.with_name(registry.name + ".lock")
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        with pytest.raises(kl.LifecycleError, match="locked by another operation"):
+            kl.register(
+                registry,
+                issuer=ISSUER,
+                ed_pub=ed,
+                ml_pub=ml,
+                purposes=["policy_bundle"],
+                tenants=["*"],
+                active_from="2026-06-01T00:00:00Z",
+            )
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    assert (
+        len(json.loads(registry.read_text())["issuers"][0]["keys"]) == 1
+    )  # the refused write changed nothing
+
+
+def test_a_crash_before_the_registry_write_leaves_the_change_undone_and_retryable(
+    registry: Path, monkeypatch
+) -> None:
+    ed, ml = _pubs(ED_B, ML_B)
+    before = registry.read_text()
+    _crash_on_replace(monkeypatch, 2)  # intent written, registry write crashes
+    with pytest.raises(OSError):
+        kl.register(
+            registry,
+            issuer=ISSUER,
+            ed_pub=ed,
+            ml_pub=ml,
+            purposes=["policy_bundle"],
+            tenants=["*"],
+            active_from="2026-06-01T00:00:00Z",
+        )
+    monkeypatch.undo()
+    assert registry.read_text() == before  # the registry is unchanged
+    kl.register(
+        registry,
+        issuer=ISSUER,
+        ed_pub=ed,
+        ml_pub=ml,
+        purposes=["policy_bundle"],
+        tenants=["*"],
+        active_from="2026-06-01T00:00:00Z",
+    )  # recovery: the pending intent is resolved and the retry succeeds
+    assert len(json.loads(registry.read_text())["issuers"][0]["keys"]) == 2
+
+
+def test_a_crash_after_the_registry_write_is_committed_on_the_next_operation(
+    registry: Path, monkeypatch
+) -> None:
+    ed, ml = _pubs(ED_B, ML_B)
+    _crash_on_replace(monkeypatch, 3)  # intent and registry written, commit crashes
+    with pytest.raises(OSError):
+        kl.register(
+            registry,
+            issuer=ISSUER,
+            ed_pub=ed,
+            ml_pub=ml,
+            purposes=["policy_bundle"],
+            tenants=["*"],
+            active_from="2026-06-01T00:00:00Z",
+        )
+    monkeypatch.undo()
+    # The registry holds the intended change; the next load accepts it as committed, and the serial keeps counting.
+    kl.revoke(
+        registry,
+        issuer=ISSUER,
+        ed_pub=_pubs(ED_A, ML_A)[0],
+        revoked_at="2026-07-01T00:00:00Z",
+    )
+    state = json.loads(Path(str(registry) + ".state.json").read_text())
+    assert "pending" not in state
+    assert (
+        state["serial"] == 2
+    )  # the intended register (recovered as serial 1), then the revocation (serial 2)
+
+
+def test_a_registry_matching_neither_the_committed_nor_the_pending_state_is_refused(
+    registry: Path, monkeypatch
+) -> None:
+    ed, ml = _pubs(ED_B, ML_B)
+    _crash_on_replace(monkeypatch, 2)
+    with pytest.raises(OSError):
+        kl.register(
+            registry,
+            issuer=ISSUER,
+            ed_pub=ed,
+            ml_pub=ml,
+            purposes=["policy_bundle"],
+            tenants=["*"],
+            active_from="2026-06-01T00:00:00Z",
+        )
+    monkeypatch.undo()
+    doc = json.loads(registry.read_text())
+    doc["issuers"][0]["keys"][0]["purposes"] = [
+        "audit_export"
+    ]  # a third state, neither committed nor intended
+    registry.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(
+        kl.LifecycleError, match="neither the committed nor the pending"
+    ):
+        kl.revoke(
+            registry,
+            issuer=ISSUER,
+            ed_pub=_pubs(ED_A, ML_A)[0],
+            revoked_at="2026-07-01T00:00:00Z",
+        )

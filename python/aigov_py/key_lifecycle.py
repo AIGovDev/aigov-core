@@ -6,21 +6,34 @@ Commands:
   rotate     end an old key and start a new one at an explicit cutover time (no gap, no overlap)
   revoke     set a key's revocation time once; a revoked key cannot be revoked again
 
-Every write is atomic (temp file, fsync, rename) and is refused unless the registry matches the sidecar that the last
-write recorded. The sidecar holds the serial and SHA-256 of the registry this tool last wrote, so an older copy of
-the registry cannot be swapped in (rollback) and an out-of-band edit is detected. Private seeds are never printed.
+Concurrency: each registry change holds an exclusive, non-blocking lock. A second operation is refused, never
+interleaved.
+
+Crash consistency: a change is made in three durable steps. (1) An intent records the committed serial and hash and the
+pending serial and hash. (2) The registry is replaced atomically. (3) The committed state is written. A crash at any
+step is recovered on the next operation: a registry that matches the intent is accepted as the new state, a registry
+that matches the committed state means the change never happened, and any other registry is refused.
+
+Rollback: the committed state records the serial and SHA-256 of the registry this tool last wrote, so an older copy of
+the registry cannot be swapped in silently. Simultaneous rollback of the registry and its state is NOT detected here;
+that needs an independent anchor (see docs/security/KEY_LIFECYCLE_THREAT_MODEL.md).
+
+Private seeds are never printed.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import copy
+import fcntl
 import hashlib
 import json
 import os
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -56,28 +69,58 @@ def _read_state(path: Path) -> dict[str, Any] | None:
         return None
     state = json.loads(side.read_text(encoding="utf-8"))
     if not isinstance(state, dict) or state.get("schema") != SIDECAR_SCHEMA:
-        raise LifecycleError(
-            "registry state file is not recognised; refusing to continue"
-        )
+        raise LifecycleError("registry state file is not recognised; refusing to continue")
     return state
 
 
+def _committed(state: dict[str, Any]) -> dict[str, Any]:
+    return {"schema": SIDECAR_SCHEMA, "serial": state["serial"], "sha256": state["sha256"]}
+
+
+@contextlib.contextmanager
+def _locked(path: Path) -> Iterator[None]:
+    """Exclusive, non-blocking lock for one registry. A second operation is refused, never interleaved."""
+    lock_path = path.with_name(path.name + ".lock")
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise LifecycleError("registry is locked by another operation; retry") from exc
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
 def load_registry(path: Path) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """Read a registry and check it against the sidecar. Refuses a rollback or an out-of-band edit."""
+    """Read a registry and check it against the committed state and any pending intent."""
     doc = json.loads(path.read_text(encoding="utf-8"))
     ct.load_trust(doc)  # strict: a registry that does not load is never edited
     state = _read_state(path)
-    if state is not None and state.get("sha256") != _digest(doc):
-        raise LifecycleError(
-            "registry does not match the last state this tool wrote (edited outside the tool or rolled back)"
-        )
-    return doc, state
+    if state is None:
+        return doc, None
+    sha = _digest(doc)
+    pending = state.get("pending")
+    if pending is None:
+        if state["sha256"] != sha:
+            raise LifecycleError(
+                "registry does not match the last state this tool wrote (edited outside the tool or rolled back)"
+            )
+        return doc, _committed(state)
+    if sha == pending["sha256"]:
+        # The registry was replaced but the commit did not complete: the change happened, so it is committed now.
+        return doc, {"schema": SIDECAR_SCHEMA, "serial": pending["serial"], "sha256": sha}
+    if sha == state["sha256"]:
+        # The crash came before the registry was replaced: the change never happened.
+        return doc, _committed(state)
+    raise LifecycleError(
+        "registry matches neither the committed nor the pending state; refusing (possible rollback or tampering)"
+    )
 
 
 def _atomic_write(path: Path, data: str) -> None:
-    fd, tmp = tempfile.mkstemp(
-        dir=str(path.parent), prefix=path.name + ".", suffix=".tmp"
-    )
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(data)
@@ -91,15 +134,28 @@ def _atomic_write(path: Path, data: str) -> None:
 
 
 def write_registry(
-    path: Path, doc: dict[str, Any], previous: dict[str, Any] | None
+    path: Path,
+    doc: dict[str, Any],
+    previous_doc: dict[str, Any],
+    committed: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Validate, then write the registry and its sidecar atomically. The registry is written before its state."""
+    """Write a registry change in three durable steps: intent, registry, commit. The caller holds the lock."""
     ct.load_trust(doc)  # never write what the strict loader would refuse
-    serial = (previous or {}).get("serial", 0) + 1
-    state = {"schema": SIDECAR_SCHEMA, "serial": serial, "sha256": _digest(doc)}
+    base_serial = (committed or {}).get("serial", 0)
+    base_sha = (committed or {}).get("sha256", _digest(previous_doc))
+    new_serial = base_serial + 1
+    new_sha = _digest(doc)
+    intent = {
+        "schema": SIDECAR_SCHEMA,
+        "serial": base_serial,
+        "sha256": base_sha,
+        "pending": {"serial": new_serial, "sha256": new_sha},
+    }
+    _atomic_write(_sidecar(path), json.dumps(intent, indent=2) + "\n")
     _atomic_write(path, json.dumps(doc, indent=2) + "\n")
-    _atomic_write(_sidecar(path), json.dumps(state, indent=2) + "\n")
-    return state
+    final = {"schema": SIDECAR_SCHEMA, "serial": new_serial, "sha256": new_sha}
+    _atomic_write(_sidecar(path), json.dumps(final, indent=2) + "\n")
+    return final
 
 
 def _keys(doc: dict[str, Any], issuer: str) -> list[dict[str, Any]]:
@@ -110,9 +166,7 @@ def _keys(doc: dict[str, Any], issuer: str) -> list[dict[str, Any]]:
 
 
 def _find(doc: dict[str, Any], issuer: str, ed_pub: str) -> dict[str, Any]:
-    matches = [
-        k for k in _keys(doc, issuer) if k["ed25519_public_key_base64"] == ed_pub
-    ]
+    matches = [k for k in _keys(doc, issuer) if k["ed25519_public_key_base64"] == ed_pub]
     if len(matches) != 1:
         raise LifecycleError(
             "the Ed25519 public key is not listed for this issuer (or is listed more than once)"
@@ -151,31 +205,31 @@ def register(
     active_from: str,
     active_until: str | None = None,
 ) -> dict[str, Any]:
-    doc, state = load_registry(path)
-    updated = copy.deepcopy(doc)
-    if any(
-        k["ed25519_public_key_base64"] == ed_pub
-        or k["ml_dsa_65_public_key_base64"] == ml_pub
-        for issuer_entry in updated["issuers"]
-        for k in issuer_entry["keys"]
-    ):
-        raise LifecycleError("this key is already listed; a key is registered once")
-    _keys(updated, issuer).append(
-        {
-            "profile": "hybrid-v1",
-            "ed25519_public_key_base64": ed_pub,
-            "ml_dsa_65_public_key_base64": ml_pub,
-            "purposes": list(purposes),
-            "tenants": list(tenants),
-            "active_from_utc": _canonical(active_from, "active_from_utc"),
-            "active_until_utc": None
-            if active_until is None
-            else _canonical(active_until, "active_until_utc"),
-            "revoked_at_utc": None,
-        }
-    )
-    write_registry(path, updated, state)
-    return updated
+    with _locked(path):
+        doc, state = load_registry(path)
+        updated = copy.deepcopy(doc)
+        if any(
+            k["ed25519_public_key_base64"] == ed_pub or k["ml_dsa_65_public_key_base64"] == ml_pub
+            for entry in updated["issuers"]
+            for k in entry["keys"]
+        ):
+            raise LifecycleError("this key is already listed; a key is registered once")
+        _keys(updated, issuer).append(
+            {
+                "profile": "hybrid-v1",
+                "ed25519_public_key_base64": ed_pub,
+                "ml_dsa_65_public_key_base64": ml_pub,
+                "purposes": list(purposes),
+                "tenants": list(tenants),
+                "active_from_utc": _canonical(active_from, "active_from_utc"),
+                "active_until_utc": None
+                if active_until is None
+                else _canonical(active_until, "active_until_utc"),
+                "revoked_at_utc": None,
+            }
+        )
+        write_registry(path, updated, doc, state)
+        return updated
 
 
 def rotate(
@@ -188,47 +242,45 @@ def rotate(
     cutover: str,
 ) -> dict[str, Any]:
     """The old key stops being valid at the cutover; the new key is valid from the same instant. No gap, no overlap."""
-    doc, state = load_registry(path)
-    cutover = _canonical(cutover, "cutover")
-    updated = copy.deepcopy(doc)
-    old = _find(updated, issuer, old_ed_pub)
-    if old["revoked_at_utc"] is not None:
-        raise LifecycleError(
-            "the old key is revoked; rotation starts from an active key"
+    with _locked(path):
+        doc, state = load_registry(path)
+        cutover = _canonical(cutover, "cutover")
+        updated = copy.deepcopy(doc)
+        old = _find(updated, issuer, old_ed_pub)
+        if old["revoked_at_utc"] is not None:
+            raise LifecycleError("the old key is revoked; rotation starts from an active key")
+        if old["active_until_utc"] is not None:
+            raise LifecycleError("the old key already has an end time; rotation refuses to move it")
+        if not old["active_from_utc"] < cutover:
+            raise LifecycleError("the cutover must be after the old key became active")
+        old["active_until_utc"] = cutover
+        _keys(updated, issuer).append(
+            {
+                "profile": "hybrid-v1",
+                "ed25519_public_key_base64": new_ed_pub,
+                "ml_dsa_65_public_key_base64": new_ml_pub,
+                "purposes": list(old["purposes"]),
+                "tenants": list(old["tenants"]),
+                "active_from_utc": cutover,
+                "active_until_utc": None,
+                "revoked_at_utc": None,
+            }
         )
-    if old["active_until_utc"] is not None:
-        raise LifecycleError(
-            "the old key already has an end time; rotation refuses to move it"
-        )
-    if not (old["active_from_utc"] < cutover):
-        raise LifecycleError("the cutover must be after the old key became active")
-    old["active_until_utc"] = cutover
-    _keys(updated, issuer).append(
-        {
-            "profile": "hybrid-v1",
-            "ed25519_public_key_base64": new_ed_pub,
-            "ml_dsa_65_public_key_base64": new_ml_pub,
-            "purposes": list(old["purposes"]),
-            "tenants": list(old["tenants"]),
-            "active_from_utc": cutover,
-            "active_until_utc": None,
-            "revoked_at_utc": None,
-        }
-    )
-    write_registry(path, updated, state)
-    return updated
+        write_registry(path, updated, doc, state)
+        return updated
 
 
 def revoke(path: Path, *, issuer: str, ed_pub: str, revoked_at: str) -> dict[str, Any]:
     """Set the revocation time once. A revoked key cannot be revoked again, so the time cannot be moved later."""
-    doc, state = load_registry(path)
-    updated = copy.deepcopy(doc)
-    key = _find(updated, issuer, ed_pub)
-    if key["revoked_at_utc"] is not None:
-        raise LifecycleError("the key is already revoked; its revocation time is final")
-    key["revoked_at_utc"] = _canonical(revoked_at, "revoked_at")
-    write_registry(path, updated, state)
-    return updated
+    with _locked(path):
+        doc, state = load_registry(path)
+        updated = copy.deepcopy(doc)
+        key = _find(updated, issuer, ed_pub)
+        if key["revoked_at_utc"] is not None:
+            raise LifecycleError("the key is already revoked; its revocation time is final")
+        key["revoked_at_utc"] = _canonical(revoked_at, "revoked_at")
+        write_registry(path, updated, doc, state)
+        return updated
 
 
 def _main(argv: list[str] | None = None) -> int:
