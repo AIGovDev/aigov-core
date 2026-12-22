@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, NoReturn, Protocol
 from urllib.parse import urlencode, urljoin, urlparse
 
+from aigov_py._http_redirects import build_aigov_opener
 from aigov_py.canonical_json import canonical_bytes
 
 from aigov_py.runtime.exceptions import (
@@ -47,7 +48,12 @@ class HTTPTransport(Protocol):
 
 
 class JsonHttpTransport:
-    """Low-level JSON HTTP helper (separate from domain parsing)."""
+    """Low-level JSON HTTP helper (separate from domain parsing).
+
+    The default opener rejects redirects for authenticated or project-scoped calls.
+    An explicitly injected opener or transport is trusted to enforce that same
+    boundary; it is not modified here.
+    """
 
     def __init__(
         self,
@@ -55,7 +61,7 @@ class JsonHttpTransport:
         opener: urllib.request.OpenerDirector | None = None,
         default_timeout_sec: float = 30.0,
     ) -> None:
-        self._opener = opener or urllib.request.build_opener()
+        self._opener = opener or build_aigov_opener()
         self.default_timeout_sec = float(default_timeout_sec)
         if self.default_timeout_sec <= 0:
             raise ValueError("default_timeout_sec must be positive")
@@ -88,7 +94,7 @@ class JsonHttpTransport:
         except OSError as e:
             raise TransportError(f"io error: {e}", cause=e) from e
 
-        if status is None or int(status) >= 400:
+        if status is None or not 200 <= int(status) < 300:
             raise MalformedResponse(f"unexpected HTTP status {status}", status_code=status)
         try:
             out = json.loads(raw.decode("utf-8"))
