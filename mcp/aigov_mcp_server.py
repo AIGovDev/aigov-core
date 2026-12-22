@@ -14,9 +14,11 @@ import base64
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Mapping
@@ -25,6 +27,13 @@ from typing import Any, Final
 from urllib.parse import urlsplit
 
 _STDIO_MAX_CHARS: Final[int] = 256 * 1024
+# Only fixed local checks are launched by MCP. In particular, do not pass
+# provider credentials, proxies, Python injection variables or arbitrary
+# inherited environment values to those processes.
+_MCP_CHILD_ENV: Final[frozenset[str]] = frozenset({
+    "PATH", "LANG", "LC_ALL", "LC_CTYPE", "SYSTEMROOT", "WINDIR",
+    "TMPDIR", "TMP", "TEMP",
+})
 
 _TOOLS_READ_ONLY: Final[frozenset[str]] = frozenset(
     {
@@ -94,6 +103,100 @@ def _truncate(s: str) -> tuple[str, bool]:
     if len(s) <= _STDIO_MAX_CHARS:
         return s, False
     return s[:_STDIO_MAX_CHARS], True
+
+
+def _mcp_subprocess_environment() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key.upper() in _MCP_CHILD_ENV}
+    env["PYTHONNOUSERSITE"] = "1"
+    return env
+
+
+def _run_mcp_subprocess(
+    argv: list[str], *, cwd: Path, timeout_s: float
+) -> dict[str, Any]:
+    """Capture only bounded output from fixed local subprocesses, not developer CLI jobs.
+
+    The two pipes are drained independently. Excess bytes are discarded rather
+    than retained; a truncated result is not reported as a successful check.
+    """
+    t0 = time.monotonic()
+    buffers = [bytearray(), bytearray()]
+    truncated = [False, False]
+    read_failed = [False, False]
+    proc = None
+    readers: list[threading.Thread] = []
+    error = None
+    try:
+        proc = subprocess.Popen(
+            argv, cwd=str(cwd), env=_mcp_subprocess_environment(),
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, bufsize=0,
+            start_new_session=(os.name == "posix"),
+        )
+
+        def drain(stream: Any, index: int) -> None:
+            try:
+                with stream:
+                    while chunk := stream.read(8192):
+                        remaining = _STDIO_MAX_CHARS - len(buffers[index])
+                        if len(chunk) > remaining:
+                            truncated[index] = True
+                        buffers[index].extend(chunk[:remaining])
+            except OSError:
+                read_failed[index] = True
+
+        for index, stream in enumerate((proc.stdout, proc.stderr)):
+            thread = threading.Thread(target=drain, args=(stream, index), daemon=True)
+            readers.append(thread)
+            thread.start()
+        def terminate_child() -> None:
+            # The POSIX child has its own new session, so only processes it
+            # spawned are signalled. Never signal the caller's process group.
+            if os.name == "posix":
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            elif proc.poll() is None:
+                proc.kill()
+
+        try:
+            proc.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            terminate_child()
+            proc.wait()
+            error = "timeout"
+        # Fixed commands should close their own pipes when they exit. Do not
+        # wait indefinitely if a descendant unexpectedly holds a descriptor.
+        for thread in readers:
+            thread.join(timeout=1)
+        if any(thread.is_alive() for thread in readers):
+            terminate_child()
+            for thread in readers:
+                thread.join(timeout=1)
+            error = error or "output_incomplete"
+        elif any(read_failed):
+            error = error or "output_incomplete"
+        elif any(truncated):
+            error = error or "output_too_large"
+    except OSError:
+        error = "os_error"
+
+    out, err = (bytes(buf).decode("utf-8", errors="replace") for buf in buffers)
+    exit_code = proc.returncode if proc is not None and error != "timeout" else None
+    result = {
+        "ok": exit_code == 0 and error is None,
+        "command": argv,
+        "exit_code": exit_code,
+        "stdout": out,
+        "stderr": err,
+        "stdout_truncated": truncated[0],
+        "stderr_truncated": truncated[1],
+        "duration_ms": int((time.monotonic() - t0) * 1000),
+    }
+    if error:
+        result["error"] = error
+    return result
 
 
 def _run_subprocess(
@@ -211,7 +314,7 @@ def tool_aigov_check(pytest_extra: list[str] | None = None) -> dict[str, Any]:
     return body
 
 
-def tool_aigov_verify_evidence_pack(path: str) -> dict[str, Any]:
+def tool_aigov_verify_evidence_pack(path: str, *, mcp_limited: bool = False) -> dict[str, Any]:
     """Offline validation of a Governance Evidence Pack JSON/YAML file."""
     p = (REPO_ROOT / path).resolve() if not os.path.isabs(path) else Path(path).resolve()
     try:
@@ -248,17 +351,19 @@ def tool_aigov_verify_evidence_pack(path: str) -> dict[str, Any]:
         }
     py = _resolve_python_for_package()
     argv = [*py, "-m", "aigov_py.standards.cli", "validate-evidence-pack", str(p)]
-    body = _run_subprocess(argv, cwd=PYTHON_DIR, timeout_s=_TIMEOUT_VERIFY_EVIDENCE_S)
+    run = _run_mcp_subprocess if mcp_limited else _run_subprocess
+    body = run(argv, cwd=PYTHON_DIR, timeout_s=_TIMEOUT_VERIFY_EVIDENCE_S)
     body["tool"] = "aigov_verify_evidence_pack"
     body["aigov_access"] = _tool_access("aigov_verify_evidence_pack")
     body["path"] = str(p)
     return body
 
 
-def tool_aigov_gate_reports() -> dict[str, Any]:
+def tool_aigov_gate_reports(*, mcp_limited: bool = False) -> dict[str, Any]:
     py = sys.executable or "python3"
     argv = [py, str(SCRIPTS_GATE)]
-    body = _run_subprocess(argv, cwd=REPO_ROOT, timeout_s=_TIMEOUT_GATE_REPORTS_S)
+    run = _run_mcp_subprocess if mcp_limited else _run_subprocess
+    body = run(argv, cwd=REPO_ROOT, timeout_s=_TIMEOUT_GATE_REPORTS_S)
     body["tool"] = "aigov_gate_reports"
     body["aigov_access"] = _tool_access("aigov_gate_reports")
     return body
@@ -710,12 +815,12 @@ _MCP_TOOL_SPECS: list[dict[str, Any]] = [
 
 def _dispatch_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     arguments = arguments or {}
+    # The published declaration is the MCP authorization boundary. Developer
+    # CLI commands remain available through argparse, not over tools/call.
+    if name not in {spec["name"] for spec in _MCP_TOOL_SPECS}:
+        return {"ok": False, "error": "unknown_tool", "tool": name, "aigov_access": "unknown"}
     if name == "installation_check":
         return tool_installation_check()
-    if name == "aigov_check":
-        raw = arguments.get("pytest_args") or []
-        extra = [str(x) for x in raw] if isinstance(raw, list) else []
-        return tool_aigov_check(extra)
     if name == "aigov_verify_evidence_pack":
         path = str(arguments.get("path") or "").strip()
         if not path:
@@ -732,11 +837,9 @@ def _dispatch_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any
                 "stderr_truncated": False,
                 "duration_ms": 0,
             }
-        return tool_aigov_verify_evidence_pack(path)
+        return tool_aigov_verify_evidence_pack(path, mcp_limited=True)
     if name == "aigov_gate_reports":
-        return tool_aigov_gate_reports()
-    if name == "aigov_make_gate":
-        return tool_aigov_make_gate()
+        return tool_aigov_gate_reports(mcp_limited=True)
     if name == "aigov_request_audit_template_approval":
         return _request_template_approval(arguments)
     if name == "aigov_generate_audit_report_template":
@@ -806,7 +909,7 @@ def run_mcp_stdio() -> int:
             return 0
         mid = msg.get("id")
         method = msg.get("method")
-        params = msg.get("params") or {}
+        params = msg.get("params")
         has_id = not _is_jsonrpc_notification(msg)
 
         if method in _MCP_SILENT_NOTIFICATIONS:
@@ -832,8 +935,18 @@ def run_mcp_stdio() -> int:
                 }
             )
         elif method == "tools/call":
-            name = str(params.get("name") or "").strip()
-            arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            # Never coerce malformed RPC inputs into valid tool calls.
+            if not isinstance(params, dict) or not isinstance(params.get("name"), str) or (
+                "arguments" in params and not isinstance(params["arguments"], dict)
+            ):
+                if has_id:
+                    _write_jsonrpc_line({
+                        "jsonrpc": "2.0", "id": mid,
+                        "error": {"code": -32602, "message": "Invalid tool call params"},
+                    })
+                continue
+            name = params["name"]
+            arguments = params.get("arguments", {})
             result = _dispatch_tool(name, arguments)
             _write_jsonrpc_line(
                 {
