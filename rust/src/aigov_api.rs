@@ -1673,6 +1673,7 @@ async fn append_postgres(
 /// - an identical retry (same tenant, same request digest) returns the original committed record_hash with `duplicate: true`;
 /// - a different request under the same event_id is refused;
 /// - a record written before request digests were stored cannot be recognized as a retry, so it is refused.
+///
 /// A duplicate never returns an execution authorization: a consumed authorization is not reissued or reactivated by a retry.
 fn duplicate_outcome(
     st: &AppState,
@@ -1714,20 +1715,6 @@ fn duplicate_outcome(
             .into_response()
         }
     }
-}
-
-/// Whether the approval has a revocation record for this tenant.
-async fn approval_revoked(pool: &DbPool, tenant_id: &str, approval: &str) -> Result<bool, String> {
-    let n: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM ledger_events WHERE tenant_id = $1 AND event_type = 'human_approval_revoked' \
-         AND (event_json::jsonb)->'payload'->>'approval_event_id' = $2",
-    )
-    .bind(tenant_id)
-    .bind(approval)
-    .fetch_one(pool)
-    .await
-    .map_err(|e| format!("revocation read failed: {e}"))?;
-    Ok(n > 0)
 }
 
 fn policy_violation_response(policy_version: &str, message: &str) -> axum::response::Response {
