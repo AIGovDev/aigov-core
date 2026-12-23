@@ -136,10 +136,31 @@ pub fn verify_anchor_chain(
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<AnchorVerdict, String> {
+    let snapshot = chain_snapshot(log_path)?;
+    verify_anchor_chain_against(
+        anchors,
+        checkpoints,
+        &snapshot.record_hashes,
+        trust,
+        now,
+        key_time,
+    )
+}
+
+/// The anchor check on the ledger's record hashes, in file order. Shared vectors use this form, so the Python reference and
+/// the Rust verifier check the same inputs without a ledger file.
+pub fn verify_anchor_chain_against(
+    anchors: &[Anchor],
+    checkpoints: &[Checkpoint],
+    record_hashes: &[String],
+    trust: &TrustStore,
+    now: DateTime<Utc>,
+    key_time: DateTime<Utc>,
+) -> Result<AnchorVerdict, String> {
     if anchors.is_empty() {
         return Err("no anchor to verify".to_string());
     }
-    let snapshot = chain_snapshot(log_path)?;
+    let ledger_record_count = record_hashes.len() as u64;
     let ledger_id = anchors[0].payload["ledger_id"].clone();
     let mut previous: Option<&Value> = None;
     let mut last_count: u64 = 0;
@@ -204,17 +225,16 @@ pub fn verify_anchor_chain(
             ));
         }
         // The ledger must still hold the anchored state.
-        if record_count > snapshot.record_count {
+        if record_count > ledger_record_count {
             return Err(format!(
                 "anchor {index}: the ledger holds {} records, fewer than the {} anchored (truncation or rollback)",
-                snapshot.record_count, record_count
+                ledger_record_count, record_count
             ));
         }
         let head_ok = if record_count == 0 {
             p["chain_head"].as_str() == Some(crate::audit_store::genesis_hash())
         } else {
-            snapshot
-                .record_hashes
+            record_hashes
                 .get(record_count as usize - 1)
                 .map(String::as_str)
                 == p["chain_head"].as_str()
@@ -230,7 +250,7 @@ pub fn verify_anchor_chain(
     Ok(AnchorVerdict {
         anchors: anchors.len(),
         anchored_record_count: last_count,
-        ledger_record_count: snapshot.record_count,
+        ledger_record_count,
     })
 }
 

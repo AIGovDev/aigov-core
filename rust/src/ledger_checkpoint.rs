@@ -206,23 +206,41 @@ pub fn verify_checkpoint_chain(
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<ChainVerdict, String> {
-    let (last_count, _) = verify_checkpoint_links(checkpoints, trust, now, key_time)?;
     let snapshot = chain_snapshot(log_path)?;
+    let verdict = verify_checkpoint_chain_against(
+        checkpoints,
+        &snapshot.record_hashes,
+        trust,
+        now,
+        key_time,
+    )?;
+    Ok(verdict)
+}
+
+/// The checkpoint chain on the ledger's record hashes, in file order (see `verify_anchor_chain_against`).
+pub fn verify_checkpoint_chain_against(
+    checkpoints: &[Checkpoint],
+    record_hashes: &[String],
+    trust: &TrustStore,
+    now: DateTime<Utc>,
+    key_time: DateTime<Utc>,
+) -> Result<ChainVerdict, String> {
+    let (last_count, _) = verify_checkpoint_links(checkpoints, trust, now, key_time)?;
+    let ledger_record_count = record_hashes.len() as u64;
     for (index, cp) in checkpoints.iter().enumerate() {
         let p = &cp.payload;
         let record_count = p["record_count"].as_u64().unwrap_or_default();
         // The ledger must still hold the state this checkpoint committed to.
-        if record_count > snapshot.record_count {
+        if record_count > ledger_record_count {
             return Err(refuse(format!(
                 "checkpoint {index}: the ledger holds {} records, fewer than the {} committed (truncation or rollback)",
-                snapshot.record_count, record_count
+                ledger_record_count, record_count
             )));
         }
         let head_ok = if record_count == 0 {
             p["chain_head"].as_str() == Some(genesis_hash())
         } else {
-            snapshot
-                .record_hashes
+            record_hashes
                 .get(record_count as usize - 1)
                 .map(String::as_str)
                 == p["chain_head"].as_str()
@@ -237,7 +255,7 @@ pub fn verify_checkpoint_chain(
         checkpoints: checkpoints.len(),
         last_sequence: (checkpoints.len() - 1) as u64,
         last_record_count: last_count,
-        ledger_record_count: snapshot.record_count,
+        ledger_record_count,
     })
 }
 

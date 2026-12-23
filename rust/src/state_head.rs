@@ -94,10 +94,30 @@ pub fn verify_state_heads(
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<StateVerdict, String> {
+    let ledger = chain_snapshot(ledger_path)?;
+    verify_state_heads_against(
+        heads,
+        &ledger.record_hashes,
+        snapshots,
+        witness_trust,
+        now,
+        key_time,
+    )
+}
+
+/// The state-head check on the ledger's record hashes, in file order (see `verify_anchor_chain_against`).
+pub fn verify_state_heads_against(
+    heads: &[Anchor],
+    record_hashes: &[String],
+    snapshots: &[Snapshot],
+    witness_trust: &TrustStore,
+    now: DateTime<Utc>,
+    key_time: DateTime<Utc>,
+) -> Result<StateVerdict, String> {
     if heads.is_empty() {
         return Err("no state head to verify".to_string());
     }
-    let ledger = chain_snapshot(ledger_path)?;
+    let ledger_record_count = record_hashes.len() as u64;
     let mut previous: Option<&Value> = None;
     let mut last_ledger: u64 = 0;
     let mut last_snapshots: u64 = 0;
@@ -149,17 +169,16 @@ pub fn verify_state_heads(
             ));
         }
         // The ledger must still hold the witnessed head at the witnessed position.
-        if ledger_count > ledger.record_count {
+        if ledger_count > ledger_record_count {
             return Err(format!(
                 "state head {index}: the ledger holds {} records, fewer than the {} witnessed (rollback of the ledger)",
-                ledger.record_count, ledger_count
+                ledger_record_count, ledger_count
             ));
         }
         let ledger_ok = if ledger_count == 0 {
             p["ledger_chain_head"].as_str() == Some(crate::audit_store::genesis_hash())
         } else {
-            ledger
-                .record_hashes
+            record_hashes
                 .get(ledger_count as usize - 1)
                 .map(String::as_str)
                 == p["ledger_chain_head"].as_str()
