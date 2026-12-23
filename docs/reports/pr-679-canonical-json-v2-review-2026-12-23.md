@@ -13,9 +13,13 @@ Refusing non-finite numbers avoids emitting NaN/Infinity tokens that are not val
 
 Known limits remain: the Rust canonicalizer is not changed by this PR and may map non-finite numbers to null; Python and Rust also format some finite floats differently. These differences can affect cross-language digests and must be addressed in a separately reviewed, versioned change before claiming cross-language canonicalization parity. This PR does not claim that parity.
 
-## Verification evidence
+## Evaluation gate
 
-The PR records 50 passing canonical JSON version/contract tests and 653 passing tests in a targeted Python run. That targeted run had one error in an unrelated adversarial HTTP test because the release Rust binary was not built; the same error was observed on the unmodified staging branch. The full Python and Rust suites were not run for this PR. GitHub Actions' compliance workflow currently fails because this required report file is absent; the report-gate failure is unrelated to test results.
+The PR records 50 passing canonical JSON version/contract tests and 653 passing tests in a targeted Python run. That targeted run had one error in an unrelated adversarial HTTP test because the release Rust binary was not built; the same error was observed on the unmodified staging branch. The full Python and Rust suites were not run for this PR. GitHub Actions previously failed because this required review record was missing; checks have been restarted after adding it and are pending.
+
+## Human approval gate
+
+This report is not a human security approval. No reviewer approval is recorded here. The documented Rust behavior and float-format divergence remain explicit limits; merge remains subject to normal review and branch protection.
 
 ## Conclusion
 
