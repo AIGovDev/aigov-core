@@ -117,17 +117,18 @@ fn refuse(message: impl Into<String>) -> String {
 /// Verify a checkpoint chain against a ledger. Fails closed: the first failing check is the error.
 /// `key_time` is the trusted time a key must have been valid at; it must come from an independent source, never from the
 /// checkpoint's own `created_at_utc`.
-pub fn verify_checkpoint_chain(
-    log_path: &str,
+/// The structure and signatures of a checkpoint chain, with no ledger: schema, ledger identity, sequence, the link to the
+/// previous checkpoint, monotone record counts, purpose, both signatures, and the key at the key time. Returns the last
+/// committed record count and the ledger identifier. Used on its own for offline verification (no ledger present).
+pub fn verify_checkpoint_links(
     checkpoints: &[Checkpoint],
     trust: &TrustStore,
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
-) -> Result<ChainVerdict, String> {
+) -> Result<(u64, String), String> {
     if checkpoints.is_empty() {
         return Err(refuse("no checkpoint to verify"));
     }
-    let snapshot = chain_snapshot(log_path)?;
     let ledger_id = checkpoints[0].payload["ledger_id"]
         .as_str()
         .unwrap_or_default()
@@ -166,7 +167,6 @@ pub fn verify_checkpoint_chain(
                 "checkpoint {index}: record count went backwards"
             )));
         }
-        // The envelope: purpose, both signatures, and key validity at the trusted key time.
         if cp.envelope["purpose"].as_str() != Some(CHECKPOINT_PURPOSE) {
             return Err(refuse(format!(
                 "checkpoint {index}: not an envelope for the ledger_checkpoint purpose"
@@ -189,6 +189,28 @@ pub fn verify_checkpoint_chain(
                 "checkpoint {index}: signing key is not in the registry"
             )));
         }
+        last_count = record_count;
+        previous = Some(p);
+    }
+    Ok((last_count, ledger_id))
+}
+
+/// Verify a checkpoint chain against a ledger. The structure and signatures come from `verify_checkpoint_links`; this adds
+/// the ledger checks. Fails closed: the first failing check is the error.
+/// `key_time` is the trusted time a key must have been valid at; it must come from an independent source, never from the
+/// checkpoint's own `created_at_utc`.
+pub fn verify_checkpoint_chain(
+    log_path: &str,
+    checkpoints: &[Checkpoint],
+    trust: &TrustStore,
+    now: DateTime<Utc>,
+    key_time: DateTime<Utc>,
+) -> Result<ChainVerdict, String> {
+    let (last_count, _) = verify_checkpoint_links(checkpoints, trust, now, key_time)?;
+    let snapshot = chain_snapshot(log_path)?;
+    for (index, cp) in checkpoints.iter().enumerate() {
+        let p = &cp.payload;
+        let record_count = p["record_count"].as_u64().unwrap_or_default();
         // The ledger must still hold the state this checkpoint committed to.
         if record_count > snapshot.record_count {
             return Err(refuse(format!(
@@ -210,8 +232,6 @@ pub fn verify_checkpoint_chain(
                 "checkpoint {index}: the chain no longer carries the committed head (rewrite)"
             )));
         }
-        last_count = record_count;
-        previous = Some(p);
     }
     Ok(ChainVerdict {
         checkpoints: checkpoints.len(),
