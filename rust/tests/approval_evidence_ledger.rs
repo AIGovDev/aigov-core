@@ -173,6 +173,7 @@ fn concurrent_v2_calls_consume_one_approval_exactly_once() {
                 rejected += 1;
             }
             Err(CheckedAppendError::Store(msg)) => panic!("unexpected store error: {msg}"),
+            Err(CheckedAppendError::Duplicate(d)) => panic!("unexpected duplicate: {d:?}"),
         }
     }
     assert_eq!(accepted, 1);

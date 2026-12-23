@@ -72,6 +72,72 @@ struct RunIdQuery {
     run_id: String,
 }
 
+/// Bundle digest versions. `aigov.bundle.v2` is the canonical digest: policy version and log label are Core's own.
+/// `aigov.bundle.v1` reproduces the digest the Compliance Engine computed before Core was canonical: the caller states
+/// the policy version it recorded, and the label is `rust/<ledger path>`. Nothing about the events changes between them.
+const BUNDLE_DIGEST_V2: &str = "aigov.bundle.v2";
+const BUNDLE_DIGEST_V1: &str = "aigov.bundle.v1";
+
+#[derive(serde::Deserialize)]
+struct BundleQuery {
+    run_id: String,
+    #[serde(default)]
+    digest_version: Option<String>,
+    #[serde(default)]
+    legacy_policy_version: Option<String>,
+    #[serde(default)]
+    legacy_log_label: Option<String>,
+}
+
+#[derive(Clone)]
+struct DigestOptions {
+    version: &'static str,
+    /// For v1 only: the policy version and log label the digest was recorded with. Supplied by the caller, because the
+    /// label is a deployment path, not a fact Core can reconstruct. Events always come from this Core's ledger.
+    legacy: Option<(String, String)>,
+}
+
+fn digest_options(
+    version: Option<&str>,
+    legacy_policy_version: Option<&str>,
+    legacy_log_label: Option<&str>,
+) -> Result<DigestOptions, (StatusCode, Json<Value>)> {
+    match version.unwrap_or(BUNDLE_DIGEST_V2) {
+        v if v == BUNDLE_DIGEST_V2 => Ok(DigestOptions {
+            version: BUNDLE_DIGEST_V2,
+            legacy: None,
+        }),
+        v if v == BUNDLE_DIGEST_V1 => {
+            let policy = legacy_policy_version
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let label = legacy_log_label.map(str::trim).filter(|s| !s.is_empty());
+            match (policy, label) {
+                (Some(p), Some(l)) => Ok(DigestOptions {
+                    version: BUNDLE_DIGEST_V1,
+                    legacy: Some((p.to_string(), l.to_string())),
+                }),
+                _ => Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "ok": false,
+                        "error": "legacy_inputs_required",
+                        "message": "aigov.bundle.v1 requires legacy_policy_version and legacy_log_label: the inputs the digest was recorded with.",
+                    })),
+                )),
+            }
+        }
+        other => Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "ok": false,
+                "error": "unsupported_digest_version",
+                "message": format!("digest_version {other:?} is not supported."),
+            })),
+        )),
+    }
+}
+
 async fn pool_from_env() -> Result<DbPool, String> {
     if db::postgres_url_configured_nonempty().is_err() {
         // No database is configured. A key lookup that reaches this pool must fail fast, not wait for the default 30 s.
@@ -1097,6 +1163,7 @@ async fn post_evidence(
     let check_needed = needs_locked_check;
     let append_path = log_path.clone();
     let append_event = event.clone();
+    let append_digest = request_digest.clone();
     let append_join = tokio::task::spawn_blocking(move || {
         let locked_check = move |path: &str| -> Result<(), String> {
             if !check_needed {
@@ -1132,7 +1199,12 @@ async fn post_evidence(
             }
             Ok(())
         };
-        crate::audit_store::append_record_checked(&append_path, append_event, &locked_check)
+        crate::audit_store::append_record_idempotent(
+            &append_path,
+            append_event,
+            &append_digest,
+            &locked_check,
+        )
     })
     .await;
     let append_result = match append_join {
@@ -1141,6 +1213,17 @@ async fn post_evidence(
             return policy_violation_response(&policy_version, &msg);
         }
         Ok(Err(crate::audit_store::CheckedAppendError::Store(msg))) => Err(msg),
+        // A retry or a conflicting reuse of an event_id. Nothing is written, and no authorization is issued again.
+        Ok(Err(crate::audit_store::CheckedAppendError::Duplicate(d))) => {
+            return duplicate_outcome(
+                &st,
+                &tenant_id,
+                &d.record_hash,
+                d.request_digest.as_deref(),
+                &request_digest,
+                &policy_version,
+            );
+        }
         // The blocking task did not finish. Whether the record was written is then unknown to the client: say so.
         Err(join_err) => {
             return api_error(
@@ -1507,7 +1590,20 @@ async fn append_postgres(
             }
             (StatusCode::OK, Json(body)).into_response()
         }
-        Err(AppendError::Duplicate(stored)) => duplicate_response(st, tenant_id, &stored, request_digest, principal_id, policy_version).await,
+        Err(AppendError::Duplicate(stored)) => {
+            // The same tenant and principal, and the same request digest, make a retry. Anything else is a conflict.
+            if stored.tenant != tenant_id || stored.principal_id != principal_id {
+                return api_error(
+                    StatusCode::CONFLICT,
+                    "DUPLICATE_EVENT_ID",
+                    "this event_id is already recorded for another tenant or principal",
+                    "Use a new event_id.",
+                    Some(json!({ "policy_version": policy_version })),
+                )
+                .into_response();
+            }
+            duplicate_outcome(st, tenant_id, &stored.record_hash, Some(stored.request_digest.as_str()), request_digest, policy_version)
+        }
         Err(AppendError::ApprovalConsumed) => policy_violation_response(policy_version, "policy_violation: approval_already_consumed"),
         Err(AppendError::ApprovalNotFound) => policy_violation_response(policy_version, "policy_violation: approval_not_found"),
         Err(AppendError::PolicyRejected(msg)) => policy_violation_response(policy_version, &msg),
@@ -1573,162 +1669,52 @@ async fn append_postgres(
     }
 }
 
-/// A duplicate event id. The event id identifies one record, so a caller receives the stored authorization only when the retry is the
-/// same request (tenant, request digest, principal), and only while that authorization is unexpired and its approval is not revoked.
-/// Every other case discloses nothing about the stored record.
-async fn duplicate_response(
+/// The outcome of an ingest whose event_id is already recorded for this run. The rule is the same on every backend:
+/// - an identical retry (same tenant, same request digest) returns the original committed record_hash with `duplicate: true`;
+/// - a different request under the same event_id is refused;
+/// - a record written before request digests were stored cannot be recognized as a retry, so it is refused.
+///
+/// A duplicate never returns an execution authorization: a consumed authorization is not reissued or reactivated by a retry.
+fn duplicate_outcome(
     st: &AppState,
     tenant_id: &str,
-    stored: &crate::pg_ledger::Stored,
+    stored_record_hash: &str,
+    stored_request_digest: Option<&str>,
     request_digest: &str,
-    principal_id: &str,
     policy_version: &str,
 ) -> axum::response::Response {
-    if stored.tenant != tenant_id
-        || stored.request_digest != request_digest
-        || stored.principal_id != principal_id
-    {
-        return api_error(
-            StatusCode::CONFLICT,
-            "DUPLICATE_EVENT_ID",
-            "this event_id is already recorded with a different request",
-            "Use a new event_id. A retry must repeat the original request exactly, with the same principal.",
-            Some(json!({ "policy_version": policy_version })),
-        )
-        .into_response();
-    }
-    let Some(auth_json) = &stored.authorization_json else {
-        return (
+    match stored_request_digest {
+        Some(d) if d == request_digest => (
             StatusCode::OK,
             Json(json!({
                 "ok": true,
                 "duplicate": true,
-                "record_hash": stored.record_hash,
+                "record_hash": stored_record_hash,
                 "policy_version": policy_version,
                 "environment": st.deployment_env.as_str(),
             })),
         )
-            .into_response();
-    };
-    let now = match crate::pg_ledger::database_now(&st.pool).await {
-        Ok(n) => n,
-        Err(e) => {
-            return api_error(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "LEDGER_UNAVAILABLE",
-                &e,
-                "Retry when the database is reachable.",
-                None,
-            )
-            .into_response();
-        }
-    };
-    if stored.expires_at.is_none_or(|exp| now >= exp) {
-        return api_error(
+            .into_response(),
+        Some(_) => api_error(
             StatusCode::CONFLICT,
-            "AUTHORIZATION_EXPIRED",
-            "the authorization for this event has expired",
-            "Obtain a new approval and send the call with a new event_id.",
-            None,
+            "DUPLICATE_EVENT_ID",
+            "this event_id is already recorded with a different request",
+            "Use a new event_id. A retry must repeat the original request exactly.",
+            Some(json!({ "policy_version": policy_version })),
         )
-        .into_response();
-    }
-    // A stored authorization is disclosed again only while its fencing epoch is still the authority. A retry must not hand out a
-    // credential that the trusted executor will refuse, and it must not disclose one when the authority cannot be confirmed.
-    let stored_epoch = serde_json::from_str::<Value>(auth_json).ok().and_then(|v| {
-        v.get("payload")
-            .and_then(|p| p.get("fencing_epoch"))
-            .and_then(|e| e.as_u64())
-    });
-    if let Some(epoch) = stored_epoch {
-        match crate::fencing::epoch_is_current(epoch).await {
-            Ok(true) => {}
-            Ok(false) => {
-                return api_error(
-                    StatusCode::CONFLICT,
-                    "AUTHORIZATION_EPOCH_STALE",
-                    "the authority has moved on since this authorization was issued",
-                    "Do not execute this call. Obtain a new approval and send the call under a new event_id.",
-                    None,
-                )
-                .into_response();
-            }
-            Err(m) => {
-                return api_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "AUTHORITY_UNCONFIRMED",
-                    &m,
-                    "Retry when the fencing quorum is reachable. Nothing was disclosed.",
-                    None,
-                )
-                .into_response();
-            }
-        }
-    }
-    if let Some(approval) = &stored.approval_event_id {
-        match approval_revoked(&st.pool, tenant_id, approval).await {
-            Ok(false) => {}
-            Ok(true) => {
-                return api_error(
-                    StatusCode::CONFLICT,
-                    "APPROVAL_REVOKED",
-                    "the approval for this authorization was revoked",
-                    "Do not execute this call. Obtain a new approval for a new call.",
-                    None,
-                )
-                .into_response();
-            }
-            Err(e) => {
-                return api_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "LEDGER_UNAVAILABLE",
-                    &e,
-                    "Retry when the database is reachable.",
-                    None,
-                )
-                .into_response();
-            }
-        }
-    }
-    let auth: Value = match serde_json::from_str(auth_json) {
-        Ok(v) => v,
-        Err(e) => {
-            return api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "LEDGER_APPEND_ERROR",
-                &format!("stored authorization is not valid JSON: {e}"),
-                "Contact the operator.",
-                None,
+        .into_response(),
+        None => {
+            let _ = tenant_id;
+            api_error(
+                StatusCode::CONFLICT,
+                "DUPLICATE_EVENT_ID",
+                "this event_id is already recorded, and it was written before retries could be recognized",
+                "Use a new event_id. The recorded event is kept as it is.",
+                Some(json!({ "policy_version": policy_version })),
             )
-            .into_response();
+            .into_response()
         }
-    };
-    (
-        StatusCode::OK,
-        Json(json!({
-            "ok": true,
-            "duplicate": true,
-            "record_hash": stored.record_hash,
-            "policy_version": policy_version,
-            "environment": st.deployment_env.as_str(),
-            "execution_authorization": auth,
-        })),
-    )
-        .into_response()
-}
-
-/// Whether the approval has a revocation record for this tenant.
-async fn approval_revoked(pool: &DbPool, tenant_id: &str, approval: &str) -> Result<bool, String> {
-    let n: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM ledger_events WHERE tenant_id = $1 AND event_type = 'human_approval_revoked' \
-         AND (event_json::jsonb)->'payload'->>'approval_event_id' = $2",
-    )
-    .bind(tenant_id)
-    .bind(approval)
-    .fetch_one(pool)
-    .await
-    .map_err(|e| format!("revocation read failed: {e}"))?;
-    Ok(n > 0)
+    }
 }
 
 fn policy_violation_response(policy_version: &str, message: &str) -> axum::response::Response {
@@ -1760,9 +1746,16 @@ async fn get_bundle_query(
     State(st): State<AppState>,
     headers: HeaderMap,
     extensions: axum::http::Extensions,
-    Query(q): Query<RunIdQuery>,
+    Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &q.run_id).await
+    match digest_options(
+        q.digest_version.as_deref(),
+        q.legacy_policy_version.as_deref(),
+        q.legacy_log_label.as_deref(),
+    ) {
+        Ok(opts) => bundle_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
+        Err(e) => e.into_response(),
+    }
 }
 
 async fn get_bundle_path(
@@ -1771,7 +1764,14 @@ async fn get_bundle_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &run_id).await
+    bundle_for_run(
+        &st,
+        &headers,
+        &extensions,
+        &run_id,
+        digest_options(None, None, None).unwrap(),
+    )
+    .await
 }
 
 async fn bundle_for_run(
@@ -1779,14 +1779,14 @@ async fn bundle_for_run(
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
     run_id: &str,
+    opts: DigestOptions,
 ) -> axum::response::Response {
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let label = ledger_label(st, &tenant_id, &log_path);
-    let policy_version = active_policy_version(st, &tenant_id);
+    let (label, policy_version) = digest_inputs(st, &tenant_id, &log_path, &opts);
 
     let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
@@ -1820,13 +1820,36 @@ async fn bundle_for_run(
     Json(doc).into_response()
 }
 
+/// The two inputs the bundle contract is defined over, for the requested digest version.
+fn digest_inputs(
+    st: &AppState,
+    tenant_id: &str,
+    log_path: &str,
+    opts: &DigestOptions,
+) -> (String, String) {
+    match &opts.legacy {
+        Some((policy, label)) => (label.clone(), policy.clone()),
+        None => (
+            ledger_label(st, tenant_id, log_path),
+            active_policy_version(st, tenant_id),
+        ),
+    }
+}
+
 async fn get_bundle_hash_query(
     State(st): State<AppState>,
     headers: HeaderMap,
     extensions: axum::http::Extensions,
-    Query(q): Query<RunIdQuery>,
+    Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &q.run_id).await
+    match digest_options(
+        q.digest_version.as_deref(),
+        q.legacy_policy_version.as_deref(),
+        q.legacy_log_label.as_deref(),
+    ) {
+        Ok(opts) => bundle_hash_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
+        Err(e) => e.into_response(),
+    }
 }
 
 async fn get_bundle_hash_path(
@@ -1835,7 +1858,14 @@ async fn get_bundle_hash_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &run_id).await
+    bundle_hash_for_run(
+        &st,
+        &headers,
+        &extensions,
+        &run_id,
+        digest_options(None, None, None).unwrap(),
+    )
+    .await
 }
 
 async fn bundle_hash_for_run(
@@ -1843,14 +1873,14 @@ async fn bundle_hash_for_run(
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
     run_id: &str,
+    opts: DigestOptions,
 ) -> axum::response::Response {
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let label = ledger_label(st, &tenant_id, &log_path);
-    let policy_version = active_policy_version(st, &tenant_id);
+    let (label, policy_version) = digest_inputs(st, &tenant_id, &log_path, &opts);
 
     let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
@@ -1897,6 +1927,7 @@ async fn bundle_hash_for_run(
             "ok": true,
             "run_id": run_id,
             "policy_version": policy_version,
+            "digest_version": opts.version,
             "bundle_sha256": bundle_sha,
             "events_content_sha256": events_content_sha256,
         })),

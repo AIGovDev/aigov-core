@@ -307,13 +307,20 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     let text = String::from_utf8(bytes.to_vec()).expect("utf8 metrics");
     assert!(text.contains("aigov_http_requests_total"));
 
-    // duplicate event rejection
+    // An identical retry returns the original committed record, marked duplicate; a different request under the same
+    // event_id is refused. Both are the same on every backend.
     let run_id = "dup-run";
     let ev = discovery_event(run_id, "dup-event-1");
-    let (s1, _) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
+    let (s1, first) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
     assert_eq!(s1, StatusCode::OK);
-    let (s2, body) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
-    assert_eq!(s2, StatusCode::CONFLICT);
+    let (s2, retry) = send(&app, "POST", "/evidence", Some(&ev), "tenant-a-key").await;
+    assert_eq!(s2, StatusCode::OK, "{retry}");
+    assert_eq!(retry["duplicate"], true);
+    assert_eq!(retry["record_hash"], first["record_hash"]);
+    let mut different = discovery_event(run_id, "dup-event-1");
+    different["payload"]["ai_system_id"] = serde_json::json!("another-system");
+    let (s3, body) = send(&app, "POST", "/evidence", Some(&different), "tenant-a-key").await;
+    assert_eq!(s3, StatusCode::CONFLICT, "{body}");
     assert_eq!(body["error"]["code"], "DUPLICATE_EVENT_ID");
 
     // append-only chain verify

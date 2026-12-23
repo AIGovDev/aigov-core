@@ -1311,6 +1311,7 @@ mod gate_tests {
             prev_hash: "GENESIS".into(),
             record_hash: "h1".into(),
             event_json: serde_json::to_string(&eval_ev).unwrap(),
+            request_digest: None,
         };
         std::fs::write(&log, format!("{}\n", serde_json::to_string(&rec).unwrap())).unwrap();
 

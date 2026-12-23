@@ -5,7 +5,7 @@ signed key registry whose head is anchored in PostgreSQL), signed policy bundles
 issued_authorizations). Each model step is executed through the real system:
   Acquire(n)                 start the Core of node n (it acquires the authority under the current policy and the registry)
   Authorize(n,t,r,a,b)       inject the human approval a for tool call b, then POST the consequential request r with that approval
-  RetrySame(n,t,r,a,b)       POST the same request again, with the same binding: the recorded authorization must come back as a duplicate
+  RetrySame(n,t,r,a,b)       POST the same request again, with the same binding: Core confirms the committed duplicate without reissuing authorization
   RejectDifferentRetry(r,b)  POST request r again with another binding: refused
   RevokeApproval(a)          withdraw the approval through the ledger
   RotateKey(k)               a signed registry rotation of the active execution key to k (the successor is registered first)
@@ -128,6 +128,7 @@ class Replay:
             return "refused", f"HTTP {status}"
         payload = auth["payload"]
         self.records[request] = {"approval": approval, "binding": binding, "authorization_id": payload["authorization_id"],
+                                 "record_hash": body.get("record_hash"),
                                  "event": event, "tool": tool, "approval_id": approval_id,
                                  "policy": POLICY_OF.get(payload.get("policy_revision"), payload.get("policy_revision")),
                                  "key": KEY_OF.get(payload.get("signing_key_id"), payload.get("signing_key_id"))}
@@ -141,7 +142,7 @@ class Replay:
             return "refused", "no Core is running"
         status, body = self.core.post(_consequential(rec["event"], rec["tool"], rec["approval_id"]))
         auth = body.get("execution_authorization") if isinstance(body, dict) else None
-        if status == 200 and body.get("duplicate") is True and auth and auth["payload"]["authorization_id"] == rec["authorization_id"]:
+        if status == 200 and body.get("duplicate") is True and not auth and body.get("record_hash") == rec["record_hash"]:
             return "duplicate", None
         return "refused", f"the retry was not the recorded authorization: HTTP {status} {body}"
 
