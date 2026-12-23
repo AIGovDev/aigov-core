@@ -248,7 +248,7 @@ class Replay:
         try:
             first = not self.migrated
             core = _start_core(self.tmp, f"core-{self.tag}-{n}-{uuid.uuid4().hex[:4]}", self.url(n), self.cluster_name, n,
-                               migrate=first)
+                               migrate=first, extra_env={"AIGOV_APPROVAL_ALLOW_LEGACY": "1"})
             self.migrated = True
         except RuntimeError as exc:
             return "refused", f"the Core did not start: {exc}"

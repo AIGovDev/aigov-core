@@ -59,10 +59,24 @@ def _fencing_env(cluster: str, node: str) -> dict:
     }
 
 
-def _start_core(tmp: Path, name: str, db_url: str, cluster: str, node: str, migrate: bool = False) -> Core:
+def _start_core(
+    tmp: Path,
+    name: str,
+    db_url: str,
+    cluster: str,
+    node: str,
+    migrate: bool = False,
+    extra_env: dict | None = None,
+) -> Core:
     # The operator's one-time step for a cluster: the fence record exists before any Core acquires (R-10). Idempotent.
     fa.Authority(ENDPOINTS, cluster=cluster).initialize()
-    core = Core(tmp, name, db_url=db_url, migrate=migrate, extra_env=_fencing_env(cluster, node))
+    core = Core(
+        tmp,
+        name,
+        db_url=db_url,
+        migrate=migrate,
+        extra_env={**_fencing_env(cluster, node), **(extra_env or {})},
+    )
     core.db_url = db_url
     return core
 

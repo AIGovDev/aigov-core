@@ -348,6 +348,8 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/export/{run_id}", get(get_api_export))
         .route("/verify", get(get_verify))
+        .route("/verify-log", get(get_verify_log))
+        .route("/verify-immutable", get(get_verify_immutable))
         .route("/verify/{run_id}", get(get_verify_run))
         .layer(middleware::from_fn_with_state(
             gate,
@@ -2163,6 +2165,163 @@ async fn get_verify_run(
     verify_ledger(st, headers, extensions, Some(run_id.as_str())).await
 }
 
+/// Chain-only verification of the tenant's ledger. The same canonical check `/verify` performs, reported with the
+/// error envelope the Compliance Engine serves (`code`, `message`, `raw`). The chain check is the canonical
+/// `audit_store::verify_chain`, or the database chain for the Postgres backend.
+async fn get_verify_log(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+) -> impl IntoResponse {
+    let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let log_path = ledger_path_for_tenant(&tenant_id);
+    let chain = match st.ledger_backend {
+        LedgerBackend::Filesystem => verify_chain(&log_path),
+        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id)
+            .await
+            .map(|_| ()),
+    };
+    match chain {
+        Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
+        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response(),
+    }
+}
+
+/// Chain, checkpoints, and the immutable anchor of the latest checkpoint. The sequence and codes follow the canonical
+/// verification of the Compliance Engine's `/verify-immutable`, using Core's immutable store.
+async fn get_verify_immutable(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+) -> impl IntoResponse {
+    let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let log_path = ledger_path_for_tenant(&tenant_id);
+    if let Err(raw) = verify_chain(&log_path) {
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response();
+    }
+    if let Err(raw) = crate::audit_store::verify_checkpoints(&log_path) {
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_INVALID", raw)
+            .into_response();
+    }
+    let cfg = match crate::immutable_store::ImmutableStoreConfig::from_env() {
+        Ok(c) => c,
+        Err(raw) => {
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_CONFIG_INVALID",
+                raw,
+            )
+            .into_response()
+        }
+    };
+    if cfg.validate_startup(st.deployment_env).is_err()
+        || matches!(
+            cfg.kind,
+            crate::immutable_store::ImmutableBackendKind::Disabled
+        )
+    {
+        return verification_failure(
+            StatusCode::BAD_REQUEST,
+            "IMMUTABLE_BACKEND_DISABLED",
+            String::new(),
+        )
+        .into_response();
+    }
+    let store = match crate::immutable_store::ImmutableStore::init(cfg).await {
+        Ok(s) => s,
+        Err(raw) => {
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_BACKEND_INIT_FAILED",
+                raw,
+            )
+            .into_response()
+        }
+    };
+    let cp = match crate::audit_store::latest_checkpoint(&log_path) {
+        Ok(Some(cp)) => cp,
+        Ok(None) => {
+            return verification_failure(StatusCode::NOT_FOUND, "NO_CHECKPOINT", String::new())
+                .into_response()
+        }
+        Err(raw) => {
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "CHECKPOINT_READ_FAILED",
+                raw,
+            )
+            .into_response()
+        }
+    };
+    let anchor_id = cp.events_content_sha256.clone();
+    match store.get_anchor_bytes(&tenant_id, &anchor_id).await {
+        Ok(Some(_)) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "tenant_id": tenant_id, "anchor_id": anchor_id })),
+        )
+            .into_response(),
+        Ok(None) => verification_failure(
+            StatusCode::NOT_FOUND,
+            "IMMUTABLE_ANCHOR_MISSING",
+            String::new(),
+        )
+        .with_details(json!({ "anchor_id": anchor_id }))
+        .into_response(),
+        Err(raw) => verification_failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "IMMUTABLE_READ_FAILED",
+            raw,
+        )
+        .into_response(),
+    }
+}
+
+/// The failure envelope of the verification endpoints: a stable `code` and the raw reason, for the adapter to map.
+struct VerificationFailure {
+    status: StatusCode,
+    code: &'static str,
+    raw: String,
+    details: Option<Value>,
+}
+
+impl VerificationFailure {
+    fn with_details(mut self, details: Value) -> Self {
+        self.details = Some(details);
+        self
+    }
+}
+
+impl IntoResponse for VerificationFailure {
+    fn into_response(self) -> axum::response::Response {
+        let mut body = json!({ "ok": false, "code": self.code, "raw": self.raw });
+        if let Some(d) = self.details {
+            body["details"] = d;
+        }
+        (self.status, Json(body)).into_response()
+    }
+}
+
+fn verification_failure(
+    status: StatusCode,
+    code: &'static str,
+    raw: String,
+) -> VerificationFailure {
+    VerificationFailure {
+        status,
+        code,
+        raw,
+        details: None,
+    }
+}
+
 async fn verify_ledger(
     st: AppState,
     headers: HeaderMap,
@@ -2181,6 +2340,15 @@ async fn verify_ledger(
         LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id)
             .await
             .map(|_| ()),
+    };
+    // Checkpoints are part of the canonical ledger verification (the Compliance Engine verifies them too). They are
+    // kept in the filesystem ledger directory, so they are checked for the filesystem backend.
+    let chain = match chain {
+        Ok(()) if matches!(st.ledger_backend, LedgerBackend::Filesystem) => {
+            crate::audit_store::verify_checkpoints(&log_path).map_err(|e| ("checkpoint_invalid", e))
+        }
+        Ok(()) => Ok(()),
+        Err(e) => Err(("chain_invalid", e)),
     };
     match chain {
         Ok(()) => {
@@ -2214,9 +2382,9 @@ async fn verify_ledger(
             }
             Json(json!({ "ok": true, "message": "chain valid" })).into_response()
         }
-        Err(e) => Json(json!({
+        Err((code, e)) => Json(json!({
             "ok": false,
-            "error": "chain_invalid",
+            "error": code,
             "message": e,
         }))
         .into_response(),

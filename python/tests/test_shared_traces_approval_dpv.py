@@ -73,6 +73,8 @@ class Replay:
     def _env(self) -> dict:
         return {
             **STAGING,
+            # These formal traces predate signed v2 approvals and intentionally replay legacy records.
+            "AIGOV_APPROVAL_ALLOW_LEGACY": "1",
             "AIGOV_POLICY_BUNDLE_FILE": str(self.bundles[self.policy]),
             "AIGOV_POLICY_TRUST_ED25519_JSON": self.gov.issuer.trust_env(),
             **self.registry_env,

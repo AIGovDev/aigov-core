@@ -122,6 +122,9 @@ class Core:
         env.update({
             "AIGOV_ENVIRONMENT": "dev",
             "AIGOV_LEDGER_DIR": str(ledger),
+            # These crash-recovery fixtures inject historical human_approved events.
+            # Keep the compatibility opt-in confined to this test Core; production defaults remain v2-only.
+            "AIGOV_APPROVAL_ALLOW_LEGACY": "1",
             "AIGOV_API_KEYS": KEY,
             "AIGOV_API_KEYS_JSON": json.dumps({KEY: TENANT}),
             "AIGOV_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:crash", "identity": "agent:crash",
