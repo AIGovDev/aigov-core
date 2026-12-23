@@ -433,7 +433,28 @@ async fn get_health() -> Json<Value> {
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {
-    let body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    let mut body =
+        runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    // Additive: the policy revisions in force, so a caller can bind an approval to the revision Core enforces.
+    // Clients that ignore unknown fields are unaffected.
+    if let Some(obj) = body.as_object_mut() {
+        let revisions: Vec<Value> = st
+            .policy_store
+            .in_force_revisions()
+            .iter()
+            .map(|a| {
+                json!({
+                    "policy_id": a.policy_id,
+                    "version": a.version_raw,
+                    "digest_sha256": a.digest_sha256,
+                })
+            })
+            .collect();
+        obj.insert(
+            "policy_revisions_in_force".to_string(),
+            Value::Array(revisions),
+        );
+    }
     Json(body)
 }
 
@@ -1082,9 +1103,20 @@ async fn post_evidence(
             // With issuance enabled, Core issues an authorization only for a consequential call that names a real approval,
             // whatever the policy says. Checked under the lock, so two calls cannot both use one approval.
             if check_prepared.is_some() && check_event.event_type == "consequential_tool_call" {
-                if let Some(reason) =
-                    crate::execution_authorization::approval_refusal(&run_events, &check_event)
-                {
+                let in_force: Vec<(String, String)> = check_store
+                    .in_force_revisions()
+                    .iter()
+                    .map(|a| (a.policy_id.clone(), a.digest_sha256.clone()))
+                    .collect();
+                if let Some(reason) = crate::approval_evidence::refusal_for_tenant(
+                    &run_events,
+                    &check_event,
+                    &check_tenant,
+                    &in_force,
+                )
+                .map_err(|e| {
+                    format!("policy_violation: approval trust configuration invalid: {e}")
+                })? {
                     return Err(format!(
                         "policy_violation: a human approval is required reason={reason}"
                     ));
@@ -1315,8 +1347,18 @@ async fn append_postgres(
             .enforce_ingest_for_request(&check_tenant, &check_event, &view)
             .map_err(|v| v.to_string())?;
         if has_plan && check_event.event_type == "consequential_tool_call" {
-            if let Some(reason) =
-                crate::execution_authorization::approval_refusal(run_events, &check_event)
+            let in_force: Vec<(String, String)> = check_store
+                .in_force_revisions()
+                .iter()
+                .map(|a| (a.policy_id.clone(), a.digest_sha256.clone()))
+                .collect();
+            if let Some(reason) = crate::approval_evidence::refusal_for_tenant(
+                run_events,
+                &check_event,
+                &check_tenant,
+                &in_force,
+            )
+            .map_err(|e| format!("policy_violation: approval trust configuration invalid: {e}"))?
             {
                 return Err(format!(
                     "policy_violation: a human approval is required reason={reason}"
