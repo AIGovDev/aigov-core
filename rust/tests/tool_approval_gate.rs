@@ -313,6 +313,7 @@ fn concurrent_calls_cannot_both_consume_one_approval() {
                 rejected += 1;
             }
             Err(CheckedAppendError::Store(msg)) => panic!("unexpected store error: {msg}"),
+            Err(CheckedAppendError::Duplicate(d)) => panic!("unexpected duplicate: {d:?}"),
         }
     }
     assert_eq!(accepted, 1, "exactly one call may consume the approval");

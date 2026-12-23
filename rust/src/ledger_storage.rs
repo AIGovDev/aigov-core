@@ -29,7 +29,11 @@ fn probe_filename() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    format!(".aigov_ledger_probe_{pid}_{nanos}.tmp")
+    // A process-wide counter makes the name unique even when two probes start in the same clock tick (for example a
+    // restart inside one process), so a probe never collides with another probe.
+    static PROBE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = PROBE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!(".aigov_ledger_probe_{pid}_{nanos}_{seq}.tmp")
 }
 
 fn ensure_dir_exists(dir: &Path) -> Result<(), String> {

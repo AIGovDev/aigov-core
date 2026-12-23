@@ -42,6 +42,19 @@ pub struct StoredRecord {
     pub prev_hash: String,
     pub record_hash: String,
     pub event_json: String,
+    /// Digest of the request as submitted (before Core stamped it). Present on records written through the idempotent
+    /// ingest; absent on every record written before that. It is metadata for retry recognition and is not part of the
+    /// chained hash, so historical records (which have no such field) are read and verified exactly as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_digest: Option<String>,
+}
+
+/// The stored record that an event_id already names, returned to an append that would duplicate it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateRecord {
+    pub record_hash: String,
+    /// `None` for a record written before request digests were stored: such a retry cannot be recognized.
+    pub request_digest: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -543,6 +556,7 @@ pub fn append_record_atomic_with_run_count(
 ) -> Result<(StoredRecord, usize), String> {
     append_record_checked(log_path, event, &|_| Ok(())).map_err(|e| match e {
         CheckedAppendError::Rejected(msg) | CheckedAppendError::Store(msg) => msg,
+        CheckedAppendError::Duplicate(d) => format!("duplicate event_id, recorded as {}", d.record_hash),
     })
 }
 
@@ -553,6 +567,8 @@ pub enum CheckedAppendError {
     Rejected(String),
     /// The ledger could not be read or written. Nothing was written.
     Store(String),
+    /// The event_id is already recorded for this run. Nothing was written; the stored record is returned.
+    Duplicate(DuplicateRecord),
 }
 
 impl From<String> for CheckedAppendError {
@@ -569,6 +585,26 @@ impl From<String> for CheckedAppendError {
 pub fn append_record_checked(
     log_path: &str,
     event: EvidenceEvent,
+    check: &dyn Fn(&str) -> Result<(), String>,
+) -> Result<(StoredRecord, usize), CheckedAppendError> {
+    append_record_inner(log_path, event, None, check)
+}
+
+/// As `append_record_checked`, and the record stores the digest of the request it came from. A later append with the same
+/// event_id then learns whether it is a retry of this request (`Duplicate` with the same digest) or a different one.
+pub fn append_record_idempotent(
+    log_path: &str,
+    event: EvidenceEvent,
+    request_digest: &str,
+    check: &dyn Fn(&str) -> Result<(), String>,
+) -> Result<(StoredRecord, usize), CheckedAppendError> {
+    append_record_inner(log_path, event, Some(request_digest.to_string()), check)
+}
+
+fn append_record_inner(
+    log_path: &str,
+    event: EvidenceEvent,
+    request_digest: Option<String>,
     check: &dyn Fn(&str) -> Result<(), String>,
 ) -> Result<(StoredRecord, usize), CheckedAppendError> {
     if append_fail_test_hook_active() {
@@ -622,6 +658,17 @@ pub fn append_record_checked(
     );
     let seen = load_or_rebuild_run_index(log_path, &event.run_id)?;
     if seen.contains(&event.event_id) {
+        // Locate the record this event_id names. The lock is held, so it cannot change while it is read.
+        let (records, _) = scan_ledger_records(log_path).map_err(CheckedAppendError::Store)?;
+        for rec in records {
+            let Ok(ev) = serde_json::from_str::<EvidenceEvent>(&rec.event_json) else { continue };
+            if ev.event_id == event.event_id && ev.run_id == event.run_id {
+                return Err(CheckedAppendError::Duplicate(DuplicateRecord {
+                    record_hash: rec.record_hash,
+                    request_digest: rec.request_digest,
+                }));
+            }
+        }
         return Err(CheckedAppendError::Store(format!(
             "duplicate event_id for run_id: event_id={} run_id={}",
             event.event_id, event.run_id
@@ -665,6 +712,7 @@ pub fn append_record_checked(
         prev_hash,
         record_hash,
         event_json,
+        request_digest,
     };
 
     eprintln!(
