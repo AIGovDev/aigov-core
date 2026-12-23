@@ -88,6 +88,7 @@ fn run(case: &Value) -> Result<(), String> {
             &checkpoints(&i["checkpoints"]),
             &strings(&i["record_hashes"]),
             &trust(&i["trust"]),
+            &trust(&i["trust"]),
             now(),
             kt(),
         )
@@ -96,6 +97,7 @@ fn run(case: &Value) -> Result<(), String> {
             &anchors(&i["heads"]),
             &strings(&i["record_hashes"]),
             &snapshots(&i["snapshots"]),
+            &trust(&i["trust"]),
             &trust(&i["trust"]),
             now(),
             kt(),
@@ -126,6 +128,7 @@ fn run(case: &Value) -> Result<(), String> {
                 &refs,
                 &checkpoints(&i["checkpoints"]),
                 &snapshots(&i["snapshots"]),
+                &trust(&i["trust"]),
                 &trust(&i["trust"]),
                 now(),
                 kt(),

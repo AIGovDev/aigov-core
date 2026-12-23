@@ -178,7 +178,8 @@ fn anchors_verify_against_a_ledger_that_has_grown() {
     let cps = checkpoints(&hashes, &[2, 4]);
     verify_checkpoint_chain(path.to_str().unwrap(), &cps, &s, now(), now()).unwrap();
     let anchors = anchors_for(&s, &cps);
-    let v = verify_anchor_chain(path.to_str().unwrap(), &anchors, &cps, &s, now(), now()).unwrap();
+    let v =
+        verify_anchor_chain(path.to_str().unwrap(), &anchors, &cps, &s, &s, now(), now()).unwrap();
     assert_eq!(v.anchors, 2);
     assert_eq!(v.anchored_record_count, 4);
     assert_eq!(v.ledger_record_count, 6);
@@ -202,6 +203,7 @@ fn simultaneous_rollback_of_ledger_and_checkpoints_is_refused_by_the_witness_anc
         &anchors,
         &rolled_cps,
         &s,
+        &s,
         now(),
         now(),
     )
@@ -218,8 +220,16 @@ fn truncating_the_ledger_under_an_intact_checkpoint_chain_is_refused() {
     let anchors = anchors_for(&s, &cps);
     let short = dir.path().join("ledger-short.jsonl");
     write_prefix(&path, 3, &short);
-    let err =
-        verify_anchor_chain(short.to_str().unwrap(), &anchors, &cps, &s, now(), now()).unwrap_err();
+    let err = verify_anchor_chain(
+        short.to_str().unwrap(),
+        &anchors,
+        &cps,
+        &s,
+        &s,
+        now(),
+        now(),
+    )
+    .unwrap_err();
     assert!(err.contains("truncation or rollback"), "{err}");
 }
 
@@ -254,6 +264,7 @@ fn rewriting_the_anchored_head_is_refused() {
         &anchors,
         &cps,
         &s,
+        &s,
         now(),
         now(),
     )
@@ -269,7 +280,9 @@ fn a_tampered_anchor_payload_is_refused() {
     let cps = checkpoints(&hashes, &[3]);
     let mut anchors = anchors_for(&s, &cps);
     anchors[0].payload["record_count"] = json!(1);
-    assert!(verify_anchor_chain(path.to_str().unwrap(), &anchors, &cps, &s, now(), now()).is_err());
+    assert!(
+        verify_anchor_chain(path.to_str().unwrap(), &anchors, &cps, &s, &s, now(), now()).is_err()
+    );
 }
 
 #[test]
@@ -304,6 +317,7 @@ fn a_witness_key_not_yet_active_at_the_key_time_is_refused() {
         path.to_str().unwrap(),
         &anchors,
         &cps,
+        &s,
         &s,
         now(),
         at("2019-06-01T00:00:00Z"),

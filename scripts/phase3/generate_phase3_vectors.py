@@ -91,6 +91,10 @@ def ops_trust(
                     key_entry("witness", ["ledger_anchor"], revoked=witness_revoked)
                 ],
             },
+            {
+                "issuer_id": "root",
+                "keys": [key_entry("registry-admin", ["registry_snapshot"])],
+            },
         ],
     }
 
@@ -644,6 +648,7 @@ def check_with_reference(c: dict) -> None:
                 i["checkpoints"],
                 i["record_hashes"],
                 load_trust(i["trust"]),
+                load_trust(i["trust"]),
                 now,
                 kt,
             )
@@ -652,6 +657,7 @@ def check_with_reference(c: dict) -> None:
                 i["heads"],
                 i["record_hashes"],
                 i["snapshots"],
+                load_trust(i["trust"]),
                 load_trust(i["trust"]),
                 now,
                 kt,
@@ -665,6 +671,7 @@ def check_with_reference(c: dict) -> None:
                 ev,
                 i["checkpoints"],
                 i["snapshots"],
+                load_trust(i["trust"]),
                 load_trust(i["trust"]),
                 now,
                 kt,

@@ -91,6 +91,7 @@ pub fn verify_state_heads(
     ledger_path: &str,
     snapshots: &[Snapshot],
     witness_trust: &TrustStore,
+    snapshot_trust: &TrustStore,
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<StateVerdict, String> {
@@ -100,6 +101,7 @@ pub fn verify_state_heads(
         &ledger.record_hashes,
         snapshots,
         witness_trust,
+        snapshot_trust,
         now,
         key_time,
     )
@@ -111,9 +113,14 @@ pub fn verify_state_heads_against(
     record_hashes: &[String],
     snapshots: &[Snapshot],
     witness_trust: &TrustStore,
+    snapshot_trust: &TrustStore,
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<StateVerdict, String> {
+    // The presented snapshot chain must verify under the administrator root before the witnessed snapshot is compared with it.
+    if !snapshots.is_empty() {
+        crate::registry_snapshot::verify_snapshot_chain(snapshots, snapshot_trust, now, key_time)?;
+    }
     if heads.is_empty() {
         return Err("no state head to verify".to_string());
     }

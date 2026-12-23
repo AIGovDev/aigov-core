@@ -132,6 +132,7 @@ pub fn verify_anchor_chain(
     log_path: &str,
     anchors: &[Anchor],
     checkpoints: &[Checkpoint],
+    checkpoint_trust: &TrustStore,
     trust: &TrustStore,
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
@@ -141,6 +142,7 @@ pub fn verify_anchor_chain(
         anchors,
         checkpoints,
         &snapshot.record_hashes,
+        checkpoint_trust,
         trust,
         now,
         key_time,
@@ -153,12 +155,23 @@ pub fn verify_anchor_chain_against(
     anchors: &[Anchor],
     checkpoints: &[Checkpoint],
     record_hashes: &[String],
+    checkpoint_trust: &TrustStore,
     trust: &TrustStore,
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<AnchorVerdict, String> {
     if anchors.is_empty() {
         return Err("no anchor to verify".to_string());
+    }
+    // The anchored checkpoints must verify (signatures and links) under the checkpoint trust root. The witness trust root cannot
+    // stand in for it: it holds the witness key, not the operator's.
+    if !checkpoints.is_empty() {
+        crate::ledger_checkpoint::verify_checkpoint_links(
+            checkpoints,
+            checkpoint_trust,
+            now,
+            key_time,
+        )?;
     }
     let ledger_record_count = record_hashes.len() as u64;
     let ledger_id = anchors[0].payload["ledger_id"].clone();
