@@ -6,29 +6,38 @@ pub mod audit_export_verification;
 pub mod audit_store;
 pub mod bundle;
 pub mod canonical_json;
+pub mod checkpoint_migration;
 pub mod crypto_trust;
 pub mod decision_trace;
 pub mod approval_evidence;
+pub mod evidence_manifest;
 pub mod execution_authorization;
 pub mod hybrid_export_signing;
 pub mod immutable_store;
 pub mod key_registry;
+pub mod ledger_anchor;
+pub mod ledger_checkpoint;
 pub mod ledger_storage;
 pub mod oidc;
+pub mod pg_checkpoints;
 pub mod pg_ledger;
 pub mod policy;
 pub mod policy_anchor;
 pub mod policy_config;
 pub mod policy_engine;
+pub mod policy_historical;
 pub mod policy_signing;
 pub mod policy_store;
 pub mod policy_watermark;
 pub mod principals;
 pub mod projection;
+pub mod registry_snapshot;
 pub mod request_limits;
 pub mod rfc3161;
 pub mod schema;
+pub mod state_head;
 pub mod verify_chain;
+pub mod witness;
 
 pub mod aigov_api;
 pub mod audit_export;
@@ -87,7 +96,7 @@ pub async fn run() -> Result<(), String> {
     policy_store.commit_revisions(&pool).await?;
     // Fencing authority: acquired before serving. A node that cannot establish authority does not serve (see fencing.rs).
     crate::fencing::init_from_env().await?;
-    // Report the address actually bound. With AIGOV_BIND ending in :0 the system chooses the port, and the caller reads it here.
+    // Report the address actually bound. If AIGOV_BIND ends in :0 the system chooses the port, and the caller reads it here.
     let actual = listener
         .local_addr()
         .map(|a| a.to_string())

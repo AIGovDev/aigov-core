@@ -261,28 +261,6 @@ pub fn enforce_ingest_at(
     ledger: &dyn LedgerView,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<(), PolicyViolation> {
-    // A tool-call approval carries approval-evidence v2. Its own contract applies (approval_evidence::check_at_ingest),
-    // not the model-lifecycle payload schema of the active policy. The binding to a specific call is checked when the
-    // call is made, under the ledger lock (approval_evidence::refusal).
-    if event.event_type == "human_approved" && event.payload.get("approval_schema").is_some() {
-        let trust = crate::approval_evidence::trust_from_env().map_err(|e| PolicyViolation {
-            code: "approval_trust_invalid".to_string(),
-            message: format!("policy_violation: approval trust configuration invalid: {e}"),
-        })?;
-        return crate::approval_evidence::check_at_ingest(
-            event,
-            now,
-            trust,
-            crate::approval_evidence::max_lifetime_from_env(),
-        )
-        .map_err(|reason| {
-            with_reason_code(PolicyViolation {
-                code: reason.to_string(),
-                message: "policy_violation: human approval refused".to_string(),
-            })
-        });
-    }
-
     let Some(rule) = policy.event_rules.get(event.event_type.as_str()) else {
         return match policy.unknown_event_types {
             UnknownEventTypeBehavior::Allow => Ok(()),
