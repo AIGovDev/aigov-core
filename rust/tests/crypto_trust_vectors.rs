@@ -1,7 +1,9 @@
 //! Shared-vector and registry-parity tests for `aigov_audit::crypto_trust`.
 //! The same vectors and registry are checked by `python/tests/test_crypto_trust_reference.py`.
 
-use aigov_audit::crypto_trust::{load_trust, verify_envelope, Reason, PROFILES, PURPOSES};
+use aigov_audit::crypto_trust::{
+    load_trust, verify_envelope_with_key_time, Reason, PROFILES, PURPOSES,
+};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
@@ -9,7 +11,7 @@ const VECTORS: &str = include_str!("../../contracts/crypto-trust/vectors.json");
 const REGISTRY: &str = include_str!("../../contracts/crypto-trust/registry.json");
 
 /// Number of shared cases. Changing it is a deliberate contract change, made in both languages.
-const EXPECTED_CASES: usize = 48;
+const EXPECTED_CASES: usize = 50;
 
 fn vectors() -> Value {
     serde_json::from_str(VECTORS).expect("vectors.json parses")
@@ -78,13 +80,15 @@ fn every_shared_vector_returns_its_expected_reason() {
             .map(|v| v.as_str().unwrap())
             .collect();
         let bundle = case["policy_bundle_digest"].as_str();
-        let reason = verify_envelope(
+        let key_time = (case["key_time"].as_str() == Some("now")).then_some(now);
+        let reason = verify_envelope_with_key_time(
             &case["envelope"],
             &case["payload"],
             &trust,
             now,
             &allowed,
             bundle,
+            key_time,
         );
         let expected = case["expect"].as_str().unwrap();
         if reason.as_str() != expected {

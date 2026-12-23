@@ -33,6 +33,8 @@ from aigov_py.hybrid_export import (
 
 SCHEMA_ENVELOPE = "aigov.signed.v2"
 SCHEMA_TRUST = "aigov.crypto_trust.v2"
+# Tenant-scoped registry: every key names the tenants it may sign for. v2 carries no tenant binding.
+SCHEMA_TRUST_V3 = "aigov.crypto_trust.v3"
 
 # Embedded copy of contracts/crypto-trust/registry.json. tests/test_crypto_trust_reference.py fails if they differ.
 REGISTRY: dict[str, Any] = {
@@ -50,6 +52,8 @@ REGISTRY: dict[str, Any] = {
         "ledger_checkpoint": "aigov.ledger_checkpoint.v1\x00",
         "evidence_manifest": "aigov.evidence_manifest.v1\x00",
         "execution_authorization": "aigov.execution_authorization.v2\x00",
+        "ledger_anchor": "aigov.ledger_anchor.v1\x00",
+        "registry_snapshot": "aigov.registry_snapshot.v1\x00",
     },
 }
 
@@ -81,6 +85,7 @@ TRUST_KEY_FIELDS = frozenset(
         "revoked_at_utc",
     }
 )
+TRUST_KEY_FIELDS_V3 = TRUST_KEY_FIELDS | {"tenants"}
 TRUST_FILE_FIELDS = frozenset({"schema", "issuers"})
 TRUST_ISSUER_FIELDS = frozenset({"issuer_id", "keys"})
 
@@ -143,6 +148,8 @@ class KeyRecord:
     active_from: datetime
     active_until: datetime | None
     revoked_at: datetime | None
+    # Tenants this key may sign for; "*" covers all. Empty means no tenant binding (v2 registries).
+    tenants: tuple[str, ...] = ()
 
     @property
     def kid_ed25519(self) -> str:
@@ -220,11 +227,68 @@ def payload_digest(payload: Any) -> str:
 # ---------------------------------------------------------------- trust file
 
 
+def _parse_tenants(value: Any) -> tuple[str, ...]:
+    """Tenant binding of a v3 key: a non-empty list of distinct labels, or exactly "*". Ambiguity is refused."""
+    if not isinstance(value, list):
+        raise CryptoTrustError(Reason.MALFORMED, "tenants must be a list")
+    if not value:
+        raise CryptoTrustError(
+            Reason.MALFORMED,
+            "tenants must not be empty (a key without tenant binding is refused)",
+        )
+    out: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or (item != "*" and not _LABEL.fullmatch(item)):
+            raise CryptoTrustError(
+                Reason.MALFORMED, "tenant must be a printable label or *"
+            )
+        if item in out:
+            raise CryptoTrustError(Reason.MALFORMED, "duplicate tenant in key binding")
+        out.append(item)
+    if "*" in out and len(out) > 1:
+        raise CryptoTrustError(
+            Reason.MALFORMED,
+            "* cannot be combined with named tenants (ambiguous binding)",
+        )
+    return tuple(out)
+
+
+def key_for_envelope(trust: TrustStore, envelope: Any) -> KeyRecord | None:
+    """The registry key an envelope names (issuer and key identifiers), if the registry holds it."""
+    if not isinstance(envelope, dict):
+        return None
+    for record in trust.issuers.get(envelope.get("issuer_id"), ()):
+        if record.kid_ed25519 == envelope.get(
+            "kid_ed25519"
+        ) and record.kid_ml_dsa_65 == envelope.get("kid_ml_dsa_65"):
+            return record
+    return None
+
+
+def key_covers_tenants(key: KeyRecord, bundle_tenants: list[str]) -> str | None:
+    """Tenant-scope check, mirroring Rust `key_covers_tenants`. Returns the refusal message, or None when covered."""
+    if not key.tenants:
+        return "signing key has no tenant binding; tenant-bound bundles refuse it"
+    if not bundle_tenants:
+        return "bundle names no tenant; a tenant-bound bundle must name its tenants"
+    if "*" in key.tenants:
+        return None
+    for tenant in bundle_tenants:
+        if tenant not in key.tenants:
+            return f"signing key is not bound to tenant {tenant}"
+    return None
+
+
 def load_trust(document: Mapping[str, Any]) -> TrustStore:
     """Parse a trust file (schema aigov.crypto_trust.v2). Strict: unknown fields and unknown purposes or profiles
     are refused. Raises CryptoTrustError with Reason.MALFORMED, UNKNOWN_PROFILE or UNKNOWN_PURPOSE."""
-    if set(document) != TRUST_FILE_FIELDS or document.get("schema") != SCHEMA_TRUST:
+    if (
+        not isinstance(document, dict)
+        or set(document) != TRUST_FILE_FIELDS
+        or document.get("schema") not in (SCHEMA_TRUST, SCHEMA_TRUST_V3)
+    ):
         raise CryptoTrustError(Reason.MALFORMED, "trust file schema")
+    v3 = document["schema"] == SCHEMA_TRUST_V3
     issuers: dict[str, tuple[KeyRecord, ...]] = {}
     for issuer in document["issuers"]:
         if set(issuer) != TRUST_ISSUER_FIELDS or not isinstance(
@@ -235,8 +299,9 @@ def load_trust(document: Mapping[str, Any]) -> TrustStore:
             raise CryptoTrustError(Reason.MALFORMED, "issuer identifier")
         records = []
         for key in issuer["keys"]:
-            if set(key) != TRUST_KEY_FIELDS:
+            if set(key) != (TRUST_KEY_FIELDS_V3 if v3 else TRUST_KEY_FIELDS):
                 raise CryptoTrustError(Reason.MALFORMED, "key entry fields")
+            tenants = _parse_tenants(key["tenants"]) if v3 else ()
             profile = key["profile"]
             if not isinstance(profile, str) or profile not in REGISTRY["profiles"]:
                 raise CryptoTrustError(Reason.UNKNOWN_PROFILE, str(profile))
@@ -266,6 +331,7 @@ def load_trust(document: Mapping[str, Any]) -> TrustStore:
                             key["ml_dsa_65_public_key_base64"], sizes["ml_dsa_65"]
                         ),
                         purposes=frozenset(purposes),
+                        tenants=tenants,
                         active_from=_canonical_time(key["active_from_utc"]),
                         active_until=None
                         if key["active_until_utc"] is None
@@ -299,24 +365,37 @@ def verify_envelope(
     now: datetime,
     allowed_profiles: Iterable[str] = DEFAULT_ALLOWED_PROFILES,
     policy_bundle_digest: str | None = None,
+    key_time: datetime | None = None,
 ) -> Verdict:
     """Verify one envelope against a payload and a trust store. Returns a Verdict; never raises for a decision.
 
     Checks run in the order of docs/security/CRYPTO_TRUST_FORMAT.md section 5. The first failing check is the reason.
     Every required signature is checked; a valid Ed25519 signature alone is never accepted.
+
+    The key window (active_from, active_until, revoked_at) is evaluated at `key_time` when given, and otherwise
+    at the envelope's creation time. A runtime verifier passes its own clock as `key_time`: the creation time is
+    signer-supplied and cannot establish that a key was valid, or was not yet revoked, when the envelope is used.
     """
     if now.tzinfo is None:
         raise ValueError("verification time must be timezone aware")
+    if key_time is not None and key_time.tzinfo is None:
+        raise ValueError("key time must be timezone aware")
     try:
         return _verify(
-            envelope, payload, trust, now, tuple(allowed_profiles), policy_bundle_digest
+            envelope,
+            payload,
+            trust,
+            now,
+            tuple(allowed_profiles),
+            policy_bundle_digest,
+            key_time,
         )
     except _Malformed:
         return Verdict(Reason.MALFORMED)
 
 
 def _verify(
-    envelope, payload, trust, now, allowed_profiles, policy_bundle_digest
+    envelope, payload, trust, now, allowed_profiles, policy_bundle_digest, key_time=None
 ) -> Verdict:
     # 1. structure
     if (
@@ -410,11 +489,12 @@ def _verify(
         return Verdict(Reason.NO_KEY_FOR_PURPOSE, **base)
     # The key must have been valid when the envelope was created. Evaluating at verification time instead would
     # refuse evidence made while the key was valid, and accept evidence made before the key became active.
-    if created < record.active_from:
+    key_at = created if key_time is None else key_time
+    if key_at < record.active_from:
         return Verdict(Reason.KEY_NOT_YET_ACTIVE, **base)
-    if record.active_until is not None and created >= record.active_until:
+    if record.active_until is not None and key_at >= record.active_until:
         return Verdict(Reason.KEY_EXPIRED, **base)
-    if record.revoked_at is not None and created >= record.revoked_at:
+    if record.revoked_at is not None and key_at >= record.revoked_at:
         return Verdict(Reason.KEY_REVOKED, **base)
     # 9. signatures: every signature the profile requires, each verified
     required = REGISTRY["profiles"][profile]["signatures"]

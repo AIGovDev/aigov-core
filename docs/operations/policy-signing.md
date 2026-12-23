@@ -10,13 +10,13 @@ is verified against an explicit trust store at startup. No policy file is read i
 
 | Input | Production | Staging | Development |
 |-------|------------|---------|-------------|
-| Signed policy bundle (`AIGOV_POLICY_BUNDLE_FILE`, or `policy.bundle.prod.json` / `policy.bundle.json` in `AIGOV_POLICY_DIR`) | **Required**, verified, sole source | Verified, sole source when present | Verified when present |
+| Signed policy bundle (`AIGOV_POLICY_BUNDLE_FILE`, or `policy.bundle.<env>.json` / `policy.bundle.json` in `AIGOV_POLICY_DIR`) | **Required**, verified, sole source | **Required**, verified, sole source. Startup refuses without it | Verified when present |
 | Unsigned policy file (`AIGOV_POLICY_FILE`, `policy.<env>.json`) | **Refused, not read** | **Refused, not read. No override.** | Allowed (compatibility path, development only) |
 | `AIGOV_ALLOW_UNSIGNED_POLICY_FILE` | **Refused at startup** | **Refused at startup (no opt-in)** | Ignored |
 | `AIGOV_APPROVER_ALLOWLIST` | **Refused at startup** | Overrides the file allowlist (unchanged) | Overrides (unchanged) |
 | Built-in defaults | Used for export readiness only | Unchanged | Unchanged |
 
-Production refuses to start, with a message naming the cause, when any of these hold: no bundle is
+Staging and production refuse to start, with a message naming the cause, when any of these hold: no signed bundle is configured; the bundle does not govern the request tenant (its signed `selectors.tenants` must name the tenant or `*`); the bundle is unsigned or malformed. Production also refuses when any of these hold: no bundle is
 configured; `AIGOV_POLICY_FILE`, `AIGOV_ALLOW_UNSIGNED_POLICY_FILE`, or `AIGOV_APPROVER_ALLOWLIST` is
 set; the trust store is missing or empty; the bundle is unsigned, malformed, expired, or signed by an
 untrusted key; the bundle does not satisfy the production contract below.
@@ -182,3 +182,40 @@ against one ledger.
 - Staging still reads the unsigned policy file when the opt-in is set. That path is a risk
   acceptance for staging, not a production option.
 - Key custody is file-based. KMS-backed signing is not part of this change.
+
+
+## Verification profiles and hybrid-v1 bundles
+
+`AIGOV_POLICY_PROFILE` selects how a bundle is verified. The operator sets it; it is never inferred from the bundle.
+
+| Value | Counts | Refuses |
+|---|---|---|
+| unset, or `classical` (default, current behaviour) | a valid Ed25519 record (`AIGOV_POLICY_TRUST_ED25519_JSON`) | an unknown profile value refuses startup |
+| `hybrid-v1` | a valid `hybrid-v1` record whose trust-layer envelope verifies (`AIGOV_TRUST_LAYER_FILE`) | a classical-only bundle, with no fallback to classical |
+
+A `hybrid-v1` record carries a trust-layer envelope (`aigov.signed.v2`, purpose `policy_bundle`). Its payload is the bundle as stored on disk, without `signatures`. The envelope must name the bundle's issuer and the record's signer, and its digest must match the bundle. Both signatures (Ed25519 and ML-DSA-65) must verify, and the key must be active and unrevoked at the verifier's clock. The creation time in the record is not used to judge the key.
+
+### Migration (explicit; nothing is automatic)
+
+1. Create the trust-layer trust file with `python -m aigov_py.trust_migration --legacy LEGACY.json --mapping MAP.json --purposes policy_bundle --tenants "*" --active-from 2026-01-01T00:00:00Z --out TRUST.json`. The mapping pairs each legacy Ed25519 key with its ML-DSA-65 public key, and may carry `active_until_utc` and `revoked_at_utc`. The tool refuses an unmapped or orphaned key, a missing or unknown purpose, and an existing output file. Set `AIGOV_TRUST_LAYER_FILE` to the result.
+2. Add a hybrid record to each bundle with `aigov_py.policy_hybrid.add_hybrid_record`. It keeps the classical records and refuses unless the trust layer accepts the envelope.
+3. Verify the migrated bundle with `policy_bundle_verify_once BUNDLE.json TRUST.json`. It must print `ok`.
+4. Only then set `AIGOV_POLICY_PROFILE=hybrid-v1`. Staging and production then refuse any bundle without a valid hybrid record.
+
+Rollback: unset `AIGOV_POLICY_PROFILE` (or set `classical`). Classical records remain in the bundle, so classical verification resumes without re-signing.
+
+Revocation and expiry: a revoked or expired trust-layer key is refused at the verifier's clock. Historical verification uses a trusted anchored time, not a claimed creation time.
+
+
+## Tenant-bound signing keys (trust registry v3)
+
+A `hybrid-v1` key in a `aigov.crypto_trust.v3` registry names the tenants it may sign for. `*` covers every tenant. A
+key with no tenant binding, an empty or repeated binding, or a `*` combined with named tenants is refused when the
+registry loads. A v2 registry has no tenant binding, and tenant-bound bundles refuse its keys.
+
+A hybrid bundle is accepted only when its signing key's binding covers every tenant the bundle selects in its signed
+`selectors.tenants`. A bundle that names no tenant is refused. The check runs after both signatures verify, against the
+registry key the envelope names, so a bundle whose selectors were changed after signing fails on the digest first.
+
+The migration step requires the tenants explicitly: `--tenants` has no default. `add_hybrid_record` refuses to write a
+record that the tenant check would reject.

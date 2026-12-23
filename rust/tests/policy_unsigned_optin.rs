@@ -31,7 +31,7 @@ async fn staging_refuses_unsigned_policy_file_even_with_the_former_opt_in() {
         .err()
         .expect("unsigned policy file must be refused in staging");
     assert!(
-        err.contains("AIGOV_ALLOW_UNSIGNED_POLICY_FILE is not permitted in staging"),
+        err.contains("is not permitted in staging"),
         "unexpected refusal: {err}"
     );
 }

@@ -96,7 +96,12 @@ pub struct PolicySignatureV1 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at_utc: Option<String>,
     pub payload_digest_sha256: String,
+    /// Classical (`ed25519`) records carry their signature here. Hybrid records (`hybrid-v1`) carry none.
+    #[serde(default)]
     pub signature: SignatureValueV1,
+    /// Trust-layer envelope (`aigov.signed.v2`) for a `hybrid-v1` record. Both signatures live inside it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<serde_json::Value>,
     /// Optional RFC 3161 timestamp over the signature value (see `crate::rfc3161`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timestamp: Option<crate::policy_signing::TimestampRecordV1>,
@@ -104,7 +109,7 @@ pub struct PolicySignatureV1 {
     pub sigstore: Option<SigstoreHintsV1>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct SignatureValueV1 {
     pub encoding: String,

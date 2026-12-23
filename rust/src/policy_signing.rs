@@ -715,6 +715,8 @@ pub fn verify_policy_signatures(
     let mut last_err: Option<String> = None;
     for sig in policy.signatures.iter() {
         match sig.kind.as_str() {
+            // Hybrid records are judged by `verify_hybrid_policy`, never by the classical path.
+            "hybrid-v1" => continue,
             "ed25519" => match check_policy_record_crypto(trust, policy, &payload_digest, sig) {
                 Ok(facts) => {
                     if let Some(exp) = facts.claimed_expires_at_utc.as_deref() {
@@ -815,5 +817,230 @@ mod tests {
             policy_signature_digest_v2(&"a".repeat(64), "iss", "ci", "2026-01-01T00:00:00Z", None,),
             "4921b668db2abb463a835ab0165f9694ba966a204c400205b0cbf3bbb4bf5da7"
         );
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Verification profiles and hybrid bundle signatures.
+//
+// The operator selects the profile (`AIGOV_POLICY_PROFILE`). It is never inferred from the bundle. `classical`
+// (the default, and the current behaviour) requires a valid Ed25519 record. `hybrid-v1` requires a valid hybrid
+// record; classical records do not count under it, so a classical-only bundle is refused rather than downgraded.
+// A hybrid record carries a trust-layer envelope (`aigov.signed.v2`, purpose `policy_bundle`) whose payload is the
+// bundle exactly as read from disk, without its `signatures`. The envelope is verified by the shared trust layer,
+// which requires both signatures and judges key validity at the verifier's clock, never at the signer's claimed time.
+// ---------------------------------------------------------------------------------------------------------
+
+/// Verification profile for governance policy bundles. Chosen by the operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PolicyProfile {
+    /// Ed25519 records are required (current behaviour). Hybrid records are ignored by this profile.
+    Classical,
+    /// Hybrid-v1 records are required. Classical records do not count; there is no silent classical fallback.
+    HybridV1,
+}
+
+/// Read `AIGOV_POLICY_PROFILE`. Unset or empty selects `classical`. An unknown value refuses to start.
+pub fn policy_profile_from_env() -> Result<PolicyProfile, String> {
+    match std::env::var("AIGOV_POLICY_PROFILE")
+        .ok()
+        .as_deref()
+        .map(str::trim)
+    {
+        None | Some("") | Some("classical") => Ok(PolicyProfile::Classical),
+        Some("hybrid-v1") => Ok(PolicyProfile::HybridV1),
+        Some(other) => Err(format!(
+            "Invalid policy configuration: AIGOV_POLICY_PROFILE {other:?} is unknown; expected classical or hybrid-v1"
+        )),
+    }
+}
+
+/// Load the trust-layer trust file named by `AIGOV_TRUST_LAYER_FILE`, if set. Operator-controlled roots only.
+pub fn trust_layer_from_env() -> Result<Option<crate::crypto_trust::TrustStore>, String> {
+    let Some(path) = std::env::var("AIGOV_TRUST_LAYER_FILE")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    let text = std::fs::read_to_string(path.trim())
+        .map_err(|e| format!("trust layer file unreadable: {e}"))?;
+    let doc: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("trust layer file is not JSON: {e}"))?;
+    crate::crypto_trust::load_trust(&doc)
+        .map(Some)
+        .map_err(|e| format!("trust layer file refused: {}", e.reason.as_str()))
+}
+
+/// The bundle as the trust layer signs it: the document read from disk, without its `signatures`.
+fn hybrid_payload(raw: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let mut payload = raw.clone();
+    match payload.as_object_mut() {
+        Some(obj) => {
+            obj.remove("signatures");
+            Ok(payload)
+        }
+        None => Err("policy bundle must be a JSON object".to_string()),
+    }
+}
+
+/// Verify the hybrid records of a bundle. At least one must verify. A verified record binds the envelope's
+/// issuer and signer to the bundle, and the envelope's payload to this exact document.
+pub fn verify_hybrid_policy(
+    trust: &crate::crypto_trust::TrustStore,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    verify_hybrid_policy_at(trust, raw, policy, now, now)
+}
+
+/// Historical verification: was this bundle valid when it was accepted? `accepted_at` must come from the
+/// append-only revision history (`policy_anchor::accepted_at`), never from a signer-claimed time. Signature
+/// expiry and key validity are both judged at that trusted time, so a key revoked after acceptance does not
+/// invalidate evidence accepted before the revocation, and a key revoked before acceptance refuses it.
+pub fn verify_hybrid_policy_as_of(
+    trust: &crate::crypto_trust::TrustStore,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+    accepted_at: DateTime<Utc>,
+) -> Result<(), String> {
+    verify_hybrid_policy_at(trust, raw, policy, accepted_at, accepted_at)
+}
+
+fn verify_hybrid_policy_at(
+    trust: &crate::crypto_trust::TrustStore,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+    now: DateTime<Utc>,
+    key_time: DateTime<Utc>,
+) -> Result<(), String> {
+    let payload = hybrid_payload(raw)?;
+    let bundle_digest = crate::crypto_trust::payload_digest(&payload)
+        .map_err(|e| format!("policy bundle payload refused: {}", e.reason.as_str()))?;
+    let issuer_id = policy.issuer.issuer_id.trim();
+    let mut last_err: Option<String> = None;
+    for sig in policy.signatures.iter().filter(|s| s.kind == "hybrid-v1") {
+        let Some(envelope) = sig.envelope.as_ref() else {
+            last_err = Some("hybrid-v1 record has no envelope".to_string());
+            continue;
+        };
+        if sig.payload_digest_sha256.trim().to_ascii_lowercase() != bundle_digest {
+            last_err = Some("hybrid-v1 record is bound to a different bundle digest".to_string());
+            continue;
+        }
+        if envelope.get("issuer_id").and_then(|v| v.as_str()) != Some(issuer_id) {
+            last_err =
+                Some("hybrid-v1 envelope issuer does not match the bundle issuer".to_string());
+            continue;
+        }
+        if envelope.get("signer").and_then(|v| v.as_str()) != Some(sig.signer.as_str()) {
+            last_err = Some("hybrid-v1 envelope signer does not match the record".to_string());
+            continue;
+        }
+        // A bundle may only be authorized by an envelope made for the policy_bundle purpose. Any other purpose
+        // that the trust file happens to scope to the same key is a substitution, not a policy signature.
+        if envelope.get("purpose").and_then(|v| v.as_str()) != Some("policy_bundle") {
+            last_err = Some("hybrid-v1 envelope is not for the policy_bundle purpose".to_string());
+            continue;
+        }
+        // Both signatures, the purpose domain, key scope and validity at `now` are judged by the trust layer.
+        let reason = crate::crypto_trust::verify_envelope_with_key_time(
+            envelope,
+            &payload,
+            trust,
+            now,
+            &["hybrid-v1"],
+            Some(&bundle_digest),
+            Some(key_time),
+        );
+        if reason == crate::crypto_trust::Reason::Ok {
+            // The signing key must be bound to every tenant the bundle selects. Refused otherwise, fail closed.
+            let scope = crate::crypto_trust::key_for_envelope(trust, envelope)
+                .ok_or_else(|| "hybrid-v1 envelope names no registered key".to_string())
+                .and_then(|key| {
+                    crate::crypto_trust::key_covers_tenants(key, &policy.selectors.tenants)
+                });
+            match scope {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    last_err = Some(format!("hybrid-v1 policy signature refused: {e}"));
+                    continue;
+                }
+            }
+        }
+        last_err = Some(format!(
+            "hybrid-v1 policy signature refused: {}",
+            reason.as_str()
+        ));
+    }
+    Err(last_err.unwrap_or_else(|| {
+        "no valid hybrid-v1 policy signature (classical records do not satisfy the hybrid-v1 profile)".to_string()
+    }))
+}
+
+/// Verify a bundle under a profile. This is the only verification entry point the loaders use.
+/// `legacy` is required for `Classical`; `trust_layer` is required for `HybridV1`.
+pub fn verify_policy_bundle(
+    deployment_env: AIGovEnvironment,
+    profile: PolicyProfile,
+    legacy: Option<&PolicyTrustStore>,
+    trust_layer: Option<&crate::crypto_trust::TrustStore>,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    match profile {
+        PolicyProfile::Classical => {
+            let legacy = legacy.ok_or_else(|| {
+                "Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string()
+            })?;
+            verify_policy_signatures(deployment_env, legacy, policy)
+        }
+        PolicyProfile::HybridV1 => {
+            let trust = trust_layer.ok_or_else(|| {
+                "Invalid policy configuration: refusing to start — AIGOV_TRUST_LAYER_FILE required for the hybrid-v1 policy profile".to_string()
+            })?;
+            verify_hybrid_policy(trust, raw, policy, now)
+        }
+    }
+}
+
+/// Environment-driven entry point for the loaders: reads the profile and its trust roots, then verifies.
+pub fn verify_bundle_for_deployment(
+    deployment_env: AIGovEnvironment,
+    raw: &serde_json::Value,
+    policy: &AIGovPolicyV1,
+) -> Result<(), String> {
+    let profile = policy_profile_from_env()?;
+    let now = Utc::now();
+    match profile {
+        PolicyProfile::Classical => {
+            let legacy = load_trust_store_from_env()?;
+            if legacy.ed25519_pubkeys.is_empty() {
+                return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
+            }
+            verify_policy_bundle(
+                deployment_env,
+                profile,
+                Some(&legacy),
+                None,
+                raw,
+                policy,
+                now,
+            )
+        }
+        PolicyProfile::HybridV1 => {
+            let trust = trust_layer_from_env()?;
+            verify_policy_bundle(
+                deployment_env,
+                profile,
+                None,
+                trust.as_ref(),
+                raw,
+                policy,
+                now,
+            )
+        }
     }
 }

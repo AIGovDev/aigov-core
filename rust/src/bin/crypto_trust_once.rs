@@ -4,7 +4,9 @@
 //! `verify REQUEST.json` prints the reason (exit 0). `sign REQUEST.json` prints the envelope (exit 0),
 //! or prints the refusal reason on stderr and exits 1. Requests are JSON; seeds are base64 of 32 bytes.
 
-use aigov_audit::crypto_trust::{load_trust, sign_envelope, verify_envelope, SignRequest};
+use aigov_audit::crypto_trust::{
+    load_trust, sign_envelope, verify_envelope_with_key_time, SignRequest,
+};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -49,13 +51,19 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 .map(|v| v.as_str().unwrap_or_default().to_string())
                 .collect();
             let allowed: Vec<&str> = allowed.iter().map(String::as_str).collect();
-            let reason = verify_envelope(
+            // Optional runtime mode: the key window is judged at this time instead of the creation time.
+            let key_time = match req.get("key_time") {
+                None | Some(Value::Null) => None,
+                Some(_) => Some(time(&req, "key_time")?),
+            };
+            let reason = verify_envelope_with_key_time(
                 field(&req, "envelope")?,
                 field(&req, "payload")?,
                 &trust,
                 now,
                 &allowed,
                 bundle,
+                key_time,
             );
             println!("{}", reason.as_str());
             Ok(ExitCode::SUCCESS)

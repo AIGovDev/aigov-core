@@ -47,7 +47,8 @@ and a test fails if the embedded copy differs from the JSON contract. A profile 
 requires a new profile name.
 
 Purposes in v2: `policy_bundle`, `audit_export`, `hybrid_audit_export`, `ledger_checkpoint`, `evidence_manifest`,
-`execution_authorization`. The hybrid audit export keeps its existing domain `AIGOV-HYBRID-AUDIT-EXPORT-V1` so that
+`execution_authorization`, `ledger_anchor` (Phase 3 witness anchors, `docs/security/LEDGER_ANCHORING_THREAT_MODEL.md`), and
+`registry_snapshot` (Phase 3 signed historical registry snapshots, `rust/src/registry_snapshot.rs`). The hybrid audit export keeps its existing domain `AIGOV-HYBRID-AUDIT-EXPORT-V1` so that
 existing evidence stays verifiable.
 
 ## 4. Trust file (`aigov.crypto_trust.v2`)
@@ -96,9 +97,12 @@ a valid Ed25519 signature alone is never accepted.
 6. Bundle binding: a bound digest must equal the caller's policy bundle digest (`policy_digest_mismatch`).
 7. Payload binding: payload digest equals SHA-256 of the canonical payload (`payload_digest_mismatch`).
 8. Issuer and key: issuer known (`unknown_issuer`); a key pair matching both kids (`kid_mismatch`); the key is scoped
-   to the purpose (`no_key_for_purpose`); and the key's window is evaluated at `created_at_utc`, not at verification
-   time: not yet active at creation (`key_not_yet_active`), expired at creation (`key_expired`), revoked at or before
-   creation (`key_revoked`). Evidence created while a key was valid stays valid after that key expires or is revoked.
+   to the purpose (`no_key_for_purpose`); and the key window is evaluated at the key time: `key_time` when the verifier
+   supplies one, otherwise `created_at_utc`. Not yet active (`key_not_yet_active`), expired (`key_expired`), or revoked
+   (`key_revoked`) at that time. A runtime verifier always supplies its own clock as the key time, because
+   `created_at_utc` is signer-supplied and cannot establish that a key was valid, or unrevoked, when the envelope is
+   used. Historical verification supplies the time the envelope was anchored by a trusted source, never the claimed
+   creation time.
 9. Signatures: a slot the profile does not define is `malformed`; a missing required slot is `signature_missing`;
    Ed25519 verifies (`ed25519_invalid`); ML-DSA-65 verifies (`ml_dsa_65_invalid`). A partially valid set is never
    accepted.
@@ -122,7 +126,7 @@ Reason strings are part of the contract. Shared vectors fix the expected reason 
 
 ## 8. Shared vectors
 
-`contracts/crypto-trust/vectors.json` holds 48 cases: positive cases for every purpose and a second issuer, and one or
+`contracts/crypto-trust/vectors.json` holds 50 cases: positive cases for every purpose and a second issuer, and one or
 more negative cases for every reason above. Keys are derived from public labels; they are test keys only.
 
 The expected verdict of each case is written by hand in `scripts/crypto-trust/generate_vectors.py`. The generator runs

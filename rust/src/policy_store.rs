@@ -33,9 +33,16 @@ pub struct ResolvedPolicy {
     pub runtime: RuntimePolicy,
     pub digest_sha256: String,
     pub source: PolicySource,
+    /// The tenants this policy governs, from the signed bundle's selectors. `*` covers every tenant.
+    pub tenants: Vec<String>,
 }
 
 impl ResolvedPolicy {
+    /// True when this policy governs `tenant_id`. Only a verified bundle's selectors can grant coverage.
+    pub fn covers_tenant(&self, tenant_id: &str) -> bool {
+        self.tenants.iter().any(|t| t == "*" || t == tenant_id)
+    }
+
     pub fn policy_id(&self) -> &str {
         self.runtime.policy_id.as_str()
     }
@@ -83,11 +90,9 @@ impl PolicyStore {
             let raw = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
             let doc: AIGovPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
             if !matches!(deployment_env, AIGovEnvironment::Dev) {
-                let trust = policy_signing::load_trust_store_from_env()?;
-                if trust.ed25519_pubkeys.is_empty() {
-                    return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
-                }
-                policy_signing::verify_policy_signatures(deployment_env, &trust, &doc)?;
+                let raw_value: serde_json::Value =
+                    serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+                policy_signing::verify_bundle_for_deployment(deployment_env, &raw_value, &doc)?;
                 enforce_production_contract(deployment_env, &doc)?;
                 to_anchor.push(doc.clone());
             }
@@ -100,6 +105,7 @@ impl PolicyStore {
                     kind: PolicySourceKind::BundleFile,
                     path: Some(p.display().to_string()),
                 },
+                tenants: doc.selectors.tenants.clone(),
             });
         } else {
             // Directory mode: load policy bundles from AIGOV_POLICY_DIR (deterministic ordering by filename).
@@ -116,11 +122,9 @@ impl PolicyStore {
                 let raw = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
                 let doc: AIGovPolicyV1 = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
                 if !matches!(deployment_env, AIGovEnvironment::Dev) {
-                    let trust = policy_signing::load_trust_store_from_env()?;
-                    if trust.ed25519_pubkeys.is_empty() {
-                        return Err("Invalid policy configuration: refusing to start — AIGOV_POLICY_TRUST_ED25519_JSON required for signed policy verification".to_string());
-                    }
-                    policy_signing::verify_policy_signatures(deployment_env, &trust, &doc)?;
+                    let raw_value: serde_json::Value =
+                        serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+                    policy_signing::verify_bundle_for_deployment(deployment_env, &raw_value, &doc)?;
                     enforce_production_contract(deployment_env, &doc)?;
                     to_anchor.push(doc.clone());
                 }
@@ -133,6 +137,7 @@ impl PolicyStore {
                         kind: PolicySourceKind::BundleDir,
                         path: Some(p.display().to_string()),
                     },
+                    tenants: doc.selectors.tenants.clone(),
                 });
             }
         }
@@ -141,6 +146,7 @@ impl PolicyStore {
         let legacy_runtime = runtime_policy_from_legacy(&legacy.config, deployment_env);
         let legacy_resolved = ResolvedPolicy {
             digest_sha256: legacy_runtime.digest_sha256(),
+            tenants: vec!["*".to_string()],
             runtime: legacy_runtime,
             source: PolicySource {
                 kind: match legacy.source.kind {
@@ -155,6 +161,13 @@ impl PolicyStore {
             },
         };
 
+        // Outside Dev a verified bundle is mandatory; the legacy policy never governs a request there.
+        if !matches!(deployment_env, AIGovEnvironment::Dev) && loaded.is_empty() {
+            return Err(
+                "Invalid policy configuration: refusing to start — no verified signed policy bundle was loaded"
+                    .to_string(),
+            );
+        }
         // Fail-closed ambiguity: if multiple bundles are loaded, they must not conflict in applicability.
         // For Phase 1, we treat loaded bundles as a single global policy (selectors must include "*"
         // or be irrelevant). Tenant/env selection is implemented later when multiple bundles are introduced.
@@ -199,6 +212,24 @@ impl PolicyStore {
         crate::policy_anchor::reconcile_all_and_commit(pool, &items).await
     }
 
+    /// The policy that governs a request for `tenant_id`. Outside Dev this never falls back to the legacy
+    /// policy: only a verified bundle whose signed selectors name the tenant may decide.
+    pub fn resolve_for_request_checked(
+        &self,
+        tenant_id: &str,
+    ) -> Result<&ResolvedPolicy, PolicyViolation> {
+        if matches!(self.deployment_env, AIGovEnvironment::Dev) {
+            return Ok(self.resolve_for_request(tenant_id));
+        }
+        self.policies
+            .iter()
+            .find(|p| p.covers_tenant(tenant_id))
+            .ok_or_else(|| PolicyViolation {
+                code: "policy_not_covered".to_string(),
+                message: format!("no verified policy bundle covers tenant {tenant_id}"),
+            })
+    }
+
     pub fn resolve_for_request(&self, tenant_id: &str) -> &ResolvedPolicy {
         // Phase 1: bundle selection is global; future extension uses tenant/env selectors.
         // We still include tenant_id for API compatibility and to preserve the invariant
@@ -213,7 +244,7 @@ impl PolicyStore {
         event: &EvidenceEvent,
         ledger: &dyn crate::policy_engine::LedgerView,
     ) -> Result<(), PolicyViolation> {
-        let p = self.resolve_for_request(tenant_id);
+        let p = self.resolve_for_request_checked(tenant_id)?;
         enforce_ingest(&p.runtime, event, ledger)
     }
 
@@ -223,7 +254,10 @@ impl PolicyStore {
         tenant_id: &str,
         event_type: &str,
     ) -> bool {
-        let p = self.resolve_for_request(tenant_id);
+        // No covering policy: the approval gate is required (fail closed). Ingest refuses the event itself.
+        let Ok(p) = self.resolve_for_request_checked(tenant_id) else {
+            return true;
+        };
         p.runtime.event_rules.get(event_type).is_some_and(|rule| {
             rule.gates.iter().any(|g| {
                 matches!(
@@ -774,7 +808,78 @@ mod tests {
     }
 
     #[test]
-    fn legacy_policy_rejects_unknown_event_types_in_prod() {
+    fn legacy_policy_rejects_unknown_event_types_when_a_bundle_covers_the_tenant() {
+        let cfg = PolicyConfig::default();
+        let p = runtime_policy_from_legacy(&cfg, AIGovEnvironment::Prod);
+        let ledger = MemLedger { events: vec![] };
+        let ev = mk_event("some_new_event", serde_json::json!({}));
+        let bundle = ResolvedPolicy {
+            runtime: p,
+            digest_sha256: "x".to_string(),
+            source: PolicySource {
+                kind: PolicySourceKind::BundleFile,
+                path: None,
+            },
+            tenants: vec!["tenant".to_string()],
+        };
+        let s = PolicyStore {
+            deployment_env: AIGovEnvironment::Prod,
+            policies: Arc::new(vec![bundle]),
+            legacy_fallback: Arc::new(ResolvedPolicy {
+                runtime: runtime_policy_from_legacy(&cfg, AIGovEnvironment::Prod),
+                digest_sha256: "legacy".to_string(),
+                source: PolicySource {
+                    kind: PolicySourceKind::Defaults,
+                    path: None,
+                },
+                tenants: vec!["*".to_string()],
+            }),
+            pending_revisions: Arc::new(std::sync::Mutex::new(Vec::new())),
+            in_force: Vec::new(),
+        };
+        let err = s
+            .enforce_ingest_for_request("tenant", &ev, &ledger)
+            .unwrap_err();
+        assert_eq!(err.code, "unknown_event_type");
+    }
+
+    #[test]
+    fn a_signed_bundle_governs_only_the_tenants_its_selectors_name() {
+        let cfg = PolicyConfig::default();
+        let bundle = ResolvedPolicy {
+            runtime: runtime_policy_from_legacy(&cfg, AIGovEnvironment::Staging),
+            digest_sha256: "d".to_string(),
+            source: PolicySource {
+                kind: PolicySourceKind::BundleFile,
+                path: None,
+            },
+            tenants: vec!["tenant-a".to_string()],
+        };
+        let s = PolicyStore {
+            deployment_env: AIGovEnvironment::Staging,
+            policies: Arc::new(vec![bundle]),
+            legacy_fallback: Arc::new(ResolvedPolicy {
+                runtime: runtime_policy_from_legacy(&cfg, AIGovEnvironment::Staging),
+                digest_sha256: "legacy".to_string(),
+                source: PolicySource {
+                    kind: PolicySourceKind::Defaults,
+                    path: None,
+                },
+                tenants: vec!["*".to_string()],
+            }),
+            pending_revisions: Arc::new(std::sync::Mutex::new(Vec::new())),
+            in_force: Vec::new(),
+        };
+        assert!(s.resolve_for_request_checked("tenant-a").is_ok());
+        let refused = s
+            .resolve_for_request_checked("tenant-b")
+            .err()
+            .expect("uncovered tenant");
+        assert_eq!(refused.code, "policy_not_covered");
+    }
+
+    #[test]
+    fn legacy_fallback_never_governs_a_request_outside_dev() {
         let cfg = PolicyConfig::default();
         let p = runtime_policy_from_legacy(&cfg, AIGovEnvironment::Prod);
         let ledger = MemLedger { events: vec![] };
@@ -786,6 +891,7 @@ mod tests {
                 kind: PolicySourceKind::Defaults,
                 path: None,
             },
+            tenants: vec!["*".to_string()],
         };
         let s = PolicyStore {
             deployment_env: AIGovEnvironment::Prod,
@@ -797,7 +903,8 @@ mod tests {
         let err = s
             .enforce_ingest_for_request("tenant", &ev, &ledger)
             .unwrap_err();
-        assert_eq!(err.code, "unknown_event_type");
+        assert_eq!(err.code, "policy_not_covered");
+        assert!(s.event_type_requires_unconsumed_approval("tenant", "some_new_event"));
     }
 }
 
