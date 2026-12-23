@@ -272,12 +272,16 @@ def verify_anchor_chain(
     anchors: Sequence[Mapping[str, Any]],
     checkpoints: Sequence[Mapping[str, Any]],
     record_hashes: Sequence[str],
+    checkpoint_trust: TrustStore,
     trust: TrustStore,
     now: datetime,
     key_time: datetime,
 ) -> None:
     if not anchors:
         raise _refuse("no anchor to verify")
+    # The anchored checkpoints must verify (signatures and links) under the checkpoint trust root, not only by payload digest.
+    if checkpoints:
+        verify_checkpoint_links(checkpoints, checkpoint_trust, now, key_time)
     ledger_id = anchors[0]["payload"].get("ledger_id")
     previous: Mapping[str, Any] | None = None
     last_count = 0
@@ -337,11 +341,15 @@ def verify_state_heads(
     record_hashes: Sequence[str],
     snapshots: Sequence[Mapping[str, Any]],
     witness_trust: TrustStore,
+    snapshot_trust: TrustStore,
     now: datetime,
     key_time: datetime,
 ) -> None:
     if not heads:
         raise _refuse("no state head to verify")
+    # The presented snapshot chain must verify under the administrator root before the witnessed snapshot is compared with it.
+    if snapshots:
+        verify_snapshot_chain(snapshots, snapshot_trust, now, key_time)
     previous: Mapping[str, Any] | None = None
     last_ledger = 0
     last_snapshots = 0
@@ -411,6 +419,7 @@ def verify_manifest(
     checkpoints: Sequence[Mapping[str, Any]],
     snapshots: Sequence[Mapping[str, Any]],
     trust: TrustStore,
+    snapshot_trust: TrustStore,
     now: datetime,
     key_time: datetime,
 ) -> None:
@@ -433,9 +442,15 @@ def verify_manifest(
             raise _refuse(f"evidence {name} is missing")
         if presented[name] != digest:
             raise _refuse(f"evidence {name} does not match its digest (altered)")
+    # The presented checkpoint chain must verify under this trust root; a matching payload digest alone is not enough.
+    if checkpoints:
+        verify_checkpoint_links(checkpoints, trust, now, key_time)
     cp_ref = p["checkpoint"]["checkpoint_sha256"]
     if not any(_digest_of(c["payload"]) == cp_ref for c in checkpoints):
         raise _refuse("the referenced checkpoint is not in the presented chain")
+    # The presented snapshot chain must verify under the administrator root: every snapshot, not only the committed head.
+    if snapshots:
+        verify_snapshot_chain(snapshots, snapshot_trust, now, key_time)
     count = p["trust_state"]["snapshot_count"]
     if count > len(snapshots):
         raise _refuse(

@@ -113,12 +113,16 @@ pub struct ManifestVerdict {
 }
 
 /// Verify a manifest against its evidence bytes, the checkpoint chain and the snapshot chain. Fails closed.
+// Each parameter is a separate security input (the artifact, its evidence, both chains, two trust roots, and the two times), so
+// the argument count is deliberate. The lint is allowed here, on this one function, with that reason.
+#[allow(clippy::too_many_arguments)]
 pub fn verify_manifest(
     m: &SignedManifest,
     evidence: &[(&str, &[u8])],
     checkpoints: &[Checkpoint],
     snapshots: &[Snapshot],
     trust: &TrustStore,
+    snapshot_trust: &TrustStore,
     now: DateTime<Utc>,
     key_time: DateTime<Utc>,
 ) -> Result<ManifestVerdict, String> {
@@ -173,6 +177,11 @@ pub fn verify_manifest(
             _ => {}
         }
     }
+    // The presented checkpoint chain must verify (signatures and links) under this trust root; a matching payload digest alone is
+    // not enough. An empty presentation is refused by the membership check below.
+    if !checkpoints.is_empty() {
+        crate::ledger_checkpoint::verify_checkpoint_links(checkpoints, trust, now, key_time)?;
+    }
     // Checkpoint: the referenced checkpoint must be in the presented chain.
     let cp_ref = p["checkpoint"]["checkpoint_sha256"]
         .as_str()
@@ -184,6 +193,10 @@ pub fn verify_manifest(
         return Err("the referenced checkpoint is not in the presented chain".to_string());
     }
     // Trust state: the snapshot chain must still hold the state the manifest committed to.
+    // The presented snapshot chain must verify under the administrator root: every snapshot, not only the committed head.
+    if !snapshots.is_empty() {
+        crate::registry_snapshot::verify_snapshot_chain(snapshots, snapshot_trust, now, key_time)?;
+    }
     let count = p["trust_state"]["snapshot_count"]
         .as_u64()
         .ok_or("no snapshot count")?;

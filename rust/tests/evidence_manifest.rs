@@ -126,7 +126,7 @@ fn a_manifest_verifies_against_its_evidence_checkpoint_and_trust_state() {
     let cps = vec![checkpoint(&t)];
     let snaps = snapshots(&t, 2);
     let m = make(&t, &cps, &snaps, &EVIDENCE);
-    let v = verify_manifest(&m, &EVIDENCE, &cps, &snaps, &t, now(), now()).unwrap();
+    let v = verify_manifest(&m, &EVIDENCE, &cps, &snaps, &t, &t, now(), now()).unwrap();
     assert_eq!(v.items, 2);
     assert_eq!(v.policy_revisions, 1);
 }
@@ -141,7 +141,7 @@ fn altered_evidence_is_refused() {
         ("report.json", b"{\"decision\":\"denied\"}"),
         ("model_card.md", b"# card"),
     ];
-    let err = verify_manifest(&m, &changed, &cps, &snaps, &t, now(), now()).unwrap_err();
+    let err = verify_manifest(&m, &changed, &cps, &snaps, &t, &t, now(), now()).unwrap_err();
     assert!(err.contains("altered"), "{err}");
 }
 
@@ -152,9 +152,9 @@ fn a_missing_or_extra_evidence_item_is_refused() {
     let snaps = snapshots(&t, 1);
     let m = make(&t, &cps, &snaps, &EVIDENCE);
     let missing: [(&str, &[u8]); 1] = [("report.json", b"{\"decision\":\"approved\"}")];
-    assert!(verify_manifest(&m, &missing, &cps, &snaps, &t, now(), now()).is_err());
+    assert!(verify_manifest(&m, &missing, &cps, &snaps, &t, &t, now(), now()).is_err());
     let extra: [(&str, &[u8]); 3] = [EVIDENCE[0], EVIDENCE[1], ("extra.txt", b"x")];
-    assert!(verify_manifest(&m, &extra, &cps, &snaps, &t, now(), now()).is_err());
+    assert!(verify_manifest(&m, &extra, &cps, &snaps, &t, &t, now(), now()).is_err());
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn a_checkpoint_not_in_the_presented_chain_is_refused() {
     let cps = vec![checkpoint(&t)];
     let snaps = snapshots(&t, 1);
     let m = make(&t, &cps, &snaps, &EVIDENCE);
-    let err = verify_manifest(&m, &EVIDENCE, &[], &snaps, &t, now(), now()).unwrap_err();
+    let err = verify_manifest(&m, &EVIDENCE, &[], &snaps, &t, &t, now(), now()).unwrap_err();
     assert!(err.contains("not in the presented chain"), "{err}");
 }
 
@@ -173,7 +173,7 @@ fn a_manifest_that_commits_to_more_snapshots_than_exist_is_a_registry_rollback()
     let cps = vec![checkpoint(&t)];
     let snaps = snapshots(&t, 3);
     let m = make(&t, &cps, &snaps, &EVIDENCE);
-    let err = verify_manifest(&m, &EVIDENCE, &cps, &snaps[..1], &t, now(), now()).unwrap_err();
+    let err = verify_manifest(&m, &EVIDENCE, &cps, &snaps[..1], &t, &t, now(), now()).unwrap_err();
     assert!(err.contains("rollback of the registry"), "{err}");
 }
 
@@ -184,7 +184,7 @@ fn a_tampered_policy_revision_breaks_the_signature() {
     let snaps = snapshots(&t, 1);
     let mut m = make(&t, &cps, &snaps, &EVIDENCE);
     m.payload["policy_revisions"][0]["revision"] = json!(6);
-    assert!(verify_manifest(&m, &EVIDENCE, &cps, &snaps, &t, now(), now()).is_err());
+    assert!(verify_manifest(&m, &EVIDENCE, &cps, &snaps, &t, &t, now(), now()).is_err());
 }
 
 #[test]
@@ -211,12 +211,23 @@ fn a_manifest_stays_valid_at_its_key_time_after_the_key_is_revoked() {
         &cps,
         &snaps,
         &revoked,
+        &revoked,
         now(),
         at("2029-03-01T00:00:00Z"),
     )
     .unwrap();
     // Judged now, after revocation: refused.
-    let err = verify_manifest(&m, &EVIDENCE, &cps, &snaps, &revoked, now(), now()).unwrap_err();
+    let err = verify_manifest(
+        &m,
+        &EVIDENCE,
+        &cps,
+        &snaps,
+        &revoked,
+        &revoked,
+        now(),
+        now(),
+    )
+    .unwrap_err();
     assert_eq!(err, "key_revoked");
 }
 
@@ -250,15 +261,36 @@ fn rotation_and_expiry_keep_historical_manifests_verifiable_at_their_key_time() 
         &cps,
         &snaps,
         &t_old,
+        &t_old,
         now(),
         at("2029-03-01T00:00:00Z"),
     )
     .unwrap();
     // Judged now: refused, the key expired on 2029-06-01.
-    let err = verify_manifest(&m_old, &EVIDENCE, &cps, &snaps, &t_old, now(), now()).unwrap_err();
+    let err = verify_manifest(
+        &m_old,
+        &EVIDENCE,
+        &cps,
+        &snaps,
+        &t_old,
+        &t_old,
+        now(),
+        now(),
+    )
+    .unwrap_err();
     assert_eq!(err, "key_expired");
     // The rotated-in key (active from 2029-06-01) signs a manifest that is valid now.
     let t_new = trust(None);
     let m_new = make(&t_new, &cps, &snaps, &EVIDENCE);
-    verify_manifest(&m_new, &EVIDENCE, &cps, &snaps, &t_new, now(), now()).unwrap();
+    verify_manifest(
+        &m_new,
+        &EVIDENCE,
+        &cps,
+        &snaps,
+        &t_new,
+        &t_new,
+        now(),
+        now(),
+    )
+    .unwrap();
 }

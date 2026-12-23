@@ -52,6 +52,7 @@ def _run(case: dict) -> str:
                 i["checkpoints"],
                 i["record_hashes"],
                 load_trust(i["trust"]),
+                load_trust(i["trust"]),
                 now,
                 kt,
             )
@@ -60,6 +61,7 @@ def _run(case: dict) -> str:
                 i["heads"],
                 i["record_hashes"],
                 i["snapshots"],
+                load_trust(i["trust"]),
                 load_trust(i["trust"]),
                 now,
                 kt,
@@ -73,6 +75,7 @@ def _run(case: dict) -> str:
                 ev,
                 i["checkpoints"],
                 i["snapshots"],
+                load_trust(i["trust"]),
                 load_trust(i["trust"]),
                 now,
                 kt,

@@ -37,7 +37,8 @@ fn key_entry(label: &str, purposes: &[&str], revoked: Option<&str>) -> Value {
 fn ops_trust() -> Value {
     json!({"schema": "aigov.crypto_trust.v2", "issuers": [
         {"issuer_id": "ops", "keys": [key_entry("operator", &["ledger_checkpoint"], None), key_entry("manifest-signer", &["evidence_manifest"], None)]},
-        {"issuer_id": "witness", "keys": [key_entry("witness", &["ledger_anchor"], None)]}
+        {"issuer_id": "witness", "keys": [key_entry("witness", &["ledger_anchor"], None)]},
+        {"issuer_id": "root", "keys": [key_entry("registry-admin", &["registry_snapshot"], None)]}
     ]})
 }
 

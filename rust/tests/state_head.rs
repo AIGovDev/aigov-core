@@ -172,7 +172,16 @@ fn verify(
     snaps: &[Snapshot],
     trust: &TrustStore,
 ) -> Result<(), String> {
-    verify_state_heads(heads, ledger.to_str().unwrap(), snaps, trust, now(), now()).map(|_| ())
+    verify_state_heads(
+        heads,
+        ledger.to_str().unwrap(),
+        snaps,
+        trust,
+        trust,
+        now(),
+        now(),
+    )
+    .map(|_| ())
 }
 
 fn tmp() -> tempfile::TempDir {
@@ -186,8 +195,16 @@ fn witnessed_heads_verify_as_the_ledger_and_registry_grow() {
     let (ledger, _) = write_ledger(dir.path(), 6, "grow");
     let snaps = snapshots(&trust, 3);
     let hs = heads(&ledger, &snaps, &trust, &[(3, 1), (6, 3)]);
-    let v =
-        verify_state_heads(&hs, ledger.to_str().unwrap(), &snaps, &trust, now(), now()).unwrap();
+    let v = verify_state_heads(
+        &hs,
+        ledger.to_str().unwrap(),
+        &snaps,
+        &trust,
+        &trust,
+        now(),
+        now(),
+    )
+    .unwrap();
     assert_eq!(v.states, 2);
     assert_eq!(v.witnessed_ledger_records, 6);
     assert_eq!(v.witnessed_snapshots, 3);
@@ -239,8 +256,9 @@ fn a_rewritten_registry_snapshot_at_the_witnessed_position_is_a_fork() {
     let (ledger, _) = write_ledger(dir.path(), 3, "fork");
     let snaps = snapshots(&trust, 2);
     let hs = heads(&ledger, &snaps, &trust, &[(3, 2)]);
-    // A second chain of the same length, with a different registry at the head.
-    let other_reg = json!({"schema": "aigov.crypto_trust.v2", "issuers": [{"issuer_id": "op", "keys": [entry(&W_ED, &W_ML, &["audit_export"])]}]});
+    // A second chain of the same length, whose head registry keeps the earlier key history and adds one key: the history rules pass,
+    // so only the fork check can refuse it.
+    let other_reg = json!({"schema": "aigov.crypto_trust.v2", "issuers": [{"issuer_id": "op", "keys": [entry(&OP_ED, &OP_ML, &["ledger_checkpoint"]), entry(&W_ED, &W_ML, &["audit_export"])]}]});
     let admin = signer("root", "registry-admin", &ADM_ED, &ADM_ML, &trust);
     let p0 = build_snapshot_payload(&registry(), 0, None).unwrap();
     let s0 = sign_snapshot(&p0, &registry(), &admin).unwrap();

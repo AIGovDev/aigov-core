@@ -306,6 +306,7 @@ fn legacy_evidence_is_referenced_by_its_exact_bytes_without_re_signing() {
         std::slice::from_ref(&genesis),
         &[],
         &t,
+        &t,
         now(),
         now(),
     )
@@ -319,6 +320,7 @@ fn legacy_evidence_is_referenced_by_its_exact_bytes_without_re_signing() {
         &altered,
         std::slice::from_ref(&genesis),
         &[],
+        &t,
         &t,
         now(),
         now()

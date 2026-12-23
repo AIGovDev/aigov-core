@@ -159,7 +159,7 @@ fn main() -> ExitCode {
         Err(e) => return refused("snapshots", e),
     };
     // 3. Manifest against the evidence, the checkpoint chain and the snapshot chain.
-    let verdict = match verify_manifest(&m, &evidence_refs, &cps, &snaps, &t, now, key_time) {
+    let verdict = match verify_manifest(&m, &evidence_refs, &cps, &snaps, &t, &a, now, key_time) {
         Ok(v) => v,
         Err(e) => return refused("manifest", e),
     };
