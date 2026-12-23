@@ -18,6 +18,7 @@ pub mod ledger_anchor;
 pub mod ledger_checkpoint;
 pub mod ledger_storage;
 pub mod oidc;
+pub mod pg_checkpoints;
 pub mod pg_ledger;
 pub mod policy;
 pub mod policy_anchor;
