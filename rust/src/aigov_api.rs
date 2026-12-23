@@ -433,7 +433,8 @@ async fn get_health() -> Json<Value> {
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {
-    let mut body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    let mut body =
+        runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
     // Additive: the policy revisions in force, so a caller can bind an approval to the revision Core enforces.
     // Clients that ignore unknown fields are unaffected.
     if let Some(obj) = body.as_object_mut() {
@@ -449,7 +450,10 @@ async fn get_status(State(st): State<AppState>) -> Json<Value> {
                 })
             })
             .collect();
-        obj.insert("policy_revisions_in_force".to_string(), Value::Array(revisions));
+        obj.insert(
+            "policy_revisions_in_force".to_string(),
+            Value::Array(revisions),
+        );
     }
     Json(body)
 }
@@ -1110,8 +1114,9 @@ async fn post_evidence(
                     &check_tenant,
                     &in_force,
                 )
-                .map_err(|e| format!("policy_violation: approval trust configuration invalid: {e}"))?
-                {
+                .map_err(|e| {
+                    format!("policy_violation: approval trust configuration invalid: {e}")
+                })? {
                     return Err(format!(
                         "policy_violation: a human approval is required reason={reason}"
                     ));
