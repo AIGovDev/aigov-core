@@ -250,11 +250,13 @@ def test_crash_after_the_record_is_committed_never_delivers_an_authorization_and
     consequential = [r for r in records if r["event_type"] == "consequential_tool_call"]
     assert len(consequential) == 1, "the committed record must be exactly one"
     assert consequential[0]["event_id"] == event_id
+    stored_record = next(r for r in _records(scenario["ledger"]) if json.loads(r["event_json"]).get("event_id") == event_id)
     core = _restart(scenario)
     try:
         # 1. The same event id is a duplicate: it is not authorized again.
         status, body = core.post(_consequential(event_id, scenario["call"], scenario["approval"]))
-        assert status == 409, (status, body)
+        assert status == 200 and body.get("duplicate") is True, (status, body)
+        assert body.get("record_hash") == stored_record["record_hash"], (body, stored_record)
         assert not _has_authorization(body)
         # 2. A new call naming the same approval is refused: the approval was consumed by the committed record.
         status2, body2 = core.post(_consequential(f"call-{uuid.uuid4().hex}", scenario["call"], scenario["approval"]))
