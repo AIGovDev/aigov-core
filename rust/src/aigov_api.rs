@@ -70,6 +70,64 @@ struct RunIdQuery {
     run_id: String,
 }
 
+/// Bundle digest versions. `aigov.bundle.v2` is the canonical digest: policy version and log label are Core's own.
+/// `aigov.bundle.v1` reproduces the digest the Compliance Engine computed before Core was canonical: the caller states
+/// the policy version it recorded, and the label is `rust/<ledger path>`. Nothing about the events changes between them.
+const BUNDLE_DIGEST_V2: &str = "aigov.bundle.v2";
+const BUNDLE_DIGEST_V1: &str = "aigov.bundle.v1";
+
+#[derive(serde::Deserialize)]
+struct BundleQuery {
+    run_id: String,
+    #[serde(default)]
+    digest_version: Option<String>,
+    #[serde(default)]
+    legacy_policy_version: Option<String>,
+    #[serde(default)]
+    legacy_log_label: Option<String>,
+}
+
+#[derive(Clone)]
+struct DigestOptions {
+    version: &'static str,
+    /// For v1 only: the policy version and log label the digest was recorded with. Supplied by the caller, because the
+    /// label is a deployment path, not a fact Core can reconstruct. Events always come from this Core's ledger.
+    legacy: Option<(String, String)>,
+}
+
+fn digest_options(
+    version: Option<&str>,
+    legacy_policy_version: Option<&str>,
+    legacy_log_label: Option<&str>,
+) -> Result<DigestOptions, (StatusCode, Json<Value>)> {
+    match version.unwrap_or(BUNDLE_DIGEST_V2) {
+        v if v == BUNDLE_DIGEST_V2 => Ok(DigestOptions { version: BUNDLE_DIGEST_V2, legacy: None }),
+        v if v == BUNDLE_DIGEST_V1 => {
+            let policy = legacy_policy_version.map(str::trim).filter(|s| !s.is_empty());
+            let label = legacy_log_label.map(str::trim).filter(|s| !s.is_empty());
+            match (policy, label) {
+                (Some(p), Some(l)) => Ok(DigestOptions { version: BUNDLE_DIGEST_V1, legacy: Some((p.to_string(), l.to_string())) }),
+                _ => Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "ok": false,
+                        "error": "legacy_inputs_required",
+                        "message": "aigov.bundle.v1 requires legacy_policy_version and legacy_log_label: the inputs the digest was recorded with.",
+                    })),
+                )),
+            }
+        }
+        other => Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "ok": false,
+                "error": "unsupported_digest_version",
+                "message": format!("digest_version {other:?} is not supported."),
+            })),
+        )),
+    }
+}
+
 async fn pool_from_env() -> Result<DbPool, String> {
     if db::postgres_url_configured_nonempty().is_err() {
         // No database is configured. A key lookup that reaches this pool must fail fast, not wait for the default 30 s.
@@ -1728,9 +1786,12 @@ async fn get_bundle_query(
     State(st): State<AppState>,
     headers: HeaderMap,
     extensions: axum::http::Extensions,
-    Query(q): Query<RunIdQuery>,
+    Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &q.run_id).await
+    match digest_options(q.digest_version.as_deref(), q.legacy_policy_version.as_deref(), q.legacy_log_label.as_deref()) {
+        Ok(opts) => bundle_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
+        Err(e) => e.into_response(),
+    }
 }
 
 async fn get_bundle_path(
@@ -1739,7 +1800,7 @@ async fn get_bundle_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &run_id).await
+    bundle_for_run(&st, &headers, &extensions, &run_id, digest_options(None, None, None).unwrap()).await
 }
 
 async fn bundle_for_run(
@@ -1747,14 +1808,14 @@ async fn bundle_for_run(
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
     run_id: &str,
+    opts: DigestOptions,
 ) -> axum::response::Response {
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let label = ledger_label(st, &tenant_id, &log_path);
-    let policy_version = active_policy_version(st, &tenant_id);
+    let (label, policy_version) = digest_inputs(st, &tenant_id, &log_path, &opts);
 
     let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
@@ -1788,13 +1849,24 @@ async fn bundle_for_run(
     Json(doc).into_response()
 }
 
+/// The two inputs the bundle contract is defined over, for the requested digest version.
+fn digest_inputs(st: &AppState, tenant_id: &str, log_path: &str, opts: &DigestOptions) -> (String, String) {
+    match &opts.legacy {
+        Some((policy, label)) => (label.clone(), policy.clone()),
+        None => (ledger_label(st, tenant_id, log_path), active_policy_version(st, tenant_id)),
+    }
+}
+
 async fn get_bundle_hash_query(
     State(st): State<AppState>,
     headers: HeaderMap,
     extensions: axum::http::Extensions,
-    Query(q): Query<RunIdQuery>,
+    Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &q.run_id).await
+    match digest_options(q.digest_version.as_deref(), q.legacy_policy_version.as_deref(), q.legacy_log_label.as_deref()) {
+        Ok(opts) => bundle_hash_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
+        Err(e) => e.into_response(),
+    }
 }
 
 async fn get_bundle_hash_path(
@@ -1803,7 +1875,7 @@ async fn get_bundle_hash_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &run_id).await
+    bundle_hash_for_run(&st, &headers, &extensions, &run_id, digest_options(None, None, None).unwrap()).await
 }
 
 async fn bundle_hash_for_run(
@@ -1811,14 +1883,14 @@ async fn bundle_hash_for_run(
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
     run_id: &str,
+    opts: DigestOptions,
 ) -> axum::response::Response {
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let label = ledger_label(st, &tenant_id, &log_path);
-    let policy_version = active_policy_version(st, &tenant_id);
+    let (label, policy_version) = digest_inputs(st, &tenant_id, &log_path, &opts);
 
     let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
@@ -1865,6 +1937,7 @@ async fn bundle_hash_for_run(
             "ok": true,
             "run_id": run_id,
             "policy_version": policy_version,
+            "digest_version": opts.version,
             "bundle_sha256": bundle_sha,
             "events_content_sha256": events_content_sha256,
         })),
