@@ -420,7 +420,10 @@ fn enforce_human_approved(
     // below do not apply to it. Execution-time binding is checked when the call is made (approval_evidence::refusal).
     if p.get("approval_schema").is_some() {
         let trust = crate::approval_evidence::trust_from_env().map_err(|e| {
-            PolicyViolation::new("approval_trust_invalid", format!("approval trust configuration invalid: {e}"))
+            PolicyViolation::new(
+                "approval_trust_invalid",
+                format!("approval trust configuration invalid: {e}"),
+            )
         })?;
         return crate::approval_evidence::check_at_ingest(
             event,
@@ -428,7 +431,9 @@ fn enforce_human_approved(
             trust,
             crate::approval_evidence::max_lifetime_from_env(),
         )
-        .map_err(|reason| PolicyViolation::new(reason, format!("human approval refused: {reason}")));
+        .map_err(|reason| {
+            PolicyViolation::new(reason, format!("human approval refused: {reason}"))
+        });
     }
 
     let scope_ok = matches!(
