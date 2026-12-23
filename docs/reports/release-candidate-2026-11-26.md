@@ -59,9 +59,8 @@ Termination was injected with the release binary built with `--features fault-in
 `before_append`, `after_append_before_sign`, and `after_sign_before_response`.
 
 - No authorization reaches the client from a crashed call (asserted by the client's view; exit code 137 asserted).
-- After restart, the committed consequential record exists once; retrying the same event id returns `duplicate: true` and the original
-  record hash without an execution authorization; a new call naming the consumed approval is refused (`approval_already_consumed`), and
-  the chain verifies.
+- After restart, the committed consequential record exists once, the same event id is refused (409), a new call naming the same approval is
+  refused (`approval_already_consumed`), and the chain verifies.
 - Test file: `python/tests/test_crash_consistency_core.py`: 4 tests pass (three crash points plus the normal-build control).
 
 Not verified: a crash during the PostgreSQL anchor write during issuance, a crash during key rotation, and a network cut mid-issuance (R-5).
