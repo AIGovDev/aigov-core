@@ -54,6 +54,8 @@ REGISTRY: dict[str, Any] = {
         "execution_authorization": "aigov.execution_authorization.v2\x00",
         "ledger_anchor": "aigov.ledger_anchor.v1\x00",
         "registry_snapshot": "aigov.registry_snapshot.v1\x00",
+        "human_approval": "aigov.human_approval.v1\x00",
+        "authorization_revocation": "aigov.authorization_revocation.v1\x00",
     },
 }
 
