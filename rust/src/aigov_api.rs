@@ -70,6 +70,72 @@ struct RunIdQuery {
     run_id: String,
 }
 
+/// Bundle digest versions. `aigov.bundle.v2` is the canonical digest: policy version and log label are Core's own.
+/// `aigov.bundle.v1` reproduces the digest the Compliance Engine computed before Core was canonical: the caller states
+/// the policy version it recorded, and the label is `rust/<ledger path>`. Nothing about the events changes between them.
+const BUNDLE_DIGEST_V2: &str = "aigov.bundle.v2";
+const BUNDLE_DIGEST_V1: &str = "aigov.bundle.v1";
+
+#[derive(serde::Deserialize)]
+struct BundleQuery {
+    run_id: String,
+    #[serde(default)]
+    digest_version: Option<String>,
+    #[serde(default)]
+    legacy_policy_version: Option<String>,
+    #[serde(default)]
+    legacy_log_label: Option<String>,
+}
+
+#[derive(Clone)]
+struct DigestOptions {
+    version: &'static str,
+    /// For v1 only: the policy version and log label the digest was recorded with. Supplied by the caller, because the
+    /// label is a deployment path, not a fact Core can reconstruct. Events always come from this Core's ledger.
+    legacy: Option<(String, String)>,
+}
+
+fn digest_options(
+    version: Option<&str>,
+    legacy_policy_version: Option<&str>,
+    legacy_log_label: Option<&str>,
+) -> Result<DigestOptions, (StatusCode, Json<Value>)> {
+    match version.unwrap_or(BUNDLE_DIGEST_V2) {
+        v if v == BUNDLE_DIGEST_V2 => Ok(DigestOptions {
+            version: BUNDLE_DIGEST_V2,
+            legacy: None,
+        }),
+        v if v == BUNDLE_DIGEST_V1 => {
+            let policy = legacy_policy_version
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let label = legacy_log_label.map(str::trim).filter(|s| !s.is_empty());
+            match (policy, label) {
+                (Some(p), Some(l)) => Ok(DigestOptions {
+                    version: BUNDLE_DIGEST_V1,
+                    legacy: Some((p.to_string(), l.to_string())),
+                }),
+                _ => Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "ok": false,
+                        "error": "legacy_inputs_required",
+                        "message": "aigov.bundle.v1 requires legacy_policy_version and legacy_log_label: the inputs the digest was recorded with.",
+                    })),
+                )),
+            }
+        }
+        other => Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "ok": false,
+                "error": "unsupported_digest_version",
+                "message": format!("digest_version {other:?} is not supported."),
+            })),
+        )),
+    }
+}
+
 async fn pool_from_env() -> Result<DbPool, String> {
     if db::postgres_url_configured_nonempty().is_err() {
         // No database is configured. A key lookup that reaches this pool must fail fast, not wait for the default 30 s.
@@ -342,6 +408,8 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/export/{run_id}", get(get_api_export))
         .route("/verify", get(get_verify))
+        .route("/verify-log", get(get_verify_log))
+        .route("/verify-immutable", get(get_verify_immutable))
         .route("/verify/{run_id}", get(get_verify_run))
         .layer(middleware::from_fn_with_state(
             gate,
@@ -433,7 +501,28 @@ async fn get_health() -> Json<Value> {
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {
-    let body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    let mut body =
+        runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    // Additive: the policy revisions in force, so a caller can bind an approval to the revision Core enforces.
+    // Clients that ignore unknown fields are unaffected.
+    if let Some(obj) = body.as_object_mut() {
+        let revisions: Vec<Value> = st
+            .policy_store
+            .in_force_revisions()
+            .iter()
+            .map(|a| {
+                json!({
+                    "policy_id": a.policy_id,
+                    "version": a.version_raw,
+                    "digest_sha256": a.digest_sha256,
+                })
+            })
+            .collect();
+        obj.insert(
+            "policy_revisions_in_force".to_string(),
+            Value::Array(revisions),
+        );
+    }
     Json(body)
 }
 
@@ -1082,9 +1171,20 @@ async fn post_evidence(
             // With issuance enabled, Core issues an authorization only for a consequential call that names a real approval,
             // whatever the policy says. Checked under the lock, so two calls cannot both use one approval.
             if check_prepared.is_some() && check_event.event_type == "consequential_tool_call" {
-                if let Some(reason) =
-                    crate::execution_authorization::approval_refusal(&run_events, &check_event)
-                {
+                let in_force: Vec<(String, String)> = check_store
+                    .in_force_revisions()
+                    .iter()
+                    .map(|a| (a.policy_id.clone(), a.digest_sha256.clone()))
+                    .collect();
+                if let Some(reason) = crate::approval_evidence::refusal_for_tenant(
+                    &run_events,
+                    &check_event,
+                    &check_tenant,
+                    &in_force,
+                )
+                .map_err(|e| {
+                    format!("policy_violation: approval trust configuration invalid: {e}")
+                })? {
                     return Err(format!(
                         "policy_violation: a human approval is required reason={reason}"
                     ));
@@ -1315,8 +1415,18 @@ async fn append_postgres(
             .enforce_ingest_for_request(&check_tenant, &check_event, &view)
             .map_err(|v| v.to_string())?;
         if has_plan && check_event.event_type == "consequential_tool_call" {
-            if let Some(reason) =
-                crate::execution_authorization::approval_refusal(run_events, &check_event)
+            let in_force: Vec<(String, String)> = check_store
+                .in_force_revisions()
+                .iter()
+                .map(|a| (a.policy_id.clone(), a.digest_sha256.clone()))
+                .collect();
+            if let Some(reason) = crate::approval_evidence::refusal_for_tenant(
+                run_events,
+                &check_event,
+                &check_tenant,
+                &in_force,
+            )
+            .map_err(|e| format!("policy_violation: approval trust configuration invalid: {e}"))?
             {
                 return Err(format!(
                     "policy_violation: a human approval is required reason={reason}"
@@ -1689,9 +1799,16 @@ async fn get_bundle_query(
     State(st): State<AppState>,
     headers: HeaderMap,
     extensions: axum::http::Extensions,
-    Query(q): Query<RunIdQuery>,
+    Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &q.run_id).await
+    match digest_options(
+        q.digest_version.as_deref(),
+        q.legacy_policy_version.as_deref(),
+        q.legacy_log_label.as_deref(),
+    ) {
+        Ok(opts) => bundle_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
+        Err(e) => e.into_response(),
+    }
 }
 
 async fn get_bundle_path(
@@ -1700,7 +1817,14 @@ async fn get_bundle_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &run_id).await
+    bundle_for_run(
+        &st,
+        &headers,
+        &extensions,
+        &run_id,
+        digest_options(None, None, None).unwrap(),
+    )
+    .await
 }
 
 async fn bundle_for_run(
@@ -1708,14 +1832,14 @@ async fn bundle_for_run(
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
     run_id: &str,
+    opts: DigestOptions,
 ) -> axum::response::Response {
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let label = ledger_label(st, &tenant_id, &log_path);
-    let policy_version = active_policy_version(st, &tenant_id);
+    let (label, policy_version) = digest_inputs(st, &tenant_id, &log_path, &opts);
 
     let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
@@ -1749,13 +1873,36 @@ async fn bundle_for_run(
     Json(doc).into_response()
 }
 
+/// The two inputs the bundle contract is defined over, for the requested digest version.
+fn digest_inputs(
+    st: &AppState,
+    tenant_id: &str,
+    log_path: &str,
+    opts: &DigestOptions,
+) -> (String, String) {
+    match &opts.legacy {
+        Some((policy, label)) => (label.clone(), policy.clone()),
+        None => (
+            ledger_label(st, tenant_id, log_path),
+            active_policy_version(st, tenant_id),
+        ),
+    }
+}
+
 async fn get_bundle_hash_query(
     State(st): State<AppState>,
     headers: HeaderMap,
     extensions: axum::http::Extensions,
-    Query(q): Query<RunIdQuery>,
+    Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &q.run_id).await
+    match digest_options(
+        q.digest_version.as_deref(),
+        q.legacy_policy_version.as_deref(),
+        q.legacy_log_label.as_deref(),
+    ) {
+        Ok(opts) => bundle_hash_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
+        Err(e) => e.into_response(),
+    }
 }
 
 async fn get_bundle_hash_path(
@@ -1764,7 +1911,14 @@ async fn get_bundle_hash_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &run_id).await
+    bundle_hash_for_run(
+        &st,
+        &headers,
+        &extensions,
+        &run_id,
+        digest_options(None, None, None).unwrap(),
+    )
+    .await
 }
 
 async fn bundle_hash_for_run(
@@ -1772,14 +1926,14 @@ async fn bundle_hash_for_run(
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
     run_id: &str,
+    opts: DigestOptions,
 ) -> axum::response::Response {
     let tenant_id = match resolve_tenant(st, headers, extensions).await {
         Ok(t) => t,
         Err(e) => return e.into_response(),
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
-    let label = ledger_label(st, &tenant_id, &log_path);
-    let policy_version = active_policy_version(st, &tenant_id);
+    let (label, policy_version) = digest_inputs(st, &tenant_id, &log_path, &opts);
 
     let events = match read_run_events(st, &tenant_id, &log_path, run_id).await {
         Ok(e) => e,
@@ -1826,6 +1980,7 @@ async fn bundle_hash_for_run(
             "ok": true,
             "run_id": run_id,
             "policy_version": policy_version,
+            "digest_version": opts.version,
             "bundle_sha256": bundle_sha,
             "events_content_sha256": events_content_sha256,
         })),
@@ -2094,6 +2249,163 @@ async fn get_verify_run(
     verify_ledger(st, headers, extensions, Some(run_id.as_str())).await
 }
 
+/// Chain-only verification of the tenant's ledger. The same canonical check `/verify` performs, reported with the
+/// error envelope the Compliance Engine serves (`code`, `message`, `raw`). The chain check is the canonical
+/// `audit_store::verify_chain`, or the database chain for the Postgres backend.
+async fn get_verify_log(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+) -> impl IntoResponse {
+    let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let log_path = ledger_path_for_tenant(&tenant_id);
+    let chain = match st.ledger_backend {
+        LedgerBackend::Filesystem => verify_chain(&log_path),
+        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id)
+            .await
+            .map(|_| ()),
+    };
+    match chain {
+        Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
+        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response(),
+    }
+}
+
+/// Chain, checkpoints, and the immutable anchor of the latest checkpoint. The sequence and codes follow the canonical
+/// verification of the Compliance Engine's `/verify-immutable`, using Core's immutable store.
+async fn get_verify_immutable(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+) -> impl IntoResponse {
+    let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let log_path = ledger_path_for_tenant(&tenant_id);
+    if let Err(raw) = verify_chain(&log_path) {
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response();
+    }
+    if let Err(raw) = crate::audit_store::verify_checkpoints(&log_path) {
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_INVALID", raw)
+            .into_response();
+    }
+    let cfg = match crate::immutable_store::ImmutableStoreConfig::from_env() {
+        Ok(c) => c,
+        Err(raw) => {
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_CONFIG_INVALID",
+                raw,
+            )
+            .into_response()
+        }
+    };
+    if cfg.validate_startup(st.deployment_env).is_err()
+        || matches!(
+            cfg.kind,
+            crate::immutable_store::ImmutableBackendKind::Disabled
+        )
+    {
+        return verification_failure(
+            StatusCode::BAD_REQUEST,
+            "IMMUTABLE_BACKEND_DISABLED",
+            String::new(),
+        )
+        .into_response();
+    }
+    let store = match crate::immutable_store::ImmutableStore::init(cfg).await {
+        Ok(s) => s,
+        Err(raw) => {
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_BACKEND_INIT_FAILED",
+                raw,
+            )
+            .into_response()
+        }
+    };
+    let cp = match crate::audit_store::latest_checkpoint(&log_path) {
+        Ok(Some(cp)) => cp,
+        Ok(None) => {
+            return verification_failure(StatusCode::NOT_FOUND, "NO_CHECKPOINT", String::new())
+                .into_response()
+        }
+        Err(raw) => {
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "CHECKPOINT_READ_FAILED",
+                raw,
+            )
+            .into_response()
+        }
+    };
+    let anchor_id = cp.events_content_sha256.clone();
+    match store.get_anchor_bytes(&tenant_id, &anchor_id).await {
+        Ok(Some(_)) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "tenant_id": tenant_id, "anchor_id": anchor_id })),
+        )
+            .into_response(),
+        Ok(None) => verification_failure(
+            StatusCode::NOT_FOUND,
+            "IMMUTABLE_ANCHOR_MISSING",
+            String::new(),
+        )
+        .with_details(json!({ "anchor_id": anchor_id }))
+        .into_response(),
+        Err(raw) => verification_failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "IMMUTABLE_READ_FAILED",
+            raw,
+        )
+        .into_response(),
+    }
+}
+
+/// The failure envelope of the verification endpoints: a stable `code` and the raw reason, for the adapter to map.
+struct VerificationFailure {
+    status: StatusCode,
+    code: &'static str,
+    raw: String,
+    details: Option<Value>,
+}
+
+impl VerificationFailure {
+    fn with_details(mut self, details: Value) -> Self {
+        self.details = Some(details);
+        self
+    }
+}
+
+impl IntoResponse for VerificationFailure {
+    fn into_response(self) -> axum::response::Response {
+        let mut body = json!({ "ok": false, "code": self.code, "raw": self.raw });
+        if let Some(d) = self.details {
+            body["details"] = d;
+        }
+        (self.status, Json(body)).into_response()
+    }
+}
+
+fn verification_failure(
+    status: StatusCode,
+    code: &'static str,
+    raw: String,
+) -> VerificationFailure {
+    VerificationFailure {
+        status,
+        code,
+        raw,
+        details: None,
+    }
+}
+
 async fn verify_ledger(
     st: AppState,
     headers: HeaderMap,
@@ -2112,6 +2424,15 @@ async fn verify_ledger(
         LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id)
             .await
             .map(|_| ()),
+    };
+    // Checkpoints are part of the canonical ledger verification (the Compliance Engine verifies them too). They are
+    // kept in the filesystem ledger directory, so they are checked for the filesystem backend.
+    let chain = match chain {
+        Ok(()) if matches!(st.ledger_backend, LedgerBackend::Filesystem) => {
+            crate::audit_store::verify_checkpoints(&log_path).map_err(|e| ("checkpoint_invalid", e))
+        }
+        Ok(()) => Ok(()),
+        Err(e) => Err(("chain_invalid", e)),
     };
     match chain {
         Ok(()) => {
@@ -2145,9 +2466,9 @@ async fn verify_ledger(
             }
             Json(json!({ "ok": true, "message": "chain valid" })).into_response()
         }
-        Err(e) => Json(json!({
+        Err((code, e)) => Json(json!({
             "ok": false,
-            "error": "chain_invalid",
+            "error": code,
             "message": e,
         }))
         .into_response(),

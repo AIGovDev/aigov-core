@@ -96,7 +96,7 @@ pub async fn run() -> Result<(), String> {
     policy_store.commit_revisions(&pool).await?;
     // Fencing authority: acquired before serving. A node that cannot establish authority does not serve (see fencing.rs).
     crate::fencing::init_from_env().await?;
-    // Report the address actually bound. If AIGOV_BIND ends in :0 the system chooses the port, and the caller reads it here.
+    // Report the address actually bound. With AIGOV_BIND ending in :0 the system chooses the port, and the caller reads it here.
     let actual = listener
         .local_addr()
         .map(|a| a.to_string())
