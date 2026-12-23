@@ -6,6 +6,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict
 
+from aigov_py._http_redirects import build_aigov_opener
+
 
 def audit_evidence_url(env_names: tuple = ("AIGOV_AUDIT_BASE_URL", "AIGOV_AUDIT_ENDPOINT", "AIGOV_AUDIT_URL")) -> str:
     """Resolve the audit service's /evidence endpoint from the first set env var in env_names."""
@@ -44,7 +46,7 @@ def post_evidence_json(url: str, payload: Dict[str, Any], *, treat_409_as_idempo
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with build_aigov_opener().open(req, timeout=10) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         # The ledger rejects duplicate event_id for a run_id with HTTP 409.

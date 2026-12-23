@@ -6,6 +6,8 @@ An open-source runtime for recording and verifying governance decisions made by 
 
 AIGov Core accepts structured evidence, evaluates configured governance rules, derives a `VALID`, `INVALID`, or `BLOCKED` result from the recorded evidence, and exposes an audit export whose hash chain can be checked. It is for engineering teams that need a reviewable decision record alongside their agent, model, or CI workflow.
 
+**How Core fits into AIGov:** Core is the open-source runtime and evidence-ledger component. The wider AIGov infrastructure also includes the separately maintained Compliance Engine for compliance workflows and APIs, plus hosted platform services and integrations. The components have related responsibilities, but are separate products with distinct deployment and licensing boundaries. See [govbase.dev](https://govbase.dev/) for the broader product overview.
+
 [Quickstart](docs/quickstart-5min.md) · [Independent replication](docs/research/independent-replication.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) · [Glama MCP listing](https://glama.ai/mcp/servers/AIGovDev/aigov-core)
 
 ![Recorded Core-backed smolagents trusted-execution demonstration](docs/demo/smolagents-trusted-execution.gif)

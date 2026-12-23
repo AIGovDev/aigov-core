@@ -37,11 +37,21 @@ def migrate_trust(
     mapping: dict[str, list[dict[str, Any]]],
     *,
     purposes: list[str],
+    tenants: list[str],
     active_from_utc: str,
 ) -> dict[str, Any]:
-    """Return a v2 trust document for the legacy keys, or raise MigrationError. Nothing is inferred."""
+    """Return a v3 (tenant-bound) trust document for the legacy keys, or raise MigrationError. Nothing is inferred.
+    The tenants must be named explicitly; a legacy key is never granted every tenant by default."""
     if not purposes:
         raise MigrationError("at least one purpose must be named explicitly")
+    if not tenants:
+        raise MigrationError(
+            "at least one tenant must be named explicitly (use * to name every tenant)"
+        )
+    try:
+        bound = list(ct._parse_tenants(list(tenants)))
+    except ct.CryptoTrustError as exc:
+        raise MigrationError(f"tenants refused: {exc}") from exc
     if len(set(purposes)) != len(purposes):
         raise MigrationError("purposes must not repeat")
     for purpose in purposes:
@@ -111,6 +121,7 @@ def migrate_trust(
                     "ed25519_public_key_base64": ed,
                     "ml_dsa_65_public_key_base64": pair["ml_dsa_65_public_key_base64"],
                     "purposes": list(purposes),
+                    "tenants": bound,
                     "active_from_utc": active_from_utc,
                     "active_until_utc": pair.get("active_until_utc"),
                     "revoked_at_utc": pair.get("revoked_at_utc"),
@@ -118,7 +129,7 @@ def migrate_trust(
             )
         issuers_out.append({"issuer_id": issuer_id, "keys": keys_out})
 
-    doc = {"schema": ct.SCHEMA_TRUST, "issuers": issuers_out}
+    doc = {"schema": ct.SCHEMA_TRUST_V3, "issuers": issuers_out}
     ct.load_trust(
         doc
     )  # the strict loader is the final check; a failure here is a bug, so it is not hidden
@@ -130,6 +141,11 @@ def _main(argv: list[str] | None = None) -> int:
     parser.add_argument("--legacy", required=True)
     parser.add_argument("--mapping", required=True)
     parser.add_argument("--purposes", required=True, help="comma-separated, explicit")
+    parser.add_argument(
+        "--tenants",
+        required=True,
+        help="comma-separated tenants, explicit; * names every tenant",
+    )
     parser.add_argument(
         "--active-from", required=True, help="canonical UTC, e.g. 2026-01-01T00:00:00Z"
     )
@@ -146,6 +162,7 @@ def _main(argv: list[str] | None = None) -> int:
             legacy,
             mapping,
             purposes=[p.strip() for p in args.purposes.split(",") if p.strip()],
+            tenants=[t.strip() for t in args.tenants.split(",") if t.strip()],
             active_from_utc=args.active_from,
         )
         fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

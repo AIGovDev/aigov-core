@@ -26,10 +26,11 @@ def test_ai_discovery_completed_emits_expected_event(monkeypatch: pytest.MonkeyP
     fake_resp.__enter__.return_value = fake_resp
     fake_resp.__exit__.return_value = False
 
-    with patch("aigov_py._evidence_http.urllib.request.urlopen", return_value=fake_resp) as urlopen:
+    with patch("aigov_py._evidence_http.build_aigov_opener") as opener:
+        opener.return_value.open.return_value = fake_resp
         mod.main()
 
-    req = urlopen.call_args[0][0]
+    req = opener.return_value.open.call_args[0][0]
     payload = _read_req_payload(req)
     assert payload["event_id"] == "ai_discovery_completed_local-aigov-check-test"
     assert payload["event_type"] == "ai_discovery_reported"
@@ -58,10 +59,11 @@ def test_ai_discovery_completed_sends_bearer_auth_header(monkeypatch: pytest.Mon
     fake_resp.__enter__.return_value = fake_resp
     fake_resp.__exit__.return_value = False
 
-    with patch("aigov_py._evidence_http.urllib.request.urlopen", return_value=fake_resp) as urlopen:
+    with patch("aigov_py._evidence_http.build_aigov_opener") as opener:
+        opener.return_value.open.return_value = fake_resp
         mod.main()
 
-    req = urlopen.call_args[0][0]
+    req = opener.return_value.open.call_args[0][0]
     assert req.get_header("Authorization") == "Bearer secret-key"
     assert req.get_header("X-aigov-project") == "my-project"
 
@@ -81,6 +83,7 @@ def test_ai_discovery_completed_is_idempotent_on_duplicate_409(
         hdrs=None,
         fp=None,
     )
-    with patch("aigov_py._evidence_http.urllib.request.urlopen", side_effect=err):
+    with patch("aigov_py._evidence_http.build_aigov_opener") as opener:
+        opener.return_value.open.side_effect = err
         mod.main()
 

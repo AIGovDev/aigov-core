@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from aigov_py._http_redirects import build_aigov_opener
 from aigov_py.runtime.client import RuntimeGovernanceClient
 from aigov_py.runtime.exceptions import (
     MalformedResponse,
@@ -110,6 +111,7 @@ class CoreClient:
             self._base, api_key=api_key, timeout_sec=timeout_sec
         )
         self._timeout = timeout_sec
+        self._opener = build_aigov_opener()
         self.actor = actor
         self.system = system
         # (event_type, latency_ms) for every evidence submission made through this client.
@@ -190,7 +192,7 @@ class CoreClient:
             method="GET",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+            with self._opener.open(req, timeout=self._timeout) as resp:
                 return resp.status, json.loads(resp.read() or b"null")
         except urllib.error.HTTPError as exc:
             try:
