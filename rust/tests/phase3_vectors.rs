@@ -10,6 +10,7 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 const VECTORS: &str = include_str!("../../contracts/phase3/vectors.json");
+const RUST_VECTORS: &str = include_str!("../../contracts/phase3/rust_vectors.json");
 
 fn t(v: &Value) -> DateTime<Utc> {
     v.as_str().unwrap().parse().unwrap()
@@ -162,8 +163,15 @@ fn rust_verifiers_agree_with_every_shared_vector() {
 /// Adversarial: change one top-level payload field of the first artifact of each accepted case. Every mutation is refused.
 #[test]
 fn every_single_payload_field_mutation_of_an_accepted_case_is_refused() {
-    let doc: Value = serde_json::from_str(VECTORS).unwrap();
     let mut survivors = Vec::new();
+    for text in [VECTORS, RUST_VECTORS] {
+        let doc: Value = serde_json::from_str(text).unwrap();
+        mutate_all(&doc, &mut survivors);
+    }
+    assert!(survivors.is_empty(), "mutations accepted: {survivors:?}");
+}
+
+fn mutate_all(doc: &Value, survivors: &mut Vec<String>) {
     for case in doc["cases"].as_array().unwrap() {
         if case["expect"] != "ok" {
             continue;
@@ -199,5 +207,53 @@ fn every_single_payload_field_mutation_of_an_accepted_case_is_refused() {
             }
         }
     }
-    assert!(survivors.is_empty(), "mutations accepted: {survivors:?}");
+}
+
+fn check_cases(doc: &Value) -> Vec<String> {
+    let mut failures = Vec::new();
+    for case in doc["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let got = run(case);
+        let ok = match (&case["expect"], &got) {
+            (Value::String(s), Ok(())) if s == "ok" => true,
+            (Value::Object(o), Err(msg)) => msg.contains(o["refuse_contains"].as_str().unwrap()),
+            _ => false,
+        };
+        if !ok {
+            failures.push(format!("{name}: expected {} got {:?}", case["expect"], got));
+        }
+    }
+    failures
+}
+
+/// The Rust verifiers check the Rust-generated file: its acceptances and its refusals (substitution, stripping, downgrade included).
+#[test]
+fn rust_verifiers_agree_with_the_rust_generated_vectors() {
+    let doc: Value = serde_json::from_str(RUST_VECTORS).unwrap();
+    assert_eq!(doc["generator"], "rust");
+    let failures = check_cases(&doc);
+    assert!(
+        failures.is_empty(),
+        "disagreements:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Canonical equivalence: Rust reproduces the SHA-256 recorded by each generator for every probe payload.
+#[test]
+fn rust_reproduces_the_canonical_digest_of_every_probe_from_both_generators() {
+    for (label, text) in [("python", VECTORS), ("rust", RUST_VECTORS)] {
+        let doc: Value = serde_json::from_str(text).unwrap();
+        let probes = doc["canonical_probes"].as_array().unwrap();
+        assert!(!probes.is_empty(), "{label} vectors carry no probes");
+        for probe in probes {
+            let got = aigov_audit::crypto_trust::payload_digest(&probe["payload"]).unwrap();
+            assert_eq!(
+                got,
+                probe["sha256"].as_str().unwrap(),
+                "{label} probe {}",
+                probe["name"]
+            );
+        }
+    }
 }

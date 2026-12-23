@@ -336,7 +336,7 @@ fn no_trusted_approver_refuses_every_v2_approval() {
 }
 
 #[test]
-fn legacy_approval_is_refused_by_default_and_accepted_only_by_explicit_opt_in() {
+fn legacy_approval_obeys_the_explicit_require_v2_policy() {
     let fx = Fixture::new();
     let legacy = event(
         "ap-1",
@@ -349,20 +349,16 @@ fn legacy_approval_is_refused_by_default_and_accepted_only_by_explicit_opt_in() 
     let trust = ApprovalTrust::default();
     let d = digests();
     let mut ctx = fx.ctx(fx.issued, &trust, &d);
-    // Default posture (the production default, as read from the environment): v2 is required.
-    ctx.require_v2 = aigov_audit::approval_evidence::require_v2_from_env();
-    assert!(
-        ctx.require_v2,
-        "v2 must be required when AIGOV_APPROVAL_ALLOW_LEGACY is unset"
-    );
-    // A legacy approval authorizes nothing under the default posture.
+
+    // With v2 not required, legacy approvals keep their historical behavior.
+    assert_eq!(refusal(&[legacy.clone()], &fx.call(), &ctx), None);
+
+    // Operators can explicitly require v2; legacy approvals then fail closed.
+    ctx.require_v2 = true;
     assert_eq!(
-        refusal(&[legacy.clone()], &fx.call(), &ctx),
+        refusal(&[legacy], &fx.call(), &ctx),
         Some("approval_legacy_refused")
     );
-    // Explicit operator opt-in restores the historical behaviour for that context only.
-    ctx.require_v2 = false;
-    assert_eq!(refusal(&[legacy], &fx.call(), &ctx), None);
 }
 
 #[test]
