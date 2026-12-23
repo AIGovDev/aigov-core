@@ -17,6 +17,8 @@
     "evidence_manifest": {"domain": "aigov.evidence_manifest.v1\u0000"},
     "execution_authorization": {"domain": "aigov.execution_authorization.v2\u0000"},
     "ledger_anchor": {"domain": "aigov.ledger_anchor.v1\u0000"},
-    "registry_snapshot": {"domain": "aigov.registry_snapshot.v1\u0000"}
+    "registry_snapshot": {"domain": "aigov.registry_snapshot.v1\u0000"},
+    "human_approval": {"domain": "aigov.human_approval.v1\u0000"},
+    "authorization_revocation": {"domain": "aigov.authorization_revocation.v1\u0000"}
   }
 }
