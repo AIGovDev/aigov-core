@@ -307,6 +307,10 @@ jobs:
           install -m 0755 core-release/aigov_audit rust/target/release/aigov_audit
 
       - name: Start Core with the signed reference policy
+        env:
+          # The service-backed reference scenarios replay historical approval records.
+          # Keep the legacy opt-in scoped to this disposable CI Core process.
+          AIGOV_APPROVAL_ALLOW_LEGACY: "1"
         run: |
           set -euo pipefail
           python examples/agent-reference/service/start_core_binary.py \

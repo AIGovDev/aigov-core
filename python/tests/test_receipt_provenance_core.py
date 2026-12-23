@@ -44,6 +44,9 @@ class Node:
         env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "AIGOV_DATABASE_URL")}
         env.update({
             "AIGOV_ENVIRONMENT": "dev", "AIGOV_LEDGER_DIR": str(ledger), "AIGOV_BIND": f"127.0.0.1:{port}",
+            # This suite injects pre-v2 historical approvals to test receipt provenance.
+            # Production defaults remain v2-only; opt in only for this test process.
+            "AIGOV_APPROVAL_ALLOW_LEGACY": "1",
             "AIGOV_API_KEYS": f"{AGENT},{EXEC}", "AIGOV_API_KEYS_JSON": json.dumps({AGENT: TENANT, EXEC: TENANT}),
         })
         if principals:
