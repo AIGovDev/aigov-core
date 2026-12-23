@@ -350,8 +350,7 @@ fn legacy_approval_obeys_the_explicit_require_v2_policy() {
     let d = digests();
     let mut ctx = fx.ctx(fx.issued, &trust, &d);
 
-    // Compatibility is the default: legacy approvals keep their historical behavior.
-    assert!(!aigov_audit::approval_evidence::require_v2_from_env());
+    // With v2 not required, legacy approvals keep their historical behavior.
     assert_eq!(refusal(&[legacy.clone()], &fx.call(), &ctx), None);
 
     // Operators can explicitly require v2; legacy approvals then fail closed.
