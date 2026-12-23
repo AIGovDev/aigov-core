@@ -10,9 +10,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from aigov_py.crypto_trust import load_trust
 
 from aigov_py import phase3_chain as ch
-from aigov_py.crypto_trust import load_trust
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads(

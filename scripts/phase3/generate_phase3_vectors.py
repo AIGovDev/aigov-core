@@ -21,13 +21,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
 
-from aigov_py import phase3_chain as ch
 from aigov_py.crypto_trust import (
     load_trust,
     payload_digest,
     sign_envelope,
 )
 from aigov_py.hybrid_export import public_keys
+
+from aigov_py import phase3_chain as ch
 
 OUT = ROOT / "contracts" / "phase3" / "vectors.json"
 SCHEMA = "aigov.phase3_chain_vectors.v1"
