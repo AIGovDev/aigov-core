@@ -13,9 +13,13 @@ The vectors cover accepted signatures, key revocation, key activation windows, l
 
 The vectors provide a useful cross-repository compatibility contract. They do not independently establish that the verifier's policy is correct: expected results are derived from Core itself. A future semantic change must update the contract deliberately and synchronize the Compliance Engine copy.
 
-## Verification evidence
+## Evaluation gate
 
-At the PR's recorded commit, the vector contract test passed 12/12. The CLI consumer contract test passed 14/14 at the recorded consumer-test commit. The full current-head Python and Rust suites are not claimed here. GitHub Actions' compliance workflow currently fails because this required report file is absent; the report-gate failure is unrelated to test results.
+At the PR's recorded commits, the vector contract test passed 12/12 and the CLI consumer contract test passed 14/14. The full current-head Python and Rust suites are not claimed. GitHub Actions previously failed because this required review record was missing; checks have been restarted after adding it and are pending.
+
+## Human approval gate
+
+This report is not a human security approval. No reviewer approval is recorded here. Merge remains subject to the repository's normal review and branch-protection requirements.
 
 ## Conclusion
 
