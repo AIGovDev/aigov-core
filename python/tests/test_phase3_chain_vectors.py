@@ -18,6 +18,14 @@ ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads(
     (ROOT / "contracts" / "phase3" / "vectors.json").read_text(encoding="utf-8")
 )
+RUST_VECTORS = json.loads(
+    (ROOT / "contracts" / "phase3" / "rust_vectors.json").read_text(encoding="utf-8")
+)
+ALL_CASES = [
+    (name, c)
+    for name, doc in (("python", VECTORS), ("rust", RUST_VECTORS))
+    for c in doc["cases"]
+]
 
 
 def _utc(text: str) -> datetime:
@@ -76,8 +84,11 @@ def _run(case: dict) -> str:
     return "ok"
 
 
-@pytest.mark.parametrize("case", VECTORS["cases"], ids=lambda c: c["name"])
-def test_reference_agrees_with_the_shared_vector(case: dict) -> None:
+@pytest.mark.parametrize(
+    "generator,case", ALL_CASES, ids=lambda x: x if isinstance(x, str) else x["name"]
+)
+def test_reference_agrees_with_the_shared_vector(generator: str, case: dict) -> None:
+    """Both directions: the Python reference checks Python-generated and Rust-generated artifacts alike."""
     got = _run(case)
     expect = case["expect"]
     if expect == "ok":
@@ -85,6 +96,23 @@ def test_reference_agrees_with_the_shared_vector(case: dict) -> None:
     else:
         assert got.startswith("refused"), got
         assert expect["refuse_contains"] in got, got
+
+
+@pytest.mark.parametrize("doc_name,doc", [("python", VECTORS), ("rust", RUST_VECTORS)])
+def test_canonical_probes_match_the_reference(doc_name: str, doc: dict) -> None:
+    """Canonical equivalence: the reference reproduces the recorded SHA-256 of every probe payload, from either generator."""
+    assert doc["canonical_probes"], f"{doc_name} vectors carry no canonical probes"
+    for probe in doc["canonical_probes"]:
+        assert ch.payload_digest(probe["payload"]) == probe["sha256"], probe["name"]
+
+
+def test_rust_vectors_cover_substitution_stripping_and_downgrade() -> None:
+    names = {c["name"] for c in RUST_VECTORS["cases"]}
+    assert {
+        "rust_checkpoint_other_ledger_substituted",
+        "rust_checkpoint_signature_stripped",
+        "rust_checkpoint_profile_downgraded",
+    } <= names
 
 
 def test_vectors_cover_every_kind_and_both_outcomes() -> None:
@@ -135,11 +163,12 @@ def _artifact_payloads(case: dict):
 
 
 @pytest.mark.parametrize(
-    "case",
-    [c for c in VECTORS["cases"] if c["expect"] == "ok"],
-    ids=lambda c: c["name"],
+    "generator,case",
+    [(g, c) for g, c in ALL_CASES if c["expect"] == "ok"],
+    ids=lambda x: x if isinstance(x, str) else x["name"],
 )
 def test_every_single_payload_field_mutation_of_an_accepted_case_is_refused(
+    generator: str,
     case: dict,
 ) -> None:
     """Adversarial: change one top-level payload field of the first artifact at a time. Every mutation must be refused."""

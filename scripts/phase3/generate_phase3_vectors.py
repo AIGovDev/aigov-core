@@ -529,6 +529,31 @@ def build_cases() -> list[dict]:
             "ok",
         )
     )
+    # Historical verification: the manifest key is revoked on 2029-06-01. Judged at 2029-03-01 it is accepted; judged now it is refused.
+    revoked_ops = ops_trust(manifest_revoked="2029-06-01T00:00:00Z")
+    hist_base = {
+        "checkpoints": cps,
+        "snapshots": snaps[:1],
+        "trust": revoked_ops,
+        "evidence": {k: v.hex() for k, v in evid.items()},
+        "manifest": man,
+    }
+    cases.append(
+        case(
+            "manifest_historical_at_key_time_ok",
+            "manifest",
+            {**hist_base, "now": base["now"], "key_time": "2029-03-01T00:00:00Z"},
+            "ok",
+        )
+    )
+    cases.append(
+        case(
+            "manifest_historical_judged_now_refused",
+            "manifest",
+            {**hist_base, "now": base["now"], "key_time": base["key_time"]},
+            {"refuse_contains": "key_revoked"},
+        )
+    )
     cases.append(
         case(
             "manifest_altered_evidence",
@@ -600,8 +625,9 @@ def build_cases() -> list[dict]:
 def check_with_reference(c: dict) -> None:
     """Run the Python reference on the case and compare with the hand-written expectation."""
     i = c["input"]
-    now = utc("2030-01-01T00:00:00Z")
-    kt = now
+    # Each case carries its own verification time and key time; the reference must use them, not a fixed value.
+    now = utc(i.get("now", "2030-01-01T00:00:00Z"))
+    kt = utc(i.get("key_time", "2030-01-01T00:00:00Z"))
     got: str
     try:
         if c["kind"] == "checkpoint_links":
@@ -658,7 +684,29 @@ def check_with_reference(c: dict) -> None:
             )
 
 
-def serialise(cases: list[dict]) -> dict:
+def canonical_probes(cps: list[dict]) -> list[dict]:
+    """Payloads whose canonical SHA-256 both implementations must reproduce (the other side recomputes each digest)."""
+    literal = {
+        "b": {"z": [1, -2, 3], "a": "řeka ☃"},
+        "a": 'x"y\\z',
+        "n": 9223372036854775807,
+    }
+    return [
+        {
+            "name": "checkpoint_payload",
+            "payload": cps[0]["payload"],
+            "sha256": payload_digest(cps[0]["payload"]),
+        },
+        {
+            "name": "unicode_and_nesting",
+            "payload": literal,
+            "sha256": payload_digest(literal),
+        },
+        {"name": "empty_object", "payload": {}, "sha256": payload_digest({})},
+    ]
+
+
+def serialise(cases: list[dict], probes: list[dict]) -> dict:
     def enc(v):
         if isinstance(v, bytes):
             return v.hex()
@@ -668,7 +716,18 @@ def serialise(cases: list[dict]) -> dict:
             return [enc(x) for x in v]
         return v
 
-    return {"schema": SCHEMA, "cases": [enc(c) for c in cases]}
+    return {
+        "schema": SCHEMA,
+        "generator": "python",
+        "cases": [enc(c) for c in cases],
+        "canonical_probes": probes,
+    }
+
+
+def build_checkpoints_for_probes() -> list[dict]:
+    ops = ops_trust()
+    hashes = record_hashes(6, "main")
+    return checkpoints("ledger-main", hashes, [2, 4, 6], ops)
 
 
 def main() -> None:
@@ -677,7 +736,13 @@ def main() -> None:
         check_with_reference(c)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(
-        json.dumps(serialise(cases), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(
+            serialise(cases, canonical_probes(build_checkpoints_for_probes())),
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
     )
     print(
         f"wrote {len(cases)} cases to {OUT.relative_to(ROOT)}; the reference agrees with every expectation"
