@@ -1,5 +1,6 @@
 pub mod aigov_env;
 pub mod aigov_environment;
+pub mod approval_evidence;
 pub mod audit_export_bundle;
 pub mod audit_export_signing;
 pub mod audit_export_verification;
@@ -8,7 +9,6 @@ pub mod bundle;
 pub mod canonical_json;
 pub mod crypto_trust;
 pub mod decision_trace;
-pub mod approval_evidence;
 pub mod execution_authorization;
 pub mod hybrid_export_signing;
 pub mod immutable_store;
