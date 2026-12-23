@@ -33,10 +33,10 @@ NOW = datetime(2026, 12, 21, tzinfo=UTC)
 NOW_TEXT = "2026-12-21T00:00:00Z"
 
 
-def _trust_doc(purposes=("policy_bundle",), revoked_at=None) -> dict:
+def _trust_doc(purposes=("policy_bundle",), revoked_at=None, tenants=("*",)) -> dict:
     ed_pub, ml_pub = public_keys(ED, ML)
     return {
-        "schema": ct.SCHEMA_TRUST,
+        "schema": ct.SCHEMA_TRUST_V3,
         "issuers": [
             {
                 "issuer_id": POLICY_ISSUER,
@@ -46,6 +46,7 @@ def _trust_doc(purposes=("policy_bundle",), revoked_at=None) -> dict:
                         "ed25519_public_key_base64": ed_pub,
                         "ml_dsa_65_public_key_base64": ml_pub,
                         "purposes": list(purposes),
+                        "tenants": list(tenants),
                         "active_from_utc": "2020-01-01T00:00:00Z",
                         "active_until_utc": None,
                         "revoked_at_utc": revoked_at,
@@ -210,6 +211,7 @@ def test_keys_from_a_migrated_legacy_trust_file_verify_in_rust(tmp_path: Path) -
         legacy,
         mapping,
         purposes=["policy_bundle"],
+        tenants=["*"],
         active_from_utc="2020-01-01T00:00:00Z",
     )
     trust = ct.load_trust(migrated)
@@ -228,3 +230,41 @@ def test_keys_from_a_migrated_legacy_trust_file_verify_in_rust(tmp_path: Path) -
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ok"
+
+
+def test_cross_tenant_substitution_is_refused_by_both(tmp_path: Path) -> None:
+    trust_doc = _trust_doc(tenants=("tenant-b",))
+    trust = ct.load_trust(trust_doc)
+    # A key bound to tenant-b cannot write a record for a bundle that selects tenant-a: the migration step refuses.
+    bundle_a = _bundle()
+    bundle_a["selectors"]["tenants"] = ["tenant-a"]
+    with pytest.raises(ct.CryptoTrustError):
+        ph.add_hybrid_record(
+            bundle_a,
+            trust=trust,
+            ed25519_seed=ED,
+            ml_dsa_65_seed=ML,
+            signer="gov-ci",
+            created_at_utc=CREATED,
+            now=NOW,
+        )
+    # A record written for tenant-b, then the selectors changed to tenant-a: refused by both verifiers.
+    bundle_b = _bundle()
+    bundle_b["selectors"]["tenants"] = ["tenant-b"]
+    signed_b = ph.add_hybrid_record(
+        bundle_b,
+        trust=trust,
+        ed25519_seed=ED,
+        ml_dsa_65_seed=ML,
+        signer="gov-ci",
+        created_at_utc=CREATED,
+        now=NOW,
+    )
+    signed_b["selectors"]["tenants"] = ["tenant-a"]
+    assert ph.verify_hybrid_policy(signed_b, trust=trust, now=NOW) is not ct.Reason.OK
+    result = _verify_rust(
+        _write(tmp_path, "bundle.json", signed_b),
+        _write(tmp_path, "trust.json", trust_doc),
+    )
+    assert result.returncode == 1
+    assert "different bundle digest" in result.stderr

@@ -4,6 +4,8 @@ import base64
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import sys
 from enum import Enum
 from pathlib import Path
@@ -368,3 +370,136 @@ def test_cli_real_write_routes_through_trusted_executor(monkeypatch):
     direct_writer.assert_not_called()
     governed.assert_called_once()
     assert json.loads(stdout.getvalue())["error"] == "authorization_refused"
+
+
+def test_stdio_accepts_only_listed_tools_and_rejects_malformed_params():
+    def call(identifier, name, arguments=None):
+        params = {"name": name}
+        if arguments is not None:
+            params["arguments"] = arguments
+        return {
+            "jsonrpc": "2.0",
+            "id": identifier,
+            "method": "tools/call",
+            "params": params,
+        }
+
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        call(2, "aigov_check", {"pytest_args": []}),
+        call(3, "aigov_make_gate", {}),
+        call(4, "not_a_tool", {}),
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": []},
+        call(6, 12, {}),
+        call(7, "installation_check", ["invalid"]),
+        call(8, "installation_check", {}),
+        call(9, "aigov_gate_reports", {}),
+        call(
+            10,
+            "aigov_verify_evidence_pack",
+            {"path": "examples/standards/governance_evidence_pack.valid.json"},
+        ),
+        call(11, TOOL, {"stem": "boundary-check-preview", "dry_run": True}),
+        call(12, "aigov_request_audit_template_approval", {"stem": "preview"}),
+    ]
+    # Supply no production credentials. Approval must fail locally before
+    # constructing a network client; only local fixture/read-only calls run.
+    env = {
+        key: value for key, value in os.environ.items() if not key.startswith("AIGOV_")
+    }
+    env["AIGOV_RUNTIME_AUTH_URL"] = ""
+    result = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "mcp/aigov_mcp_server.py"), "mcp-stdio"],
+        cwd=REPO_ROOT,
+        env=env,
+        input="".join(json.dumps(r) + "\n" for r in requests),
+        text=True,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    responses = {
+        message["id"]: message
+        for message in map(json.loads, result.stdout.splitlines())
+    }
+    assert set(responses) == set(range(1, 13))
+    assert {spec["name"] for spec in responses[1]["result"]["tools"]} == {
+        "installation_check",
+        "aigov_gate_reports",
+        "aigov_verify_evidence_pack",
+        "aigov_request_audit_template_approval",
+        TOOL,
+    }
+
+    def body(identifier):
+        return json.loads(responses[identifier]["result"]["content"][0]["text"])
+
+    for identifier in (2, 3, 4):
+        assert responses[identifier]["result"]["isError"]
+        assert body(identifier)["error"] == "unknown_tool"
+    for identifier in (5, 6, 7):
+        assert responses[identifier]["error"]["code"] == -32602
+    for identifier in (8, 9, 10, 11):
+        assert body(identifier)["ok"], body(identifier)
+    assert body(11)["wrote_file"] is False
+    assert body(12)["error"] == "trusted_authorization_unavailable"
+
+
+def test_developer_commands_remain_available_via_cli(monkeypatch):
+    check = Mock(return_value={"ok": True})
+    gate = Mock(return_value={"ok": True})
+    monkeypatch.setattr(mcp, "tool_aigov_check", check)
+    monkeypatch.setattr(mcp, "tool_aigov_make_gate", gate)
+    monkeypatch.setattr(mcp.sys, "stdout", io.StringIO())
+    assert mcp.main(["aigov-check", "tests/test_sample.py"]) == 0
+    check.assert_called_once_with(["tests/test_sample.py"])
+    assert mcp.main(["aigov-make-gate"]) == 0
+    gate.assert_called_once_with()
+
+
+def test_mcp_child_does_not_inherit_credentials_or_python_hooks(monkeypatch, tmp_path):
+    for name in (
+        "AIGOV_AGENT_API_KEY",
+        "AIGOV_EXECUTOR_API_KEY",
+        "AIGOV_API_KEY",
+        "OTHER_PROVIDER_TOKEN",
+        "PYTHONPATH",
+        "HTTP_PROXY",
+    ):
+        monkeypatch.setenv(name, "synthetic-placeholder")
+    probe = (
+        "import os; print(any(k in os.environ for k in "
+        "('AIGOV_AGENT_API_KEY','AIGOV_EXECUTOR_API_KEY','AIGOV_API_KEY',"
+        "'OTHER_PROVIDER_TOKEN','PYTHONPATH','HTTP_PROXY')))"
+    )
+    body = mcp._run_mcp_subprocess(
+        [sys.executable, "-c", probe], cwd=tmp_path, timeout_s=5
+    )
+    assert body["ok"]
+    assert body["stdout"].strip() == "False"
+    assert body["stderr"] == ""
+
+
+def test_mcp_child_caps_both_output_streams_and_fails_closed(monkeypatch, tmp_path):
+    monkeypatch.setattr(mcp, "_STDIO_MAX_CHARS", 1024)
+    probe = "import sys; sys.stdout.write('a'*8192); sys.stderr.write('b'*8192)"
+    body = mcp._run_mcp_subprocess(
+        [sys.executable, "-c", probe], cwd=tmp_path, timeout_s=5
+    )
+    assert body["ok"] is False
+    assert body["error"] == "output_too_large"
+    assert body["stdout"] == "a" * 1024
+    assert body["stderr"] == "b" * 1024
+    assert body["stdout_truncated"] and body["stderr_truncated"]
+
+
+def test_mcp_child_times_out_without_waiting_for_normal_exit(tmp_path):
+    body = mcp._run_mcp_subprocess(
+        [sys.executable, "-c", "import time; time.sleep(20)"],
+        cwd=tmp_path,
+        timeout_s=0.1,
+    )
+    assert body["ok"] is False
+    assert body["error"] == "timeout"
+    assert body["duration_ms"] < 5000

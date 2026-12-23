@@ -47,7 +47,8 @@ and a test fails if the embedded copy differs from the JSON contract. A profile 
 requires a new profile name.
 
 Purposes in v2: `policy_bundle`, `audit_export`, `hybrid_audit_export`, `ledger_checkpoint`, `evidence_manifest`,
-`execution_authorization`. The hybrid audit export keeps its existing domain `AIGOV-HYBRID-AUDIT-EXPORT-V1` so that
+`execution_authorization`, `ledger_anchor` (Phase 3 witness anchors, `docs/security/LEDGER_ANCHORING_THREAT_MODEL.md`), and
+`registry_snapshot` (Phase 3 signed historical registry snapshots, `rust/src/registry_snapshot.rs`). The hybrid audit export keeps its existing domain `AIGOV-HYBRID-AUDIT-EXPORT-V1` so that
 existing evidence stays verifiable.
 
 ## 4. Trust file (`aigov.crypto_trust.v2`)

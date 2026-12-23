@@ -10,22 +10,22 @@ preset: github-workflow
 preset: ci-artifacts
 ```
 
-This repository publishes a reusable **composite GitHub Action** that installs the AIGov Core CLI from **PyPI** (`aigov-py==0.2.1`, same version as `python/pyproject.toml`) and runs the **production semantic path**:
+This repository publishes a reusable **composite GitHub Action** that installs the AIGov Core CLI from the **same checked-out Action revision** (`python/pyproject.toml`) and runs the **production semantic path**:
 
 1. `aigov submit-evidence-pack` — replays CI-generated evidence events from `<artifacts_path>/<run_id>.json` to the hosted ledger.
 2. `aigov verify-evidence-pack` — **mandatory:** hosted **`GET /bundle-hash`** digest **`events_content_sha256`** matches **`evidence_digest_manifest.json`**. By default the action also passes **`--require-export`**: cross-check **`GET /api/export/:run_id`** against that digest (set input **`require_export: false`** only if you accept a weaker audit cross-check). **Then** a **`VALID`** compliance verdict from **`GET /compliance-summary`**.
 
-**PyPI pin:** the install pin **must** match `version` in `python/pyproject.toml` for the tag you use; drift breaks CI vs local reproducibility.
+**Action pin:** use an immutable reviewed commit SHA (or a validated release tag) so the action code and CLI source come from the same revision. The published PyPI 0.2.1 wheel exposes a retired executable name rather than `aigov` and uses legacy configuration names; do not install it for this Action. Source builds still resolve declared dependencies from the package index; pin or lock dependencies separately for bit-for-bit reproducibility.
 
 ## Version bump checklist (keep in lockstep)
 
-When you bump the released version (tag / PyPI publish), update these together so the action runtime, workflow usage, Python pin, and docs remain consistent:
+When you bump the released version (tag / PyPI publish), update these together so the action runtime, workflow usage, Python source version, and docs remain consistent:
 
 - `action.yml` (root composite action)
 - `.github/actions/aigov-check/action.yml` (local action implementation)
 - `.github/workflows/compliance.yml` (hosted gate workflow pin/usage)
 - `python/pyproject.toml` (PyPI package version)
-- `docs/github-action.md` (this doc, including the pin shown in examples)
+- `docs/github-action.md` (this doc, including the Action release reference)
 
 **Export cross-check (`require_export`):** the composite action defaults **`require_export`** to **`true`**, so **`verify-evidence-pack`** runs with **`--require-export`**. That is part of the **full audit guarantee** in CI: hosted **`GET /api/export/:run_id`** must be available and consistent with the digest chain, not only **`GET /compliance-summary`**. Set **`require_export: false`** only when you explicitly accept a weaker gate.
 
@@ -63,7 +63,7 @@ Point required checks at the workflow/job that invokes **`submit-evidence-pack` 
 ## Action behaviour
 
 - Sets up **Python 3.11**
-- Installs **`aigov-py==0.2.1`** from PyPI
+- Builds and installs **`aigov-py` from the action's own checked-out `python/` directory**
 - Validates **`artifacts_path`** is an existing directory
 - Runs **`submit-evidence-pack`** then **`verify-evidence-pack`** with **`--path`** and **`--run-id`** (passes **`--require-export`** by default; set **`require_export: false`** to omit)
 - Exit codes propagated from **`verify-evidence-pack`**: **`1`** ERROR (infra/digest/export), **`2`** INVALID, **`3`** BLOCKED, **`4`** USAGE (`python/aigov_py/cli_exit.py`)

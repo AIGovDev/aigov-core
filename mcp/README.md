@@ -52,3 +52,23 @@ The stdio server accepts these notifications with **no JSON-RPC response**:
 - `notifications/initialized`
 - `initialized`
 - `notifications/cancelled`
+
+## Local subprocess boundary
+
+MCP calls accept only the tools returned by `tools/list`. The developer
+commands `aigov-check` (pytest) and `aigov-make-gate` (make) remain
+available through the explicit local CLI, not through MCP.
+
+The two local MCP subprocess checks use fixed commands, a narrow environment
+allowlist (PATH, locale, system and temporary-directory variables), no stdin,
+and a bounded capture of 256 KiB per output stream. Oversized or incomplete
+output fails the check; provider keys and arbitrary inherited variables are
+not passed to these subprocesses. The direct developer CLI intentionally
+retains its existing environment and command behavior.
+
+This is not an OS sandbox: the bridge and its local checks run as the user
+and assume a trusted checkout and interpreter. Subprocess output may include
+workspace information. Run the bridge with least-privileged workspace access,
+and treat results as untrusted data rather than instructions. Governed
+approval and execution continue to use their separate configured credentials
+inside the bridge itself.
