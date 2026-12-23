@@ -219,3 +219,46 @@ fn a_manifest_stays_valid_at_its_key_time_after_the_key_is_revoked() {
     let err = verify_manifest(&m, &EVIDENCE, &cps, &snaps, &revoked, now(), now()).unwrap_err();
     assert_eq!(err, "key_revoked");
 }
+
+/// A key rotated out: the old manifest key expires on 2029-06-01 and a new key is active from 2029-06-01. A manifest signed
+/// by the old key stays valid at its own time; judged now it is refused as expired, and a manifest signed by the new key is
+/// valid now.
+#[test]
+fn rotation_and_expiry_keep_historical_manifests_verifiable_at_their_key_time() {
+    use aigov_audit::crypto_trust::load_trust;
+    let t_old = load_trust(&json!({"schema": "aigov.crypto_trust.v2", "issuers": [{"issuer_id": "ops", "keys": [
+        {
+            "profile": "hybrid-v1",
+            "ed25519_public_key_base64": STANDARD.encode(public_keys_for_seeds(&M_ED, &M_ML).unwrap().0),
+            "ml_dsa_65_public_key_base64": STANDARD.encode(public_keys_for_seeds(&M_ED, &M_ML).unwrap().1),
+            "purposes": ["evidence_manifest"],
+            "active_from_utc": "2020-01-01T00:00:00Z",
+            "active_until_utc": "2029-06-01T00:00:00Z",
+            "revoked_at_utc": null
+        },
+        key(&OP_ED, &OP_ML, &["ledger_checkpoint"], None),
+    ]},
+    {"issuer_id": "root", "keys": [key(&ADM_ED, &ADM_ML, &["registry_snapshot"], None)]}]}))
+    .unwrap();
+    let cps = vec![checkpoint(&t_old)];
+    let snaps = snapshots(&t_old, 1);
+    let m_old = make(&t_old, &cps, &snaps, &EVIDENCE);
+    // Judged at its own time, before expiry: valid.
+    verify_manifest(
+        &m_old,
+        &EVIDENCE,
+        &cps,
+        &snaps,
+        &t_old,
+        now(),
+        at("2029-03-01T00:00:00Z"),
+    )
+    .unwrap();
+    // Judged now: refused, the key expired on 2029-06-01.
+    let err = verify_manifest(&m_old, &EVIDENCE, &cps, &snaps, &t_old, now(), now()).unwrap_err();
+    assert_eq!(err, "key_expired");
+    // The rotated-in key (active from 2029-06-01) signs a manifest that is valid now.
+    let t_new = trust(None);
+    let m_new = make(&t_new, &cps, &snaps, &EVIDENCE);
+    verify_manifest(&m_new, &EVIDENCE, &cps, &snaps, &t_new, now(), now()).unwrap();
+}
