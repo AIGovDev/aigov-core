@@ -8,6 +8,7 @@ pub mod audit_store;
 pub mod bundle;
 pub mod canonical_json;
 pub mod checkpoint_migration;
+pub mod checkpoint_runtime;
 pub mod crypto_trust;
 pub mod decision_trace;
 pub mod evidence_manifest;

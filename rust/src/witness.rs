@@ -82,6 +82,29 @@ pub struct WitnessStore {
     pub recovered_partial_line: bool,
 }
 
+/// Read a receipt store without modifying it. The runtime uses this to check the witness state; it never repairs the file (only
+/// the witness host opens the store for writing). A missing file is an empty store.
+pub fn read_records(path: &Path) -> Result<Vec<WitnessRecord>, String> {
+    let text = match fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    // A trailing partial line is not acknowledged; it is ignored here, and the witness host will drop it on its next open.
+    let complete = match text.rfind('\n') {
+        Some(i) => &text[..=i],
+        None => "",
+    };
+    complete
+        .lines()
+        .enumerate()
+        .map(|(i, line)| {
+            serde_json::from_str::<WitnessRecord>(line)
+                .map_err(|e| refuse(format!("witness store line {}: {e}", i + 1)))
+        })
+        .collect()
+}
+
 impl WitnessStore {
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent() {

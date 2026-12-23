@@ -63,6 +63,8 @@ pub struct AppState {
     pub api_key_cfg: AuditApiKeyConfig,
     pub base_url: Option<String>,
     pub started_at: ProcessStartedAt,
+    /// Signed checkpoints and independent anchoring on the PostgreSQL ledger. `None` unless configured (checkpoint_runtime.rs).
+    pub checkpoint_runtime: Option<std::sync::Arc<crate::checkpoint_runtime::CheckpointRuntime>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -265,7 +267,11 @@ pub async fn build_app_state() -> Result<AppState, String> {
         .filter(|s| !s.trim().is_empty());
     // The policy revision is committed by `crate::run` after the listener is bound, so a bind failure never
     // advances the anchor. See `PolicyStore::commit_revisions`.
+    // Fail closed: an inconsistent checkpoint or witness configuration stops startup.
+    let checkpoint_runtime =
+        crate::checkpoint_runtime::CheckpointRuntime::from_env()?.map(std::sync::Arc::new);
     Ok(AppState {
+        checkpoint_runtime,
         request_limits,
         deployment_env,
         ledger_backend,
@@ -1425,6 +1431,19 @@ async fn append_postgres(
         serde_json::to_string(&stamped).map_err(|e| e.to_string())
     };
 
+    // Independent anchoring: refuse (fail closed) before appending if the gate says the ledger has outrun its witness.
+    if let Some(cp) = &st.checkpoint_runtime {
+        if let Err(e) = cp.before_append(&st.pool, tenant_id).await {
+            return api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "INDEPENDENT_ANCHOR_REQUIRED",
+                "The ledger cannot accept events until its latest checkpoint is witnessed.",
+                &e,
+                None,
+            )
+            .into_response();
+        }
+    }
     let result = crate::pg_ledger::append_stamped(
         &st.pool,
         Request {
@@ -1446,6 +1465,14 @@ async fn append_postgres(
 
     match result {
         Ok(appended) => {
+            // The event is committed. A checkpoint that cannot be recorded does not undo it; the gate refuses further growth
+            // until a witnessed checkpoint exists, so the failure is surfaced by the next request rather than carried forward.
+            if let Some(cp) = &st.checkpoint_runtime {
+                if let Err(e) = cp.after_append(&st.pool, tenant_id).await {
+                    ops_log::evidence_ingest("checkpoint_failed", 200, tenant_id);
+                    eprintln!("checkpoint not recorded for tenant {tenant_id}: {e}");
+                }
+            }
             runtime_metrics::inc_evidence_ingest("appended");
             ops_log::evidence_ingest("appended", 200, tenant_id);
             let mut body = json!({
