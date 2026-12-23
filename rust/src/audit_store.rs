@@ -1614,3 +1614,46 @@ mod tests {
         assert!(verify_checkpoints(&log_path_s).is_err());
     }
 }
+
+/// A read-only view of a ledger's hash chain, verified first. Used by signed checkpoints, which bind the record count and
+/// the head so a truncation, a rewrite of the chain, or a fork is detectable by anyone holding the checkpoint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChainSnapshot {
+    pub record_count: u64,
+    /// The last record's hash, or the genesis value for an empty ledger.
+    pub head_hash: String,
+    /// Every record hash in file order; `record_hashes[i]` is the hash after record `i + 1`.
+    pub record_hashes: Vec<String>,
+}
+
+/// The chain as it stands, after `verify_chain` has confirmed every link. Any broken link is an error, never a partial view.
+pub fn chain_snapshot(log_path: &str) -> Result<ChainSnapshot, String> {
+    verify_chain(log_path)?;
+    let scan = scan_ledger_records_tolerant(log_path)?;
+    let record_hashes: Vec<String> = scan.records.iter().map(|r| r.record_hash.clone()).collect();
+    let head_hash = record_hashes
+        .last()
+        .cloned()
+        .unwrap_or_else(|| GENESIS.to_string());
+    Ok(ChainSnapshot {
+        record_count: record_hashes.len() as u64,
+        head_hash,
+        record_hashes,
+    })
+}
+
+/// Build one ledger record line exactly as the store persists it: the chain link and the event JSON. For tests and
+/// tooling; the append path is `append_record_checked`.
+pub fn encode_stored_record_line(prev_hash: &str, event_json: &str) -> String {
+    let record = StoredRecord {
+        prev_hash: prev_hash.to_string(),
+        record_hash: compute_record_hash(prev_hash, event_json),
+        event_json: event_json.to_string(),
+    };
+    serde_json::to_string(&record).expect("record serialises")
+}
+
+/// The genesis value a ledger chain starts from.
+pub fn genesis_hash() -> &'static str {
+    GENESIS
+}
