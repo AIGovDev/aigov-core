@@ -72,7 +72,12 @@ pub fn parse_trust(raw: &str) -> Result<ApprovalTrust, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
     let mut entries = Vec::new();
     for (i, it) in items.iter().enumerate() {
-        let issuer_id = it.get("issuer_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let issuer_id = it
+            .get("issuer_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
         if issuer_id.is_empty() {
             return Err(format!("approval trust[{i}].issuer_id must be non-empty"));
         }
@@ -92,10 +97,9 @@ pub fn parse_trust(raw: &str) -> Result<ApprovalTrust, String> {
             let raw_key = b64
                 .decode(pk.as_str().unwrap_or("").trim())
                 .map_err(|_| format!("approval trust[{i}] has a public key that is not base64"))?;
-            let bytes: [u8; 32] = raw_key
-                .as_slice()
-                .try_into()
-                .map_err(|_| format!("approval trust[{i}] has a public key that is not 32 bytes"))?;
+            let bytes: [u8; 32] = raw_key.as_slice().try_into().map_err(|_| {
+                format!("approval trust[{i}] has a public key that is not 32 bytes")
+            })?;
             let key = VerifyingKey::from_bytes(&bytes)
                 .map_err(|_| format!("approval trust[{i}] has an invalid Ed25519 public key"))?;
             keys.push((kid_for(&bytes), key));
@@ -109,7 +113,12 @@ pub fn parse_trust(raw: &str) -> Result<ApprovalTrust, String> {
                     .collect()
             })
             .unwrap_or_default();
-        entries.push(TrustedApprover { issuer_id, approvers, keys, revoked_kids });
+        entries.push(TrustedApprover {
+            issuer_id,
+            approvers,
+            keys,
+            revoked_kids,
+        });
     }
     Ok(ApprovalTrust { entries })
 }
@@ -138,7 +147,10 @@ pub fn max_lifetime_from_env() -> i64 {
 /// verifiable; it is not a fallback for new protected operations.
 pub fn require_v2_from_env() -> bool {
     !matches!(
-        std::env::var("AIGOV_APPROVAL_ALLOW_LEGACY").ok().as_deref().map(str::trim),
+        std::env::var("AIGOV_APPROVAL_ALLOW_LEGACY")
+            .ok()
+            .as_deref()
+            .map(str::trim),
         Some("1") | Some("true")
     )
 }
@@ -243,13 +255,20 @@ pub fn validate_v2(
     // Nonce reuse across approvals of this run. Consumption of a single approval is checked separately.
     let nonce = text(approval, "nonce");
     if run_events.iter().any(|e| {
-        e.event_type == "human_approved" && e.event_id != approval.event_id && text(e, "nonce") == nonce
+        e.event_type == "human_approved"
+            && e.event_id != approval.event_id
+            && text(e, "nonce") == nonce
     }) {
         return Some("approval_nonce_reused");
     }
     let kid = text(approval, "signing_kid").to_ascii_lowercase();
     let approver = text(approval, "approver_id");
-    let Some(entry) = ctx.trust.entries.iter().find(|e| e.approvers.contains(approver)) else {
+    let Some(entry) = ctx
+        .trust
+        .entries
+        .iter()
+        .find(|e| e.approvers.contains(approver))
+    else {
         return Some("approval_approver_unauthorized");
     };
     if entry.revoked_kids.contains(&kid) {
@@ -258,10 +277,11 @@ pub fn validate_v2(
     let Some((_, key)) = entry.keys.iter().find(|(k, _)| *k == kid) else {
         return Some("approval_key_untrusted");
     };
-    let sig_raw = match base64::engine::general_purpose::STANDARD.decode(text(approval, "signature")) {
-        Ok(b) => b,
-        Err(_) => return Some("approval_signature_invalid"),
-    };
+    let sig_raw =
+        match base64::engine::general_purpose::STANDARD.decode(text(approval, "signature")) {
+            Ok(b) => b,
+            Err(_) => return Some("approval_signature_invalid"),
+        };
     let sig_bytes: [u8; 64] = match sig_raw.as_slice().try_into() {
         Ok(b) => b,
         Err(_) => return Some("approval_signature_invalid"),
@@ -270,7 +290,10 @@ pub fn validate_v2(
         Ok(m) => m,
         Err(reason) => return Some(reason),
     };
-    if key.verify_strict(&message, &Signature::from_bytes(&sig_bytes)).is_err() {
+    if key
+        .verify_strict(&message, &Signature::from_bytes(&sig_bytes))
+        .is_err()
+    {
         return Some("approval_signature_invalid");
     }
     None
@@ -290,7 +313,11 @@ pub fn refusal(
         .iter()
         .find(|e| e.event_type == "human_approved" && e.event_id == want)?;
     if text(approval, "approval_schema").is_empty() {
-        return if ctx.require_v2 { Some("approval_legacy_refused") } else { None };
+        return if ctx.require_v2 {
+            Some("approval_legacy_refused")
+        } else {
+            None
+        };
     }
     validate_v2(approval, call, ctx, events)
 }
@@ -345,7 +372,11 @@ pub fn check_at_ingest(
     }
     let kid = text(approval, "signing_kid").to_ascii_lowercase();
     let approver = text(approval, "approver_id");
-    let Some(entry) = trust.entries.iter().find(|e| e.approvers.contains(approver)) else {
+    let Some(entry) = trust
+        .entries
+        .iter()
+        .find(|e| e.approvers.contains(approver))
+    else {
         return Err("approval_approver_unauthorized");
     };
     if entry.revoked_kids.contains(&kid) {
@@ -357,7 +388,10 @@ pub fn check_at_ingest(
     let sig_raw = base64::engine::general_purpose::STANDARD
         .decode(text(approval, "signature"))
         .map_err(|_| "approval_signature_invalid")?;
-    let sig_bytes: [u8; 64] = sig_raw.as_slice().try_into().map_err(|_| "approval_signature_invalid")?;
+    let sig_bytes: [u8; 64] = sig_raw
+        .as_slice()
+        .try_into()
+        .map_err(|_| "approval_signature_invalid")?;
     key.verify_strict(&message, &Signature::from_bytes(&sig_bytes))
         .map_err(|_| "approval_signature_invalid")
 }
