@@ -35,6 +35,7 @@ pub mod rfc3161;
 pub mod schema;
 pub mod state_head;
 pub mod verify_chain;
+pub mod witness;
 
 pub mod aigov_api;
 pub mod audit_export;
