@@ -31,6 +31,7 @@ pub mod registry_snapshot;
 pub mod request_limits;
 pub mod rfc3161;
 pub mod schema;
+pub mod state_head;
 pub mod verify_chain;
 
 pub mod aigov_api;

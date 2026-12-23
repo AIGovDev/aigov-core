@@ -52,7 +52,7 @@ fn is_printable_identifier(s: &str) -> bool {
 }
 
 /// Canonical UTC `YYYY-MM-DDTHH:MM:SSZ` with ASCII digits, the only timestamp form the trust layer accepts.
-fn is_canonical_utc(s: &str) -> bool {
+pub fn is_canonical_utc(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 20
         && b[4] == b'-'
