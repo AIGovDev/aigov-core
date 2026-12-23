@@ -11,7 +11,7 @@ step 2 (`pqc/phase3-independent-anchor`).
 - `rust/src/registry_snapshot.rs`: snapshot payload (commits to the canonical SHA-256 of the registry, with issuer and key
   counts), signing, chain verification, history-preservation check, historical trust store, chain-extension check.
 - `rust/tests/registry_snapshot.rs`: 15 tests.
-- `docs/security/CRYPTO_TRUST_FORMAT.md`: the purpose list is updated for step 2 and this step's purposes are listed there.
+- `docs/security/CRYPTO_TRUST_FORMAT.md`: the purpose list includes `registry_snapshot`.
 
 ## Rules that keep history intact
 
