@@ -115,14 +115,13 @@ Authorize(n, t, r, a, b) ==
 RetrySame(n, t, r, a, b) ==
   /\ leader = n
   /\ r \in issued
-  \* A duplicate is answered only while the authority is the one that issued the record. After a takeover the Core refuses
-  \* the retry (the authority has moved on, HTTP 409), so the model's retry requires the record's epoch to be the current one.
+  \* An identical retry is acknowledged by the committed record hash without reissuing authorization. Because the response
+  \* contains no authorization, a takeover does not make this read-only acknowledgement unsafe.
   /\ \E rec \in authorizations :
        /\ rec.request = r
        /\ rec.tenant = t
        /\ rec.approval = a
        /\ rec.binding = b
-       /\ rec.epoch = epoch
        /\ a \notin revokedApprovals
   /\ UNCHANGED vars
 
