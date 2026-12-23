@@ -407,7 +407,7 @@
   {
    "ends_at_divergence": false,
    "name": "policy_activation_does_not_rewrite_a_recorded_authorization",
-   "purpose": "A policy cannot change under a running holder (probe). The holder stops (LoseAuthority), the new revision is activated, and the next acquisition runs under it. A retry of the authorization recorded under the older revision returns that record unchanged: the record keeps policy-1.",
+   "purpose": "A policy cannot change under a running holder (probe). After the holder stops, the new revision is activated and the next acquisition runs under it. A retry of the older committed authorization is acknowledged by the unchanged record hash without reissuing authorization.",
    "steps": [
     {
      "action": "Acquire(core-a)",
@@ -541,7 +541,7 @@
     },
     {
      "action": "RetrySame(core-a,tenant-a,call-1,approval-1,binding-a)",
-     "expect": "refused",
+     "expect": "duplicate",
      "index": 6,
      "kind": "probe",
      "post": {
