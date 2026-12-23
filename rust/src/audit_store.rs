@@ -557,7 +557,10 @@ pub fn append_record_atomic_with_run_count(
     append_record_checked(log_path, event, &|_| Ok(())).map_err(|e| match e {
         CheckedAppendError::Rejected(msg) | CheckedAppendError::Store(msg) => msg,
         CheckedAppendError::Duplicate(d) => {
-            format!("duplicate event_id, recorded as {}", d.record_hash)
+            format!(
+                "duplicate event_id for run_id: already recorded as {}",
+                d.record_hash
+            )
         }
     })
 }
