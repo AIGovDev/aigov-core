@@ -11,16 +11,16 @@ This PR adds a signed, versioned binding to the existing `human_approved` eviden
 
 The v2 path binds approval identity, tenant, run, tool, argument digest, subject, policy revision, validity window, nonce, approver authority, trusted signing key, and signature. The ledger-backed consumption check remains responsible for single use.
 
-A behavior decision is unresolved: the PR description says legacy approvals retain their existing behavior and can be refused by setting `AIGOV_APPROVAL_REQUIRE_V2=1`; the implementation instead requires v2 by default and uses the inverse `AIGOV_APPROVAL_ALLOW_LEGACY` variable. These choices produce different authorization behavior and must be reconciled before merge.
+The PR description defines the compatibility behavior: legacy approvals retain their historical behavior by default, while operators can set `AIGOV_APPROVAL_REQUIRE_V2=1` to refuse them. The implementation now follows that contract. V2 approval records still fail closed when trust is missing or malformed.
 
 ## Evaluation gate
 
-The PR records passing targeted approval-v2 tests. The checked commit also has failing required workflows: Rust formatting; the compliance report gate because this review record was missing; PostgreSQL authorization and concurrent-isolation tests; and agent-reference integration tests. Several failures report legacy approvals refused, while some service tests time out or return HTTP 400. These are not treated as passing evidence. Re-run the affected checks after the default-compatibility decision and code changes.
+The PR records passing targeted approval-v2 tests. Before the latest changes, CI also reported Rust formatting issues and failures in several integration suites, including cases where legacy approvals were refused. Rust formatting has been applied and the legacy-v2 environment gate aligned with the PR contract. GitHub Actions has restarted the required checks for the updated head; results are pending, so no passing result is claimed yet.
 
 ## Human approval gate
 
-This report is not human security approval. No reviewer approval is recorded here. The default treatment of legacy approvals needs an explicit resolution, and the remaining failed required checks must pass before merge.
+This report is not human security approval. No reviewer approval is recorded here. Merge remains subject to successful required CI and the repository's normal review and branch-protection requirements.
 
 ## Conclusion
 
-The v2 binding is a consequential security change. The implementation and PR description currently disagree about the default for legacy approvals, and required CI is not green. Do not treat this report as approval to merge.
+The default compatibility behavior now matches the PR's documented contract. The v2 binding remains opt-in as a mandatory policy through `AIGOV_APPROVAL_REQUIRE_V2=1`. Required CI is still running; this report is not approval to merge.
