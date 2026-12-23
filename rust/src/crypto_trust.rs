@@ -56,6 +56,7 @@ pub const PURPOSES: &[(&str, &str)] = &[
         "execution_authorization",
         "aigov.execution_authorization.v2\0",
     ),
+    ("ledger_anchor", "aigov.ledger_anchor.v1\0"),
 ];
 
 const ENVELOPE_FIELDS: &[&str] = &[

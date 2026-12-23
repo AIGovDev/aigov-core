@@ -15,6 +15,7 @@
     "hybrid_audit_export": {"domain": "AIGOV-HYBRID-AUDIT-EXPORT-V1\u0000"},
     "ledger_checkpoint": {"domain": "aigov.ledger_checkpoint.v1\u0000"},
     "evidence_manifest": {"domain": "aigov.evidence_manifest.v1\u0000"},
-    "execution_authorization": {"domain": "aigov.execution_authorization.v2\u0000"}
+    "execution_authorization": {"domain": "aigov.execution_authorization.v2\u0000"},
+    "ledger_anchor": {"domain": "aigov.ledger_anchor.v1\u0000"}
   }
 }

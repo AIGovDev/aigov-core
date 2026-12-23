@@ -12,6 +12,7 @@ pub mod execution_authorization;
 pub mod hybrid_export_signing;
 pub mod immutable_store;
 pub mod key_registry;
+pub mod ledger_anchor;
 pub mod ledger_checkpoint;
 pub mod ledger_storage;
 pub mod oidc;
