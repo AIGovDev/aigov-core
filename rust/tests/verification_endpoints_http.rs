@@ -18,7 +18,10 @@ async fn get(app: &axum::Router, path: &str, key: &str) -> (StatusCode, Value) {
     let resp = app.clone().oneshot(req).await.unwrap();
     let status = resp.status();
     let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 async fn post_evidence(app: &axum::Router, key: &str, event: &Value) -> StatusCode {
@@ -48,7 +51,12 @@ fn tenant_ledger(dir: &std::path::Path, tenant: &str) -> std::path::PathBuf {
     std::fs::read_dir(dir)
         .unwrap()
         .filter_map(|e| e.ok().map(|e| e.path()))
-        .find(|p| p.file_name().map(|n| n.to_string_lossy().contains(tenant)).unwrap_or(false) && p.extension().map(|x| x == "jsonl").unwrap_or(false))
+        .find(|p| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().contains(tenant))
+                .unwrap_or(false)
+                && p.extension().map(|x| x == "jsonl").unwrap_or(false)
+        })
         .unwrap_or_else(|| panic!("no ledger file for tenant {tenant} in {}", dir.display()))
 }
 
@@ -58,13 +66,19 @@ async fn verify_log_and_verify_immutable_are_tenant_scoped_and_refuse_tampering(
     std::env::set_var("AIGOV_ENVIRONMENT", "dev");
     std::env::set_var("AIGOV_LEDGER_DIR", dir.path());
     std::env::set_var("AIGOV_API_KEYS", "key-a,key-b");
-    std::env::set_var("AIGOV_API_KEYS_JSON", json!({"key-a": "tenant-a", "key-b": "tenant-b"}).to_string());
+    std::env::set_var(
+        "AIGOV_API_KEYS_JSON",
+        json!({"key-a": "tenant-a", "key-b": "tenant-b"}).to_string(),
+    );
     std::env::remove_var("AIGOV_IMMUTABLE_BACKEND");
     let state = build_app_state().await.expect("core state");
     let app = build_router(state);
 
     // A clean tenant ledger verifies.
-    assert_eq!(post_evidence(&app, "key-a", &event("ev-a-1", "run-a")).await, StatusCode::OK);
+    assert_eq!(
+        post_evidence(&app, "key-a", &event("ev-a-1", "run-a")).await,
+        StatusCode::OK
+    );
     let (st, body) = get(&app, "/verify-log", "key-a").await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert_eq!(body["ok"], true);
@@ -84,11 +98,18 @@ async fn verify_log_and_verify_immutable_are_tenant_scoped_and_refuse_tampering(
     assert!(body["raw"].as_str().map(|r| !r.is_empty()).unwrap_or(false));
     // The untouched tenant is unaffected by A's tampering.
     let (st_b, _) = get(&app, "/verify-log", "key-b").await;
-    assert_eq!(st_b, StatusCode::OK, "tenant B must not see tenant A's tampering");
+    assert_eq!(
+        st_b,
+        StatusCode::OK,
+        "tenant B must not see tenant A's tampering"
+    );
 
     // An unknown credential is refused before any ledger is read.
     let (st, _) = get(&app, "/verify-log", "key-unknown").await;
-    assert!(st.is_client_error(), "unknown credential must be refused, got {st}");
+    assert!(
+        st.is_client_error(),
+        "unknown credential must be refused, got {st}"
+    );
 
     // With no immutable backend configured, the immutable check refuses with its own code.
     let (st, body) = get(&app, "/verify-immutable", "key-b").await;

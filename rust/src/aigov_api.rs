@@ -435,7 +435,8 @@ async fn get_health() -> Json<Value> {
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {
-    let mut body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    let mut body =
+        runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
     // Additive: the policy revisions in force, so a caller can bind an approval to the revision Core enforces.
     // Clients that ignore unknown fields are unaffected.
     if let Some(obj) = body.as_object_mut() {
@@ -451,7 +452,10 @@ async fn get_status(State(st): State<AppState>) -> Json<Value> {
                 })
             })
             .collect();
-        obj.insert("policy_revisions_in_force".to_string(), Value::Array(revisions));
+        obj.insert(
+            "policy_revisions_in_force".to_string(),
+            Value::Array(revisions),
+        );
     }
     Json(body)
 }
@@ -1112,8 +1116,9 @@ async fn post_evidence(
                     &check_tenant,
                     &in_force,
                 )
-                .map_err(|e| format!("policy_violation: approval trust configuration invalid: {e}"))?
-                {
+                .map_err(|e| {
+                    format!("policy_violation: approval trust configuration invalid: {e}")
+                })? {
                     return Err(format!(
                         "policy_violation: a human approval is required reason={reason}"
                     ));
@@ -2148,11 +2153,14 @@ async fn get_verify_log(
     let log_path = ledger_path_for_tenant(&tenant_id);
     let chain = match st.ledger_backend {
         LedgerBackend::Filesystem => verify_chain(&log_path),
-        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id).await.map(|_| ()),
+        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id)
+            .await
+            .map(|_| ()),
     };
     match chain {
         Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
-        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw).into_response(),
+        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response(),
     }
 }
 
@@ -2169,34 +2177,61 @@ async fn get_verify_immutable(
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
     if let Err(raw) = verify_chain(&log_path) {
-        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw).into_response();
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response();
     }
     if let Err(raw) = crate::audit_store::verify_checkpoints(&log_path) {
-        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_INVALID", raw).into_response();
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_INVALID", raw)
+            .into_response();
     }
     let cfg = match crate::immutable_store::ImmutableStoreConfig::from_env() {
         Ok(c) => c,
         Err(raw) => {
-            return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "IMMUTABLE_CONFIG_INVALID", raw).into_response()
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_CONFIG_INVALID",
+                raw,
+            )
+            .into_response()
         }
     };
     if cfg.validate_startup(st.deployment_env).is_err()
-        || matches!(cfg.kind, crate::immutable_store::ImmutableBackendKind::Disabled)
+        || matches!(
+            cfg.kind,
+            crate::immutable_store::ImmutableBackendKind::Disabled
+        )
     {
-        return verification_failure(StatusCode::BAD_REQUEST, "IMMUTABLE_BACKEND_DISABLED", String::new()).into_response();
+        return verification_failure(
+            StatusCode::BAD_REQUEST,
+            "IMMUTABLE_BACKEND_DISABLED",
+            String::new(),
+        )
+        .into_response();
     }
     let store = match crate::immutable_store::ImmutableStore::init(cfg).await {
         Ok(s) => s,
         Err(raw) => {
-            return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "IMMUTABLE_BACKEND_INIT_FAILED", raw)
-                .into_response()
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_BACKEND_INIT_FAILED",
+                raw,
+            )
+            .into_response()
         }
     };
     let cp = match crate::audit_store::latest_checkpoint(&log_path) {
         Ok(Some(cp)) => cp,
-        Ok(None) => return verification_failure(StatusCode::NOT_FOUND, "NO_CHECKPOINT", String::new()).into_response(),
+        Ok(None) => {
+            return verification_failure(StatusCode::NOT_FOUND, "NO_CHECKPOINT", String::new())
+                .into_response()
+        }
         Err(raw) => {
-            return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_READ_FAILED", raw).into_response()
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "CHECKPOINT_READ_FAILED",
+                raw,
+            )
+            .into_response()
         }
     };
     let anchor_id = cp.events_content_sha256.clone();
@@ -2213,7 +2248,12 @@ async fn get_verify_immutable(
         )
         .with_details(json!({ "anchor_id": anchor_id }))
         .into_response(),
-        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "IMMUTABLE_READ_FAILED", raw).into_response(),
+        Err(raw) => verification_failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "IMMUTABLE_READ_FAILED",
+            raw,
+        )
+        .into_response(),
     }
 }
 
@@ -2242,8 +2282,17 @@ impl IntoResponse for VerificationFailure {
     }
 }
 
-fn verification_failure(status: StatusCode, code: &'static str, raw: String) -> VerificationFailure {
-    VerificationFailure { status, code, raw, details: None }
+fn verification_failure(
+    status: StatusCode,
+    code: &'static str,
+    raw: String,
+) -> VerificationFailure {
+    VerificationFailure {
+        status,
+        code,
+        raw,
+        details: None,
+    }
 }
 
 async fn verify_ledger(

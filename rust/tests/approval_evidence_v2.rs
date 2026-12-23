@@ -20,11 +20,14 @@ fn key(seed: u8) -> SigningKey {
 
 fn trust_for(sk: &SigningKey, approver: &str) -> ApprovalTrust {
     let pk = base64::engine::general_purpose::STANDARD.encode(sk.verifying_key().to_bytes());
-    parse_trust(&json!([{
-        "issuer_id": "acme",
-        "approvers": [approver],
-        "pubkeys_base64": [pk],
-    }]).to_string())
+    parse_trust(
+        &json!([{
+            "issuer_id": "acme",
+            "approvers": [approver],
+            "pubkeys_base64": [pk],
+        }])
+        .to_string(),
+    )
     .unwrap()
 }
 
@@ -59,7 +62,10 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        Fixture { sk: key(7), issued: "2026-12-01T10:00:00Z".parse().unwrap() }
+        Fixture {
+            sk: key(7),
+            issued: "2026-12-01T10:00:00Z".parse().unwrap(),
+        }
     }
 
     /// Build a signed v2 approval for `call`. `mutate` may alter fields before signing.
@@ -88,21 +94,32 @@ impl Fixture {
         let mut ev = event("ap-1", "human_approved", "run-1", p);
         let msg = binding_message(&ev).expect("binding");
         let sig = self.sk.sign(&msg);
-        ev.payload["signature"] = json!(base64::engine::general_purpose::STANDARD.encode(sig.to_bytes()));
+        ev.payload["signature"] =
+            json!(base64::engine::general_purpose::STANDARD.encode(sig.to_bytes()));
         ev
     }
 
     fn call(&self) -> EvidenceEvent {
-        event("call-1", "consequential_tool_call", "run-1", json!({
-            "tool_name": "send_payment",
-            "tool_call_id": "tc-1",
-            "args_binding_hash": "args-aaa",
-            "approval_event_id": "ap-1",
-            "subject_id": "subject-1",
-        }))
+        event(
+            "call-1",
+            "consequential_tool_call",
+            "run-1",
+            json!({
+                "tool_name": "send_payment",
+                "tool_call_id": "tc-1",
+                "args_binding_hash": "args-aaa",
+                "approval_event_id": "ap-1",
+                "subject_id": "subject-1",
+            }),
+        )
     }
 
-    fn ctx<'a>(&self, now: DateTime<Utc>, trust: &'a ApprovalTrust, digests: &'a [(String, String)]) -> ApprovalContext<'a> {
+    fn ctx<'a>(
+        &self,
+        now: DateTime<Utc>,
+        trust: &'a ApprovalTrust,
+        digests: &'a [(String, String)],
+    ) -> ApprovalContext<'a> {
         ApprovalContext {
             tenant_id: TENANT,
             now,
@@ -118,7 +135,12 @@ fn digests() -> Vec<(String, String)> {
     vec![(POLICY.to_string(), DIGEST.to_string())]
 }
 
-fn check(fx: &Fixture, events: &[EvidenceEvent], trust: &ApprovalTrust, now: DateTime<Utc>) -> Option<&'static str> {
+fn check(
+    fx: &Fixture,
+    events: &[EvidenceEvent],
+    trust: &ApprovalTrust,
+    now: DateTime<Utc>,
+) -> Option<&'static str> {
     let d = digests();
     refusal(events, &fx.call(), &fx.ctx(now, trust, &d))
 }
@@ -128,7 +150,10 @@ fn valid_approval_is_accepted() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(10)), None);
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(10)),
+        None
+    );
 }
 
 #[test]
@@ -136,7 +161,10 @@ fn expired_approval_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(300)), Some("approval_expired"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(300)),
+        Some("approval_expired")
+    );
 }
 
 #[test]
@@ -144,7 +172,10 @@ fn not_yet_valid_approval_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued - Duration::seconds(1)), Some("approval_not_yet_valid"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued - Duration::seconds(1)),
+        Some("approval_not_yet_valid")
+    );
 }
 
 #[test]
@@ -152,7 +183,10 @@ fn lifetime_beyond_the_configured_maximum_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(301, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_lifetime_exceeded"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_lifetime_exceeded")
+    );
 }
 
 #[test]
@@ -163,7 +197,11 @@ fn modified_action_arguments_are_refused() {
     let mut call = fx.call();
     call.payload["args_binding_hash"] = json!("args-tampered");
     let d = digests();
-    let r = refusal(&events, &call, &fx.ctx(fx.issued + Duration::seconds(1), &trust, &d));
+    let r = refusal(
+        &events,
+        &call,
+        &fx.ctx(fx.issued + Duration::seconds(1), &trust, &d),
+    );
     assert_eq!(r, Some("approval_arguments_modified"));
 }
 
@@ -172,7 +210,10 @@ fn cross_tenant_approval_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(300, |p| p["tenant_id"] = json!("tenant-b"))];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_cross_tenant"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_cross_tenant")
+    );
 }
 
 #[test]
@@ -180,7 +221,10 @@ fn action_and_scope_must_match_the_call() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(300, |p| p["scope"] = json!("tool:other"))];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_scope_mismatch"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_scope_mismatch")
+    );
 }
 
 #[test]
@@ -188,7 +232,10 @@ fn stale_policy_revision_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
     let events = vec![fx.approval(300, |p| p["policy_revision_digest"] = json!("old-digest"))];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_stale_policy_revision"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_stale_policy_revision")
+    );
 }
 
 #[test]
@@ -200,7 +247,10 @@ fn revoked_key_is_refused() {
         "issuer_id": "acme", "approvers": ["alice"], "pubkeys_base64": [pk], "revoked_kids": [k],
     }]).to_string()).unwrap();
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_key_revoked"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_key_revoked")
+    );
 }
 
 #[test]
@@ -209,7 +259,10 @@ fn untrusted_key_is_refused() {
     let other = key(9);
     let trust = trust_for(&other, "alice");
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_key_untrusted"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_key_untrusted")
+    );
 }
 
 #[test]
@@ -217,7 +270,10 @@ fn unauthorized_approver_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "bob");
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_approver_unauthorized"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_approver_unauthorized")
+    );
 }
 
 #[test]
@@ -230,7 +286,10 @@ fn tampered_binding_field_breaks_the_signature() {
     // before signing, so the signature is valid. Re-sign with a different message to force a mismatch.
     let mut ev = events[0].clone();
     ev.payload["expires_at_utc"] = json!("2026-12-01T10:04:00Z");
-    assert_eq!(check(&fx, &[ev], &trust, fx.issued + Duration::seconds(1)), Some("approval_signature_invalid"));
+    assert_eq!(
+        check(&fx, &[ev], &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_signature_invalid")
+    );
 }
 
 #[test]
@@ -245,7 +304,11 @@ fn nonce_reuse_across_approvals_of_a_run_is_refused() {
     let d = digests();
     let mut call = fx.call();
     call.payload["approval_event_id"] = json!("ap-1");
-    let r = refusal(&events, &call, &fx.ctx(fx.issued + Duration::seconds(1), &trust, &d));
+    let r = refusal(
+        &events,
+        &call,
+        &fx.ctx(fx.issued + Duration::seconds(1), &trust, &d),
+    );
     assert_eq!(r, Some("approval_nonce_reused"));
 }
 
@@ -255,7 +318,10 @@ fn approval_from_another_run_is_refused() {
     let trust = trust_for(&fx.sk, "alice");
     let mut ev = fx.approval(300, |_| {});
     ev.run_id = "run-2".into();
-    assert_eq!(check(&fx, &[ev], &trust, fx.issued + Duration::seconds(1)), Some("approval_run_mismatch"));
+    assert_eq!(
+        check(&fx, &[ev], &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_run_mismatch")
+    );
 }
 
 #[test]
@@ -263,23 +329,37 @@ fn no_trusted_approver_refuses_every_v2_approval() {
     let fx = Fixture::new();
     let trust = ApprovalTrust::default();
     let events = vec![fx.approval(300, |_| {})];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_approver_unauthorized"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_approver_unauthorized")
+    );
 }
 
 #[test]
 fn legacy_approval_is_refused_by_default_and_accepted_only_by_explicit_opt_in() {
     let fx = Fixture::new();
-    let legacy = event("ap-1", "human_approved", "run-1", json!({
-        "decision": "approve", "tool_call_id": "tc-1",
-    }));
+    let legacy = event(
+        "ap-1",
+        "human_approved",
+        "run-1",
+        json!({
+            "decision": "approve", "tool_call_id": "tc-1",
+        }),
+    );
     let trust = ApprovalTrust::default();
     let d = digests();
     let mut ctx = fx.ctx(fx.issued, &trust, &d);
     // Default posture (the production default, as read from the environment): v2 is required.
     ctx.require_v2 = aigov_audit::approval_evidence::require_v2_from_env();
-    assert!(ctx.require_v2, "v2 must be required when AIGOV_APPROVAL_ALLOW_LEGACY is unset");
+    assert!(
+        ctx.require_v2,
+        "v2 must be required when AIGOV_APPROVAL_ALLOW_LEGACY is unset"
+    );
     // A legacy approval authorizes nothing under the default posture.
-    assert_eq!(refusal(&[legacy.clone()], &fx.call(), &ctx), Some("approval_legacy_refused"));
+    assert_eq!(
+        refusal(&[legacy.clone()], &fx.call(), &ctx),
+        Some("approval_legacy_refused")
+    );
     // Explicit operator opt-in restores the historical behaviour for that context only.
     ctx.require_v2 = false;
     assert_eq!(refusal(&[legacy], &fx.call(), &ctx), None);
@@ -292,15 +372,26 @@ fn an_approval_already_consumed_by_a_call_is_refused() {
     let mut used = fx.call();
     used.event_id = "call-0".into();
     let events = vec![fx.approval(300, |_| {}), used];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_already_consumed"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_already_consumed")
+    );
 }
 
 #[test]
 fn a_revoked_approval_is_refused() {
     let fx = Fixture::new();
     let trust = trust_for(&fx.sk, "alice");
-    let mut revoke = event("rv-1", "human_approval_revoked", "run-1", json!({"approval_event_id": "ap-1"}));
+    let mut revoke = event(
+        "rv-1",
+        "human_approval_revoked",
+        "run-1",
+        json!({"approval_event_id": "ap-1"}),
+    );
     revoke.payload["reason"] = json!("withdrawn");
     let events = vec![fx.approval(300, |_| {}), revoke];
-    assert_eq!(check(&fx, &events, &trust, fx.issued + Duration::seconds(1)), Some("approval_revoked"));
+    assert_eq!(
+        check(&fx, &events, &trust, fx.issued + Duration::seconds(1)),
+        Some("approval_revoked")
+    );
 }
