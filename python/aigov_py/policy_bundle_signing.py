@@ -31,7 +31,8 @@ def canonical_policy_payload_bytes(policy_doc: Dict[str, Any]) -> bytes:
     doc = dict(policy_doc)
     doc.pop("signatures", None)
     canon = _sort_json_value(doc)
-    return json.dumps(canon, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    # allow_nan=False: non-finite numbers are refused rather than written as NaN/Infinity tokens.
+    return json.dumps(canon, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def policy_payload_digest_sha256_hex(policy_doc: Dict[str, Any]) -> str:

@@ -33,26 +33,49 @@ fn fields(overrides: &[(&str, &str)]) -> Value {
 
 fn event(id: &str, run: &str, payload: Value) -> EvidenceEvent {
     EvidenceEvent {
-        event_id: id.into(), event_type: "human_approved".into(), ts_utc: "2026-12-01T10:00:00Z".into(),
-        actor: "x".into(), system: "x".into(), run_id: run.into(), environment: None, payload,
-        parent_run_id: None, root_run_id: None, delegated_from_event_id: None, agent_id: None,
-        agent_role: None, delegation_reason: None,
+        event_id: id.into(),
+        event_type: "human_approved".into(),
+        ts_utc: "2026-12-01T10:00:00Z".into(),
+        actor: "x".into(),
+        system: "x".into(),
+        run_id: run.into(),
+        environment: None,
+        payload,
+        parent_run_id: None,
+        root_run_id: None,
+        delegated_from_event_id: None,
+        agent_id: None,
+        agent_role: None,
+        delegation_reason: None,
     }
 }
 
 fn cases() -> Vec<(&'static str, EvidenceEvent)> {
     vec![
         ("basic", event("ap-1", "run-1", fields(&[]))),
-        ("unicode_subject", event("ap-2", "run-1", fields(&[("subject_id", "zákazník-😀")]))),
-        ("quote_and_slash", event("ap-3", "run-1", fields(&[("nonce", "a\"b/c\\d")]))),
-        ("control_char", event("ap-4", "run-1", fields(&[("nonce", "a\u{1f}b")]))),
-        ("empty_subject_allowed", event("ap-5", "run-1", fields(&[("subject_id", "")]))),
+        (
+            "unicode_subject",
+            event("ap-2", "run-1", fields(&[("subject_id", "zákazník-😀")])),
+        ),
+        (
+            "quote_and_slash",
+            event("ap-3", "run-1", fields(&[("nonce", "a\"b/c\\d")])),
+        ),
+        (
+            "control_char",
+            event("ap-4", "run-1", fields(&[("nonce", "a\u{1f}b")])),
+        ),
+        (
+            "empty_subject_allowed",
+            event("ap-5", "run-1", fields(&[("subject_id", "")])),
+        ),
     ]
 }
 
 #[test]
 fn binding_bytes_match_the_contract_file() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../contracts/approval-evidence/binding_vectors.json");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../contracts/approval-evidence/binding_vectors.json");
     let computed: Vec<Value> = cases()
         .into_iter()
         .map(|(name, ev)| {
@@ -66,6 +89,10 @@ fn binding_bytes_match_the_contract_file() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, serde_json::to_string_pretty(&doc).unwrap() + "\n").unwrap();
     }
-    let expected: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("contract file")).unwrap();
-    assert_eq!(expected, doc, "binding bytes changed: regenerate deliberately and update Compliance Engine");
+    let expected: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("contract file")).unwrap();
+    assert_eq!(
+        expected, doc,
+        "binding bytes changed: regenerate deliberately and update Compliance Engine"
+    );
 }

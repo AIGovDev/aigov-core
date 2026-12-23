@@ -1,0 +1,69 @@
+name: Action source and Core compatibility
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'action.yml'
+      - '.github/actions/aigov-check/action.yml'
+      - '.github/workflows/action-core-compatibility.yml'
+      - 'python/**'
+      - 'docker-compose.yml'
+      - 'Dockerfile'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  composite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install same-revision CLI and generate two independent synthetic packs
+        id: packs
+        shell: bash
+        env:
+          AIGOV_AUDIT_BASE_URL: http://127.0.0.1:8088
+          AIGOV_API_KEY: test-key
+        run: |
+          set -euo pipefail
+          python -m pip install ./python
+          aigov --help >/dev/null
+          ROOT_ID="$(aigov demo-golden-path --output-dir "$RUNNER_TEMP/root-pack" --print-run-id)"
+          NESTED_ID="$(aigov demo-golden-path --output-dir "$RUNNER_TEMP/nested-pack" --print-run-id)"
+          test -n "$ROOT_ID" && test -n "$NESTED_ID" && test "$ROOT_ID" != "$NESTED_ID"
+          test -f "$RUNNER_TEMP/root-pack/$ROOT_ID.json"
+          test -f "$RUNNER_TEMP/nested-pack/$NESTED_ID.json"
+          printf 'root_id=%s\nnested_id=%s\n' "$ROOT_ID" "$NESTED_ID" >> "$GITHUB_OUTPUT"
+      - name: Start disposable Core
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose --project-name aigov-action-ci up --build --detach
+          for i in $(seq 1 90); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8088/ready >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Root composite with mandatory export
+        uses: ./
+        with:
+          run_id: ${{ steps.packs.outputs.root_id }}
+          artifacts_path: ${{ runner.temp }}/root-pack
+          base_url: http://127.0.0.1:8088
+          api_key: test-key
+      - name: Nested composite with mandatory export
+        uses: ./.github/actions/aigov-check
+        with:
+          run_id: ${{ steps.packs.outputs.nested_id }}
+          artifacts_path: ${{ runner.temp }}/nested-pack
+          base_url: http://127.0.0.1:8088
+          api_key: test-key
+      - name: Diagnostic output on failure
+        if: failure()
+        run: docker compose --project-name aigov-action-ci logs --tail=100
+      - name: Clean disposable stack
+        if: always()
+        run: docker compose --project-name aigov-action-ci down --volumes

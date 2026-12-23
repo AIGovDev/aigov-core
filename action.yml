@@ -37,7 +37,7 @@ runs:
   using: "composite"
   steps:
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
       with:
         python-version: "3.11"
 
@@ -46,7 +46,8 @@ runs:
       run: |
         set -euo pipefail
         python -m pip install --upgrade pip
-        python -m pip install "aigov-py==0.2.1"
+        python -m pip install "$GITHUB_ACTION_PATH/python"
+        python -m pip show aigov-py | grep '^Version:'
         aigov --help >/dev/null
 
     - name: Artifact-bound gate (submit + verify)
@@ -55,21 +56,24 @@ runs:
         AIGOV_AUDIT_BASE_URL: ${{ inputs.base_url }}
         AIGOV_API_KEY: ${{ inputs.api_key }}
         AIGOV_PROJECT: ${{ inputs.project }}
+        AIGOV_ACTION_RUN_ID: ${{ inputs.run_id }}
+        AIGOV_ACTION_ARTIFACTS_PATH: ${{ inputs.artifacts_path }}
+        AIGOV_ACTION_REQUIRE_EXPORT: ${{ inputs.require_export }}
       run: |
         set -euo pipefail
 
-        if [ -z "${{ inputs.run_id }}" ]; then
+        if [ -z "${AIGOV_ACTION_RUN_ID}" ]; then
           echo "::error::Missing required input: run_id"
           exit 4
         fi
 
-        if [ -z "${{ inputs.artifacts_path }}" ]; then
+        if [ -z "${AIGOV_ACTION_ARTIFACTS_PATH}" ]; then
           echo "::error::Missing required input: artifacts_path (directory from CI artefacts)"
           exit 4
         fi
 
-        if [ ! -d "${{ inputs.artifacts_path }}" ]; then
-          echo "::error::artifacts_path is not a directory: ${{ inputs.artifacts_path }}"
+        if [ ! -d "${AIGOV_ACTION_ARTIFACTS_PATH}" ]; then
+          echo "::error::artifacts_path is not a directory: ${AIGOV_ACTION_ARTIFACTS_PATH}"
           exit 4
         fi
 
@@ -83,19 +87,21 @@ runs:
           exit 4
         fi
 
-        ARTIFACTS="$(cd "${{ inputs.artifacts_path }}" && pwd)"
-        RUN_ID="${{ inputs.run_id }}"
+        ARTIFACTS="$(cd -- "${AIGOV_ACTION_ARTIFACTS_PATH}" && pwd)"
+        RUN_ID="${AIGOV_ACTION_RUN_ID}"
         REQUIRE_EXPORT_FLAG=""
-        if [ "${{ inputs.require_export }}" = "true" ]; then
-          REQUIRE_EXPORT_FLAG="--require-export"
-        fi
+        case "${AIGOV_ACTION_REQUIRE_EXPORT}" in
+          true) REQUIRE_EXPORT_FLAG="--require-export" ;;
+          false) ;;
+          *) echo "::error::require_export must be true or false"; exit 4 ;;
+        esac
 
         echo "::group::AIGov gate inputs"
         echo "Effective AIGOV_RUN_ID=${RUN_ID}"
         echo "Effective AIGOV_ARTIFACTS_DIR=${ARTIFACTS}"
         echo "Effective AIGOV_AUDIT_BASE_URL=${AIGOV_AUDIT_BASE_URL}"
         echo "Effective AIGOV_PROJECT=${AIGOV_PROJECT:-}"
-        echo "Effective require_export=${{ inputs.require_export }}"
+        echo "Effective require_export=${AIGOV_ACTION_REQUIRE_EXPORT}"
         echo "::endgroup::"
 
         echo "::group::AIGov submit evidence pack"

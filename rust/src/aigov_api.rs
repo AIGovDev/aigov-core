@@ -63,6 +63,8 @@ pub struct AppState {
     pub api_key_cfg: AuditApiKeyConfig,
     pub base_url: Option<String>,
     pub started_at: ProcessStartedAt,
+    /// Signed checkpoints and independent anchoring on the PostgreSQL ledger. `None` unless configured (checkpoint_runtime.rs).
+    pub checkpoint_runtime: Option<std::sync::Arc<crate::checkpoint_runtime::CheckpointRuntime>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -101,12 +103,20 @@ fn digest_options(
     legacy_log_label: Option<&str>,
 ) -> Result<DigestOptions, (StatusCode, Json<Value>)> {
     match version.unwrap_or(BUNDLE_DIGEST_V2) {
-        v if v == BUNDLE_DIGEST_V2 => Ok(DigestOptions { version: BUNDLE_DIGEST_V2, legacy: None }),
+        v if v == BUNDLE_DIGEST_V2 => Ok(DigestOptions {
+            version: BUNDLE_DIGEST_V2,
+            legacy: None,
+        }),
         v if v == BUNDLE_DIGEST_V1 => {
-            let policy = legacy_policy_version.map(str::trim).filter(|s| !s.is_empty());
+            let policy = legacy_policy_version
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
             let label = legacy_log_label.map(str::trim).filter(|s| !s.is_empty());
             match (policy, label) {
-                (Some(p), Some(l)) => Ok(DigestOptions { version: BUNDLE_DIGEST_V1, legacy: Some((p.to_string(), l.to_string())) }),
+                (Some(p), Some(l)) => Ok(DigestOptions {
+                    version: BUNDLE_DIGEST_V1,
+                    legacy: Some((p.to_string(), l.to_string())),
+                }),
                 _ => Err((
                     StatusCode::BAD_REQUEST,
                     Json(json!({
@@ -323,7 +333,11 @@ pub async fn build_app_state() -> Result<AppState, String> {
         .filter(|s| !s.trim().is_empty());
     // The policy revision is committed by `crate::run` after the listener is bound, so a bind failure never
     // advances the anchor. See `PolicyStore::commit_revisions`.
+    // Fail closed: an inconsistent checkpoint or witness configuration stops startup.
+    let checkpoint_runtime =
+        crate::checkpoint_runtime::CheckpointRuntime::from_env()?.map(std::sync::Arc::new);
     Ok(AppState {
+        checkpoint_runtime,
         request_limits,
         deployment_env,
         ledger_backend,
@@ -493,7 +507,8 @@ async fn get_health() -> Json<Value> {
 }
 
 async fn get_status(State(st): State<AppState>) -> Json<Value> {
-    let mut body = runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
+    let mut body =
+        runtime_diagnostics::build_status_body(&st, st.started_at, &st.policy_source).await;
     // Additive: the policy revisions in force, so a caller can bind an approval to the revision Core enforces.
     // Clients that ignore unknown fields are unaffected.
     if let Some(obj) = body.as_object_mut() {
@@ -509,7 +524,10 @@ async fn get_status(State(st): State<AppState>) -> Json<Value> {
                 })
             })
             .collect();
-        obj.insert("policy_revisions_in_force".to_string(), Value::Array(revisions));
+        obj.insert(
+            "policy_revisions_in_force".to_string(),
+            Value::Array(revisions),
+        );
     }
     Json(body)
 }
@@ -1171,8 +1189,9 @@ async fn post_evidence(
                     &check_tenant,
                     &in_force,
                 )
-                .map_err(|e| format!("policy_violation: approval trust configuration invalid: {e}"))?
-                {
+                .map_err(|e| {
+                    format!("policy_violation: approval trust configuration invalid: {e}")
+                })? {
                     return Err(format!(
                         "policy_violation: a human approval is required reason={reason}"
                     ));
@@ -1180,7 +1199,12 @@ async fn post_evidence(
             }
             Ok(())
         };
-        crate::audit_store::append_record_idempotent(&append_path, append_event, &append_digest, &locked_check)
+        crate::audit_store::append_record_idempotent(
+            &append_path,
+            append_event,
+            &append_digest,
+            &locked_check,
+        )
     })
     .await;
     let append_result = match append_join {
@@ -1492,6 +1516,19 @@ async fn append_postgres(
         serde_json::to_string(&stamped).map_err(|e| e.to_string())
     };
 
+    // Independent anchoring: refuse (fail closed) before appending if the gate says the ledger has outrun its witness.
+    if let Some(cp) = &st.checkpoint_runtime {
+        if let Err(e) = cp.before_append(&st.pool, tenant_id).await {
+            return api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "INDEPENDENT_ANCHOR_REQUIRED",
+                "The ledger cannot accept events until its latest checkpoint is witnessed.",
+                &e,
+                None,
+            )
+            .into_response();
+        }
+    }
     let result = crate::pg_ledger::append_stamped(
         &st.pool,
         Request {
@@ -1513,6 +1550,14 @@ async fn append_postgres(
 
     match result {
         Ok(appended) => {
+            // The event is committed. A checkpoint that cannot be recorded does not undo it; the gate refuses further growth
+            // until a witnessed checkpoint exists, so the failure is surfaced by the next request rather than carried forward.
+            if let Some(cp) = &st.checkpoint_runtime {
+                if let Err(e) = cp.after_append(&st.pool, tenant_id).await {
+                    ops_log::evidence_ingest("checkpoint_failed", 200, tenant_id);
+                    eprintln!("checkpoint not recorded for tenant {tenant_id}: {e}");
+                }
+            }
             runtime_metrics::inc_evidence_ingest("appended");
             ops_log::evidence_ingest("appended", 200, tenant_id);
             let mut body = json!({
@@ -1671,7 +1716,6 @@ fn duplicate_outcome(
     }
 }
 
-
 /// Whether the approval has a revocation record for this tenant.
 async fn approval_revoked(pool: &DbPool, tenant_id: &str, approval: &str) -> Result<bool, String> {
     let n: i64 = sqlx::query_scalar(
@@ -1717,7 +1761,11 @@ async fn get_bundle_query(
     extensions: axum::http::Extensions,
     Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    match digest_options(q.digest_version.as_deref(), q.legacy_policy_version.as_deref(), q.legacy_log_label.as_deref()) {
+    match digest_options(
+        q.digest_version.as_deref(),
+        q.legacy_policy_version.as_deref(),
+        q.legacy_log_label.as_deref(),
+    ) {
         Ok(opts) => bundle_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
         Err(e) => e.into_response(),
     }
@@ -1729,7 +1777,14 @@ async fn get_bundle_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_for_run(&st, &headers, &extensions, &run_id, digest_options(None, None, None).unwrap()).await
+    bundle_for_run(
+        &st,
+        &headers,
+        &extensions,
+        &run_id,
+        digest_options(None, None, None).unwrap(),
+    )
+    .await
 }
 
 async fn bundle_for_run(
@@ -1779,10 +1834,18 @@ async fn bundle_for_run(
 }
 
 /// The two inputs the bundle contract is defined over, for the requested digest version.
-fn digest_inputs(st: &AppState, tenant_id: &str, log_path: &str, opts: &DigestOptions) -> (String, String) {
+fn digest_inputs(
+    st: &AppState,
+    tenant_id: &str,
+    log_path: &str,
+    opts: &DigestOptions,
+) -> (String, String) {
     match &opts.legacy {
         Some((policy, label)) => (label.clone(), policy.clone()),
-        None => (ledger_label(st, tenant_id, log_path), active_policy_version(st, tenant_id)),
+        None => (
+            ledger_label(st, tenant_id, log_path),
+            active_policy_version(st, tenant_id),
+        ),
     }
 }
 
@@ -1792,7 +1855,11 @@ async fn get_bundle_hash_query(
     extensions: axum::http::Extensions,
     Query(q): Query<BundleQuery>,
 ) -> impl IntoResponse {
-    match digest_options(q.digest_version.as_deref(), q.legacy_policy_version.as_deref(), q.legacy_log_label.as_deref()) {
+    match digest_options(
+        q.digest_version.as_deref(),
+        q.legacy_policy_version.as_deref(),
+        q.legacy_log_label.as_deref(),
+    ) {
         Ok(opts) => bundle_hash_for_run(&st, &headers, &extensions, &q.run_id, opts).await,
         Err(e) => e.into_response(),
     }
@@ -1804,7 +1871,14 @@ async fn get_bundle_hash_path(
     extensions: axum::http::Extensions,
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
-    bundle_hash_for_run(&st, &headers, &extensions, &run_id, digest_options(None, None, None).unwrap()).await
+    bundle_hash_for_run(
+        &st,
+        &headers,
+        &extensions,
+        &run_id,
+        digest_options(None, None, None).unwrap(),
+    )
+    .await
 }
 
 async fn bundle_hash_for_run(
@@ -2150,11 +2224,14 @@ async fn get_verify_log(
     let log_path = ledger_path_for_tenant(&tenant_id);
     let chain = match st.ledger_backend {
         LedgerBackend::Filesystem => verify_chain(&log_path),
-        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id).await.map(|_| ()),
+        LedgerBackend::Postgres => crate::pg_ledger::verify_chain(&st.pool, &tenant_id)
+            .await
+            .map(|_| ()),
     };
     match chain {
         Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
-        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw).into_response(),
+        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response(),
     }
 }
 
@@ -2171,34 +2248,61 @@ async fn get_verify_immutable(
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
     if let Err(raw) = verify_chain(&log_path) {
-        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw).into_response();
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHAIN_INVALID", raw)
+            .into_response();
     }
     if let Err(raw) = crate::audit_store::verify_checkpoints(&log_path) {
-        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_INVALID", raw).into_response();
+        return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_INVALID", raw)
+            .into_response();
     }
     let cfg = match crate::immutable_store::ImmutableStoreConfig::from_env() {
         Ok(c) => c,
         Err(raw) => {
-            return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "IMMUTABLE_CONFIG_INVALID", raw).into_response()
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_CONFIG_INVALID",
+                raw,
+            )
+            .into_response()
         }
     };
     if cfg.validate_startup(st.deployment_env).is_err()
-        || matches!(cfg.kind, crate::immutable_store::ImmutableBackendKind::Disabled)
+        || matches!(
+            cfg.kind,
+            crate::immutable_store::ImmutableBackendKind::Disabled
+        )
     {
-        return verification_failure(StatusCode::BAD_REQUEST, "IMMUTABLE_BACKEND_DISABLED", String::new()).into_response();
+        return verification_failure(
+            StatusCode::BAD_REQUEST,
+            "IMMUTABLE_BACKEND_DISABLED",
+            String::new(),
+        )
+        .into_response();
     }
     let store = match crate::immutable_store::ImmutableStore::init(cfg).await {
         Ok(s) => s,
         Err(raw) => {
-            return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "IMMUTABLE_BACKEND_INIT_FAILED", raw)
-                .into_response()
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "IMMUTABLE_BACKEND_INIT_FAILED",
+                raw,
+            )
+            .into_response()
         }
     };
     let cp = match crate::audit_store::latest_checkpoint(&log_path) {
         Ok(Some(cp)) => cp,
-        Ok(None) => return verification_failure(StatusCode::NOT_FOUND, "NO_CHECKPOINT", String::new()).into_response(),
+        Ok(None) => {
+            return verification_failure(StatusCode::NOT_FOUND, "NO_CHECKPOINT", String::new())
+                .into_response()
+        }
         Err(raw) => {
-            return verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "CHECKPOINT_READ_FAILED", raw).into_response()
+            return verification_failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "CHECKPOINT_READ_FAILED",
+                raw,
+            )
+            .into_response()
         }
     };
     let anchor_id = cp.events_content_sha256.clone();
@@ -2215,7 +2319,12 @@ async fn get_verify_immutable(
         )
         .with_details(json!({ "anchor_id": anchor_id }))
         .into_response(),
-        Err(raw) => verification_failure(StatusCode::INTERNAL_SERVER_ERROR, "IMMUTABLE_READ_FAILED", raw).into_response(),
+        Err(raw) => verification_failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "IMMUTABLE_READ_FAILED",
+            raw,
+        )
+        .into_response(),
     }
 }
 
@@ -2244,8 +2353,17 @@ impl IntoResponse for VerificationFailure {
     }
 }
 
-fn verification_failure(status: StatusCode, code: &'static str, raw: String) -> VerificationFailure {
-    VerificationFailure { status, code, raw, details: None }
+fn verification_failure(
+    status: StatusCode,
+    code: &'static str,
+    raw: String,
+) -> VerificationFailure {
+    VerificationFailure {
+        status,
+        code,
+        raw,
+        details: None,
+    }
 }
 
 async fn verify_ledger(

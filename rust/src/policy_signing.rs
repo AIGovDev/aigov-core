@@ -955,7 +955,19 @@ fn verify_hybrid_policy_at(
             Some(key_time),
         );
         if reason == crate::crypto_trust::Reason::Ok {
-            return Ok(());
+            // The signing key must be bound to every tenant the bundle selects. Refused otherwise, fail closed.
+            let scope = crate::crypto_trust::key_for_envelope(trust, envelope)
+                .ok_or_else(|| "hybrid-v1 envelope names no registered key".to_string())
+                .and_then(|key| {
+                    crate::crypto_trust::key_covers_tenants(key, &policy.selectors.tenants)
+                });
+            match scope {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    last_err = Some(format!("hybrid-v1 policy signature refused: {e}"));
+                    continue;
+                }
+            }
         }
         last_err = Some(format!(
             "hybrid-v1 policy signature refused: {}",
