@@ -5,7 +5,7 @@ Two kinds of model action:
     are edges of the graph; each edge is labelled from the change it makes, exactly as in the fencing adapter;
   - retry actions (RetrySame, RejectDifferentRetry) change nothing, so the graph has no edge for them. They are probes whose enabledness is
     a predicate on the state (the authorizations recorded so far). A probe that is enabled expects the implementation's answer for that
-    retry: a duplicate of the recorded authorization (RetrySame) or a refusal (RejectDifferentRetry). A probe that is not enabled expects
+    retry: an acknowledgement of the recorded event without an authorization (RetrySame) or a refusal (RejectDifferentRetry). A probe that is not enabled expects
     nothing, because the request would be a first issuance, which the walk does not exercise.
 
 Authorize probes (a state-changing action probed while disabled) expect a refusal, and are only used where the request id is new, so a
@@ -148,16 +148,7 @@ class Graph:
 
 def retry_same_enabled(s: Node, n: str, t: str, r: str, a: str, b: str) -> bool:
     return s.leader == n and r in s.issued and any(
-        rec.request == r and rec.tenant == t and rec.approval == a and rec.binding == b and rec.epoch == s.epoch
-        for rec in s.authorizations
-    ) and a not in s.revokedApprovals
-
-
-def retry_same_stale(s: Node, n: str, t: str, r: str, a: str, b: str) -> bool:
-    """A recorded authorization exists for this retry, but the authority has moved on since it was issued (the model's RetrySame is
-    disabled): the Core must refuse the retry."""
-    return s.leader == n and r in s.issued and any(
-        rec.request == r and rec.tenant == t and rec.approval == a and rec.binding == b and rec.epoch != s.epoch
+        rec.request == r and rec.tenant == t and rec.approval == a and rec.binding == b
         for rec in s.authorizations
     ) and a not in s.revokedApprovals
 

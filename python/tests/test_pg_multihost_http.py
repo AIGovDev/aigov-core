@@ -272,6 +272,26 @@ def _chain_from_database(db_url: str, tenant: str) -> int:
     return len(rows)
 
 
+def _committed_record_hash(db_url: str, event_id: str) -> str:
+    """Read the specific committed record independently of the HTTP reply."""
+    import psycopg
+
+    with psycopg.connect(db_url) as conn:
+        row = conn.execute(
+            "select record_hash from ledger_events where tenant_id = %s and event_id = %s",
+            (TENANT, event_id),
+        ).fetchone()
+    assert row is not None, event_id
+    return row[0]
+
+
+def _assert_duplicate_ack(status: int, reply: dict, expected_hash: str) -> None:
+    """A duplicate acknowledges historical evidence, not permission to execute."""
+    assert status == 200 and reply.get("duplicate") is True, (status, reply)
+    assert reply.get("record_hash") == expected_hash, reply
+    assert "execution_authorization" not in reply, reply
+
+
 def _consumption_rows(db_url: str, approval: str) -> tuple[int, int]:
     import psycopg
 
@@ -439,7 +459,7 @@ def _seconds(n: float):
 
 def test_expiry_is_judged_by_the_database_clock_under_opposite_skews(tmp_path, database):
     """A host a day ahead and a host a day behind both report the authorization expired once the database clock passes its expiry,
-    and refuse the retry. A skew cannot extend the validity or shorten it."""
+    without redisclosing authorization on retry. A skew cannot extend the validity or shorten it."""
     ahead = Core(tmp_path, "ahead", db_url=database, skew=86400, migrate=True, ttl=2)
     behind = Core(tmp_path, "behind", db_url=database, skew=-86400, ttl=2)
     try:
@@ -451,18 +471,18 @@ def test_expiry_is_judged_by_the_database_clock_under_opposite_skews(tmp_path, d
         assert status == 200 and _authorization(body), (status, body)
         auth_id = _claims(body)["authorization_id"]
 
-        # Still valid on both hosts (retry returns the stored authorization).
-        assert ahead.post(event)[0] == 200
-        assert behind.post(event)[0] == 200
-        assert _claims(behind.post(event)[1])["authorization_id"] == auth_id
+        record_hash = _committed_record_hash(database, event["event_id"])
+        assert body["record_hash"] == record_hash
+        # Both hosts acknowledge the existing record without redisclosing the grant.
+        for host in (ahead, behind):
+            _assert_duplicate_ack(*host.post(event), record_hash)
 
         time.sleep(3)  # the TTL is 2 seconds, measured on the database clock
 
         for host in (ahead, behind):
-            status, body = host.post(event)
-            assert status == 409 and "AUTHORIZATION_EXPIRED" in json.dumps(body), (status, body)
-            assert not _authorization(body), "an expired authorization must not be disclosed"
-            assert "execution_authorization" not in body
+            _assert_duplicate_ack(*host.post(event), record_hash)
+        assert _consumption_rows(database, approval) == (1, 1)
+        assert _chain_from_database(database, TENANT) == 2
         # The executor status agrees on both hosts.
         for host in (ahead, behind):
             status, body = host.request("GET", f"/execution-authorizations/{RUN}/{auth_id}/status", key=EXECUTOR_KEY)
@@ -475,7 +495,7 @@ def test_expiry_is_judged_by_the_database_clock_under_opposite_skews(tmp_path, d
 # ---- Idempotency -----------------------------------------------------------------------------------------------------------------
 
 
-def test_a_retry_of_an_authorized_call_returns_the_same_authorization_on_another_host(hosts, database):
+def test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host(hosts, database):
     a, b, _ = hosts
     approval = f"human_approved-{uuid.uuid4().hex}"
     call = f"call-{uuid.uuid4().hex[:8]}"
@@ -485,9 +505,10 @@ def test_a_retry_of_an_authorized_call_returns_the_same_authorization_on_another
     status, first = a.post(event)
     assert status == 200 and _authorization(first), (status, first)
     # The response to the client was lost: retry on another host with the same request.
-    status, again = b.post(event)
-    assert status == 200 and again.get("duplicate") is True, (status, again)
-    assert _claims(again)["authorization_id"] == _claims(first)["authorization_id"]
+    record_hash = _committed_record_hash(database, event["event_id"])
+    assert first["record_hash"] == record_hash
+    _assert_duplicate_ack(*b.post(event), record_hash)
+    assert _consumption_rows(database, approval) == (1, 1)
     assert _chain_from_database(database, TENANT) == 2
 
 
@@ -520,7 +541,7 @@ def test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing(
         assert "record_hash" not in reply, f"{name}: the stored record was disclosed"
 
 
-def test_a_revoked_approval_refuses_the_retry_of_its_authorization(hosts, database):
+def test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement(hosts, database):
     a, b, _ = hosts
     approval = f"human_approved-{uuid.uuid4().hex}"
     call = f"call-{uuid.uuid4().hex[:8]}"
@@ -531,9 +552,15 @@ def test_a_revoked_approval_refuses_the_retry_of_its_authorization(hosts, databa
 
     _inject_event(database, _revocation(f"revoke-{uuid.uuid4().hex}", approval))
 
-    status, reply = b.post(event)
-    assert status == 409 and "APPROVAL_REVOKED" in json.dumps(reply), (status, reply)
-    assert "execution_authorization" not in reply
+    record_hash = _committed_record_hash(database, event["event_id"])
+    assert first["record_hash"] == record_hash
+    _assert_duplicate_ack(*b.post(event), record_hash)
+    assert _consumption_rows(database, approval) == (1, 1)
+    assert _chain_from_database(database, TENANT) == 3
+    auth_id = _claims(first)["authorization_id"]
+    for host in (a, b):
+        status, reply = host.request("GET", f"/execution-authorizations/{RUN}/{auth_id}/status", key=EXECUTOR_KEY)
+        assert status == 200 and reply.get("state") == "revoked", (status, reply)
 
 
 # ---- Filesystem versus database: the same events give the same answers -----------------------------------------------------------
@@ -559,12 +586,12 @@ def test_file_and_database_modes_agree_on_authorization_and_read_endpoints(tmp_p
         assert f_status == p_status == 200, (f_status, p_status, f_body, p_body)
         assert _authorization(f_body) and _authorization(p_body)
 
-        # The same request retried: file mode refuses with 409; database mode answers with the stored authorization. This is the
-        # intentional difference (documented in the report), and both refuse to issue a second authorization.
-        f_again = file_core.post(event)
-        p_again = pg_core.post(event)
-        assert f_again[0] == 409 and "DUPLICATE_EVENT_ID" in json.dumps(f_again[1]), f_again
-        assert p_again[0] == 200 and p_again[1].get("duplicate") is True, p_again
+        # Both backends acknowledge their own original record without disclosing a second grant.
+        _assert_duplicate_ack(*file_core.post(event), f_body["record_hash"])
+        _assert_duplicate_ack(*pg_core.post(event), p_body["record_hash"])
+        assert p_body["record_hash"] == _committed_record_hash(database, event["event_id"])
+        assert _consumption_rows(database, approval) == (1, 1)
+        assert _chain_from_database(database, TENANT) == 2
 
         # The read endpoints give the same evidence answers over the same run.
         for path in (f"/verify/{RUN}", "/verify"):
@@ -652,9 +679,10 @@ def test_formal_shared_scenario_matches_postgres_http_behavior(hosts, database):
     assert status == 200 and _authorization(first_body), (status, first_body)
 
     retry = _consequential(scenario["retry_event_id"], tool_call, approval)
-    status, retry_body = b.post(retry)
-    assert status == 200 and retry_body.get("duplicate") is True, (status, retry_body)
-    assert _claims(retry_body)["authorization_id"] == _claims(first_body)["authorization_id"]
+    record_hash = _committed_record_hash(database, scenario["first_call_event_id"])
+    assert first_body["record_hash"] == record_hash
+    _assert_duplicate_ack(*b.post(retry), record_hash)
+    assert _consumption_rows(database, approval) == (1, 1)
 
     # Preserve the approval's tool_call_id binding so policy validation reaches the single-use check.
     second = _consequential(scenario["second_call_event_id"], tool_call, approval)

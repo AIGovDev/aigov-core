@@ -27,7 +27,9 @@ from test_pg_multihost_http import (
     TENANT,
     Core,
     free_port,
+    _assert_duplicate_ack,
     _chain_from_database,
+    _committed_record_hash,
     _consequential,
     _consumption_rows,
     _database_url,
@@ -89,7 +91,7 @@ def test_termination_before_commit_records_nothing_and_leaves_the_approval_usabl
 
 def test_termination_after_commit_before_the_response_is_recovered_by_the_retry(tmp_path, database):
     """The record and the authorization are committed; the client never receives the response. The retry on another host returns
-    the same authorization, and nothing is consumed twice."""
+    the original record hash without redisclosing authorization, and nothing is consumed twice."""
     crashing = Core(tmp_path, "crash-after-commit", db_url=database, migrate=True, crash_at="pg_after_commit")
     other = Core(tmp_path, "retry-host", db_url=database)
     try:
@@ -105,9 +107,9 @@ def test_termination_after_commit_before_the_response_is_recovered_by_the_retry(
         stored_id = _issued_auth_id(database, approval)
         assert stored_id
 
-        status, body = other.post(event)
-        assert status == 200 and body.get("duplicate") is True, (status, body)
-        assert _authorization(body)["payload"]["authorization_id"] == stored_id
+        record_hash = _committed_record_hash(database, event["event_id"])
+        _assert_duplicate_ack(*other.post(event), record_hash)
+        assert _issued_auth_id(database, approval) == stored_id
         assert _consumption_rows(database, approval) == (1, 1)
         _chain_from_database(database, TENANT)
     finally:

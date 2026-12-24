@@ -17,10 +17,10 @@
   "max_epoch": 3,
   "expected": {
     "first_call": "authorized",
-    "retry": "duplicate_same_authorization",
+    "retry": "duplicate_same_record_without_authorization",
     "second_call": "approval_already_consumed",
     "committed_events": 2,
-    "same_authorization_id_on_retry": true,
+    "same_record_hash_on_retry": true,
     "second_call_has_authorization": false
   }
 }
