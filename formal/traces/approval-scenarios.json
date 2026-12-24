@@ -39,7 +39,7 @@
  "scenarios": [
   {
    "name": "single_consumption_then_retries",
-   "purpose": "An approval is consumed once. A retry of the same request returns the recorded authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
+   "purpose": "An approval is consumed once. A retry of the same request acknowledges the committed record without reissuing authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
    "steps": [
     {
      "do": "Acquire(core-a)"
@@ -123,7 +123,7 @@
   },
   {
    "name": "policy_activation_does_not_rewrite_a_recorded_authorization",
-   "purpose": "A policy cannot change under a running holder (probe). The holder stops (LoseAuthority), the new revision is activated, and the next acquisition runs under it. A retry of the authorization recorded under the older revision returns that record unchanged: the record keeps policy-1.",
+   "purpose": "A policy cannot change under a running holder (probe). After the holder stops, the new revision is activated and the next acquisition runs under it. A retry of the older committed authorization is acknowledged by the unchanged record hash without reissuing authorization.",
    "steps": [
     {
      "do": "Acquire(core-a)"

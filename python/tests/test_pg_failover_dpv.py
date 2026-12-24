@@ -38,7 +38,9 @@ from test_pg_multihost_http import (
     Core,
     _approval,
     _authorization,
+    _assert_duplicate_ack,
     _chain_from_database,
+    _committed_record_hash,
     _consequential,
     _consumption_rows,
     _inject_approval,
@@ -362,7 +364,7 @@ def test_synchronous_failover_under_load_keeps_every_acknowledged_authorization(
 
 def test_standby_partition_blocks_commit_and_retry_is_exactly_once(tmp_path, cluster):
     """A synchronous standby that stops answering stalls the commit: the client gets no answer. After the partition heals, a retry of
-    the same event resolves to one authorization, and the approval is consumed exactly once."""
+    the same event acknowledges the committed record without redisclosing authorization, and the approval is consumed exactly once."""
     db = cluster.create_db("part")
     url = cluster.url(cluster.p_port, db)
     host = Core(tmp_path, "part-host", db_url=url, migrate=True, extra_env={"AIGOV_DB_DURABILITY": "sync"})
@@ -378,8 +380,8 @@ def test_standby_partition_blocks_commit_and_retry_is_exactly_once(tmp_path, clu
     assert timed_out, "a commit waiting for the synchronous standby must not be answered during the partition"
 
     cluster.wait_caught_up()
-    status, body = _post(host, ev, timeout=60)
-    assert status == 200 and _authorization(body), (status, body)
+    record_hash = _committed_record_hash(url, ev["event_id"])
+    _assert_duplicate_ack(*_post(host, ev, timeout=60), record_hash)
     consumed, issued = _consumption_rows(url, approval)
     assert (consumed, issued) == (1, 1), (consumed, issued)
     assert _chain_from_database(url, TENANT) >= 1

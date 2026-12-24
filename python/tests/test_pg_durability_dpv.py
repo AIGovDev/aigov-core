@@ -19,7 +19,7 @@ import psycopg
 import pytest
 
 from test_pg_failover_dpv import Cluster, _event, _issued_event_ids, _new_approval, _post  # noqa: F401
-from test_pg_multihost_http import _consumption_rows  # noqa: F401
+from test_pg_multihost_http import _assert_duplicate_ack, _committed_record_hash, _consumption_rows
 from test_pg_multihost_http import Core, _chain_from_database, TENANT  # noqa: F401
 from test_crash_consistency_core import free_port  # noqa: F401
 
@@ -218,7 +218,7 @@ def test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledge
 
 def test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_authorization(tmp_path):
     """After DURABILITY_NOT_CONFIRMED the commit exists on the primary, but no authorization was disclosed. A retry of the same request
-    must return the stored authorization once the barrier holds, and the approval must be consumed exactly once."""
+    must acknowledge the original record without redisclosing authorization once the barrier holds, and the approval must be consumed exactly once."""
     import threading
 
     from test_pg_failover_dpv import _post as _post_http
@@ -251,8 +251,8 @@ def test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exac
             c.wait_streaming()
             c.wait_caught_up()
 
-            status, body = _post(host, ev, timeout=60)
-            assert status == 200 and body.get("execution_authorization"), (status, body)
+            record_hash = _committed_record_hash(url, ev["event_id"])
+            _assert_duplicate_ack(*_post(host, ev, timeout=60), record_hash)
             consumed, issued = _consumption_rows(url, approval)
             assert (consumed, issued) == (1, 1), (consumed, issued)
             assert ev["event_id"] in _issued_event_ids(url)

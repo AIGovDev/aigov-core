@@ -73,10 +73,10 @@ def main() -> int:
     expected = data.get("expected")
     required_expected = {
         "first_call": "authorized",
-        "retry": "duplicate_same_authorization",
+        "retry": "duplicate_same_record_without_authorization",
         "second_call": "approval_already_consumed",
         "committed_events": 2,
-        "same_authorization_id_on_retry": True,
+        "same_record_hash_on_retry": True,
         "second_call_has_authorization": False,
     }
     if expected != required_expected:

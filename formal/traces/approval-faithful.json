@@ -34,7 +34,7 @@
   {
    "ends_at_divergence": false,
    "name": "single_consumption_then_retries",
-   "purpose": "An approval is consumed once. A retry of the same request returns the recorded authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
+   "purpose": "An approval is consumed once. A retry of the same request acknowledges the committed record without reissuing authorization. A retry with a different binding is refused. A new request on the consumed approval is refused",
    "steps": [
     {
      "action": "Acquire(core-a)",

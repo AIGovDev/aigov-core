@@ -37,18 +37,19 @@ The file mode keeps its previous host-clock behaviour (documented compatibility 
 
 ## Idempotent retries
 
-A retry is answered from the stored record only when the tenant, the request digest, and the principal all match, and the
-authorization is unexpired and its approval is not revoked. Otherwise the response is `409` and discloses nothing:
+An identical request from the same tenant and principal returns the original record hash with `duplicate: true`, never an
+execution authorization. Both backends follow this contract. The acknowledgement is evidence that the event was committed,
+not permission to execute it; expiry and revocation are evaluated separately by the executor status endpoint.
 
 | Retry | Response |
 |---|---|
-| Same request, same principal, authorization valid | `200`, `duplicate: true`, the stored authorization |
-| Same request, after expiry | `409 AUTHORIZATION_EXPIRED`, no authorization |
-| Same request, after the approval was revoked | `409 APPROVAL_REVOKED`, no authorization |
-| Different payload, different principal, or another tenant | `409 DUPLICATE_EVENT_ID`, no authorization, no record |
+| Same request, same principal (including after expiry or revocation) | `200`, `duplicate: true`, original record hash, no authorization |
+| Different payload or principal within a tenant | `409 DUPLICATE_EVENT_ID`, no authorization or record hash |
+| Legacy event without a request digest | `409 DUPLICATE_EVENT_ID`, no authorization or record hash |
 
-Intentional difference from the file mode: the file mode answers any duplicate with `409 DUPLICATE_EVENT_ID`. Database mode answers
-an identical retry with `200` so that a lost response can be recovered safely.
+The same event ID in another tenant is a separate namespace and cannot retrieve this tenant's record or authorization.
+PostgreSQL durability and policy/key pin checks still apply; a failed check may refuse the acknowledgement.
+A client that lost its initial authorization response must not execute a call using the duplicate acknowledgement alone.
 
 ## Reads
 
@@ -64,7 +65,7 @@ call differ between independent runs by design.
 | Database unreachable during a call | `5xx`, nothing recorded, nothing consumed. Tested by cutting the connection. |
 | Database unreachable | `/ready` returns `503` (its database checks are the database's). Returns `200` after reconnection. |
 | Core terminated before commit | nothing recorded; the approval remains usable on another instance |
-| Core terminated after commit, before the response | the retry on another instance returns the stored authorization |
+| Core terminated after commit, before the response | the retry on another instance acknowledges the committed record without returning authorization |
 | PostgreSQL restarted during issuance | no approval consumed twice; every "authorized" response is found in the database; the chain verifies |
 | Another tenant's key | cannot read this tenant's evidence, cannot consume its approvals |
 | Core instance killed | the other instances continue; the killed instance rejoins with the same state |
