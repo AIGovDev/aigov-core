@@ -269,6 +269,18 @@ pub fn record_hash(prev_hash: &str, event_json: &str) -> String {
     crate::canonical_json::sha256_hex_bytes(format!("{prev_hash}\n{event_json}").as_bytes())
 }
 
+/// The record hash of a database record. The request digest is part of the hashed content when present, so a retry can be
+/// recognized only by a digest the chain vouches for. Records with an empty digest (every row written before the
+/// idempotency migration) hash exactly as before.
+pub fn record_hash_with_digest(prev_hash: &str, event_json: &str, request_digest: &str) -> String {
+    if request_digest.is_empty() {
+        return record_hash(prev_hash, event_json);
+    }
+    crate::canonical_json::sha256_hex_bytes(
+        format!("{prev_hash}\n{event_json}\nrequest_digest:{request_digest}").as_bytes(),
+    )
+}
+
 /// The events of one run, in sequence order, from the database.
 pub async fn events_for_run(
     pool: &DbPool,
@@ -544,7 +556,7 @@ where
     }
 
     // 5. The chain.
-    let hash = record_hash(&head_hash, &event_json);
+    let hash = record_hash_with_digest(&head_hash, &event_json, req.request_digest);
     let inserted = sqlx::query(
         "INSERT INTO ledger_events (tenant_id, seq, event_id, prev_hash, record_hash, event_json, event_type, run_id, request_digest, principal_id) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
@@ -622,20 +634,20 @@ where
 
 /// Verify one tenant's chain from the database, in sequence order. Returns the record count.
 pub async fn verify_chain(pool: &DbPool, tenant: &str) -> Result<i64, String> {
-    let rows: Vec<(i64, String, String, String)> = sqlx::query_as("SELECT seq, prev_hash, record_hash, event_json FROM ledger_events WHERE tenant_id = $1 ORDER BY seq")
+    let rows: Vec<(i64, String, String, String, String)> = sqlx::query_as("SELECT seq, prev_hash, record_hash, event_json, request_digest FROM ledger_events WHERE tenant_id = $1 ORDER BY seq")
         .bind(tenant)
         .fetch_all(pool)
         .await
         .map_err(|e| e.to_string())?;
     let mut prev = GENESIS.to_string();
-    for (i, (seq, prev_hash, hash, json)) in rows.iter().enumerate() {
+    for (i, (seq, prev_hash, hash, json, digest)) in rows.iter().enumerate() {
         if *seq != i as i64 + 1 {
             return Err(format!("sequence gap at {seq}"));
         }
         if *prev_hash != prev {
             return Err(format!("chain break at {seq}"));
         }
-        if record_hash(prev_hash, json) != *hash {
+        if record_hash_with_digest(prev_hash, json, digest) != *hash {
             return Err(format!("record hash mismatch at {seq}"));
         }
         prev = hash.clone();

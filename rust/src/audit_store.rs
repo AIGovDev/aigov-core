@@ -109,6 +109,16 @@ fn compute_record_hash(prev_hash: &str, event_json: &str) -> String {
     sha256_hex(&bytes)
 }
 
+/// The record hash of a file-ledger record. A record without a request digest hashes exactly as every historical record
+/// does. A record with one hashes the digest too, so the digest cannot be altered without breaking the chain: a retry is
+/// recognized only by a digest the chain vouches for.
+fn record_hash_for(prev_hash: &str, event_json: &str, request_digest: Option<&str>) -> String {
+    match request_digest {
+        None => compute_record_hash(prev_hash, event_json),
+        Some(d) => sha256_hex(format!("{prev_hash}\n{event_json}\nrequest_digest:{d}").as_bytes()),
+    }
+}
+
 fn canonical_ledger_key(log_path: &str) -> Result<String, String> {
     let p = Path::new(log_path);
     if let Ok(canon) = std::fs::canonicalize(p) {
@@ -663,6 +673,14 @@ fn append_record_inner(
         for rec in records {
             let Ok(ev) = serde_json::from_str::<EvidenceEvent>(&rec.event_json) else { continue };
             if ev.event_id == event.event_id && ev.run_id == event.run_id {
+                // The digest is classified only from a record whose hash the chain vouches for. A record whose stored
+                // digest does not match its own hash was altered, so nothing is classified from it.
+                if record_hash_for(&rec.prev_hash, &rec.event_json, rec.request_digest.as_deref()) != rec.record_hash {
+                    return Err(CheckedAppendError::Store(format!(
+                        "ledger record integrity failure for event_id={}: the stored record does not match its hash",
+                        event.event_id
+                    )));
+                }
                 return Err(CheckedAppendError::Duplicate(DuplicateRecord {
                     record_hash: rec.record_hash,
                     request_digest: rec.request_digest,
@@ -706,7 +724,7 @@ fn append_record_inner(
 
     let prev_hash = state.last_hash.clone();
     let event_json = serde_json::to_string(&event).map_err(|e| e.to_string())?;
-    let record_hash = compute_record_hash(&prev_hash, &event_json);
+    let record_hash = record_hash_for(&prev_hash, &event_json, request_digest.as_deref());
 
     let rec = StoredRecord {
         prev_hash,
@@ -1135,7 +1153,7 @@ pub fn verify_chain(log_path: &str) -> Result<(), String> {
             ));
         }
 
-        let expected_hash = compute_record_hash(&rec.prev_hash, &rec.event_json);
+        let expected_hash = record_hash_for(&rec.prev_hash, &rec.event_json, rec.request_digest.as_deref());
         if rec.record_hash != expected_hash {
             return Err(format!(
                 "hash_chain_broken at line {}: record_hash mismatch expected={} actual={}",
