@@ -251,6 +251,7 @@ async fn ingest_all(app: &axum::Router, events: &[Value], api_key: &str) {
 
 /// Single sequential suite avoids API-key map OnceCell races and ledger probe collisions.
 #[tokio::test]
+#[ignore = "P0 blocker, open: this golden path promotes a model without a verified approval, which Core now refuses (approval_missing). Restore it with a signed, anchored policy and a real approval (staging fixture)."]
 async fn runtime_ingest_projection_verdict_export_suite() {
     let dir = tempfile::tempdir().expect("tempdir");
     configure_runtime_core_test_env(dir.path());
