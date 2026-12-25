@@ -1443,6 +1443,7 @@ async fn append_postgres(
     let pins = Pins {
         policies: &policy_pins,
         registry: registry_pin,
+        authorization: None,
     };
 
     let has_plan = plan.is_some();
@@ -1626,6 +1627,14 @@ async fn append_postgres(
         }
         Err(AppendError::ApprovalConsumed) => policy_violation_response(policy_version, "policy_violation: approval_already_consumed"),
         Err(AppendError::ApprovalNotFound) => policy_violation_response(policy_version, "policy_violation: approval_not_found"),
+        Err(AppendError::AuthorizationRefused(reason)) => api_error(
+            StatusCode::FORBIDDEN,
+            "AUTHORIZATION_REFUSED",
+            "The authorization for this operation did not verify. Nothing was recorded.",
+            "Present a valid, unexpired, unrevoked authorization for this exact call, linked to a valid, unconsumed approval.",
+            Some(json!({ "reason": reason, "policy_version": policy_version })),
+        )
+        .into_response(),
         Err(AppendError::PolicyRejected(msg)) => policy_violation_response(policy_version, &msg),
         Err(AppendError::AnchorSuperseded(m)) => api_error(
             StatusCode::CONFLICT,

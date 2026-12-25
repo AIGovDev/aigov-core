@@ -14,6 +14,10 @@
 //!   7. the signed authorization, signed before commit, with the issue time and expiry from step 1.
 //!   8. commit last. A failure at any step rolls the whole transaction back: nothing is recorded, nothing is consumed.
 
+use crate::authorization_hybrid::{
+    revoked_ids, verify_authorization, Action, KnownState, Signed as AuthSigned, Times,
+};
+use crate::crypto_trust::TrustStore;
 use crate::db::DbPool;
 use crate::schema::EvidenceEvent;
 use chrono::{DateTime, Utc};
@@ -50,10 +54,24 @@ pub struct RegistryPin<'a> {
     pub head_hash: &'a str,
 }
 
+/// The hybrid authorization that must verify under the ledger lock, in the same transaction as the append. The revocations
+/// of the tenant are read after the lock is taken, so a revocation committed before the lock is seen, and a revocation that
+/// waits for the lock is serialized after this append (see the linearization point above).
+#[derive(Debug, Clone, Copy)]
+pub struct AuthorizationGate<'a> {
+    pub trust: &'a TrustStore,
+    pub times: Times,
+    pub action: Action<'a>,
+    pub authorization: &'a AuthSigned,
+    pub approval: &'a AuthSigned,
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Pins<'a> {
     pub policies: &'a [PolicyPin<'a>],
     pub registry: Option<RegistryPin<'a>>,
+    /// When set, the append verifies this authorization under the lock, before anything is written.
+    pub authorization: Option<AuthorizationGate<'a>>,
 }
 
 /// What the caller asks to record.
@@ -109,6 +127,9 @@ pub enum AppendError {
     ApprovalConsumed,
     /// The approval is not recorded for this tenant.
     ApprovalNotFound,
+    /// The hybrid authorization did not verify under the lock (signature, scope, expiry, revocation, or the linked approval).
+    /// Nothing was written; the transaction was rolled back.
+    AuthorizationRefused(String),
     /// The caller's policy check refused the event, against the events of the run read under the lock.
     PolicyRejected(String),
     /// The anchor names a newer revision, or another digest at the same revision, than the caller serves.
@@ -518,6 +539,37 @@ where
             "stamped event does not carry the request's event_id and event_type".to_string(),
         ));
     }
+    // 3b. The hybrid authorization, verified under the lock. Revocations are read here, after the head lock, in this transaction.
+    // A refusal returns before any write; dropping the transaction rolls it back.
+    if let Some(g) = pins.authorization {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT revocation_json FROM authorization_revocations WHERE tenant_id = $1 ORDER BY revocation_id",
+        )
+        .bind(req.tenant)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(store)?;
+        let mut revoked = std::collections::HashSet::new();
+        for (json,) in rows {
+            let v: serde_json::Value = serde_json::from_str(&json)
+                .map_err(|e| AppendError::AuthorizationRefused(format!("revocation store unreadable: {e}")))?;
+            let stored = AuthSigned { envelope: v["envelope"].clone(), payload: v["payload"].clone() };
+            revoked.extend(
+                revoked_ids(&stored, g.trust, g.times.now, g.times.key_time, req.tenant)
+                    .map_err(AppendError::AuthorizationRefused)?,
+            );
+        }
+        verify_authorization(
+            g.authorization,
+            g.approval,
+            g.trust,
+            g.times,
+            &g.action,
+            &KnownState { revoked, consumed: std::collections::HashSet::new() },
+        )
+        .map_err(AppendError::AuthorizationRefused)?;
+    }
+
     // 4. The single-use gate.
     if let Some(approval) = req.consumes_approval {
         let found: Option<(String,)> =

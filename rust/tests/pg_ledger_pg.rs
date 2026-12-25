@@ -596,6 +596,7 @@ async fn a_superseded_policy_revision_is_refused_and_records_nothing() {
         Pins {
             policies: &pins,
             registry: None,
+            authorization: None,
         },
         ok_check,
         no_sign(),
@@ -631,6 +632,7 @@ async fn a_policy_digest_that_differs_at_the_anchored_revision_is_refused() {
         Pins {
             policies: &pins,
             registry: None,
+            authorization: None,
         },
         ok_check,
         no_sign(),
@@ -666,6 +668,7 @@ async fn a_host_that_serves_a_revision_ahead_of_the_anchor_is_unavailable_not_au
         Pins {
             policies: &pins,
             registry: None,
+            authorization: None,
         },
         ok_check,
         no_sign(),
@@ -700,6 +703,7 @@ async fn a_policy_with_no_anchor_row_is_unavailable() {
         Pins {
             policies: &pins,
             registry: None,
+            authorization: None,
         },
         ok_check,
         no_sign(),
@@ -722,7 +726,8 @@ async fn a_stale_registry_copy_is_refused_and_the_current_one_is_accepted() {
             version: 4,
             head_hash: D1,
         }),
-    };
+            authorization: None,
+        };
     let ej = event_json("reg-stale");
     let r = append(
         &pool,
@@ -752,7 +757,8 @@ async fn a_stale_registry_copy_is_refused_and_the_current_one_is_accepted() {
             version: 5,
             head_hash: D2,
         }),
-    };
+            authorization: None,
+        };
     let ok = append(
         &pool,
         Request {
@@ -934,7 +940,8 @@ async fn a_substituted_registry_head_at_the_anchored_sequence_is_refused() {
             version: 9,
             head_hash: D1,
         }),
-    };
+            authorization: None,
+        };
     let ej = event_json("reg-substituted");
     let r = append(
         &pool,
@@ -973,7 +980,8 @@ async fn a_missing_registry_anchor_is_unavailable_and_records_nothing() {
             version: 0,
             head_hash: "GENESIS",
         }),
-    };
+            authorization: None,
+        };
     let ej = event_json("registry-missing");
     let r = append(
         &pool,
@@ -1075,7 +1083,8 @@ async fn policy_activation_waits_for_a_pinned_decision_to_commit() {
                         version: 3,
                         head_hash: D2,
                     }),
-                },
+            authorization: None,
+        },
                 |_: &[EvidenceEvent]| {
                     signal.notify_one();
                     release_rx
@@ -1190,7 +1199,8 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
                     version: 3,
                     head_hash: D2,
                 }),
-            },
+            authorization: None,
+        },
             ok_check,
             Some(move |hash: &str, now: DateTime<Utc>| {
                 notify_signing.notify_one();
@@ -1247,6 +1257,7 @@ async fn backend_termination_after_reservation_rolls_back_record_and_approval() 
                 version: 3,
                 head_hash: D2,
             }),
+            authorization: None,
         },
         ok_check,
         Some(|hash: &str, now: DateTime<Utc>| {

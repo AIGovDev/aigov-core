@@ -157,9 +157,12 @@ async fn commit<'a>(
     let act = action(tenant, &f.hash);
     let c = Commit {
         tenant,
+        run_id: tenant,
         event_id,
         event_type: "consequential_tool_call",
         event_json: json,
+        request_digest: "digest-of-the-presented-request",
+        principal_id: "authorized-executor",
         action: act,
         trust: &f.t,
         times: times(),

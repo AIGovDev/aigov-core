@@ -16,7 +16,7 @@ use crate::authorization_hybrid::{
 };
 use crate::crypto_trust::TrustStore;
 use crate::db::DbPool;
-use crate::pg_ledger::{append_stamped, AppendError, Pins, Request};
+use crate::pg_ledger::{append_stamped, AppendError, AuthorizationGate, Pins, Request, Stored};
 use chrono::{DateTime, Utc};
 use serde_json::json;
 use std::collections::HashSet;
@@ -31,6 +31,8 @@ pub enum Refusal {
     Replayed,
     /// The database did not confirm the write. Nothing was recorded.
     Store(String),
+    /// The event id is already recorded. Nothing was written. An identical retry is answered with the stored record.
+    Duplicate(Box<Stored>),
 }
 
 /// Record a verified human approval as the ledger event its authorization will consume. Idempotent per approval id: a second record
@@ -86,10 +88,30 @@ pub async fn record_approval(
     .map_err(|e| format!("approval not recorded: {e:?}"))
 }
 
-/// Verify and store a revocation for a tenant. The revocation must be effective, or not yet effective, under the verifier's times and
-/// must name this tenant; an artifact the verifier refuses is not stored.
-pub async fn record_revocation(
-    pool: &DbPool,
+/// The linearization protocol for revocations and authorizations. Both take the tenant's head row (`ledger_heads FOR UPDATE`).
+/// An authorization verifies and appends under that lock, reading the revocations of the tenant in the same transaction. A
+/// revocation is written under the same lock. So a revocation that commits before an authorization takes the lock is seen by
+/// it, and a revocation that waits for the lock is ordered after the authorization's commit. There is no window between the
+/// check and the write: the head lock is held from the check through the commit.
+async fn lock_head(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, tenant: &str) -> Result<(), String> {
+    sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
+        .bind(tenant)
+        .bind(crate::pg_ledger::GENESIS)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    sqlx::query("SELECT seq FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+        .bind(tenant)
+        .fetch_one(&mut **tx)
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Verify a revocation and store it within the caller's transaction, under the tenant's head lock. The caller commits.
+/// Exposed so a test can hold the lock at a chosen point.
+pub async fn record_revocation_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     tenant: &str,
     revocation: &Signed,
     trust: &TrustStore,
@@ -101,17 +123,32 @@ pub async fn record_revocation(
         .ok_or("revocation has no id")?
         .to_string();
     let json = json!({"envelope": revocation.envelope, "payload": revocation.payload}).to_string();
+    lock_head(tx, tenant).await?;
     sqlx::query("INSERT INTO authorization_revocations (tenant_id, revocation_id, revocation_json) VALUES ($1, $2, $3)")
         .bind(tenant)
         .bind(&id)
         .bind(&json)
-        .execute(pool)
+        .execute(&mut **tx)
         .await
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
 
+/// Verify and store a revocation for a tenant, under the head lock, in one transaction.
+pub async fn record_revocation(
+    pool: &DbPool,
+    tenant: &str,
+    revocation: &Signed,
+    trust: &TrustStore,
+    times: Times,
+) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    record_revocation_tx(&mut tx, tenant, revocation, trust, times).await?;
+    tx.commit().await.map_err(|e| e.to_string())
+}
+
 /// The authorization ids revoked for a tenant as of the verifier's times. Each stored revocation is verified again before it counts.
+/// This read is for inspection; the authorization path reads the same rows inside its own transaction.
 pub async fn load_revoked(
     pool: &DbPool,
     tenant: &str,
@@ -135,12 +172,16 @@ pub async fn load_revoked(
     Ok(out)
 }
 
-/// The event to append and the call it is for, with the trust root and the verifier's times.
+/// The event to append and the call it is for, with the trust root and the verifier's times. `request_digest` is the digest of the
+/// request as submitted; a retry is recognized only by the same digest. `principal_id` is the authenticated principal.
 pub struct Commit<'a> {
     pub tenant: &'a str,
+    pub run_id: &'a str,
     pub event_id: &'a str,
     pub event_type: &'a str,
     pub event_json: &'a str,
+    pub request_digest: &'a str,
+    pub principal_id: &'a str,
     pub action: Action<'a>,
     pub trust: &'a TrustStore,
     pub times: Times,
@@ -152,45 +193,46 @@ pub struct Presented<'a> {
     pub approval: &'a Signed,
 }
 
-/// Verify an authorization for a call and append the event it allows, consuming the approval in the same transaction.
+/// Verify an authorization for a call and append the event it allows, in one transaction. The verification, the revocation
+/// read, the approval consumption and the event write all happen under the tenant's head lock, so the record is written only
+/// if the authorization was valid, unrevoked and unconsumed at the linearization point. A refusal writes nothing.
 pub async fn append_authorized(
     pool: &DbPool,
     c: &Commit<'_>,
     p: &Presented<'_>,
 ) -> Result<String, Refusal> {
-    let revoked = load_revoked(pool, c.tenant, c.trust, c.times)
-        .await
-        .map_err(Refusal::Invalid)?;
-    let state = KnownState {
-        revoked,
-        consumed: HashSet::new(),
-    };
-    verify_authorization(
-        p.authorization,
-        p.approval,
-        c.trust,
-        c.times,
-        &c.action,
-        &state,
-    )
-    .map_err(Refusal::Invalid)?;
     let approval_id = p.approval.payload["approval_id"]
         .as_str()
         .unwrap_or_default()
         .to_string();
+    if approval_id.is_empty() {
+        return Err(Refusal::Invalid("approval_fields_missing".to_string()));
+    }
+    let gate = AuthorizationGate {
+        trust: c.trust,
+        times: c.times,
+        action: c.action,
+        authorization: p.authorization,
+        approval: p.approval,
+    };
+    let pins = Pins {
+        authorization: Some(gate),
+        ..Pins::default()
+    };
+    let request = Request {
+        tenant: c.tenant,
+        run_id: c.run_id,
+        event_id: c.event_id,
+        event_type: c.event_type,
+        event_json: c.event_json,
+        consumes_approval: Some(&approval_id),
+        request_digest: c.request_digest,
+        principal_id: c.principal_id,
+    };
     let result = append_stamped(
         pool,
-        Request {
-            tenant: c.tenant,
-            run_id: c.action.tenant,
-            event_id: c.event_id,
-            event_type: c.event_type,
-            event_json: c.event_json,
-            consumes_approval: Some(&approval_id),
-            request_digest: "authorization",
-            principal_id: "authorized-executor",
-        },
-        Pins::default(),
+        request,
+        pins,
         |_| Ok(()),
         |_| Ok(c.event_json.to_string()),
         None::<fn(&str, DateTime<Utc>) -> Result<crate::pg_ledger::Signed, String>>,
@@ -198,8 +240,10 @@ pub async fn append_authorized(
     .await;
     match result {
         Ok(appended) => Ok(appended.record_hash),
+        Err(AppendError::AuthorizationRefused(reason)) => Err(Refusal::Invalid(reason)),
         Err(AppendError::ApprovalConsumed) => Err(Refusal::Replayed),
         Err(AppendError::ApprovalNotFound) => Err(Refusal::ApprovalNotRecorded),
+        Err(AppendError::Duplicate(stored)) => Err(Refusal::Duplicate(stored)),
         Err(e) => Err(Refusal::Store(format!("{e:?}"))),
     }
 }
