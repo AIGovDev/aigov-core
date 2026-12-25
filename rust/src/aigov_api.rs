@@ -902,6 +902,11 @@ async fn post_evidence(
 
     // Authenticated principals. When configured, the caller's key decides the principal, its role, and the event
     // types it may post. Core writes the authenticated fields itself, so a client cannot choose its own identity.
+    // A model promotion is authorized only by the hybrid authorization layer, verified and persisted at the commit boundary
+    // (pg_authorization::append_authorized). It never takes the legacy path below.
+    if event.event_type == "model_promoted" {
+        return promotion_via_hybrid(&st, &tenant_id, &headers, &extensions, event, &request_digest, &policy_version).await;
+    }
     let principal = if crate::principals::principals_configured() {
         match crate::principals::request_principal(&headers, &extensions) {
             Some(p) => Some(p),
@@ -1675,6 +1680,158 @@ async fn append_postgres(
             )
             .into_response()
         }
+    }
+}
+
+/// `model_promoted` through the hybrid authorization layer (Phase 4), at the authoritative commit boundary. Fail closed at every
+/// step: the backend must support hybrid authorization, the caller must be an authenticated agent principal of this tenant, the
+/// trust root and the executor audience must come from this server's configuration, and the presented artifacts must verify under
+/// the ledger lock. Nothing is written by a refusal, and an identical retry returns the stored record without reissuing anything.
+async fn promotion_via_hybrid(
+    st: &AppState,
+    tenant_id: &str,
+    headers: &HeaderMap,
+    extensions: &axum::http::Extensions,
+    mut event: crate::schema::EvidenceEvent,
+    request_digest: &str,
+    policy_version: &str,
+) -> axum::response::Response {
+    use crate::authorization_hybrid::{args_binding, Action, Signed as HSigned, Times};
+    use crate::pg_authorization::{append_authorized, Commit, Presented, Refusal};
+
+    // 1. The backend. Hybrid authorization is enforced by the PostgreSQL commit boundary only. The filesystem backend refuses
+    // the operation rather than authorize it weaker.
+    if st.ledger_backend != LedgerBackend::Postgres {
+        return api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "AUTHORIZATION_UNAVAILABLE",
+            "Model promotion needs hybrid authorization, which this ledger backend does not enforce. Nothing was recorded.",
+            "Run this operation on the PostgreSQL ledger backend.",
+            Some(json!({ "backend": "filesystem", "policy_version": policy_version })),
+        )
+        .into_response();
+    }
+    // 2. The authenticated principal. Least privilege: an agent principal of this tenant, and nothing else.
+    if !crate::principals::principals_configured() {
+        return api_error(
+            StatusCode::UNAUTHORIZED,
+            "PRINCIPAL_REQUIRED",
+            "Model promotion requires an authenticated principal configured in AIGOV_PRINCIPALS_JSON.",
+            "Send the API key assigned to the promoting agent.",
+            None,
+        )
+        .into_response();
+    }
+    let Some(p) = crate::principals::request_principal(headers, extensions) else {
+        return api_error(
+            StatusCode::UNAUTHORIZED,
+            "PRINCIPAL_REQUIRED",
+            "This operation requires an authenticated principal.",
+            "Send the API key assigned to the promoting agent.",
+            None,
+        )
+        .into_response();
+    };
+    if p.tenant != tenant_id {
+        return api_error(StatusCode::FORBIDDEN, "TENANT_MISMATCH", "The principal is not configured for this ledger tenant.", "Use the key configured for this tenant.", None)
+            .into_response();
+    }
+    if !crate::principals::role_may_post(p.role, "model_promoted") {
+        return api_error(StatusCode::FORBIDDEN, "ROLE_NOT_PERMITTED", "This role may not promote a model.", "Promote with the agent key of this tenant.", None)
+            .into_response();
+    }
+    // 3. The trust root and the executor audience come from this server's configuration, never from the request.
+    let trust = match std::env::var("AIGOV_AUTHORIZATION_TRUST_FILE")
+        .map_err(|_| "AIGOV_AUTHORIZATION_TRUST_FILE is not set".to_string())
+        .and_then(|path| std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}")))
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).map_err(|e| e.to_string()))
+        .and_then(|doc| crate::crypto_trust::load_trust(&doc).map_err(|e| e.reason.as_str().to_string()))
+    {
+        Ok(t) => t,
+        Err(e) => {
+            return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The authorization trust root is not usable. Nothing was recorded.", "Configure AIGOV_AUTHORIZATION_TRUST_FILE with a valid trust document.", Some(json!({ "raw": e })))
+                .into_response();
+        }
+    };
+    let audience = match std::env::var("AIGOV_EXECUTOR_AUDIENCE").ok().filter(|a| !a.trim().is_empty()) {
+        Some(a) => a,
+        None => {
+            return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The executor audience is not configured. Nothing was recorded.", "Set AIGOV_EXECUTOR_AUDIENCE.", None)
+                .into_response();
+        }
+    };
+    // 4. The presented artifacts. They are part of the payload the authorization binds to; the binding is over the payload
+    // without them, as the caller sent it (before the server stamps any field).
+    let (authorization, approval, bound) = {
+        let Some(payload) = event.payload.as_object() else {
+            return api_error(StatusCode::BAD_REQUEST, "PAYLOAD_NOT_OBJECT", "A model promotion must carry a JSON object payload.", "Send payload as a JSON object.", None)
+                .into_response();
+        };
+        let artifact = |key: &str| -> Option<HSigned> {
+            let v = payload.get(key)?;
+            Some(HSigned { envelope: v.get("envelope")?.clone(), payload: v.get("payload")?.clone() })
+        };
+        let (Some(a), Some(ap)) = (artifact("authorization"), artifact("approval")) else {
+            return api_error(StatusCode::BAD_REQUEST, "AUTHORIZATION_MISSING", "A model promotion must present its authorization and the approval it is linked to. Nothing was recorded.", "Present the authorization and approval envelopes issued for this promotion.", None)
+                .into_response();
+        };
+        let mut bound = payload.clone();
+        bound.remove("authorization");
+        bound.remove("approval");
+        (a, ap, serde_json::Value::Object(bound))
+    };
+    let args_hash = match args_binding(&bound) {
+        Ok(h) => h,
+        Err(e) => {
+            return api_error(StatusCode::BAD_REQUEST, "AUTHORIZATION_BINDING_INVALID", "The promotion payload could not be bound to an authorization.", "Send a JSON payload.", Some(json!({ "raw": e })))
+                .into_response();
+        }
+    };
+    let now = crate::clock::host_now();
+    let times = Times { now, key_time: now };
+    let event_json = match serde_json::to_string(&event) {
+        Ok(j) => j,
+        Err(e) => {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "EVENT_ENCODING_FAILED", "The promotion could not be encoded.", "Retry.", Some(json!({ "raw": e.to_string() })))
+                .into_response();
+        }
+    };
+    let run_id = event.run_id.clone();
+    let event_id = event.event_id.clone();
+    let principal_id = p.principal_id.clone();
+    let action = Action { tenant: tenant_id, tool_name: "model_promoted", args_binding_hash: &args_hash, executor_audience: &audience };
+    let commit = Commit {
+        tenant: tenant_id,
+        run_id: &run_id,
+        event_id: &event_id,
+        event_type: "model_promoted",
+        event_json: &event_json,
+        request_digest,
+        principal_id: &principal_id,
+        action,
+        trust: &trust,
+        times,
+    };
+    let presented = Presented { authorization: &authorization, approval: &approval };
+    // 5. The authoritative commit. Verification, revocation, consumption and persistence happen under the tenant's head lock.
+    match append_authorized(&st.pool, &commit, &presented).await {
+        Ok(record_hash) => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": true,
+                "record_hash": record_hash,
+                "policy_version": policy_version,
+                "environment": st.deployment_env.as_str(),
+            })),
+        )
+            .into_response(),
+        Err(Refusal::Duplicate(stored)) => {
+            duplicate_outcome(st, tenant_id, &stored.record_hash, Some(stored.request_digest.as_str()), request_digest, policy_version)
+        }
+        Err(Refusal::Invalid(reason)) => api_error(StatusCode::FORBIDDEN, "AUTHORIZATION_REFUSED", "The authorization did not verify. Nothing was recorded.", "Present a valid, unexpired, unrevoked authorization for this exact promotion, linked to a valid, unconsumed approval.", Some(json!({ "reason": reason, "policy_version": policy_version }))).into_response(),
+        Err(Refusal::ApprovalNotRecorded) => api_error(StatusCode::FORBIDDEN, "AUTHORIZATION_REFUSED", "The approval this promotion names is not recorded for this tenant. Nothing was recorded.", "Use an approval that was recorded by AIGov Core for this tenant.", Some(json!({ "reason": "approval_not_recorded", "policy_version": policy_version }))).into_response(),
+        Err(Refusal::Replayed) => api_error(StatusCode::CONFLICT, "APPROVAL_CONSUMED", "This approval was already used. Nothing was recorded.", "Request a new approval.", Some(json!({ "reason": "approval_already_consumed", "policy_version": policy_version }))).into_response(),
+        Err(Refusal::Store(m)) => api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The authoritative store did not confirm the promotion. Retry with the same event_id; a retry is not recorded twice.", "Retry with the same event_id.", Some(json!({ "raw": m }))).into_response(),
     }
 }
 
