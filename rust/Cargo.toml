@@ -10,6 +10,8 @@ keywords = ["governance", "audit", "compliance", "ai", "ledger"]
 categories = ["web-programming", "database"]
 
 [features]
+# Test-only tooling. Never enabled in release builds; the test signer does not exist without it.
+test-fixtures = []
 # Default public core build excludes hosted SaaS, billing, Stripe, onboarding, and tenant console.
 default = []
 hosted-platform = []
@@ -23,6 +25,7 @@ path = "src/main.rs"
 [[bin]]
 name = "aigov_test_signer"
 path = "src/bin/aigov_test_signer.rs"
+required-features = ["test-fixtures"]
 
 [[bin]]
 name = "migrate_ledger_to_postgres"

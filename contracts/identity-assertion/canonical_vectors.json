@@ -1,0 +1,9 @@
+{
+  "schema": "aigov.identity_assertion.canonical_vectors.v1",
+  "note": "Canonical JSON for identity assertion signing: object keys sorted at every level, compact, no insignificant whitespace. Core and Compliance Engine must produce exactly these strings.",
+  "vectors": [
+    {"name": "sorted_nested", "input": {"b": 1, "a": {"d": "x", "c": [true, null, "y"]}}, "canonical": "{\"a\":{\"c\":[true,null,\"y\"],\"d\":\"x\"},\"b\":1}"},
+    {"name": "escaped_string", "input": {"k": "quote\" and \\ backslash"}, "canonical": "{\"k\":\"quote\\\" and \\\\ backslash\"}"},
+    {"name": "empty_object", "input": {}, "canonical": "{}"}
+  ]
+}

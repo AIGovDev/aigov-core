@@ -174,3 +174,18 @@ pub fn verify(assertion: &Value, keys: &[IdentityKey], e: &Expect) -> Result<Ver
     let subject = claims["sub"].as_str().filter(|s| !s.is_empty()).ok_or("identity: subject missing")?;
     Ok(Verified { issuer: issuer.to_string(), subject: subject.to_string(), tenant: e.tenant.to_string() })
 }
+
+#[cfg(test)]
+mod canonical_vector_tests {
+    use super::canonical;
+    use serde_json::Value;
+
+    /// The shared vectors (contracts/identity-assertion/canonical_vectors.json). Compliance Engine checks the same file.
+    #[test]
+    fn matches_the_shared_canonical_vectors() {
+        let doc: Value = serde_json::from_str(include_str!("../../contracts/identity-assertion/canonical_vectors.json")).unwrap();
+        for v in doc["vectors"].as_array().unwrap() {
+            assert_eq!(canonical(&v["input"]), v["canonical"].as_str().unwrap(), "vector {}", v["name"]);
+        }
+    }
+}
