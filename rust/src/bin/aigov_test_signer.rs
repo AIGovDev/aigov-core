@@ -1,0 +1,91 @@
+//! Test-fixture signer for the hybrid approval path. It exists so that integration tests of other components can produce
+//! approver-signed artifacts from isolated, test-only keys. It refuses to run unless `AIGOV_TEST_SIGNER=1` is set, and it must
+//! never be deployed: production approvals are signed in an approver-controlled environment.
+//!
+//! Commands (all keys are given as 32-byte hex seeds):
+//! - `public --ed25519-seed H --ml-dsa-seed H`: prints the base64 public keys as JSON `{ed25519_public_key_base64, ml_dsa_65_public_key_base64}`.
+//! - `approval --ed25519-seed H --ml-dsa-seed H --approval-id I --tenant T --approver-id P --tool-name N --args-hash X
+//!   --approved-at R --expires-at R --issuer-id ID`: prints the signed approval `{envelope, payload}`.
+
+use aigov_audit::authorization_hybrid::{build_approval, sign_approval};
+use aigov_audit::crypto_trust::public_keys_for_seeds;
+use aigov_audit::ledger_checkpoint::CheckpointSigner;
+use base64::{engine::general_purpose::STANDARD, Engine};
+use chrono::Utc;
+use serde_json::json;
+
+fn arg(args: &[String], name: &str) -> Result<String, String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1).cloned())
+        .ok_or(format!("missing {name}"))
+}
+
+fn seed(args: &[String], name: &str) -> Result<[u8; 32], String> {
+    let bytes = hex::decode(arg(args, name)?).map_err(|_| format!("{name} is not hex"))?;
+    bytes.as_slice().try_into().map_err(|_| format!("{name} must be 32 bytes"))
+}
+
+fn run(args: &[String]) -> Result<String, String> {
+    if std::env::var("AIGOV_TEST_SIGNER").as_deref() != Ok("1") {
+        return Err("aigov_test_signer refuses to run without AIGOV_TEST_SIGNER=1 (test fixtures only)".into());
+    }
+    let cmd = args.get(1).ok_or("a command is required: public | approval")?;
+    match cmd.as_str() {
+        "public" => {
+            let (e, m) = public_keys_for_seeds(&seed(args, "--ed25519-seed")?, &seed(args, "--ml-dsa-seed")?)
+                .map_err(|e| e.reason.as_str().to_string())?;
+            Ok(json!({"ed25519_public_key_base64": STANDARD.encode(e), "ml_dsa_65_public_key_base64": STANDARD.encode(m)}).to_string())
+        }
+        "approval" => {
+            let ed = seed(args, "--ed25519-seed")?;
+            let ml = seed(args, "--ml-dsa-seed")?;
+            let (e, m) = public_keys_for_seeds(&ed, &ml).map_err(|e| e.reason.as_str().to_string())?;
+            let trust = aigov_audit::crypto_trust::load_trust(&json!({"schema": "aigov.crypto_trust.v3", "issuers": [{"issuer_id": arg(args, "--issuer-id")?, "keys": [{
+                "profile": "hybrid-v1",
+                "ed25519_public_key_base64": STANDARD.encode(e),
+                "ml_dsa_65_public_key_base64": STANDARD.encode(m),
+                "purposes": ["human_approval"],
+                "tenants": [arg(args, "--tenant")?],
+                "active_from_utc": "2020-01-01T00:00:00Z",
+                "active_until_utc": null,
+                "revoked_at_utc": null
+            }]}]}))
+            .map_err(|e| e.reason.as_str().to_string())?;
+            let now = Utc::now();
+            let created = now.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+            let payload = build_approval(
+                &arg(args, "--approval-id")?,
+                &arg(args, "--tenant")?,
+                &arg(args, "--approver-id")?,
+                &arg(args, "--tool-name")?,
+                &arg(args, "--args-hash")?,
+                &arg(args, "--approved-at")?,
+                &arg(args, "--expires-at")?,
+            );
+            let signer = CheckpointSigner {
+                issuer_id: &arg(args, "--issuer-id")?,
+                signer: "test-approver",
+                created_at_utc: &created,
+                ed25519_seed: &ed,
+                ml_dsa_65_seed: &ml,
+                trust: &trust,
+                now,
+            };
+            let signed = sign_approval(&payload, &signer)?;
+            Ok(json!({"envelope": signed.envelope, "payload": signed.payload}).to_string())
+        }
+        other => Err(format!("unknown command {other}")),
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match run(&args) {
+        Ok(out) => println!("{out}"),
+        Err(e) => {
+            eprintln!("aigov_test_signer: {e}");
+            std::process::exit(2);
+        }
+    }
+}

@@ -21,6 +21,10 @@ name = "aigov_audit"
 path = "src/main.rs"
 
 [[bin]]
+name = "aigov_test_signer"
+path = "src/bin/aigov_test_signer.rs"
+
+[[bin]]
 name = "migrate_ledger_to_postgres"
 path = "src/bin/migrate_ledger_to_postgres.rs"
 
