@@ -398,6 +398,8 @@ pub fn build_router(state: AppState) -> Router {
     let shedder = crate::request_limits::Shedder::new(limits.max_concurrent);
     let ledger_routes = Router::new()
         .route("/evidence", post(post_evidence))
+        .route("/approvals", post(approvals_route))
+        .route("/authorizations", post(authorizations_route))
         .route("/governance-preview", post(post_governance_preview))
         .route("/bundle", get(get_bundle_query))
         .route("/bundle/{run_id}", get(get_bundle_path))
@@ -1681,6 +1683,194 @@ async fn append_postgres(
             .into_response()
         }
     }
+}
+
+/// The hybrid trust root, read from this server's configuration (AIGOV_AUTHORIZATION_TRUST_FILE). Never from a request.
+fn hybrid_trust_from_env() -> Result<crate::crypto_trust::TrustStore, String> {
+    let path = std::env::var("AIGOV_AUTHORIZATION_TRUST_FILE").map_err(|_| "AIGOV_AUTHORIZATION_TRUST_FILE is not set".to_string())?;
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+    let doc: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    crate::crypto_trust::load_trust(&doc).map_err(|e| e.reason.as_str().to_string())
+}
+
+fn executor_audience_from_env() -> Result<String, String> {
+    std::env::var("AIGOV_EXECUTOR_AUDIENCE")
+        .ok()
+        .map(|a| a.trim().to_string())
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| "AIGOV_EXECUTOR_AUDIENCE is not set".to_string())
+}
+
+fn stamp_utc(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+/// The promotion's argument binding and its executor action, from the server's context. The tool is fixed by the server.
+fn promotion_args(payload: &Value) -> Result<String, String> {
+    let obj = payload.as_object().ok_or("promotion_payload must be a JSON object")?;
+    let mut bound = obj.clone();
+    bound.remove("authorization");
+    bound.remove("approval");
+    crate::authorization_hybrid::args_binding(&Value::Object(bound))
+}
+
+/// `POST /approvals`: an approver credential records a human approval for a promotion. The approval must be signed by the
+/// approver named in it, and that approver must be the authenticated principal: an approver credential cannot record an
+/// approval in another person's name. The argument binding and the executor are computed here, not taken from the request.
+async fn approvals_route(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+    Json(body): Json<Value>,
+) -> axum::response::Response {
+    use crate::authorization_hybrid::{Action, Signed as HSigned, Times};
+    let p = match crate::principals::request_principal(&headers, &extensions) {
+        Some(p) if crate::principals::principals_configured() => p,
+        _ => {
+            return api_error(StatusCode::UNAUTHORIZED, "PRINCIPAL_REQUIRED", "An approval requires an authenticated approver principal.", "Send the approver key assigned to this tenant.", None).into_response();
+        }
+    };
+    if p.role != crate::principals::Role::Approver {
+        return api_error(StatusCode::FORBIDDEN, "ROLE_NOT_PERMITTED", "Only an approver principal may record a human approval.", "Use the approver key of this tenant.", None).into_response();
+    }
+    if st.ledger_backend != LedgerBackend::Postgres {
+        return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "Hybrid approvals need the PostgreSQL ledger backend.", "Run on PostgreSQL.", None).into_response();
+    }
+    let (Some(promotion), Some(approval)) = (body.get("promotion_payload"), body.get("approval")) else {
+        return api_error(StatusCode::BAD_REQUEST, "APPROVAL_INVALID", "An approval names a promotion_payload and carries the signed approval.", "Send promotion_payload and approval.", None).into_response();
+    };
+    let signed = HSigned {
+        envelope: approval.get("envelope").cloned().unwrap_or(Value::Null),
+        payload: approval.get("payload").cloned().unwrap_or(Value::Null),
+    };
+    if signed.payload["approver_id"].as_str() != Some(p.identity.as_str()) {
+        return api_error(StatusCode::FORBIDDEN, "APPROVER_IMPERSONATION", "The approval is signed in another approver's name than the authenticated principal.", "Record approvals only in your own name.", None).into_response();
+    }
+    let trust = match hybrid_trust_from_env() {
+        Ok(t) => t,
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The authorization trust root is not usable.", "Configure AIGOV_AUTHORIZATION_TRUST_FILE.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let audience = match executor_audience_from_env() {
+        Ok(a) => a,
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The executor audience is not configured.", "Set AIGOV_EXECUTOR_AUDIENCE.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let args = match promotion_args(promotion) {
+        Ok(h) => h,
+        Err(e) => return api_error(StatusCode::BAD_REQUEST, "AUTHORIZATION_BINDING_INVALID", "The promotion payload could not be bound.", "Send a JSON object.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let now = crate::clock::host_now();
+    let action = Action { tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args, executor_audience: &audience };
+    match crate::pg_authorization::record_approval(&st.pool, &p.tenant, &signed, &trust, Times { now, key_time: now }, &action).await {
+        Ok(record_hash) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "approval_id": signed.payload["approval_id"], "record_hash": record_hash })),
+        )
+            .into_response(),
+        Err(reason) => api_error(StatusCode::FORBIDDEN, "APPROVAL_REFUSED", "The approval did not verify. Nothing was recorded.", "Sign the approval for this exact promotion with a trusted approver key.", Some(json!({ "reason": reason }))).into_response(),
+    }
+}
+
+/// `POST /authorizations`: an agent principal asks for the authorization of a promotion that a recorded, verified approval
+/// permits. Core signs it with its own execution-authorization key; the key and the signer identity come from this server's
+/// configuration. The authorization is bound to this tenant, the promotion's arguments, the executor audience, and the
+/// approval, and it expires no later than the approval.
+async fn authorizations_route(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+    Json(body): Json<Value>,
+) -> axum::response::Response {
+    use crate::authorization_hybrid::{args_binding as _ab, build_authorization, sign_authorization, Action, AuthorizationFields, Times};
+    let _ = _ab;
+    let p = match crate::principals::request_principal(&headers, &extensions) {
+        Some(p) if crate::principals::principals_configured() => p,
+        _ => {
+            return api_error(StatusCode::UNAUTHORIZED, "PRINCIPAL_REQUIRED", "An authorization requires an authenticated principal.", "Send the agent key of this tenant.", None).into_response();
+        }
+    };
+    if p.role != crate::principals::Role::Agent {
+        return api_error(StatusCode::FORBIDDEN, "ROLE_NOT_PERMITTED", "Only the agent principal of a tenant may request a promotion authorization.", "Use the agent key of this tenant.", None).into_response();
+    }
+    if st.ledger_backend != LedgerBackend::Postgres {
+        return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "Hybrid authorization needs the PostgreSQL ledger backend.", "Run on PostgreSQL.", None).into_response();
+    }
+    let (Some(promotion), Some(approval_id), Some(run_id)) = (
+        body.get("promotion_payload"),
+        body.get("approval_id").and_then(Value::as_str),
+        body.get("run_id").and_then(Value::as_str),
+    ) else {
+        return api_error(StatusCode::BAD_REQUEST, "AUTHORIZATION_INVALID", "An authorization names promotion_payload, approval_id and run_id.", "Send promotion_payload, approval_id and run_id.", None).into_response();
+    };
+    let approval = match crate::pg_authorization::load_approval(&st.pool, &p.tenant, approval_id).await {
+        Ok(Some(a)) => a,
+        Ok(None) => return api_error(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with this id is recorded for this tenant.", "Record the approval first.", None).into_response(),
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The approval could not be read.", "Retry.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let trust = match hybrid_trust_from_env() {
+        Ok(t) => t,
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The authorization trust root is not usable.", "Configure AIGOV_AUTHORIZATION_TRUST_FILE.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let audience = match executor_audience_from_env() {
+        Ok(a) => a,
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The executor audience is not configured.", "Set AIGOV_EXECUTOR_AUDIENCE.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let args = match promotion_args(promotion) {
+        Ok(h) => h,
+        Err(e) => return api_error(StatusCode::BAD_REQUEST, "AUTHORIZATION_BINDING_INVALID", "The promotion payload could not be bound.", "Send a JSON object.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let now = crate::clock::host_now();
+    let action = Action { tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args, executor_audience: &audience };
+    // The approval must still verify now: a revoked, expired or otherwise invalid approval authorizes nothing.
+    if let Err(reason) = crate::authorization_hybrid::verify_approval(&approval, &trust, now, now, &action) {
+        return api_error(StatusCode::FORBIDDEN, "APPROVAL_REFUSED", "The approval does not verify now. No authorization is issued.", "Obtain a valid approval for this promotion.", Some(json!({ "reason": reason }))).into_response();
+    }
+    let approval_expiry: Option<chrono::DateTime<chrono::Utc>> = approval.payload["expires_at_utc"].as_str().and_then(|s| crate::policy_signing::parse_rfc3339_utc(s).ok());
+    let ttl = std::env::var("AIGOV_AUTHORIZATION_TTL_SECONDS").ok().and_then(|v| v.trim().parse::<i64>().ok()).filter(|t| *t > 0).unwrap_or(300);
+    let mut expires = now + chrono::Duration::seconds(ttl);
+    if let Some(ae) = approval_expiry {
+        if ae < expires {
+            expires = ae;
+        }
+    }
+    let seed_path = match std::env::var("AIGOV_AUTHORIZATION_SIGNER_SEEDS_FILE") {
+        Ok(p) if !p.trim().is_empty() => p,
+        _ => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The authorization signing key is not configured.", "Set AIGOV_AUTHORIZATION_SIGNER_SEEDS_FILE.", None).into_response(),
+    };
+    let (ed_seed, ml_seed) = match crate::checkpoint_runtime::read_seed_file(&seed_path) {
+        Ok(s) => s,
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The authorization signing key could not be read.", "Check AIGOV_AUTHORIZATION_SIGNER_SEEDS_FILE.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let authorization_id = format!("auth-{}", uuid::Uuid::new_v4().simple());
+    let stamp = stamp_utc(now);
+    let fields = AuthorizationFields {
+        authorization_id: &authorization_id,
+        tenant: &p.tenant,
+        run_id,
+        tool_name: "model_promoted",
+        args_binding_hash: &args,
+        executor_audience: &audience,
+        approval_id,
+        issued_at_utc: &stamp,
+        expires_at_utc: &stamp_utc(expires),
+    };
+    let signer = crate::ledger_checkpoint::CheckpointSigner {
+        issuer_id: "core",
+        signer: "core",
+        created_at_utc: &stamp,
+        ed25519_seed: &ed_seed,
+        ml_dsa_65_seed: &ml_seed,
+        trust: &trust,
+        now,
+    };
+    let signed = match sign_authorization(&build_authorization(&fields), &signer) {
+        Ok(s) => s,
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_SIGNING_REFUSED", "Core could not sign the authorization. Nothing was issued.", "Check the authorization key is registered for this tenant.", Some(json!({ "raw": e }))).into_response(),
+    };
+        (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "authorization": { "envelope": signed.envelope, "payload": signed.payload } })),
+    )
+        .into_response()
 }
 
 /// `model_promoted` through the hybrid authorization layer (Phase 4), at the authoritative commit boundary. Fail closed at every

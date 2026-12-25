@@ -38,7 +38,7 @@ fn env_nonempty(name: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-fn read_seed_file(path: &str) -> Result<([u8; 32], [u8; 32]), String> {
+pub(crate) fn read_seed_file(path: &str) -> Result<([u8; 32], [u8; 32]), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

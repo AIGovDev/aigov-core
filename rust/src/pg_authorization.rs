@@ -247,3 +247,23 @@ pub async fn append_authorized(
         Err(e) => Err(Refusal::Store(format!("{e:?}"))),
     }
 }
+
+/// The approval artifact recorded for a tenant under `approval_id`, as `record_approval` stored it. None when no such approval is
+/// recorded. Only human_approved records written by `record_approval` carry the artifact.
+pub async fn load_approval(pool: &DbPool, tenant: &str, approval_id: &str) -> Result<Option<Signed>, String> {
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'",
+    )
+    .bind(tenant)
+    .bind(approval_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some((json,)) = row else { return Ok(None) };
+    let v: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let payload = &v["payload"];
+    if payload["approval"].is_null() || payload["envelope"].is_null() {
+        return Ok(None);
+    }
+    Ok(Some(Signed { envelope: payload["envelope"].clone(), payload: payload["approval"].clone() }))
+}
