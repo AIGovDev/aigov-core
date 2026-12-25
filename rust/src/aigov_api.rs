@@ -1743,9 +1743,6 @@ async fn approvals_route(
         envelope: approval.get("envelope").cloned().unwrap_or(Value::Null),
         payload: approval.get("payload").cloned().unwrap_or(Value::Null),
     };
-    if signed.payload["approver_id"].as_str() != Some(p.identity.as_str()) {
-        return api_error(StatusCode::FORBIDDEN, "APPROVER_IMPERSONATION", "The approval is signed in another approver's name than the authenticated principal.", "Record approvals only in your own name.", None).into_response();
-    }
     let trust = match hybrid_trust_from_env() {
         Ok(t) => t,
         Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "The authorization trust root is not usable.", "Configure AIGOV_AUTHORIZATION_TRUST_FILE.", Some(json!({ "raw": e }))).into_response(),
@@ -1759,6 +1756,36 @@ async fn approvals_route(
         Err(e) => return api_error(StatusCode::BAD_REQUEST, "AUTHORIZATION_BINDING_INVALID", "The promotion payload could not be bound.", "Send a JSON object.", Some(json!({ "raw": e }))).into_response(),
     };
     let now = crate::clock::host_now();
+    // Human identity: the verified (issuer, subject) of the approver, bound by Core's own registry. The approval's approver_id
+    // and signing issuer must be the ones registered for that human. Transport credentials never name the human.
+    let Some(assertion) = body.get("identity_assertion") else {
+        return api_error(StatusCode::UNAUTHORIZED, "IDENTITY_REQUIRED", "A human approval must carry a verified identity assertion.", "Submit through the approval gateway with the approver's identity.", None).into_response();
+    };
+    let (keys, bindings) = match (std::env::var("AIGOV_IDENTITY_KEYS_JSON"), std::env::var("AIGOV_HUMAN_BINDINGS_JSON")) {
+        (Ok(k), Ok(b)) => match (crate::identity_assertion::load_keys(&k), crate::identity_assertion::load_bindings(&b)) {
+            (Ok(k), Ok(b)) => (k, b),
+            (Err(e), _) | (_, Err(e)) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "The identity configuration is not usable.", "Fix the identity keys and bindings.", Some(json!({ "raw": e }))).into_response(),
+        },
+        _ => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "No identity keys and bindings are configured. Approvals are refused.", "Configure AIGOV_IDENTITY_KEYS_JSON and AIGOV_HUMAN_BINDINGS_JSON.", None).into_response(),
+    };
+    let verified = match crate::identity_assertion::verify(assertion, &keys, &crate::identity_assertion::Expect { now, tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args }) {
+        Ok(v) => v,
+        Err(reason) => return api_error(StatusCode::FORBIDDEN, "IDENTITY_REFUSED", "The identity assertion did not verify. Nothing was recorded.", "Obtain a fresh assertion for this approval.", Some(json!({ "reason": reason }))).into_response(),
+    };
+    let binding = match crate::identity_assertion::binding_for(&bindings, &verified.issuer, &verified.subject) {
+        Ok(Some(b)) => b.clone(),
+        Ok(None) => return api_error(StatusCode::FORBIDDEN, "IDENTITY_NOT_BOUND", "This human is not registered as an approver with Core.", "Register the approver explicitly.", None).into_response(),
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "The identity bindings are ambiguous.", "Fix the bindings.", Some(json!({ "raw": e }))).into_response(),
+    };
+    if binding.tenant != p.tenant {
+        return api_error(StatusCode::FORBIDDEN, "CROSS_TENANT_DELEGATION", "This human is not an approver of this tenant.", "Use the approver of this tenant.", None).into_response();
+    }
+    if signed.payload["approver_id"].as_str() != Some(binding.principal.as_str()) {
+        return api_error(StatusCode::FORBIDDEN, "APPROVER_IMPERSONATION", "The approval names an approver other than the verified human.", "Record approvals only in your own name.", None).into_response();
+    }
+    if signed.envelope["issuer_id"].as_str() != Some(binding.signer_issuer_id.as_str()) {
+        return api_error(StatusCode::FORBIDDEN, "APPROVER_IMPERSONATION", "The approval is not signed with the signing key registered for this human.", "Sign with your own registered key.", None).into_response();
+    }
     let action = Action { tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args, executor_audience: &audience };
     match crate::pg_authorization::record_approval(&st.pool, &p.tenant, &signed, &trust, Times { now, key_time: now }, &action).await {
         Ok(record_hash) => (

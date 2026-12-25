@@ -15,11 +15,15 @@ use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::{Duration, Utc};
+use ed25519_dalek::{Signer, SigningKey};
+use aigov_audit::identity_assertion::{self, signing_input};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
 const APPROVER: ([u8; 32], [u8; 32]) = ([0xa1; 32], [0xa2; 32]);
+const GATEWAY_SEED: [u8; 32] = [0xb1; 32];
+const IDP: &str = "https://idp.test";
 const REVOKER: ([u8; 32], [u8; 32]) = ([0xa5; 32], [0xa6; 32]);
 const CORE_SIGN: ([u8; 32], [u8; 32]) = ([0xa3; 32], [0xa4; 32]);
 const AUDIENCE: &str = "model-promotion";
@@ -59,6 +63,24 @@ fn approval_for(payload: &Value, approval_id: &str, approver: &str, expires: chr
         &signer("approvals", &APPROVER, t, now, &created),
     )
     .unwrap()
+}
+
+/// A gateway-signed identity assertion for (issuer, subject), bound to one action. Test fixture only: the gateway key is isolated.
+#[allow(clippy::too_many_arguments)]
+fn assertion(sub: &str, tenant: &str, tool: &str, args: &str, aud: &str, iat: chrono::DateTime<Utc>, exp: chrono::DateTime<Utc>, key: &SigningKey) -> Value {
+    let claims = json!({"iss": IDP, "sub": sub, "aud": aud, "tenant": tenant, "tool_name": tool, "args_binding_hash": args,
+        "iat": stamp(iat), "exp": stamp(exp)});
+    let sig = key.sign(&signing_input(&claims));
+    json!({"key_id": "gw-1", "claims": claims, "signature": STANDARD.encode(sig.to_bytes())})
+}
+
+fn valid_assertion(sub: &str, payload: &Value, now: chrono::DateTime<Utc>) -> Value {
+    let args = args_binding(payload).unwrap();
+    assertion(sub, TENANT, "model_promoted", &args, identity_assertion::AUDIENCE, now, now + Duration::minutes(5), &SigningKey::from_bytes(&GATEWAY_SEED))
+}
+
+fn approval_body(payload: &Value, approval: &Signed, identity: Value) -> Value {
+    json!({"promotion_payload": payload, "approval": {"envelope": approval.envelope, "payload": approval.payload}, "identity_assertion": identity})
 }
 
 async fn call(app: &axum::Router, method: &str, path: &str, key: &str, body: Option<&Value>) -> (StatusCode, Value) {
@@ -102,6 +124,20 @@ fn env_for_core(trust_path: &std::path::Path, seeds_path: &std::path::Path) {
     std::env::set_var("AIGOV_AUTHORIZATION_SIGNER_SEEDS_FILE", seeds_path);
     std::env::set_var("AIGOV_EXECUTOR_AUDIENCE", AUDIENCE);
     std::env::set_var("AIGOV_AUTHORIZATION_TTL_SECONDS", "300");
+    let gw = SigningKey::from_bytes(&GATEWAY_SEED).verifying_key();
+    std::env::set_var(
+        "AIGOV_IDENTITY_KEYS_JSON",
+        json!([{"key_id": "gw-1", "ed25519_public_key_base64": STANDARD.encode(gw.to_bytes()), "tenants": [TENANT]}]).to_string(),
+    );
+    std::env::set_var(
+        "AIGOV_HUMAN_BINDINGS_JSON",
+        json!([
+            {"issuer": IDP, "subject": "alice-sub", "tenant": TENANT, "principal": "approver:alice", "signer_issuer_id": "approvals"},
+            {"issuer": IDP, "subject": "bob-sub", "tenant": TENANT, "principal": "approver:bob", "signer_issuer_id": "approvals-bob"},
+            {"issuer": IDP, "subject": "carol-sub", "tenant": "other-tenant", "principal": "approver:carol", "signer_issuer_id": "approvals"},
+        ])
+        .to_string(),
+    );
     std::env::set_var("AIGOV_API_KEYS", "key-agent,key-approver,key-approver-bob");
     std::env::set_var(
         "AIGOV_API_KEYS_JSON",
@@ -140,22 +176,70 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     let app = build_router(build_app_state().await.expect("core state"));
 
     let payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-iss"});
-    let approval = approval_for(&payload, "ha-iss-1", "alice", now + Duration::hours(2), &t, now);
+    let approval = approval_for(&payload, "ha-iss-1", "approver:alice", now + Duration::hours(2), &t, now);
     let approval_json = json!({"envelope": approval.envelope, "payload": approval.payload});
 
     // 1. An approver credential records the approval in its own name.
-    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&json!({"promotion_payload": payload, "approval": approval_json}))).await;
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&payload, &approval, valid_assertion("alice-sub", &payload, now)))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
 
-    // 2. Impersonation: bob's credential may not record an approval signed in alice's name.
-    let (st, body) = call(&app, "POST", "/approvals", "key-approver-bob", Some(&json!({"promotion_payload": payload, "approval": approval_json}))).await;
-    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
-    assert_eq!(body["error"]["code"], "APPROVER_IMPERSONATION");
+    // 2. Negative identity cases. Each one is refused and records nothing.
+    let refused = |st: StatusCode, body: &Value, code: &str, reason: Option<&str>| {
+        assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+        assert_eq!(body["error"]["code"], code, "{body}");
+        if let Some(r) = reason {
+            assert_eq!(body["error"]["details"]["reason"], r, "{body}");
+        }
+    };
+    let neg_payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-neg"});
+    let neg_approval = approval_for(&neg_payload, "ha-neg", "approver:alice", now + Duration::hours(2), &t, now);
+    let neg_json = json!({"envelope": neg_approval.envelope, "payload": neg_approval.payload});
+    let key = SigningKey::from_bytes(&GATEWAY_SEED);
+    let args = args_binding(&neg_payload).unwrap();
+    let good = |sub: &str| assertion(sub, TENANT, "model_promoted", &args, identity_assertion::AUDIENCE, now, now + Duration::minutes(5), &key);
+    let post = |ident: Value| approval_body(&neg_payload, &neg_approval, ident);
 
-    // 3. The agent may not record an approval; an approver may not request an authorization.
-    let (st, body) = call(&app, "POST", "/approvals", "key-agent", Some(&json!({"promotion_payload": payload, "approval": approval_json}))).await;
+    // 2a. Forged assertion: the subject was changed after signing.
+    let mut forged = good("alice-sub");
+    forged["claims"]["sub"] = json!("bob-sub");
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(forged))).await;
+    refused(st, &body, "IDENTITY_REFUSED", Some("identity: bad_signature"));
+    // 2b. Incorrect audience: a validly signed assertion for another audience.
+    let wrong_aud = assertion("alice-sub", TENANT, "model_promoted", &args, "some-other-service", now, now + Duration::minutes(5), &key);
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(wrong_aud))).await;
+    refused(st, &body, "IDENTITY_REFUSED", Some("identity: audience_mismatch"));
+    // 2c. Expired assertion, and an over-long one.
+    let expired = assertion("alice-sub", TENANT, "model_promoted", &args, identity_assertion::AUDIENCE, now - Duration::minutes(20), now - Duration::minutes(10), &key);
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(expired))).await;
+    refused(st, &body, "IDENTITY_REFUSED", Some("identity: expired"));
+    let long = assertion("alice-sub", TENANT, "model_promoted", &args, identity_assertion::AUDIENCE, now, now + Duration::hours(2), &key);
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(long))).await;
+    refused(st, &body, "IDENTITY_REFUSED", Some("identity: lifetime_too_long"));
+    // 2d. An assertion bound to another promotion's arguments cannot approve this one.
+    let other_args = assertion("alice-sub", TENANT, "model_promoted", "0".repeat(64).as_str(), identity_assertion::AUDIENCE, now, now + Duration::minutes(5), &key);
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(other_args))).await;
+    refused(st, &body, "IDENTITY_REFUSED", Some("identity: argument_mismatch"));
+    // 2e. An unregistered human, with a valid assertion from the gateway.
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(good("mallory-sub")))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "IDENTITY_NOT_BOUND");
+    // 2f. Cross-tenant delegation: carol is registered for another tenant, asserted for this one.
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&post(good("carol-sub")))).await;
+    refused(st, &body, "CROSS_TENANT_DELEGATION", None);
+    // 2g. Identity substitution: bob's valid assertion, alice's approval. The approval names alice, not bob.
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver-bob", Some(&post(good("bob-sub")))).await;
+    refused(st, &body, "APPROVER_IMPERSONATION", None);
+    // 2h. No assertion at all: fail closed.
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&json!({"promotion_payload": neg_payload, "approval": neg_json}))).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["error"]["code"], "IDENTITY_REQUIRED");
+    // 2i. The agent may not record an approval, with or without an assertion.
+    let (st, body) = call(&app, "POST", "/approvals", "key-agent", Some(&approval_body(&payload, &approval, valid_assertion("alice-sub", &payload, now)))).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(body["error"]["code"], "ROLE_NOT_PERMITTED");
+    // 2j. Nothing from the refused cases was recorded.
+    let (st, body) = call(&app, "POST", "/authorizations", "key-agent", Some(&json!({"promotion_payload": neg_payload, "approval_id": "ha-neg", "run_id": "run-iss"}))).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "a refused approval is not recorded: {body}");
     let auth_req = json!({"promotion_payload": payload, "approval_id": "ha-iss-1", "run_id": "run-iss"});
     let (st, body) = call(&app, "POST", "/authorizations", "key-approver", Some(&auth_req)).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
@@ -193,9 +277,9 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
 
     // 9. A revoked authorization is refused at the commit boundary.
     let revoke_payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-revoked"});
-    let approval2 = approval_for(&revoke_payload, "ha-iss-rev", "alice", now + Duration::hours(2), &t, now);
+    let approval2 = approval_for(&revoke_payload, "ha-iss-rev", "approver:alice", now + Duration::hours(2), &t, now);
     let approval2_json = json!({"envelope": approval2.envelope, "payload": approval2.payload});
-    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&json!({"promotion_payload": revoke_payload, "approval": approval2_json}))).await;
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&revoke_payload, &approval2, valid_assertion("alice-sub", &revoke_payload, now)))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     let (st, body) = call(&app, "POST", "/authorizations", "key-agent", Some(&json!({"promotion_payload": revoke_payload, "approval_id": "ha-iss-rev", "run_id": "run-iss"}))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
@@ -212,8 +296,8 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
 
     // 10. An expired approval authorizes nothing new.
     let expired_payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-expired"});
-    let expired_approval = approval_for(&expired_payload, "ha-iss-exp", "alice", now - Duration::minutes(10), &t, now);
+    let expired_approval = approval_for(&expired_payload, "ha-iss-exp", "approver:alice", now - Duration::minutes(10), &t, now);
     let expired_json = json!({"envelope": expired_approval.envelope, "payload": expired_approval.payload});
-    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&json!({"promotion_payload": expired_payload, "approval": expired_json}))).await;
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&expired_payload, &expired_approval, valid_assertion("alice-sub", &expired_payload, now)))).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "an already-expired approval is refused at recording: {body}");
 }
