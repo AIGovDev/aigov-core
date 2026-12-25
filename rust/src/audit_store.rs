@@ -1713,3 +1713,42 @@ pub fn encode_stored_record_line(prev_hash: &str, event_json: &str) -> String {
 pub fn genesis_hash() -> &'static str {
     GENESIS
 }
+
+/// A run's records and the file ledger's head, from ONE read of the file: both describe the same bytes.
+#[derive(Debug, Clone)]
+pub struct FileRunSnapshot {
+    pub head_record_count: usize,
+    pub head_hash: Option<String>,
+    pub records: Vec<StoredRecord>,
+}
+
+pub fn run_snapshot_from_file(log_path: &str, run_id: &str) -> Result<FileRunSnapshot, String> {
+    let text = match std::fs::read_to_string(log_path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("ledger read failed: {e}")),
+    };
+    let mut all: Vec<StoredRecord> = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        all.push(serde_json::from_str(t).map_err(|e| format!("ledger record is not valid: {e}"))?);
+    }
+    let records = all
+        .iter()
+        .filter(|r| {
+            serde_json::from_str::<serde_json::Value>(&r.event_json)
+                .ok()
+                .and_then(|v| v.get("run_id").and_then(|x| x.as_str()).map(|s| s == run_id))
+                .unwrap_or(false)
+        })
+        .cloned()
+        .collect();
+    Ok(FileRunSnapshot {
+        head_record_count: all.len(),
+        head_hash: all.last().map(|r| r.record_hash.clone()),
+        records,
+    })
+}

@@ -744,3 +744,52 @@ pub async fn cutover_state(pool: &DbPool, tenant: &str) -> Result<Option<String>
     .map_err(|e| format!("cutover state read failed: {e}"))?;
     Ok(row.map(|r| r.0))
 }
+
+/// One record of a run as stored, for a read-only snapshot.
+#[derive(Debug, Clone)]
+pub struct SnapshotRecord {
+    pub seq: i64,
+    pub event_json: String,
+    pub prev_hash: String,
+    pub record_hash: String,
+}
+
+/// A run's records and the tenant's ledger head, read in ONE read-only, repeatable-read transaction. Both come from the same
+/// committed state of the ledger: the head is never newer or older than the records it is reported with.
+#[derive(Debug, Clone)]
+pub struct RunSnapshot {
+    pub head_seq: i64,
+    pub head_hash: String,
+    pub records: Vec<SnapshotRecord>,
+}
+
+pub async fn run_snapshot(pool: &DbPool, tenant: &str, run_id: &str) -> Result<RunSnapshot, String> {
+    let mut tx = pool.begin().await.map_err(|e| format!("snapshot transaction failed: {e}"))?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| format!("snapshot transaction failed: {e}"))?;
+    let head: Option<(i64, String)> = sqlx::query_as("SELECT seq, head_hash FROM ledger_heads WHERE tenant_id = $1")
+        .bind(tenant)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| format!("snapshot read failed: {e}"))?;
+    let rows: Vec<(i64, String, String, String)> = sqlx::query_as(
+        "SELECT seq, event_json, prev_hash, record_hash FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
+    )
+    .bind(tenant)
+    .bind(run_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|e| format!("snapshot read failed: {e}"))?;
+    tx.commit().await.map_err(|e| format!("snapshot transaction failed: {e}"))?;
+    let (head_seq, head_hash) = head.ok_or_else(|| "the tenant ledger has no head".to_string())?;
+    Ok(RunSnapshot {
+        head_seq,
+        head_hash,
+        records: rows
+            .into_iter()
+            .map(|(seq, event_json, prev_hash, record_hash)| SnapshotRecord { seq, event_json, prev_hash, record_hash })
+            .collect(),
+    })
+}

@@ -410,6 +410,7 @@ pub fn build_router(state: AppState) -> Router {
             get(get_execution_authorization_status),
         )
         .route("/compliance-summary", get(get_compliance_summary_query))
+        .route("/evidence-records/{run_id}", get(get_evidence_records))
         .route(
             "/compliance-summary/{run_id}",
             get(get_compliance_summary_path),
@@ -2422,6 +2423,110 @@ async fn get_compliance_summary_path(
     Path(run_id): Path<String>,
 ) -> impl IntoResponse {
     compliance_summary_for_run(&st, &headers, &extensions, &run_id).await
+}
+
+/// `GET /evidence-records/{run_id}`: a tenant-scoped, read-only, consistent snapshot of one run's authoritative evidence. It
+/// carries the run's records with their hashes, the ledger head read in the same snapshot, the existing checkpoint artifact
+/// (file ledger) and the events digest that Core computes. Compliance Engine assembles its export and reports from it and
+/// computes no authoritative hash or checkpoint of its own.
+async fn get_evidence_records(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+    Path(run_id): Path<String>,
+) -> axum::response::Response {
+    let tenant_id = match resolve_tenant(&st, &headers, &extensions).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let log_path = ledger_path_for_tenant(&tenant_id);
+    // (sequence, event_json, prev_hash, record_hash) per record; sequence is absent for the file ledger.
+    let (records, head_seq, head_hash, checkpoint): (Vec<(Option<i64>, String, String, String)>, Option<i64>, String, Value) =
+        match st.ledger_backend {
+            LedgerBackend::Postgres => match crate::pg_ledger::run_snapshot(&st.pool, &tenant_id, &run_id).await {
+                Ok(snap) => (
+                    snap.records.into_iter().map(|r| (Some(r.seq), r.event_json, r.prev_hash, r.record_hash)).collect(),
+                    Some(snap.head_seq),
+                    snap.head_hash,
+                    Value::Null,
+                ),
+                Err(e) => return evidence_records_unavailable(&e),
+            },
+            LedgerBackend::Filesystem => {
+                let snap = match crate::audit_store::run_snapshot_from_file(&log_path, &run_id) {
+                    Ok(s) => s,
+                    Err(e) => return evidence_records_unavailable(&e),
+                };
+                let checkpoint = crate::audit_store::latest_checkpoint(&log_path)
+                    .ok()
+                    .flatten()
+                    .and_then(|c| serde_json::to_value(c).ok())
+                    .unwrap_or(Value::Null);
+                (
+                    snap.records.into_iter().map(|r| (None, r.event_json, r.prev_hash, r.record_hash)).collect(),
+                    Some(snap.head_record_count as i64),
+                    snap.head_hash.unwrap_or_default(),
+                    checkpoint,
+                )
+            }
+        };
+    if records.is_empty() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "ok": false,
+                "code": "run_not_found",
+                "error": "run_not_found",
+                "message": "No events for run_id in tenant ledger.",
+                "run_id": run_id,
+            })),
+        )
+            .into_response();
+    }
+    let mut events: Vec<crate::schema::EvidenceEvent> = Vec::with_capacity(records.len());
+    let mut out_records: Vec<Value> = Vec::with_capacity(records.len());
+    for (seq, event_json, prev_hash, record_hash) in &records {
+        let event: crate::schema::EvidenceEvent = match serde_json::from_str(event_json) {
+            Ok(e) => e,
+            Err(e) => return evidence_records_unavailable(&format!("stored record is not an event: {e}")),
+        };
+        out_records.push(json!({
+            "seq": seq,
+            "prev_hash": prev_hash,
+            "record_hash": record_hash,
+            "event": serde_json::to_value(&event).unwrap_or(Value::Null),
+        }));
+        events.push(event);
+    }
+    let events = crate::bundle::canonicalize_evidence_events(events);
+    let events_content_sha256 = crate::bundle::portable_evidence_digest_v1(&run_id, &events);
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "schema_version": "aigov.evidence_records.v1",
+            "run_id": run_id,
+            "ledger_head": { "seq": head_seq, "record_hash": head_hash },
+            "checkpoint": checkpoint,
+            "records": out_records,
+            "events_content_sha256": events_content_sha256,
+        })),
+    )
+        .into_response()
+}
+
+fn evidence_records_unavailable(detail: &str) -> axum::response::Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "ok": false,
+            "code": "evidence_records_unavailable",
+            "error": "evidence_records_unavailable",
+            "message": "The authoritative evidence could not be read consistently. Nothing was returned; retry.",
+            "detail": detail,
+        })),
+    )
+        .into_response()
 }
 
 async fn compliance_summary_for_run(
