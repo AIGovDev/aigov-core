@@ -782,8 +782,24 @@ pub async fn run_snapshot(pool: &DbPool, tenant: &str, run_id: &str) -> Result<R
     .fetch_all(&mut *tx)
     .await
     .map_err(|e| format!("snapshot read failed: {e}"))?;
+    // The head must name a stored record of this same snapshot. A head that does not match its record is refused, never reported.
+    // A tenant that has never appended has no head and no records: an empty snapshot, not an error.
+    let Some((head_seq, head_hash)) = head else {
+        tx.commit().await.map_err(|e| format!("snapshot transaction failed: {e}"))?;
+        return Ok(RunSnapshot { head_seq: 0, head_hash: String::new(), records: Vec::new() });
+    };
+    let head_row: Option<(String,)> =
+        sqlx::query_as("SELECT record_hash FROM ledger_events WHERE tenant_id = $1 AND seq = $2")
+            .bind(tenant)
+            .bind(head_seq)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|e| format!("snapshot read failed: {e}"))?;
     tx.commit().await.map_err(|e| format!("snapshot transaction failed: {e}"))?;
-    let (head_seq, head_hash) = head.ok_or_else(|| "the tenant ledger has no head".to_string())?;
+    match head_row {
+        Some((h,)) if h == head_hash => {}
+        _ => return Err("snapshot inconsistent: the ledger head does not match its record".to_string()),
+    }
     Ok(RunSnapshot {
         head_seq,
         head_hash,
