@@ -71,11 +71,18 @@ struct Artifacts {
 }
 
 fn artifacts(id: &str, auth_id: &str, t: &TrustStore, now: chrono::DateTime<Utc>, auth_issued: chrono::DateTime<Utc>, auth_expires: chrono::DateTime<Utc>) -> Artifacts {
+    artifacts_for(id, auth_id, t, now, auth_issued, auth_expires, "model_promoted", AUDIENCE)
+}
+
+/// As `artifacts`, for an explicit tool and executor audience. A correctly signed artifact for another action or executor must
+/// still be refused, because the verifier compares it with the server's own context.
+#[allow(clippy::too_many_arguments)]
+fn artifacts_for(id: &str, auth_id: &str, t: &TrustStore, now: chrono::DateTime<Utc>, auth_issued: chrono::DateTime<Utc>, auth_expires: chrono::DateTime<Utc>, tool: &str, audience: &str) -> Artifacts {
     let payload = json!({"ai_system_id": "sys-1", "model_version_id": format!("mv-{id}")});
     let hash = args_binding(&payload).unwrap();
     let approval_id = format!("ha-{id}");
     let approval = sign_approval(
-        &build_approval(&approval_id, "tenant-m1", "alice", "model_promoted", &hash, &stamp(now - Duration::hours(2)), &stamp(now + Duration::hours(4))),
+        &build_approval(&approval_id, "tenant-m1", "alice", tool, &hash, &stamp(now - Duration::hours(2)), &stamp(now + Duration::hours(4))),
         &signer("approvals", &APPROVER, t, now),
     )
     .unwrap();
@@ -84,9 +91,9 @@ fn artifacts(id: &str, auth_id: &str, t: &TrustStore, now: chrono::DateTime<Utc>
             authorization_id: auth_id,
             tenant: "tenant-m1",
             run_id: "run-m1",
-            tool_name: "model_promoted",
+            tool_name: tool,
             args_binding_hash: &hash,
-            executor_audience: AUDIENCE,
+            executor_audience: audience,
             approval_id: &approval_id,
             issued_at_utc: &stamp(auth_issued),
             expires_at_utc: &stamp(auth_expires),
@@ -251,6 +258,20 @@ async fn model_promotion_over_http_is_authorized_only_by_the_hybrid_layer_at_the
     std::env::set_var("AIGOV_AUTHORIZATION_TRUST_FILE", trust_path.to_string_lossy().to_string());
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(body["error"]["code"], "AUTHORIZATION_UNAVAILABLE");
+    assert_eq!(promotions(&pool, tenant).await, 1);
+
+    // K. Correctly signed artifacts that name another executor, or another action, are refused: the verifier compares them with
+    // the server's own execution context, not with what the artifact claims.
+    let other_exec = artifacts_for("otherexec", "auth-otherexec", &t, now, now - Duration::minutes(5), now + Duration::hours(1), "model_promoted", "some-other-executor");
+    record_approval(&pool, tenant, &other_exec.approval, &t, Times { now, key_time: now }, &Action { tenant, tool_name: "model_promoted", args_binding_hash: &args_binding(&other_exec.payload).unwrap(), executor_audience: "some-other-executor" }).await.unwrap();
+    let (st, body) = post(&app, "key-m1-agent", &event("pr-otherexec", &other_exec.payload, Some(&other_exec))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["details"]["reason"], "audience_mismatch", "{body}");
+    let other_tool = artifacts_for("othertool", "auth-othertool", &t, now, now - Duration::minutes(5), now + Duration::hours(1), "write_file", AUDIENCE);
+    record_approval(&pool, tenant, &other_tool.approval, &t, Times { now, key_time: now }, &Action { tenant, tool_name: "write_file", args_binding_hash: &args_binding(&other_tool.payload).unwrap(), executor_audience: AUDIENCE }).await.unwrap();
+    let (st, body) = post(&app, "key-m1-agent", &event("pr-othertool", &other_tool.payload, Some(&other_tool))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["details"]["reason"], "action_mismatch", "{body}");
     assert_eq!(promotions(&pool, tenant).await, 1);
 
     // K. Concurrency: eight promotions race for one approval; exactly one is recorded.
