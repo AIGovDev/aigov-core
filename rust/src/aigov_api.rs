@@ -73,6 +73,13 @@ struct RunIdQuery {
 /// Bundle digest versions. `aigov.bundle.v2` is the canonical digest: policy version and log label are Core's own.
 /// `aigov.bundle.v1` reproduces the digest the Compliance Engine computed before Core was canonical: the caller states
 /// the policy version it recorded, and the label is `rust/<ledger path>`. Nothing about the events changes between them.
+/// The event type that promotes a model. It is authorized like a consequential call (see the promotion gate in ingest).
+const PROMOTION_EVENT_TYPE: &str = "model_promoted";
+
+fn payload_text(event: &crate::schema::EvidenceEvent, key: &str) -> String {
+    event.payload.get(key).and_then(|v| v.as_str()).unwrap_or("").trim().to_string()
+}
+
 const BUNDLE_DIGEST_V2: &str = "aigov.bundle.v2";
 const BUNDLE_DIGEST_V1: &str = "aigov.bundle.v1";
 
@@ -882,6 +889,15 @@ async fn post_evidence(
     let log_path = ledger_path_for_tenant(&tenant_id);
     let policy_version = active_policy_version(&st, &tenant_id);
 
+    // A model promotion is authorized by a verified human approval, exactly like a consequential call: the approval is
+    // checked and consumed under the ledger lock (or in the same transaction), and an event without one is refused.
+    if event.event_type == PROMOTION_EVENT_TYPE && payload_text(&event, "approval_event_id").is_empty() {
+        return policy_violation_response(
+            &policy_version,
+            "policy_violation: a human approval is required reason=approval_missing",
+        );
+    }
+
     // Authenticated principals. When configured, the caller's key decides the principal, its role, and the event
     // types it may post. Core writes the authenticated fields itself, so a client cannot choose its own identity.
     let principal = if crate::principals::principals_configured() {
@@ -1118,6 +1134,7 @@ async fn post_evidence(
     // Events gated on an approval are checked again under the ledger lock, so a single approval cannot be
     // consumed twice by concurrent requests. Other events keep the existing path.
     let needs_locked_check = principal.is_some()
+        || event.event_type == PROMOTION_EVENT_TYPE
         || st
             .policy_store
             .event_type_requires_unconsumed_approval(&tenant_id, &event.event_type);
@@ -1159,7 +1176,9 @@ async fn post_evidence(
                 .map_err(|v| v.to_string())?;
             // With issuance enabled, Core issues an authorization only for a consequential call that names a real approval,
             // whatever the policy says. Checked under the lock, so two calls cannot both use one approval.
-            if check_prepared.is_some() && check_event.event_type == "consequential_tool_call" {
+            if (check_prepared.is_some() && check_event.event_type == "consequential_tool_call")
+                || check_event.event_type == PROMOTION_EVENT_TYPE
+            {
                 let in_force: Vec<(String, String)> = check_store
                     .in_force_revisions()
                     .iter()
@@ -1350,8 +1369,9 @@ async fn append_postgres(
     let tool_name = payload_str("tool_name");
     let args_hash = payload_str("args_binding_hash");
     let approval = payload_str("approval_event_id");
-    let consumes = (event.event_type == "consequential_tool_call" && !approval.is_empty())
-        .then(|| approval.clone());
+    let consumes = ((event.event_type == "consequential_tool_call" || event.event_type == PROMOTION_EVENT_TYPE)
+        && !approval.is_empty())
+    .then(|| approval.clone());
 
     let policy_raw: Result<Vec<(String, u64, String)>, String> = st
         .policy_store
@@ -1413,7 +1433,7 @@ async fn append_postgres(
         check_store
             .enforce_ingest_for_request(&check_tenant, &check_event, &view)
             .map_err(|v| v.to_string())?;
-        if has_plan && check_event.event_type == "consequential_tool_call" {
+        if (has_plan && check_event.event_type == "consequential_tool_call") || check_event.event_type == PROMOTION_EVENT_TYPE {
             let in_force: Vec<(String, String)> = check_store
                 .in_force_revisions()
                 .iter()
