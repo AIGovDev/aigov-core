@@ -1138,7 +1138,7 @@ async fn post_evidence(
         .policy_store
         .enforce_ingest_for_request(&tenant_id, &event, &ledger_view)
     {
-        return policy_violation_response(&policy_version, &v.to_string());
+        return policy_violation_response_coded(&policy_version, &v.code, &v.message);
     }
 
     // Events gated on an approval are checked again under the ledger lock, so a single approval cannot be
@@ -2099,6 +2099,23 @@ fn duplicate_outcome(
             .into_response()
         }
     }
+}
+
+/// A policy refusal that carries the policy's own code, so clients can act on which rule refused.
+fn policy_violation_response_coded(policy_version: &str, code: &str, message: &str) -> axum::response::Response {
+    api_error_with(
+        StatusCode::BAD_REQUEST,
+        "policy_violation",
+        message,
+        "Fix the event payload or ordering per policy documentation.",
+        Some(json!({ "policy_code": code })),
+        Some(json!({
+            "code": code,
+            "policy_version": policy_version,
+            "metering": if metering::metering_enabled() { "on" } else { "off" },
+        })),
+    )
+    .into_response()
 }
 
 fn policy_violation_response(policy_version: &str, message: &str) -> axum::response::Response {
