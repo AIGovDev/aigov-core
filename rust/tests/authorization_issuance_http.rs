@@ -83,6 +83,32 @@ fn approval_body(payload: &Value, approval: &Signed, identity: Value) -> Value {
     json!({"promotion_payload": payload, "approval": {"envelope": approval.envelope, "payload": approval.payload}, "identity_assertion": identity})
 }
 
+/// A promotion payload with the full linkage that Core's prerequisites require.
+fn full_payload(mv: &str) -> Value {
+    json!({"ai_system_id": "sys-1", "dataset_id": "ds-1", "model_version_id": mv, "assessment_id": "a-1", "risk_id": "r-1",
+        "dataset_governance_commitment": "basic"})
+}
+
+/// The evaluation (agent) and the approving risk review (approver) that the promotion of `mv` requires, posted through /evidence.
+async fn post_prerequisites(app: &axum::Router, agent_key: &str, approver_key: &str, mv: &str, run: &str) {
+    let eval = json!({"event_id": format!("prq-eval-{mv}"), "event_type": "evaluation_reported", "ts_utc": "2026-12-25T10:00:00Z",
+        "actor": "agent", "system": "prq", "run_id": run, "payload": {"ai_system_id": "sys-1", "dataset_id": "ds-1",
+        "model_version_id": mv, "metric": "accuracy", "value": 0.95, "threshold": 0.8, "passed": true}});
+    let review = json!({"event_id": format!("prq-review-{mv}"), "event_type": "risk_reviewed", "ts_utc": "2026-12-25T10:00:00Z",
+        "actor": "risk_officer", "system": "prq", "run_id": run, "payload": {"ai_system_id": "sys-1", "dataset_id": "ds-1",
+        "model_version_id": mv, "assessment_id": "a-1", "risk_id": "r-1", "dataset_governance_commitment": "basic",
+        "decision": "approve", "reviewer": "risk_officer", "justification": "test"}});
+    for (k, body) in [(agent_key, eval), (approver_key, review)] {
+        let res = app.clone().oneshot(
+            axum::http::Request::builder().method("POST").uri("/evidence")
+                .header(axum::http::header::AUTHORIZATION, format!("Bearer {k}"))
+                .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .body(axum::body::Body::from(body.to_string())).unwrap(),
+        ).await.unwrap();
+        assert_eq!(res.status(), axum::http::StatusCode::OK, "prerequisite refused for {mv}");
+    }
+}
+
 async fn call(app: &axum::Router, method: &str, path: &str, key: &str, body: Option<&Value>) -> (StatusCode, Value) {
     let res = app
         .clone()
@@ -174,8 +200,10 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     let t = trust();
     let now = Utc::now();
     let app = build_router(build_app_state().await.expect("core state"));
+    post_prerequisites(&app, "key-agent", "key-approver", "mv-iss", "run-iss").await;
+    post_prerequisites(&app, "key-agent", "key-approver", "mv-revoked", "run-iss").await;
 
-    let payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-iss"});
+    let payload = full_payload("mv-iss");
     let approval = approval_for(&payload, "ha-iss-1", "approver:alice", now + Duration::hours(2), &t, now);
     let approval_json = json!({"envelope": approval.envelope, "payload": approval.payload});
 
@@ -191,7 +219,7 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
             assert_eq!(body["error"]["details"]["reason"], r, "{body}");
         }
     };
-    let neg_payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-neg"});
+    let neg_payload = full_payload("mv-neg");
     let neg_approval = approval_for(&neg_payload, "ha-neg", "approver:alice", now + Duration::hours(2), &t, now);
     let neg_json = json!({"envelope": neg_approval.envelope, "payload": neg_approval.payload});
     let key = SigningKey::from_bytes(&GATEWAY_SEED);
@@ -276,7 +304,7 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     assert_eq!(body["error"]["code"], "APPROVAL_CONSUMED");
 
     // 9. A revoked authorization is refused at the commit boundary.
-    let revoke_payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-revoked"});
+    let revoke_payload = full_payload("mv-revoked");
     let approval2 = approval_for(&revoke_payload, "ha-iss-rev", "approver:alice", now + Duration::hours(2), &t, now);
     let approval2_json = json!({"envelope": approval2.envelope, "payload": approval2.payload});
     let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&revoke_payload, &approval2, valid_assertion("alice-sub", &revoke_payload, now)))).await;
@@ -294,8 +322,25 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(body["error"]["details"]["reason"], "authorization_revoked", "{body}");
 
+    // 9b. A fully authorized promotion without a passed evaluation is refused by Core's prerequisites, and nothing is written.
+    let noeval = full_payload("mv-noeval");
+    let noeval_approval = approval_for(&noeval, "ha-noeval", "approver:alice", now + Duration::hours(2), &t, now);
+    let noeval_json = json!({"envelope": noeval_approval.envelope, "payload": noeval_approval.payload});
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&noeval, &noeval_approval, valid_assertion("alice-sub", &noeval, now)))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let (st, body) = call(&app, "POST", "/authorizations", "key-agent", Some(&json!({"promotion_payload": noeval, "approval_id": "ha-noeval", "run_id": "run-iss"}))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let noeval_auth = body["authorization"].clone();
+    let (st, body) = call(&app, "POST", "/evidence", "key-agent", Some(&promotion_event("pr-noeval", &noeval, Some(&noeval_auth), Some(&noeval_json)))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert!(body["error"]["details"]["reason"].as_str().unwrap_or_default().contains("passed evaluation_reported"), "{body}");
+    // The approval was not consumed by the refused promotion: a later, prerequisite-satisfying promotion still works.
+    post_prerequisites(&app, "key-agent", "key-approver", "mv-noeval", "run-iss").await;
+    let (st, body) = call(&app, "POST", "/evidence", "key-agent", Some(&promotion_event("pr-noeval-2", &noeval, Some(&noeval_auth), Some(&noeval_json)))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+
     // 10. An expired approval authorizes nothing new.
-    let expired_payload = json!({"ai_system_id": "sys-1", "model_version_id": "mv-expired"});
+    let expired_payload = full_payload("mv-expired");
     let expired_approval = approval_for(&expired_payload, "ha-iss-exp", "approver:alice", now - Duration::minutes(10), &t, now);
     let expired_json = json!({"envelope": expired_approval.envelope, "payload": expired_approval.payload});
     let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&expired_payload, &expired_approval, valid_assertion("alice-sub", &expired_payload, now)))).await;

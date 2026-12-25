@@ -70,6 +70,32 @@ struct Artifacts {
     payload: Value,
 }
 
+/// A promotion payload with the full linkage that Core's prerequisites require.
+fn full_payload(mv: &str) -> Value {
+    json!({"ai_system_id": "sys-1", "dataset_id": "ds-1", "model_version_id": mv, "assessment_id": "a-1", "risk_id": "r-1",
+        "dataset_governance_commitment": "basic"})
+}
+
+/// The evaluation (agent) and the approving risk review (approver) that the promotion of `mv` requires, posted through /evidence.
+async fn post_prerequisites(app: &axum::Router, agent_key: &str, approver_key: &str, mv: &str, run: &str) {
+    let eval = json!({"event_id": format!("prq-eval-{mv}"), "event_type": "evaluation_reported", "ts_utc": "2026-12-25T10:00:00Z",
+        "actor": "agent", "system": "prq", "run_id": run, "payload": {"ai_system_id": "sys-1", "dataset_id": "ds-1",
+        "model_version_id": mv, "metric": "accuracy", "value": 0.95, "threshold": 0.8, "passed": true}});
+    let review = json!({"event_id": format!("prq-review-{mv}"), "event_type": "risk_reviewed", "ts_utc": "2026-12-25T10:00:00Z",
+        "actor": "risk_officer", "system": "prq", "run_id": run, "payload": {"ai_system_id": "sys-1", "dataset_id": "ds-1",
+        "model_version_id": mv, "assessment_id": "a-1", "risk_id": "r-1", "dataset_governance_commitment": "basic",
+        "decision": "approve", "reviewer": "risk_officer", "justification": "test"}});
+    for (k, body) in [(agent_key, eval), (approver_key, review)] {
+        let res = app.clone().oneshot(
+            axum::http::Request::builder().method("POST").uri("/evidence")
+                .header(axum::http::header::AUTHORIZATION, format!("Bearer {k}"))
+                .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .body(axum::body::Body::from(body.to_string())).unwrap(),
+        ).await.unwrap();
+        assert_eq!(res.status(), axum::http::StatusCode::OK, "prerequisite refused for {mv}");
+    }
+}
+
 fn artifacts(id: &str, auth_id: &str, t: &TrustStore, now: chrono::DateTime<Utc>, auth_issued: chrono::DateTime<Utc>, auth_expires: chrono::DateTime<Utc>) -> Artifacts {
     artifacts_for(id, auth_id, t, now, auth_issued, auth_expires, "model_promoted", AUDIENCE)
 }
@@ -78,7 +104,7 @@ fn artifacts(id: &str, auth_id: &str, t: &TrustStore, now: chrono::DateTime<Utc>
 /// still be refused, because the verifier compares it with the server's own context.
 #[allow(clippy::too_many_arguments)]
 fn artifacts_for(id: &str, auth_id: &str, t: &TrustStore, now: chrono::DateTime<Utc>, auth_issued: chrono::DateTime<Utc>, auth_expires: chrono::DateTime<Utc>, tool: &str, audience: &str) -> Artifacts {
-    let payload = json!({"ai_system_id": "sys-1", "model_version_id": format!("mv-{id}")});
+    let payload = full_payload(&format!("mv-{id}"));
     let hash = args_binding(&payload).unwrap();
     let approval_id = format!("ha-{id}");
     let approval = sign_approval(
@@ -175,6 +201,9 @@ async fn model_promotion_over_http_is_authorized_only_by_the_hybrid_layer_at_the
     let t = trust();
     let now = Utc::now();
     let app = build_router(build_app_state().await.expect("core state"));
+    for mv in ["mv-ok", "mv-forge", "mv-exp", "mv-rev", "mv-bind", "mv-other", "mv-notrust", "mv-otherexec", "mv-othertool", "mv-race"] {
+        post_prerequisites(&app, "key-m1-agent", "key-m1-approver", mv, "run-m1").await;
+    }
     let tenant = "tenant-m1";
 
     // Record each approval through Core's approval path, as the approval process does.

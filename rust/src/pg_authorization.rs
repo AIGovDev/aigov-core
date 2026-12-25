@@ -233,7 +233,8 @@ pub async fn append_authorized(
         pool,
         request,
         pins,
-        |_| Ok(()),
+        // Core's authoritative prerequisites for a promotion, checked over the run's events under the head lock.
+        |events: &[crate::schema::EvidenceEvent]| crate::promotion_prerequisites::check(events, c.event_type, c.event_json),
         |_| Ok(c.event_json.to_string()),
         None::<fn(&str, DateTime<Utc>) -> Result<crate::pg_ledger::Signed, String>>,
     )
@@ -241,6 +242,7 @@ pub async fn append_authorized(
     match result {
         Ok(appended) => Ok(appended.record_hash),
         Err(AppendError::AuthorizationRefused(reason)) => Err(Refusal::Invalid(reason)),
+        Err(AppendError::PolicyRejected(reason)) => Err(Refusal::Invalid(reason)),
         Err(AppendError::ApprovalConsumed) => Err(Refusal::Replayed),
         Err(AppendError::ApprovalNotFound) => Err(Refusal::ApprovalNotRecorded),
         Err(AppendError::Duplicate(stored)) => Err(Refusal::Duplicate(stored)),
