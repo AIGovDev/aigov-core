@@ -211,6 +211,28 @@ jobs:
             fi
           fi
 
+          # Merge groups have no pull_request identity. The PR checks already
+          # enforce the Dependabot exception on each PR before queue admission.
+          # Re-evaluate the *entire* group diff and exempt only manifest-only
+          # groups. Never exempt workflow/bootstrap files or mixed code changes.
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ] && [ -n "${CHANGED_FILES}" ] \
+            && [ -z "${REPORTS_CHANGED}" ]; then
+            only_manifests="true"
+            while IFS= read -r path; do
+              [ -n "${path}" ] || continue
+              if ! is_dependency_manifest_path "${path}"; then
+                only_manifests="false"
+                break
+              fi
+            done <<< "${CHANGED_FILES}"
+            if [ "${only_manifests}" = "true" ]; then
+              NEEDS_REPORT="false"
+              CORE_CHANGED_FLAG="false"
+              RUN_ARTIFACT_GATE="false"
+              echo "Merge group contains only dependency manifests; individual PR checks govern admission."
+            fi
+          fi
+
           {
             echo "---- compliance changes job debug ----"
             echo "github.actor=${GITHUB_ACTOR}"
