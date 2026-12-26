@@ -54,7 +54,7 @@ runs-postgres = [
   "psycopg[binary]>=3.3.11",
 ]
 agent-reference = [
-  "smolagents==1.26.0",
+  "smolagents==1.26.1",
 ]
 
 [build-system]
