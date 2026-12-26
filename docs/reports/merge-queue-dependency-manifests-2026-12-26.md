@@ -11,3 +11,11 @@ For merge_group only, evaluate the complete base-to-head diff. Manifest-only gro
 ## Validation
 
 Ran python3 scripts/ci/test_compliance_change_flags.py against the modified workflow in a temporary Git repository. Eight scenarios passed, including manifest-only merge groups, mixed code changes, workflow changes, and failed diffs. Full GitHub CI and queue execution remain to be verified.
+
+## Evaluation gate
+
+Eight local scenarios passed. GitHub CI and a merge-group run are required to confirm the fix in the queue.
+
+## Human approval gate
+
+Merge through the existing protected queue after required checks pass. No branch protection or CLA checks are bypassed.
