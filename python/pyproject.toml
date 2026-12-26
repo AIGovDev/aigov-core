@@ -39,7 +39,7 @@ aigov = "aigov_py.cli:main"
 [project.optional-dependencies]
 pqc = ["cryptography>=51.0.1,<52"]
 server = [
-  "fastapi>=0.168.1",
+  "fastapi>=0.168.4",
   "uvicorn>=0.58.0"
 ]
 dev = [
