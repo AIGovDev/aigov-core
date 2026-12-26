@@ -90,7 +90,7 @@ def commit(repo: Path, path: str, text: str) -> str:
 
 
 def run_step(repo: Path, script: str, env_block: dict[str, str], *, head_sha: str,
-             base_ref: str = "staging") -> tuple[int, dict[str, str]]:
+             base_ref: str = "staging", event: str = "pull_request", base_sha: str = "") -> tuple[int, dict[str, str]]:
     # The workflow passes event values through env; the script reads only those variables. Any expression left in the
     # script is not meaningful locally and is removed.
     script = script.replace("${{ github.base_ref }}", base_ref)
@@ -104,7 +104,9 @@ def run_step(repo: Path, script: str, env_block: dict[str, str], *, head_sha: st
     env = dict(os.environ)
     env.update(local_env(env_block, base_ref))
     env.update(
-        GITHUB_EVENT_NAME="pull_request",
+        GITHUB_EVENT_NAME=event,
+        MG_BASE_SHA=base_sha,
+        MG_HEAD_SHA=head_sha,
         GITHUB_OUTPUT=str(out),
         GITHUB_STEP_SUMMARY=str(summary),
         GITHUB_SHA=head_sha,
@@ -156,6 +158,23 @@ def main() -> int:
         if rc == 0:
             failures.append(f"broken base passed silently: flags={flags}")
 
+        # Merge groups lack PR identity. Manifest-only diffs should match the
+        # Dependabot PR exception, while mixed code must still require a report.
+        for index, paths, expected in [
+            (5, ["rust/Cargo.lock"], "false"),
+            (6, ["python/pyproject.toml"], "false"),
+            (7, ["rust/Cargo.lock", "rust/src/policy.rs"], "true"),
+            (8, [".github/workflows/compliance.yml"], "true"),
+        ]:
+            repo, base = make_repo(tmp / f"s{index}")
+            git(repo, "remote", "add", "origin", str(repo))
+            for path in paths:
+                head = commit(repo, path, "changed\\n")
+            rc, flags = run_step(repo, script, env_block, head_sha=head,
+                                 event="merge_group", base_sha=base)
+            if rc != 0 or flags.get("needs_report") != expected:
+                failures.append(f"merge group {paths}: rc={rc} flags={flags}")
+
         # Scenario 4: the diff itself fails after fetch and merge-base succeeded. Reproduced with a git wrapper that fails
         # only 'git diff'. The step must fail; it must not report "no core changes".
         repo, _ = make_repo(tmp / "s4")
@@ -186,7 +205,7 @@ def main() -> int:
         for f in failures:
             print("FAIL:", f, file=sys.stderr)
         return 1
-    print("compliance change-flag negative controls: 4 passed")
+    print("compliance change-flag negative controls: 8 passed")
     return 0
 
 
