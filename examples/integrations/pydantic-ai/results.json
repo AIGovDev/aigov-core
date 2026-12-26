@@ -1,0 +1,268 @@
+{
+  "cases": [
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "framework_denied",
+      "core_attempts": [],
+      "framework_approval": false,
+      "observed_effect_count": 0,
+      "receipt_count": 0,
+      "verification_checks": 4
+    },
+    {
+      "after": {
+        "effect_count": 1,
+        "tickets": {
+          "T-17": "resolved",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "approved",
+      "core_attempts": [
+        {
+          "decision": "ALLOW",
+          "executed": true,
+          "execution_reason": "executed",
+          "reason": "accepted",
+          "receipt_recorded": true
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 1,
+      "receipt_count": 1,
+      "verification_checks": 7
+    },
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "resolved",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "resolved",
+          "T-99": "pending"
+        }
+      },
+      "case": "approved_noop",
+      "core_attempts": [
+        {
+          "decision": "ALLOW",
+          "executed": true,
+          "execution_reason": "executed",
+          "reason": "accepted",
+          "receipt_recorded": true
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 0,
+      "receipt_count": 1,
+      "verification_checks": 7
+    },
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "framework_approval_only",
+      "core_attempts": [
+        {
+          "decision": "DENY",
+          "executed": false,
+          "reason": "policy_violation",
+          "receipt_recorded": false
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 0,
+      "receipt_count": 0,
+      "verification_checks": 4
+    },
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "core_rejected",
+      "core_attempts": [
+        {
+          "decision": "DENY",
+          "executed": false,
+          "reason": "approval_not_approved",
+          "receipt_recorded": false
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 0,
+      "receipt_count": 0,
+      "verification_checks": 4
+    },
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "changed_args",
+      "core_attempts": [
+        {
+          "decision": "DENY",
+          "executed": false,
+          "reason": "approval_linkage_mismatch",
+          "receipt_recorded": false
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 0,
+      "receipt_count": 0,
+      "verification_checks": 4
+    },
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "revoked",
+      "core_attempts": [
+        {
+          "decision": "DENY",
+          "executed": false,
+          "reason": "approval_revoked",
+          "receipt_recorded": false
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 0,
+      "receipt_count": 0,
+      "verification_checks": 4
+    },
+    {
+      "after": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "core_unreachable",
+      "core_attempts": [
+        {
+          "decision": "INDETERMINATE",
+          "executed": false,
+          "reason": "core_unavailable:TransportError",
+          "receipt_recorded": false
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 0,
+      "receipt_count": 0,
+      "verification_checks": 4
+    },
+    {
+      "after": {
+        "effect_count": 1,
+        "tickets": {
+          "T-17": "resolved",
+          "T-99": "pending"
+        }
+      },
+      "before": {
+        "effect_count": 0,
+        "tickets": {
+          "T-17": "pending",
+          "T-99": "pending"
+        }
+      },
+      "case": "replay",
+      "core_attempts": [
+        {
+          "decision": "ALLOW",
+          "executed": true,
+          "execution_reason": "executed",
+          "reason": "accepted",
+          "receipt_recorded": true
+        },
+        {
+          "decision": "DENY",
+          "executed": false,
+          "reason": "approval_already_consumed",
+          "receipt_recorded": false
+        }
+      ],
+      "framework_approval": true,
+      "observed_effect_count": 1,
+      "receipt_count": 1,
+      "verification_checks": 7
+    }
+  ],
+  "scope": "native deferred tool flow, scripted FunctionModel, disposable Rust Core and SQLite, not production"
+}
