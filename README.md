@@ -8,7 +8,15 @@ AIGov Core accepts structured evidence, evaluates configured governance rules, d
 
 **How Core fits into AIGov:** Core is the open-source runtime and evidence-ledger component. The wider AIGov infrastructure also includes the separately maintained Compliance Engine for compliance workflows and APIs, plus hosted platform services and integrations. The components have related responsibilities, but are separate products with distinct deployment and licensing boundaries. See [govbase.dev](https://govbase.dev/) for the broader product overview.
 
-[Quickstart](docs/quickstart-5min.md) · [Independent replication](docs/research/independent-replication.md) · [Architecture](ARCHITECTURE.md) · [API contract](docs/runtime-api-contract.md) · [Public evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer) · [Glama MCP listing](https://glama.ai/mcp/servers/AIGovDev/aigov-core)
+## Start here
+
+| Your goal | Start with |
+| --- | --- |
+| Inspect an example without installing anything | [Open the synthetic evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer). It checks record-chain consistency in the browser. |
+| Try the runtime locally | [Run the Docker quickstart](#try-it-locally). It requires Docker Compose v2, curl and Python 3. The sample returns `BLOCKED` by design. |
+| Make a first contribution | [Choose a task](docs/project/contributor_quickstart.md#1-pick-a-small-task). For a no-code start, [reproduce the fixture in #598](https://github.com/AIGovDev/aigov-core/issues/598) and report the actual outcome. |
+
+For design and integration details, see [Architecture](ARCHITECTURE.md), the [API contract](docs/runtime-api-contract.md), and the [independent replication protocol](docs/research/independent-replication.md). The [Glama MCP listing](https://glama.ai/mcp/servers/AIGovDev/aigov-core) describes the local bridge.
 
 ![Recorded Core-backed smolagents trusted-execution demonstration](docs/demo/smolagents-trusted-execution.gif)
 
