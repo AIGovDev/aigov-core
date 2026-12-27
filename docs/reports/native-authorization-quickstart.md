@@ -14,7 +14,7 @@ The example exercises a pinned historical Core binary and SDK wheel against a di
 - The artifact hashes are checked before execution. The pinned artifact is a historical CI build, not the current staging build.
 - PostgreSQL and Core bind to dynamically selected loopback ports. The run uses fresh disposable data and does not accept an existing database URL.
 
-## Validation
+## Evaluation gate
 
 The PR author reports validation against Core commit `b5c898ec5218e21e39a0e42031c149a6f3a33e9d`:
 
@@ -22,8 +22,8 @@ The PR author reports validation against Core commit `b5c898ec5218e21e39a0e42031
 - The pinned binary and wheel hashes were verified.
 - Tampered wheel and optimized Python checks were rejected as expected.
 - Bash syntax, Python compilation, formatting, and Ruff checks passed.
-- The full CI run for the PR must pass before merge.
+- Full repository CI is rerunning after this report was added.
 
-## Conclusion
+## Human approval gate
 
-The change is confined to documentation, a test example, and workflow command quoting. No runtime authorization or evidence semantics are altered.
+No runtime authorization or evidence semantics are altered. Maintainer review is required before merge. The quickstart is a deterministic integration demonstration and does not claim production assurance.
