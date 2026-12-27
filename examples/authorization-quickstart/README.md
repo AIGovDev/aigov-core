@@ -21,6 +21,8 @@ It is a historical reproducibility asset, not a production Core release or the l
 The matching source and pinned registry dependencies are provided on the release page.
 
 ```bash
+(
+set -euo pipefail
 curl -fL -o aigov-core-repro-b5c898ec-linux-x86_64.tar.gz \
   https://github.com/AIGovDev/aigov-integrations/releases/download/core-repro-b5c898ec/aigov-core-repro-b5c898ec-linux-x86_64.tar.gz
 printf '%s  %s\n' \
@@ -30,6 +32,7 @@ mkdir core-build
 tar -xzf aigov-core-repro-b5c898ec-linux-x86_64.tar.gz -C core-build
 (cd core-build && sha256sum -c SHA256SUMS)
 bash core-build/quickstart/quickstart.sh core-build "$(pg_config --bindir)"
+)
 ```
 
 No repository checkout is required for this path. If you already have this
