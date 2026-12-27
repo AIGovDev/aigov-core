@@ -46,6 +46,8 @@ If your question is only which component ran, how long it took, or what it retur
 
 ## Try it locally
 
+**Agent authorization quickstart:** [Run four real Core authorization scenarios](examples/authorization-quickstart/README.md) with a pinned prebuilt artifact, Python and disposable PostgreSQL. Observe the actual synthetic ticket state separately from signed authorization and execution receipts.
+
 **Fastest real runtime demo:** Docker Compose starts the audit service and PostgreSQL; a small fixture then writes one synthetic event and checks the response, export, and hash chain.
 
 You need Docker with Compose v2, `curl`, and Python 3. **You do not need to install Rust or the AIGov Python package on your machine.** Docker builds the Rust service on first launch, which can take a few minutes.
