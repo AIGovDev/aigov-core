@@ -400,6 +400,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/evidence", post(post_evidence))
         .route("/approvals", post(approvals_route))
         .route("/authorizations", post(authorizations_route))
+        .route("/approval-revocations", post(approval_revocation_route))
         .route("/governance-preview", post(post_governance_preview))
         .route("/bundle", get(get_bundle_query))
         .route("/bundle/{run_id}", get(get_bundle_path))
@@ -1802,6 +1803,75 @@ async fn approvals_route(
 /// permits. Core signs it with its own execution-authorization key; the key and the signer identity come from this server's
 /// configuration. The authorization is bound to this tenant, the promotion's arguments, the executor audience, and the
 /// approval, and it expires no later than the approval.
+/// `POST /approval-revocations`: the human who approved a promotion revokes that approval. The revoker is identified by a verified
+/// identity assertion and must be the principal the approval names (approver_id). A revoked approval authorizes nothing new, and
+/// a promotion that presents it is refused. A revocation after the approval has authorized an operation is refused.
+async fn approval_revocation_route(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+    Json(body): Json<Value>,
+) -> axum::response::Response {
+    let p = match crate::principals::request_principal(&headers, &extensions) {
+        Some(p) if crate::principals::principals_configured() => p,
+        _ => {
+            return api_error(StatusCode::UNAUTHORIZED, "PRINCIPAL_REQUIRED", "A revocation requires an authenticated approver principal.", "Send the approver key assigned to this tenant.", None).into_response();
+        }
+    };
+    if p.role != crate::principals::Role::Approver {
+        return api_error(StatusCode::FORBIDDEN, "ROLE_NOT_PERMITTED", "Only an approver principal may revoke an approval.", "Use the approver key of this tenant.", None).into_response();
+    }
+    if st.ledger_backend != LedgerBackend::Postgres {
+        return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "Approval revocation needs the PostgreSQL ledger backend.", "Run on PostgreSQL.", None).into_response();
+    }
+    let Some(approval_id) = body.get("approval_id").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+        return api_error(StatusCode::BAD_REQUEST, "APPROVAL_REVOCATION_INVALID", "A revocation names the approval_id.", "Send approval_id.", None).into_response();
+    };
+    let reason: String = body.get("reason").and_then(Value::as_str).unwrap_or("").chars().take(500).collect();
+    let Some(assertion) = body.get("identity_assertion") else {
+        return api_error(StatusCode::UNAUTHORIZED, "IDENTITY_REQUIRED", "A revocation must carry a verified identity assertion.", "Submit through the approval gateway with the approver's identity.", None).into_response();
+    };
+    let approval = match crate::pg_authorization::load_approval(&st.pool, &p.tenant, approval_id).await {
+        Ok(Some(a)) => a,
+        Ok(None) => return api_error(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with this id is recorded for this tenant.", "Check the approval id.", None).into_response(),
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The approval could not be read.", "Retry.", Some(json!({ "raw": e }))).into_response(),
+    };
+    let args = match approval.payload["args_binding_hash"].as_str() {
+        Some(a) => a.to_string(),
+        None => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "APPROVAL_INVALID", "The recorded approval has no argument binding.", "Contact support.", None).into_response(),
+    };
+    let (keys, bindings) = match (std::env::var("AIGOV_IDENTITY_KEYS_JSON"), std::env::var("AIGOV_HUMAN_BINDINGS_JSON")) {
+        (Ok(k), Ok(b)) => match (crate::identity_assertion::load_keys(&k), crate::identity_assertion::load_bindings(&b)) {
+            (Ok(k), Ok(b)) => (k, b),
+            (Err(e), _) | (_, Err(e)) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "The identity configuration is not usable.", "Fix the identity keys and bindings.", Some(json!({ "raw": e }))).into_response(),
+        },
+        _ => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "No identity keys and bindings are configured. Revocations are refused.", "Configure AIGOV_IDENTITY_KEYS_JSON and AIGOV_HUMAN_BINDINGS_JSON.", None).into_response(),
+    };
+    let now = crate::clock::host_now();
+    let verified = match crate::identity_assertion::verify(assertion, &keys, &crate::identity_assertion::Expect { now, tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args }) {
+        Ok(v) => v,
+        Err(reason) => return api_error(StatusCode::FORBIDDEN, "IDENTITY_REFUSED", "The identity assertion did not verify. Nothing was revoked.", "Obtain a fresh assertion.", Some(json!({ "reason": reason }))).into_response(),
+    };
+    let binding = match crate::identity_assertion::binding_for(&bindings, &verified.issuer, &verified.subject) {
+        Ok(Some(b)) => b.clone(),
+        Ok(None) => return api_error(StatusCode::FORBIDDEN, "IDENTITY_NOT_BOUND", "This human is not registered as an approver with Core.", "Register the approver explicitly.", None).into_response(),
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "The identity bindings are ambiguous.", "Fix the bindings.", Some(json!({ "raw": e }))).into_response(),
+    };
+    if binding.tenant != p.tenant {
+        return api_error(StatusCode::FORBIDDEN, "CROSS_TENANT_DELEGATION", "This human is not an approver of this tenant.", "Use the approver of this tenant.", None).into_response();
+    }
+    // Only the human the approval names may revoke it.
+    if approval.payload["approver_id"].as_str() != Some(binding.principal.as_str()) {
+        return api_error(StatusCode::FORBIDDEN, "APPROVER_IMPERSONATION", "Only the approver who recorded this approval may revoke it.", "Revoke with your own approval identity.", None).into_response();
+    }
+    match crate::pg_authorization::record_approval_revocation(&st.pool, &p.tenant, approval_id, &reason, now).await {
+        Ok(record_hash) => (StatusCode::OK, Json(json!({ "ok": true, "approval_id": approval_id, "revoked": true, "record_hash": record_hash }))).into_response(),
+        Err(crate::pg_authorization::Refusal::ApprovalNotRecorded) => api_error(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with this id is recorded for this tenant.", "Check the approval id.", None).into_response(),
+        Err(crate::pg_authorization::Refusal::Invalid(reason)) => api_error(StatusCode::FORBIDDEN, "APPROVAL_REVOCATION_REFUSED", "The approval cannot be revoked. Nothing was recorded.", "An approval that has authorized an operation is not revocable.", Some(json!({ "reason": reason }))).into_response(),
+        Err(_) => api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The revocation could not be recorded. Retry.", "Retry.", None).into_response(),
+    }
+}
+
 async fn authorizations_route(
     State(st): State<AppState>,
     headers: HeaderMap,
@@ -1848,6 +1918,11 @@ async fn authorizations_route(
     };
     let now = crate::clock::host_now();
     let action = Action { tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args, executor_audience: &audience };
+    match crate::pg_authorization::approval_revoked(&st.pool, &p.tenant, approval_id).await {
+        Ok(false) => {}
+        Ok(true) => return api_error(StatusCode::FORBIDDEN, "APPROVAL_REVOKED", "This approval was revoked. No authorization is issued.", "Obtain a new approval.", None).into_response(),
+        Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The revocation state could not be read. Nothing was issued.", "Retry.", Some(json!({ "raw": e }))).into_response(),
+    }
     // The approval must still verify now: a revoked, expired or otherwise invalid approval authorizes nothing.
     if let Err(reason) = crate::authorization_hybrid::verify_approval(&approval, &trust, now, now, &action) {
         return api_error(StatusCode::FORBIDDEN, "APPROVAL_REFUSED", "The approval does not verify now. No authorization is issued.", "Obtain a valid approval for this promotion.", Some(json!({ "reason": reason }))).into_response();

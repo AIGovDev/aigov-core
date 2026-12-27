@@ -339,6 +339,59 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     let (st, body) = call(&app, "POST", "/evidence", "key-agent", Some(&promotion_event("pr-noeval-2", &noeval, Some(&noeval_auth), Some(&noeval_json)))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
 
+    // 11. Approval revocation. Only the approver the approval names may revoke it; a revoked approval authorizes nothing and a
+    //     promotion presenting an earlier authorization for it is refused; a consumed approval is not revocable.
+    let rev_payload = full_payload("mv-rev-1");
+    post_prerequisites(&app, "key-agent", "key-approver", "mv-rev-1", "run-iss").await;
+    let rev_approval = approval_for(&rev_payload, "ha-rev-1", "approver:alice", now + Duration::hours(2), &t, now);
+    let rev_json = json!({"envelope": rev_approval.envelope, "payload": rev_approval.payload});
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&rev_payload, &rev_approval, valid_assertion("alice-sub", &rev_payload, now)))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let (st, body) = call(&app, "POST", "/authorizations", "key-agent", Some(&json!({"promotion_payload": rev_payload, "approval_id": "ha-rev-1", "run_id": "run-iss"}))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let rev_auth = body["authorization"].clone();
+    // Bob is a registered approver but did not record this approval: he cannot revoke it.
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver-bob", Some(&json!({"approval_id": "ha-rev-1", "identity_assertion": valid_assertion("bob-sub", &rev_payload, now)}))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "APPROVER_IMPERSONATION", "{body}");
+    // A revocation without an identity assertion is refused.
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1"}))).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["error"]["code"], "IDENTITY_REQUIRED", "{body}");
+    // The approver who recorded it revokes it; repeating the revocation returns the same outcome.
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1", "reason": "withdrawn", "identity_assertion": valid_assertion("alice-sub", &rev_payload, now)}))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    assert_eq!(body["revoked"], true);
+    let first_hash = body["record_hash"].as_str().unwrap().to_string();
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1", "identity_assertion": valid_assertion("alice-sub", &rev_payload, now)}))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    assert_eq!(body["record_hash"].as_str().unwrap(), first_hash, "a repeated revocation returns the first record");
+    // A revoked approval issues nothing new.
+    let (st, body) = call(&app, "POST", "/authorizations", "key-agent", Some(&json!({"promotion_payload": rev_payload, "approval_id": "ha-rev-1", "run_id": "run-iss"}))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "APPROVAL_REVOKED", "{body}");
+    // An authorization issued before the revocation does not promote once the approval is revoked.
+    let (st, body) = call(&app, "POST", "/evidence", "key-agent", Some(&promotion_event("pr-rev-1", &rev_payload, Some(&rev_auth), Some(&rev_json)))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["details"]["reason"], "approval_revoked", "{body}");
+
+    // A consumed approval is not revocable: it authorized a promotion first.
+    let cons_payload = full_payload("mv-cons-1");
+    post_prerequisites(&app, "key-agent", "key-approver", "mv-cons-1", "run-iss").await;
+    let cons_approval = approval_for(&cons_payload, "ha-cons-1", "approver:alice", now + Duration::hours(2), &t, now);
+    let cons_json = json!({"envelope": cons_approval.envelope, "payload": cons_approval.payload});
+    let (st, body) = call(&app, "POST", "/approvals", "key-approver", Some(&approval_body(&cons_payload, &cons_approval, valid_assertion("alice-sub", &cons_payload, now)))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let (st, body) = call(&app, "POST", "/authorizations", "key-agent", Some(&json!({"promotion_payload": cons_payload, "approval_id": "ha-cons-1", "run_id": "run-iss"}))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let cons_auth = body["authorization"].clone();
+    let (st, body) = call(&app, "POST", "/evidence", "key-agent", Some(&promotion_event("pr-cons-1", &cons_payload, Some(&cons_auth), Some(&cons_json)))).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-cons-1", "identity_assertion": valid_assertion("alice-sub", &cons_payload, now)}))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "APPROVAL_REVOCATION_REFUSED", "{body}");
+    assert_eq!(body["error"]["details"]["reason"], "approval_consumed_not_revocable", "{body}");
+
     // 10. An expired approval authorizes nothing new.
     let expired_payload = full_payload("mv-expired");
     let expired_approval = approval_for(&expired_payload, "ha-iss-exp", "approver:alice", now - Duration::minutes(10), &t, now);

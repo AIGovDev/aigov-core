@@ -549,6 +549,22 @@ where
         .fetch_all(&mut *tx)
         .await
         .map_err(store)?;
+        // Approval revocations recorded for this tenant, read under the same lock as the promotion.
+        let approval_revocations: Vec<(String,)> = sqlx::query_as(
+            "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND event_type = 'human_approval_revoked' ORDER BY seq",
+        )
+        .bind(req.tenant)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(store)?;
+        let presented_approval = g.approval.payload["approval_id"].as_str().unwrap_or_default();
+        for (json,) in approval_revocations {
+            let v: serde_json::Value = serde_json::from_str(&json)
+                .map_err(|e| AppendError::AuthorizationRefused(format!("revocation record unreadable: {e}")))?;
+            if v["payload"]["approval_id"].as_str() == Some(presented_approval) {
+                return Err(AppendError::AuthorizationRefused("approval_revoked".to_string()));
+            }
+        }
         let mut revoked = std::collections::HashSet::new();
         for (json,) in rows {
             let v: serde_json::Value = serde_json::from_str(&json)
@@ -568,6 +584,24 @@ where
             &KnownState { revoked, consumed: std::collections::HashSet::new() },
         )
         .map_err(AppendError::AuthorizationRefused)?;
+    }
+
+    // 3c. An approval revocation is refused once the approval has authorized an operation. Checked under the lock.
+    if req.event_type == "human_approval_revoked" {
+        let approval_id = serde_json::from_str::<serde_json::Value>(req.event_json)
+            .ok()
+            .and_then(|v| v["payload"]["approval_id"].as_str().map(str::to_string))
+            .unwrap_or_default();
+        let consumed: Option<(String,)> =
+            sqlx::query_as("SELECT approval_event_id FROM approval_consumptions WHERE tenant_id = $1 AND approval_event_id = $2")
+                .bind(req.tenant)
+                .bind(&approval_id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(store)?;
+        if consumed.is_some() {
+            return Err(AppendError::PolicyRejected("approval_consumed_not_revocable".to_string()));
+        }
     }
 
     // 4. The single-use gate.

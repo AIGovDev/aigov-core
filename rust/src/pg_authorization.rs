@@ -269,3 +269,68 @@ pub async fn load_approval(pool: &DbPool, tenant: &str, approval_id: &str) -> Re
     }
     Ok(Some(Signed { envelope: payload["envelope"].clone(), payload: payload["approval"].clone() }))
 }
+
+/// Whether a human has revoked the approval. Revocations are ledger records (`human_approval_revoked`), read where they matter.
+pub async fn approval_revoked(pool: &DbPool, tenant: &str, approval_id: &str) -> Result<bool, String> {
+    let found: Option<(String,)> = sqlx::query_as(
+        "SELECT event_id FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approval_revoked'",
+    )
+    .bind(tenant)
+    .bind(format!("revoke-{approval_id}"))
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| format!("revocation read failed: {e}"))?;
+    Ok(found.is_some())
+}
+
+/// Records a human's revocation of a recorded approval, once. Repeating it returns the first record. A revocation is refused
+/// when the approval has already authorized an operation (checked under the head lock, in the append). Nothing is written on
+/// refusal. Authority to revoke is checked by the caller (the approver who approved it, verified by identity).
+pub async fn record_approval_revocation(
+    pool: &DbPool,
+    tenant: &str,
+    approval_id: &str,
+    reason: &str,
+    now: DateTime<Utc>,
+) -> Result<String, Refusal> {
+    match load_approval(pool, tenant, approval_id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return Err(Refusal::ApprovalNotRecorded),
+        Err(e) => return Err(Refusal::Store(e)),
+    }
+    let event_id = format!("revoke-{approval_id}");
+    let json = json!({
+        "event_id": event_id,
+        "event_type": "human_approval_revoked",
+        "ts_utc": now.to_rfc3339(),
+        "actor": "human-approval-revocation",
+        "system": "aigov-core",
+        "run_id": tenant,
+        "payload": { "approval_id": approval_id, "reason": reason },
+    })
+    .to_string();
+    match append_stamped(
+        pool,
+        Request {
+            tenant,
+            run_id: tenant,
+            event_id: &event_id,
+            event_type: "human_approval_revoked",
+            event_json: &json,
+            consumes_approval: None,
+            request_digest: "approval-revocation",
+            principal_id: "human-approval-revocation",
+        },
+        Pins::default(),
+        |_| Ok(()),
+        |_| Ok(json.clone()),
+        None::<fn(&str, DateTime<Utc>) -> Result<crate::pg_ledger::Signed, String>>,
+    )
+    .await
+    {
+        Ok(appended) => Ok(appended.record_hash),
+        Err(AppendError::Duplicate(stored)) => Ok(stored.record_hash),
+        Err(AppendError::PolicyRejected(reason)) => Err(Refusal::Invalid(reason)),
+        Err(e) => Err(Refusal::Store(format!("{e:?}"))),
+    }
+}
