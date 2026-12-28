@@ -1,0 +1,13 @@
+{
+  "agreement_sha256": "050213a0a860d2709e2358421bb236946b8bf5724cfd84a4b8f07f2f52f2f9e9",
+  "comment_id": 8144117566,
+  "consent": "I have read the CLA Document and I hereby sign the CLA",
+  "created_at": "2026-12-28T08:21:45Z",
+  "evidence_sha256": "ca2512afedc8a2101924e3abfff9a1f80ae9b3ad3e25a3329aaf3bddb892d972",
+  "github_login": "siddicky",
+  "github_user_id": 44811336,
+  "pull_request": 727,
+  "repo": "AIGovDev/aigov-core",
+  "schema": "aigov-cla-evidence-v1",
+  "source_url": "https://github.com/AIGovDev/aigov-core/pull/727#issuecomment-8144117566"
+}
