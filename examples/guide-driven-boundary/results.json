@@ -1,0 +1,42 @@
+{
+  "results": [
+    {
+      "case": "modified_arguments",
+      "reason": "authorization_arguments_mismatch",
+      "rows": 0
+    },
+    {
+      "case": "fresh",
+      "executed": true,
+      "receipt_recorded": true,
+      "rows": 1
+    },
+    {
+      "case": "replay",
+      "reason": "authorization_receipt_recorded",
+      "performer_calls": 1
+    },
+    {
+      "case": "denied",
+      "decision": "DENY",
+      "reason": "approval_not_approved",
+      "performer_calls": 1
+    },
+    {
+      "case": "approved_conflict",
+      "reason": "blocked:CONFLICT",
+      "receipt_recorded": true,
+      "rows": 1
+    },
+    {
+      "case": "core_ledger",
+      "verified_runs": 3,
+      "receipt_counts": [
+        1,
+        0,
+        1
+      ]
+    }
+  ],
+  "passed": true
+}
