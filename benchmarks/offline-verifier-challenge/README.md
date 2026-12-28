@@ -23,8 +23,11 @@ The output path must not already exist. Run from a clean working tree and record
 | Intact fixture; wrong expected issuer | true | reject |
 | Append whitespace to manifest-bound export JSON | true | reject |
 | Remove required export file | true | reject |
+| Remove `manifest.json` (missing-manifest regression) | true | reject · `manifest_missing` at stage `manifest` |
 
 The readability baseline is deliberately weak, not a competing security tool. The verdicts above are **hypotheses**, not new observed results. An infrastructure/parse/timeout error is counted separately and cannot satisfy an expected rejection. The harness returns nonzero on any mismatch.
+
+The missing-manifest regression is additive: the four cases above it are unchanged. Its ZIP is derived from the same public fixture in a temporary directory by removing exactly one entry, and the runner proves that every surviving entry is byte-identical and that the removed entry is `manifest.json` (`mutation.surviving_bytes_unchanged`). The case also requires the specific observed failure, `manifest_missing` at stage `manifest`, so a nonzero exit for an unrelated reason counts as `error`, not as a pass.
 
 ## Integrators
 
