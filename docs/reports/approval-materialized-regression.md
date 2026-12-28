@@ -1,6 +1,6 @@
 # Approval materialization regression audit
 
-## Scope
+## Evaluation gate
 
 Adds Rust approval-binding tests and Python trusted executor tests inspired by the reference vectors shared in Pydantic AI issue 6452. No runtime code, policy, key handling, or deployment behavior changes.
 
@@ -14,3 +14,7 @@ Adds Rust approval-binding tests and Python trusted executor tests inspired by t
 ## Limits
 
 These tests do not establish end-to-end behavior against a live Core or Pydantic runtime. No external production action was performed. Fresh CI checks are required on the updated PR.
+
+## Human approval gate
+
+The tests exercise signed approval binding and single-use authorization with synthetic arguments and a local effect file. No production action, access grant, or deployment is approved by this report. Maintainer review and CI remain required.
