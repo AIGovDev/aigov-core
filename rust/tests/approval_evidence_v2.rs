@@ -391,3 +391,49 @@ fn a_revoked_approval_is_refused() {
         Some("approval_revoked")
     );
 }
+
+#[test]
+fn changed_materialized_branch_cannot_use_the_original_approval() {
+    use aigov_audit::canonical_json::{canonical_json_bytes, sha256_hex_bytes};
+
+    let digest = |arguments: &Value| sha256_hex_bytes(&canonical_json_bytes(arguments));
+    let approved = json!({"repository": "example/project", "base": "main"});
+    let reordered = json!({"base": "main", "repository": "example/project"});
+    let changed = json!({"repository": "example/project", "base": "release"});
+    assert_eq!(digest(&approved), digest(&reordered));
+    assert_ne!(digest(&approved), digest(&changed));
+
+    let fx = Fixture::new();
+    let trust = trust_for(&fx.sk, "alice");
+    let approval = fx.approval(300, |p| p["arguments_digest"] = json!(digest(&approved)));
+    let mut call = fx.call();
+    let d = digests();
+    let ctx = fx.ctx(fx.issued + Duration::seconds(1), &trust, &d);
+
+    call.payload["args_binding_hash"] = json!(digest(&reordered));
+    assert_eq!(refusal(&[approval.clone()], &call, &ctx), None);
+
+    call.payload["args_binding_hash"] = json!(digest(&changed));
+    assert_eq!(
+        refusal(&[approval], &call, &ctx),
+        Some("approval_arguments_modified")
+    );
+}
+
+#[test]
+fn consumed_approval_cannot_authorize_a_second_dispatch() {
+    let fx = Fixture::new();
+    let trust = trust_for(&fx.sk, "alice");
+    let approval = fx.approval(300, |_| {});
+    let first_call = fx.call();
+    let mut second_call = first_call.clone();
+    second_call.event_id = "call-2".into();
+    let d = digests();
+    let ctx = fx.ctx(fx.issued + Duration::seconds(1), &trust, &d);
+
+    assert_eq!(refusal(&[approval.clone()], &first_call, &ctx), None);
+    assert_eq!(
+        refusal(&[approval, first_call], &second_call, &ctx),
+        Some("approval_already_consumed")
+    );
+}
