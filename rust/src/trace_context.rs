@@ -1,61 +1,16 @@
-//! Optional W3C `traceparent` (version `00`) parsing for linking evidence
-//! events to external traces.
-//!
-//! No OpenTelemetry SDK dependency is required; operators may attach parsed
-//! identifiers to evidence payloads as correlation metadata. Parsed values
-//! are **not** trusted evidence, authorization inputs, or proof of execution.
-//!
-//! This module implements a narrow version-`00` parser only and does **not**
-//! claim full W3C Trace Context compliance: it does not reject all-zero
-//! `trace_id` or `span_id` values, does not forward-parse future versions,
-//! does not read `tracestate`, and does not interpret `trace_flags`.
+//! W3C Trace Context parsing for optional evidence ↔ external trace linking.
+//! No OpenTelemetry SDK dependency — operators may attach IDs to evidence payloads.
 
 use serde::{Deserialize, Serialize};
 
-/// Parsed W3C `traceparent` version-`00` identifiers for optional correlation
-/// between evidence events and external tracing systems.
-///
-/// These fields are **correlation metadata only**, not trusted evidence or
-/// proof that an operation executed.
-///
-/// All fields are `pub` and this struct derives [`Deserialize`], so values
-/// constructed directly or deserialized from external input are **not**
-/// validated by [`parse_traceparent`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExternalTraceContext {
-    /// 32-character lowercase ASCII hex trace identifier when produced by
-    /// [`parse_traceparent`].
-    ///
-    /// Note that [`parse_traceparent`] does not reject the all-zero trace ID
-    /// (`"00000000000000000000000000000000"`).
     pub trace_id: String,
-    /// 16-character lowercase ASCII hex parent span identifier when produced
-    /// by [`parse_traceparent`].
-    ///
-    /// Note that [`parse_traceparent`] does not reject the all-zero span ID
-    /// (`"0000000000000000"`).
     pub span_id: String,
-    /// 2-character lowercase ASCII hex trace flags field when produced by
-    /// [`parse_traceparent`].
-    ///
-    /// This parser preserves the raw hex byte without interpreting individual
-    /// flag bits (such as the sampled flag).
     pub trace_flags: String,
 }
 
-/// Parse a W3C `traceparent` version-`00` header (`00-<32hex>-<16hex>-<2hex>`).
-///
-/// Behavior of the current parser:
-/// - Trims leading and trailing whitespace before splitting on `'-'`.
-/// - Requires exactly four hyphen-delimited fields with version `"00"`.
-/// - Requires `trace_id`, `span_id`, and `trace_flags` lengths of `32`, `16`,
-///   and `2` ASCII hex characters (either case), normalizing output to
-///   lowercase.
-///
-/// Returns `None` if any of these checks fail. Does **not** implement full
-/// W3C Trace Context validation: all-zero identifiers are accepted, future
-/// versions are rejected rather than forward-parsed, `tracestate` is ignored,
-/// and flag bits are not interpreted.
+/// Parse W3C `traceparent` (version 00): `00-<32hex>-<16hex>-<2hex>`.
 pub fn parse_traceparent(value: &str) -> Option<ExternalTraceContext> {
     let s = value.trim();
     let parts: Vec<&str> = s.split('-').collect();
@@ -81,11 +36,7 @@ pub fn parse_traceparent(value: &str) -> Option<ExternalTraceContext> {
     })
 }
 
-/// Build a JSON object suitable for optional
-/// `EvidenceEvent.payload["external_trace"]` correlation metadata.
-///
-/// Copies the fields of `ctx` verbatim without re-validating them and sets
-/// `"propagation"` to `"w3c_traceparent"`.
+/// JSON object suitable for optional `EvidenceEvent.payload["external_trace"]`.
 pub fn external_trace_payload(ctx: &ExternalTraceContext) -> serde_json::Value {
     serde_json::json!({
         "trace_id": ctx.trace_id,
