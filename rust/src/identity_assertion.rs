@@ -56,6 +56,17 @@ pub struct Expect<'a> {
     pub args_binding_hash: &'a str,
 }
 
+/// The tool an approval-revocation assertion names.
+pub const REVOCATION_TOOL: &str = "approval_revocation";
+
+/// The argument binding of an approval-revocation assertion: the SHA-256 of the canonical JSON of {"approval_id": id}.
+/// Compliance Engine computes the same value; it does not depend on the promotion arguments.
+pub fn revocation_binding(approval_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let v = serde_json::json!({ "approval_id": approval_id });
+    hex::encode(Sha256::digest(canonical(&v).as_bytes()))
+}
+
 /// Canonical JSON for signing: object keys sorted at every level, no insignificant whitespace.
 pub fn canonical(v: &Value) -> String {
     match v {

@@ -293,7 +293,8 @@ pub async fn record_approval_revocation(
     reason: &str,
     now: DateTime<Utc>,
 ) -> Result<String, Refusal> {
-    match load_approval(pool, tenant, approval_id).await {
+    // Any recorded human approval (hybrid or evidence form) with this id is revocable; its approver is checked by the caller.
+    match recorded_approver(pool, tenant, approval_id).await {
         Ok(Some(_)) => {}
         Ok(None) => return Err(Refusal::ApprovalNotRecorded),
         Err(e) => return Err(Refusal::Store(e)),
@@ -333,4 +334,23 @@ pub async fn record_approval_revocation(
         Err(AppendError::PolicyRejected(reason)) => Err(Refusal::Invalid(reason)),
         Err(e) => Err(Refusal::Store(format!("{e:?}"))),
     }
+}
+
+/// The principal that approved a recorded human approval: the hybrid artifact's approver_id, or the evidence form's approver_id.
+pub async fn recorded_approver(pool: &DbPool, tenant: &str, approval_id: &str) -> Result<Option<String>, String> {
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT event_json FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'",
+    )
+    .bind(tenant)
+    .bind(approval_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| format!("approval read failed: {e}"))?;
+    let Some((json,)) = row else { return Ok(None) };
+    let v: serde_json::Value = serde_json::from_str(&json).map_err(|e| format!("approval record unreadable: {e}"))?;
+    let approver = v["payload"]["approval"]["approver_id"]
+        .as_str()
+        .or_else(|| v["payload"]["approver_id"].as_str())
+        .unwrap_or_default();
+    Ok(Some(approver.to_string()))
 }

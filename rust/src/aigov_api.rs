@@ -1831,15 +1831,13 @@ async fn approval_revocation_route(
     let Some(assertion) = body.get("identity_assertion") else {
         return api_error(StatusCode::UNAUTHORIZED, "IDENTITY_REQUIRED", "A revocation must carry a verified identity assertion.", "Submit through the approval gateway with the approver's identity.", None).into_response();
     };
-    let approval = match crate::pg_authorization::load_approval(&st.pool, &p.tenant, approval_id).await {
+    let approver = match crate::pg_authorization::recorded_approver(&st.pool, &p.tenant, approval_id).await {
         Ok(Some(a)) => a,
         Ok(None) => return api_error(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with this id is recorded for this tenant.", "Check the approval id.", None).into_response(),
         Err(e) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The approval could not be read.", "Retry.", Some(json!({ "raw": e }))).into_response(),
     };
-    let args = match approval.payload["args_binding_hash"].as_str() {
-        Some(a) => a.to_string(),
-        None => return api_error(StatusCode::INTERNAL_SERVER_ERROR, "APPROVAL_INVALID", "The recorded approval has no argument binding.", "Contact support.", None).into_response(),
-    };
+    // The assertion binds the revocation to this approval id (not to promotion arguments).
+    let args = crate::identity_assertion::revocation_binding(approval_id);
     let (keys, bindings) = match (std::env::var("AIGOV_IDENTITY_KEYS_JSON"), std::env::var("AIGOV_HUMAN_BINDINGS_JSON")) {
         (Ok(k), Ok(b)) => match (crate::identity_assertion::load_keys(&k), crate::identity_assertion::load_bindings(&b)) {
             (Ok(k), Ok(b)) => (k, b),
@@ -1848,7 +1846,7 @@ async fn approval_revocation_route(
         _ => return api_error(StatusCode::SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", "No identity keys and bindings are configured. Revocations are refused.", "Configure AIGOV_IDENTITY_KEYS_JSON and AIGOV_HUMAN_BINDINGS_JSON.", None).into_response(),
     };
     let now = crate::clock::host_now();
-    let verified = match crate::identity_assertion::verify(assertion, &keys, &crate::identity_assertion::Expect { now, tenant: &p.tenant, tool_name: "model_promoted", args_binding_hash: &args }) {
+    let verified = match crate::identity_assertion::verify(assertion, &keys, &crate::identity_assertion::Expect { now, tenant: &p.tenant, tool_name: crate::identity_assertion::REVOCATION_TOOL, args_binding_hash: &args }) {
         Ok(v) => v,
         Err(reason) => return api_error(StatusCode::FORBIDDEN, "IDENTITY_REFUSED", "The identity assertion did not verify. Nothing was revoked.", "Obtain a fresh assertion.", Some(json!({ "reason": reason }))).into_response(),
     };
@@ -1861,7 +1859,7 @@ async fn approval_revocation_route(
         return api_error(StatusCode::FORBIDDEN, "CROSS_TENANT_DELEGATION", "This human is not an approver of this tenant.", "Use the approver of this tenant.", None).into_response();
     }
     // Only the human the approval names may revoke it.
-    if approval.payload["approver_id"].as_str() != Some(binding.principal.as_str()) {
+    if approver != binding.principal {
         return api_error(StatusCode::FORBIDDEN, "APPROVER_IMPERSONATION", "Only the approver who recorded this approval may revoke it.", "Revoke with your own approval identity.", None).into_response();
     }
     match crate::pg_authorization::record_approval_revocation(&st.pool, &p.tenant, approval_id, &reason, now).await {

@@ -79,6 +79,20 @@ fn valid_assertion(sub: &str, payload: &Value, now: chrono::DateTime<Utc>) -> Va
     assertion(sub, TENANT, "model_promoted", &args, identity_assertion::AUDIENCE, now, now + Duration::minutes(5), &SigningKey::from_bytes(&GATEWAY_SEED))
 }
 
+/// The assertion that authorizes an approval revocation: bound to the approval id (the revocation tool), not to promotion arguments.
+fn revocation_assertion(sub: &str, approval_id: &str, now: chrono::DateTime<Utc>) -> Value {
+    assertion(
+        sub,
+        TENANT,
+        aigov_audit::identity_assertion::REVOCATION_TOOL,
+        &aigov_audit::identity_assertion::revocation_binding(approval_id),
+        identity_assertion::AUDIENCE,
+        now,
+        now + Duration::minutes(5),
+        &SigningKey::from_bytes(&GATEWAY_SEED),
+    )
+}
+
 fn approval_body(payload: &Value, approval: &Signed, identity: Value) -> Value {
     json!({"promotion_payload": payload, "approval": {"envelope": approval.envelope, "payload": approval.payload}, "identity_assertion": identity})
 }
@@ -351,7 +365,7 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     assert_eq!(st, StatusCode::OK, "{body}");
     let rev_auth = body["authorization"].clone();
     // Bob is a registered approver but did not record this approval: he cannot revoke it.
-    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver-bob", Some(&json!({"approval_id": "ha-rev-1", "identity_assertion": valid_assertion("bob-sub", &rev_payload, now)}))).await;
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver-bob", Some(&json!({"approval_id": "ha-rev-1", "identity_assertion": revocation_assertion("bob-sub", "ha-rev-1", now)}))).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(body["error"]["code"], "APPROVER_IMPERSONATION", "{body}");
     // A revocation without an identity assertion is refused.
@@ -359,11 +373,11 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     assert_eq!(st, StatusCode::UNAUTHORIZED, "{body}");
     assert_eq!(body["error"]["code"], "IDENTITY_REQUIRED", "{body}");
     // The approver who recorded it revokes it; repeating the revocation returns the same outcome.
-    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1", "reason": "withdrawn", "identity_assertion": valid_assertion("alice-sub", &rev_payload, now)}))).await;
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1", "reason": "withdrawn", "identity_assertion": revocation_assertion("alice-sub", "ha-rev-1", now)}))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert_eq!(body["revoked"], true);
     let first_hash = body["record_hash"].as_str().unwrap().to_string();
-    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1", "identity_assertion": valid_assertion("alice-sub", &rev_payload, now)}))).await;
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-rev-1", "identity_assertion": revocation_assertion("alice-sub", "ha-rev-1", now)}))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
     assert_eq!(body["record_hash"].as_str().unwrap(), first_hash, "a repeated revocation returns the first record");
     // A revoked approval issues nothing new.
@@ -387,7 +401,7 @@ async fn approvals_and_authorizations_are_issued_by_core_and_used_once() {
     let cons_auth = body["authorization"].clone();
     let (st, body) = call(&app, "POST", "/evidence", "key-agent", Some(&promotion_event("pr-cons-1", &cons_payload, Some(&cons_auth), Some(&cons_json)))).await;
     assert_eq!(st, StatusCode::OK, "{body}");
-    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-cons-1", "identity_assertion": valid_assertion("alice-sub", &cons_payload, now)}))).await;
+    let (st, body) = call(&app, "POST", "/approval-revocations", "key-approver", Some(&json!({"approval_id": "ha-cons-1", "identity_assertion": revocation_assertion("alice-sub", "ha-cons-1", now)}))).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(body["error"]["code"], "APPROVAL_REVOCATION_REFUSED", "{body}");
     assert_eq!(body["error"]["details"]["reason"], "approval_consumed_not_revocable", "{body}");
