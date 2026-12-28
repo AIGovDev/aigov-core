@@ -104,5 +104,10 @@ def test_offline_verifier_challenge(verifier_binary: Path, tmp_path: Path) -> No
         "wrong_expected_issuer": "reject",
         "changed_export_bytes": "reject",
         "missing_export": "reject",
+        "missing_manifest": "reject",
     }
     assert all(row["zip_readable"] for row in result["cases"])
+    manifest_case = next(r for r in result["cases"] if r["case"] == "missing_manifest")
+    assert {"stage": "manifest", "code": "manifest_missing"} in manifest_case["failure_codes"]
+    assert manifest_case["mutation"]["removed"] == "manifest.json"
+    assert manifest_case["mutation"]["surviving_bytes_unchanged"] is True
