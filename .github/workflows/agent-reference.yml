@@ -237,10 +237,10 @@ jobs:
           root = ET.parse(sys.argv[1]).getroot()
           suite = root if root.tag == "testsuite" else root[0]
           counts = {k: int(suite.get(k, "0")) for k in ("tests", "failures", "errors", "skipped")}
-          expected = {"tests": 43, "failures": 0, "errors": 0, "skipped": 0}
+          expected = {"tests": 46, "failures": 0, "errors": 0, "skipped": 0}
           if counts != expected:
               sys.exit(f"lifecycle tests: expected {expected}, got {counts}")
-          print("lifecycle tests: all 43 executed and passed")
+          print("lifecycle tests: all 46 executed and passed")
           PY
 
   core-service:
