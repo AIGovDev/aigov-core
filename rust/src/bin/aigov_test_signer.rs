@@ -114,6 +114,41 @@ fn run(args: &[String]) -> Result<String, String> {
                 .map_err(|e| format!("{out}: {e}"))?;
             Ok(json!({"bundle": out}).to_string())
         }
+        "public-v2" => {
+            // The approver public key and the registry kid for a deterministic test approver seed.
+            use aigov_audit::approval_evidence::kid_for;
+            use ed25519_dalek::SigningKey;
+            let ed = seed(args, "--ed25519-seed")?;
+            let pk = SigningKey::from_bytes(&ed).verifying_key().to_bytes();
+            Ok(json!({"pubkey_base64": STANDARD.encode(pk), "kid": kid_for(&pk)}).to_string())
+        }
+        "approval-v2" => {
+            // Signs one v2 approval with a test seed. The binding is the canonical message Core verifies (binding_message).
+            use aigov_audit::approval_evidence::{binding_message, kid_for};
+            use aigov_audit::schema::EvidenceEvent;
+            use ed25519_dalek::{Signer, SigningKey};
+            let ed = seed(args, "--ed25519-seed")?;
+            let file = arg(args, "--payload")?;
+            let text = std::fs::read_to_string(&file).map_err(|e| format!("{file}: {e}"))?;
+            let mut body: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            let key = SigningKey::from_bytes(&ed);
+            let kid = kid_for(&key.verifying_key().to_bytes());
+            body["payload"]["signing_kid"] = json!(kid);
+            let ev: EvidenceEvent = serde_json::from_value(json!({
+                "event_id": body["event_id"].as_str().ok_or("event_id missing")?,
+                "event_type": "human_approved",
+                "ts_utc": body["ts_utc"].as_str().unwrap_or("2026-12-28T00:00:00Z"),
+                "actor": body["payload"]["approver_id"].as_str().unwrap_or(""),
+                "system": "approval-test",
+                "run_id": body["run_id"].as_str().ok_or("run_id missing")?,
+                "payload": body["payload"].clone(),
+            }))
+            .map_err(|e| e.to_string())?;
+            let msg = binding_message(&ev).map_err(|e| e.to_string())?;
+            let sig = key.sign(&msg);
+            body["payload"]["signature"] = json!(STANDARD.encode(sig.to_bytes()));
+            Ok(body["payload"].to_string())
+        }
         other => Err(format!("unknown command {other}")),
     }
 }

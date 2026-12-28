@@ -283,6 +283,28 @@ pub async fn approval_revoked(pool: &DbPool, tenant: &str, approval_id: &str) ->
     Ok(found.is_some())
 }
 
+/// The authoritative state of one approval in one tenant, read from Core's ledger: who recorded it, whether it has been
+/// revoked, and whether it has authorized an operation. `None` when the tenant has no such approval.
+pub struct ApprovalStatus {
+    pub approver: String,
+    pub revoked: bool,
+    pub consumed: bool,
+}
+
+pub async fn approval_status(pool: &DbPool, tenant: &str, approval_id: &str) -> Result<Option<ApprovalStatus>, String> {
+    let Some(approver) = recorded_approver(pool, tenant, approval_id).await? else { return Ok(None) };
+    let revoked = approval_revoked(pool, tenant, approval_id).await?;
+    let consumed: Option<(String,)> = sqlx::query_as(
+        "SELECT approval_event_id FROM approval_consumptions WHERE tenant_id = $1 AND approval_event_id = $2",
+    )
+    .bind(tenant)
+    .bind(approval_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| format!("consumption read failed: {e}"))?;
+    Ok(Some(ApprovalStatus { approver, revoked, consumed: consumed.is_some() }))
+}
+
 /// Records a human's revocation of a recorded approval, once. Repeating it returns the first record. A revocation is refused
 /// when the approval has already authorized an operation (checked under the head lock, in the append). Nothing is written on
 /// refusal. Authority to revoke is checked by the caller (the approver who approved it, verified by identity).

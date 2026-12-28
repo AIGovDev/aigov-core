@@ -401,6 +401,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/approvals", post(approvals_route))
         .route("/authorizations", post(authorizations_route))
         .route("/approval-revocations", post(approval_revocation_route))
+        .route("/approvals/{approval_id}", get(approval_status_route))
         .route("/governance-preview", post(post_governance_preview))
         .route("/bundle", get(get_bundle_query))
         .route("/bundle/{run_id}", get(get_bundle_path))
@@ -952,6 +953,22 @@ async fn post_evidence(
                 None,
             )
             .into_response();
+        }
+        // A human approval belongs to the tenant of the credential that records it. An approver of one tenant cannot record an
+        // approval that names another tenant.
+        if event.event_type == "human_approved" {
+            if let Some(named) = event.payload.get("tenant_id").and_then(|v| v.as_str()) {
+                if named != tenant_id {
+                    return api_error(
+                        StatusCode::FORBIDDEN,
+                        "TENANT_MISMATCH",
+                        "The approval names another tenant than the credential that records it.",
+                        "Record approvals with the approver key of the tenant the approval names.",
+                        None,
+                    )
+                    .into_response();
+                }
+            }
         }
         let Some(payload) = event.payload.as_object_mut() else {
             return api_error(
@@ -1806,6 +1823,36 @@ async fn approvals_route(
 /// `POST /approval-revocations`: the human who approved a promotion revokes that approval. The revoker is identified by a verified
 /// identity assertion and must be the principal the approval names (approver_id). A revoked approval authorizes nothing new, and
 /// a promotion that presents it is refused. A revocation after the approval has authorized an operation is refused.
+/// The authoritative state of an approval of the caller's tenant. Read-only; only the tenant's agent principal may ask.
+async fn approval_status_route(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    extensions: axum::http::Extensions,
+    Path(approval_id): Path<String>,
+) -> axum::response::Response {
+    let p = match crate::principals::request_principal(&headers, &extensions) {
+        Some(p) if crate::principals::principals_configured() => p,
+        _ => {
+            return api_error(StatusCode::UNAUTHORIZED, "PRINCIPAL_REQUIRED", "An approval status read requires an authenticated principal.", "Send the agent key of the tenant.", None).into_response();
+        }
+    };
+    if p.role != crate::principals::Role::Agent {
+        return api_error(StatusCode::FORBIDDEN, "ROLE_NOT_PERMITTED", "Only the agent principal of a tenant may read its approvals.", "Use the agent key of this tenant.", None).into_response();
+    }
+    if st.ledger_backend != LedgerBackend::Postgres {
+        return api_error(StatusCode::SERVICE_UNAVAILABLE, "AUTHORIZATION_UNAVAILABLE", "Approval status needs the PostgreSQL ledger backend.", "Run Core on the PostgreSQL ledger backend.", None).into_response();
+    }
+    match crate::pg_authorization::approval_status(&st.pool, &p.tenant, &approval_id).await {
+        Ok(Some(s)) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "approval_id": approval_id, "recorded": true, "approver": s.approver, "revoked": s.revoked, "consumed": s.consumed })),
+        )
+            .into_response(),
+        Ok(None) => api_error(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with this id is recorded for this tenant.", "Check the approval id and the tenant.", None).into_response(),
+        Err(_) => api_error(StatusCode::SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE", "The approval could not be read.", "Retry.", None).into_response(),
+    }
+}
+
 async fn approval_revocation_route(
     State(st): State<AppState>,
     headers: HeaderMap,
