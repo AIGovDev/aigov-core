@@ -32,6 +32,44 @@ Expect `REL-42`; changing only the event source or revision yields
 success. Preserve the normalized source identity and revision and, if available,
 the event time and event identifier for troubleshooting.
 
+## Replay the match rule locally
+
+The `jq` example shows only the source and revision pairing. The example
+[`observer.py`](../../../examples/integrations/expansion/observer.py) also
+requires a successful reconciliation.
+
+From `examples/integrations/expansion`, run:
+
+```sh
+python flux/replay.py
+```
+
+It needs Python 3.11+ and no cluster. It posts synthetic events to the example
+recorder on 127.0.0.1, maps what the recorder keeps, and prints one JSON line per
+case. It exits 1 if a result differs from the expected one or there are no cases.
+To use your own cases, pass the path of a JSON file as the argument.
+
+### Match rule
+
+A case returns a release ID only when its source and revision are registered
+together in `flux/release-map.json` and the event has all four fields:
+
+- `severity: info`
+- `reason: ReconciliationSucceeded`
+- `action: Reconcile`
+- `reportingController: kustomize-controller`
+
+Anything else returns `UNKNOWN`, including an event with a conflicting, empty or
+non-text revision. The recorder keeps a revision longer than 256 characters as
+`null`, so it cannot match either.
+
+### Limits
+
+- A match is not independent proof of a deployment.
+- The sender is not authenticated.
+- An event without `action` returns `UNKNOWN`.
+- A `Reconcile` event sent while a Kustomization is being deleted can still match.
+
 ## Keep the evidence boundary visible
 
 Authenticate your event delivery at the receiver according to your platform

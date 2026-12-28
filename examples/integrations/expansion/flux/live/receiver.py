@@ -9,6 +9,9 @@ class Receiver(BaseHTTPRequestHandler):
         self.send_response(204 if self.path == "/healthz" else 404)
         self.end_headers()
 
+    def record(self, observed):
+        print(json.dumps(observed), flush=True)
+
     def do_POST(self):
         if self.path != "/events":
             self.send_error(404)
@@ -29,18 +32,21 @@ class Receiver(BaseHTTPRequestHandler):
                 raise TypeError("invalid event shape")
             observed = {
                 "involvedObject": {key: obj.get(key) for key in ("kind", "namespace", "name")},
+                # An unusable revision is kept as null: dropping it would hide a conflict.
                 "metadata": {
-                    key: value for key, value in metadata.items()
-                    if (key == "revision" or key.endswith("/revision"))
-                    and isinstance(value, str) and len(value) <= 256
+                    key: value if isinstance(value, str) and 0 < len(value) <= 256 else None
+                    for key, value in metadata.items()
+                    if key == "revision" or key.endswith("/revision")
                 },
                 "reportingController": event.get("reportingController"),
                 "severity": event.get("severity"),
+                "reason": event.get("reason"),
+                "action": event.get("action"),
             }
         except (ValueError, KeyError, TypeError, AttributeError):
             self.send_error(400)
             return
-        print(json.dumps(observed), flush=True)
+        self.record(observed)
         self.send_response(202)
         self.end_headers()
 

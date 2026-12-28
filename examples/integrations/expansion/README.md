@@ -7,7 +7,7 @@ directory with Python 3.11+. The local smoke suite also needs PyYAML.
 | Action | Starter and expected behavior | Remaining platform check |
 |---|---|---|
 | 2 · Argo CD | `python observer.py argo argocd/application.json` reports a matching controller revision; a mismatched/incomplete view is unknown. | Run [PostSync](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/) in a disposable single-cluster setup with the named Application. |
-| 3 · Flux | `python observer.py flux flux/event.json flux/release-map.json` maps the exact event source/revision to `sandbox-release-0042`; unrelated/conflicting events are unknown. | Wire an authenticated internal consumer of [Flux events](https://fluxcd.io/flux/components/notification/events/) to this stdin mapper. It is not a webhook server. |
+| 3 · Flux | `python observer.py flux flux/event.json flux/release-map.json` maps a successful reconciliation of the registered source/revision to `sandbox-release-0042`; failed, unfinished, unrelated and conflicting events are unknown. `python flux/replay.py` replays synthetic cases through the local recorder. | Wire an authenticated internal consumer of [Flux events](https://fluxcd.io/flux/components/notification/events/) to this stdin mapper. It is not a webhook server. |
 | 4 · Backstage | Register `backstage/template.yaml` in lab [Scaffolder](https://backstage.io/docs/features/software-templates/writing-templates/). The skeleton has ownership configuration and a smoke test. | A GitLab integration/action and platform owner group are needed. Run only against an approved, private disposable destination. |
 | 5 · LiteLLM | Import `litellm/aigov_callback.py` from the fixture directory and append `aigov_metadata_callback` to Python `litellm.callbacks`. The output contains only a valid call ID, model identifier and UTC event time. | Run with your [LiteLLM callback](https://docs.litellm.ai/docs/observability/custom_callback) version and logging policy. It does not configure or silence other callbacks. |
 | 6 · Conftest | `conftest test -p conftest conftest/allowed.yaml` should pass; substituting `denied.yaml` must fail. | Wire the [Conftest policy](https://github.com/open-policy-agent/conftest) into consumer CI. This starter is not a Core policy import. |
@@ -22,8 +22,13 @@ directory with Python 3.11+. The local smoke suite also needs PyYAML.
   The Job has only `get` on the named Application. Its result is a controller
   report, not a Pod image observation or proof of deploy success. A PostSync
   hook can run while the overall sync operation is marked running.
-- **Flux:** A matching event joins a configured release ID. It does not
-  authenticate the sender or read the workload.
+- **Flux:** A release ID needs a registered source and revision and four event
+  fields: `severity: info`, `reason: ReconciliationSucceeded`,
+  `action: Reconcile` and `reportingController: kustomize-controller`. From
+  `examples/integrations/expansion`, run `python flux/replay.py` to replay the
+  synthetic cases without a cluster. A match is not proof of a deployment. It
+  does not authenticate the sender or read the workload. A `Reconcile` event
+  sent while a Kustomization is being deleted can still match.
 - **Terraform:** The default S3 encryption is SSE-S3. This example does not
   implement Object Lock or retention enforcement. Readers require the object
   key; there is no listing, deletion or write permission in the reader policy.

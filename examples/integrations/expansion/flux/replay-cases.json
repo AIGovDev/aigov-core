@@ -1,0 +1,241 @@
+[
+  {
+    "name": "registered-success",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "reason": "ReconciliationSucceeded",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "CONTROLLER_EVENT_CORRELATED",
+      "release_id": "sandbox-release-0042"
+    }
+  },
+  {
+    "name": "unregistered-source",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-unregistered"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "reason": "ReconciliationSucceeded",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "unmapped_revision"
+    }
+  },
+  {
+    "name": "unregistered-revision",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "reason": "ReconciliationSucceeded",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:0000000000000000"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "unmapped_revision"
+    }
+  },
+  {
+    "name": "reconciliation-failed",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "error",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic apply failed",
+      "reason": "ReconciliationFailed",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "not_a_successful_reconciliation"
+    }
+  },
+  {
+    "name": "progressing",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation in progress",
+      "reason": "Progressing",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "not_a_successful_reconciliation"
+    }
+  },
+  {
+    "name": "dependency-not-ready",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic dependency is not ready",
+      "reason": "DependencyNotReady",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "not_a_successful_reconciliation"
+    }
+  },
+  {
+    "name": "deletion-finalize",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic deletion",
+      "reason": "ReconciliationSucceeded",
+      "action": "Finalize",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "not_a_successful_reconciliation"
+    }
+  },
+  {
+    "name": "missing-reason",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "not_a_successful_reconciliation"
+    }
+  },
+  {
+    "name": "missing-action",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "reason": "ReconciliationSucceeded",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "not_a_successful_reconciliation"
+    }
+  },
+  {
+    "name": "oversize-conflicting-revision",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "reason": "ReconciliationSucceeded",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789",
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "missing_or_conflicting_revision"
+    }
+  }
+]
