@@ -46,7 +46,7 @@ class IntentReadback(unittest.IsolatedAsyncioTestCase):
             report = await demo.verify_ticket.fn("op-1", scenario)
         return report, rows, attempt.call_count
 
-    async def test_success_receipt_does_not_establish_the_approved_outcome(self):
+    async def test_reported_success_does_not_establish_the_approved_outcome(self):
         # Same unchanged row and observation in the last two cases, different approved targets.
         old = ("open", 0, None)
         updated = ("resolved", 1, "op-1")
