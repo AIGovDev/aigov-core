@@ -12,3 +12,15 @@ the same delivered event has no release mapping. This does not attest a
 production workload, signer, deployment approval, or application state.
 There is no public callback endpoint or external integration account. The
 internal HTTP sink is for this disposable test only; do not deploy it publicly.
+
+## Replay the match rule locally
+
+From `examples/integrations/expansion`, run `python flux/replay.py`. It posts
+synthetic events to this recorder on 127.0.0.1 and maps what the recorder keeps.
+It starts no cluster and is separate from the hosted job above.
+
+A release ID needs a registered source and revision and four event fields:
+`severity: info`, `reason: ReconciliationSucceeded`, `action: Reconcile` and
+`reportingController: kustomize-controller`. A match is not proof of a
+deployment. A `Reconcile` event sent while a Kustomization is being deleted can
+still match.

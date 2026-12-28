@@ -10,6 +10,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+FLUX_SUCCESS_FIELDS = {
+    "severity": "info",
+    "reason": "ReconciliationSucceeded",
+    "action": "Reconcile",
+    "reportingController": "kustomize-controller",
+}
+
 
 def argo(document):
     status = document.get("status", {})
@@ -56,13 +63,20 @@ def argo_kubernetes(namespace, app):
 
 
 def flux(event, releases):
-    obj = event.get("involvedObject", {})
+    obj = event.get("involvedObject") if isinstance(event, dict) else None
+    if not isinstance(obj, dict):
+        return {"observation": "UNKNOWN", "reason": "unrecognized_source"}
     key_parts = (obj.get("kind"), obj.get("namespace"), obj.get("name"))
     if not all(isinstance(part, str) and part for part in key_parts):
         return {"observation": "UNKNOWN", "reason": "unrecognized_source"}
     key = "/".join(key_parts)
+    if not all(event.get(field) == value for field, value in FLUX_SUCCESS_FIELDS.items()):
+        return {"observation": "UNKNOWN", "reason": "not_a_successful_reconciliation"}
+    metadata = event.get("metadata", {})
+    if not isinstance(metadata, dict):
+        return {"observation": "UNKNOWN", "reason": "missing_or_conflicting_revision"}
     revisions = {
-        val for field, val in event.get("metadata", {}).items()
+        val for field, val in metadata.items()
         if (field == "revision" or field.endswith("/revision")) and isinstance(val, str) and val
     }
     if len(revisions) != 1:
