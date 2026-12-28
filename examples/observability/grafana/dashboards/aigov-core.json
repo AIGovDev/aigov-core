@@ -1,0 +1,273 @@
+{
+  "uid": "aigov-core-runtime",
+  "title": "AIGov Core Runtime",
+  "schemaVersion": 40,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Scrape target up",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"aigov-core\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Evidence accepted (total)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "aigov_evidence_ingest_accepted_total{job=\"aigov-core\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "HTTP requests / second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aigov_http_requests_total{job=\"aigov-core\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "HTTP errors / second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aigov_http_errors_total{job=\"aigov-core\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Evidence accepted / second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aigov_evidence_ingest_accepted_total{job=\"aigov-core\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Evidence rejected / second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aigov_evidence_ingest_rejected_total{job=\"aigov-core\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Mean HTTP latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aigov_http_request_duration_nanoseconds_sum{job=\"aigov-core\"}[5m])) / sum(rate(aigov_http_request_duration_nanoseconds_count{job=\"aigov-core\"}[5m])) / 1000000",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Decision trace events / second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aigov-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aigov_ai_decision_trace_events_appended_total{job=\"aigov-core\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aigov-prometheus"
+          },
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "tags": [
+    "aigov",
+    "runtime"
+  ]
+}

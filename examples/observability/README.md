@@ -19,6 +19,8 @@ This folder demonstrates Phase 17 runtime observability and operational intellig
 | [run-operational-health-score.sh](run-operational-health-score.sh) | Runs `operational_health_score.py` against the sample snapshot |
 | [run-operational-intelligence-report.sh](run-operational-intelligence-report.sh) | Generates the deterministic Markdown report on stdout |
 
+For a runnable self-hosted Prometheus and Grafana setup, see [Grafana integration](grafana/README.md).
+
 ## Audit Trace Mapping
 
 Runtime events carry `run_id`, `tenant_id`, `policy_id`, and `audit_trace_id`. Operators use those fields to move from a dashboard alert to the corresponding AIGov audit export. The event stream intentionally omits prompts, completions, secrets, and raw customer payloads.
