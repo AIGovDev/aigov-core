@@ -32,10 +32,11 @@ class Receiver(BaseHTTPRequestHandler):
                 raise TypeError("invalid event shape")
             observed = {
                 "involvedObject": {key: obj.get(key) for key in ("kind", "namespace", "name")},
+                # An unusable revision is kept as null: dropping it would hide a conflict.
                 "metadata": {
-                    key: value for key, value in metadata.items()
-                    if (key == "revision" or key.endswith("/revision"))
-                    and isinstance(value, str) and len(value) <= 256
+                    key: value if isinstance(value, str) and 0 < len(value) <= 256 else None
+                    for key, value in metadata.items()
+                    if key == "revision" or key.endswith("/revision")
                 },
                 "reportingController": event.get("reportingController"),
                 "severity": event.get("severity"),

@@ -59,7 +59,9 @@ together in `flux/release-map.json` and the event has all four fields:
 - `action: Reconcile`
 - `reportingController: kustomize-controller`
 
-Anything else returns `UNKNOWN`.
+Anything else returns `UNKNOWN`, including an event with a conflicting, empty or
+non-text revision. The recorder keeps a revision longer than 256 characters as
+`null`, so it cannot match either.
 
 ### Limits
 

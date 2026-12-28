@@ -212,5 +212,30 @@
       "observation": "UNKNOWN",
       "reason": "not_a_successful_reconciliation"
     }
+  },
+  {
+    "name": "oversize-conflicting-revision",
+    "event": {
+      "involvedObject": {
+        "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+        "kind": "Kustomization",
+        "namespace": "flux-system",
+        "name": "aigov-fixture"
+      },
+      "severity": "info",
+      "timestamp": "2026-12-18T12:00:00Z",
+      "message": "Synthetic reconciliation finished",
+      "reason": "ReconciliationSucceeded",
+      "action": "Reconcile",
+      "metadata": {
+        "kustomize.toolkit.fluxcd.io/revision": "main@sha1:abcdef0123456789",
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "reportingController": "kustomize-controller"
+    },
+    "expected": {
+      "observation": "UNKNOWN",
+      "reason": "missing_or_conflicting_revision"
+    }
   }
 ]

@@ -286,6 +286,26 @@ class FluxMatchRuleTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(result.stdout, "")
 
+    def test_flux_shape_unusable_second_revision(self):
+        for value in (None, "", 7, True, ["text"], {"text": 1}):
+            with self.subTest(value=value):
+                event = success_event(metadata={FLUX_REVISION_KEY: FLUX_REVISION,
+                                                "revision": value})
+                self.assertEqual(self.observe(event), NO_REVISION)
+
+    def test_flux_recorder_keeps_unusable_revision_as_null(self):
+        for value in ("a" * 257, None, "", 7, True, ["text"], {"text": 1}):
+            with self.subTest(value=value):
+                _, lines = record_posted(success_event(
+                    metadata={FLUX_REVISION_KEY: FLUX_REVISION, "revision": value}))
+                self.assertEqual(json.loads(lines[0])["metadata"],
+                                 {FLUX_REVISION_KEY: FLUX_REVISION, "revision": None})
+                self.assertEqual(self.observe(json.loads(lines[0])), NO_REVISION)
+
+    def test_flux_recorder_keeps_longest_allowed_revision(self):
+        _, lines = record_posted(success_event(metadata={"revision": "a" * 256}))
+        self.assertEqual(json.loads(lines[0])["metadata"], {"revision": "a" * 256})
+
     def test_flux_recorder_p4_1_keeps_rule_fields(self):
         statuses, lines = record_posted(success_event())
         self.assertEqual(statuses, [202])
@@ -432,6 +452,7 @@ class FluxReplayTests(unittest.TestCase):
             replay_line("deletion-finalize", reason="not_a_successful_reconciliation"),
             replay_line("missing-reason", reason="not_a_successful_reconciliation"),
             replay_line("missing-action", reason="not_a_successful_reconciliation"),
+            replay_line("oversize-conflicting-revision", reason="missing_or_conflicting_revision"),
         ])
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -519,7 +540,7 @@ class FluxReplayTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 posted, recorded, piped = self.spied_main(replay, marker)
                 self.assertEqual(posted, [("/events", event) for event in events])
-                self.assertEqual(len(recorded), 9)
+                self.assertEqual(len(recorded), 10)
                 self.assertEqual(piped, recorded)
 
     def test_flux_replay_reports_rejected_event_and_continues(self):

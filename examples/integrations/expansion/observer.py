@@ -75,13 +75,13 @@ def flux(event, releases):
     metadata = event.get("metadata", {})
     if not isinstance(metadata, dict):
         return {"observation": "UNKNOWN", "reason": "missing_or_conflicting_revision"}
-    revisions = {
+    revisions = [
         val for field, val in metadata.items()
-        if (field == "revision" or field.endswith("/revision")) and isinstance(val, str) and val
-    }
-    if len(revisions) != 1:
+        if field == "revision" or field.endswith("/revision")
+    ]
+    if not all(isinstance(val, str) and val for val in revisions) or len(set(revisions)) != 1:
         return {"observation": "UNKNOWN", "reason": "missing_or_conflicting_revision"}
-    revision = next(iter(revisions))
+    revision = revisions[0]
     release = releases.get(key, {}).get(revision)
     if not release:
         return {"observation": "UNKNOWN", "reason": "unmapped_revision"}
