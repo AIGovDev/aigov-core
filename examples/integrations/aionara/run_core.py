@@ -1,18 +1,15 @@
 """Offline-only AIONARA-shaped adapter fixture using real AIGov Core."""
 import argparse
-import hashlib
 import json
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
+from adapter import OfflineWorker, canonical_digest
+
 from aigov_py.trusted import (
     Decision, Integration, IntegrationConfig, Tool, migrate, start_core, stop_core,
 )
-
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def exercise(integration, callbacks):
@@ -51,8 +48,8 @@ def exercise(integration, callbacks):
         raise RuntimeError("Unexpected callback count")
     receipt = {"task_id": "synthetic-001", "result": "synthetic"}
     # This fixture receipt is separate from the Core execution receipt.
-    receipt_hash = digest(receipt)
-    if digest(dict(receipt)) != receipt_hash or digest({**receipt, "result": "changed"}) == receipt_hash:
+    receipt_hash = canonical_digest(receipt)
+    if canonical_digest(dict(receipt)) != receipt_hash or canonical_digest({**receipt, "result": "changed"}) == receipt_hash:
         raise RuntimeError("Fixture receipt digest check failed")
     checks = integration.verify([allowed.authorization])
     if not checks or not all(check["ok"] for check in checks):
@@ -74,9 +71,11 @@ def main():
         parser.error("Use a disposable loopback PostgreSQL database")
     callbacks = []
 
+    worker = OfflineWorker()
+
     def perform(tool, arguments, execution_id):
         callbacks.append(arguments.copy())
-        return {"success": True, "data": {"synthetic": True}}
+        return worker(tool, arguments, execution_id)
 
     config = IntegrationConfig(tenant="aionara-fixture", policy_id="aionara-fixture",
         tools=(Tool("task.submit", "task:submit", "write", resource_key="task_id"),),
@@ -92,7 +91,11 @@ def main():
             work.mkdir()
             migrate(work / "executor.sqlite", backup_dir=None)
             integration = Integration(config, running.core_url, state, work, perform)
-            print(json.dumps(exercise(integration, callbacks), indent=2))
+            result = exercise(integration, callbacks)
+            if worker.status != "TASK_STATE_INPUT_REQUIRED" or worker.receipt is not None:
+                raise RuntimeError("Submit must not imply acceptance or receipt")
+            result.update(aionara_status=worker.status, aionara_receipt_present=False)
+            print(json.dumps(result, indent=2))
         finally:
             stop_core(root, prefix)
 
