@@ -1,0 +1,41 @@
+name: Grafana integration
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - "examples/observability/grafana/**"
+      - "tests/test_grafana_integration.py"
+      - "rust/src/runtime_metrics.rs"
+      - "rust/src/http_observability.rs"
+      - "docker-compose.yml"
+      - "Dockerfile"
+      - ".github/workflows/grafana-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRAFANA_ADMIN_PASSWORD: ci-local-only
+      COMPOSE_PROJECT_NAME: aigov-grafana-ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate example files
+        run: python3 -m unittest discover -s tests -p test_grafana_integration.py -v
+      - name: Validate Compose configuration
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml config -q
+      - name: Start Core, PostgreSQL, Prometheus and Grafana
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml up --build -d
+      - name: Check live scrape and dashboard queries
+        run: python3 examples/observability/grafana/smoke.py
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml logs --no-color --tail=100
+      - name: Stop isolated CI services
+        if: always()
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml down --volumes
