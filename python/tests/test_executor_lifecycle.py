@@ -1279,3 +1279,43 @@ def test_the_performer_receives_a_stable_idempotency_key_for_each_authorization(
         h.make_executor(db=db, core=core, public_key=pub, performer=recording).recover()
         assert seen == [execution_key(auth)], "the resumed call carries the same key the first attempt would have"
         assert execution_key(auth).startswith("exe_") and len(execution_key(auth)) == 36
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [
+        ("path", "docs/B.md"),
+        ("repo_id", "other/repo"),
+        ("content", "changed"),
+    ],
+)
+def test_materialized_arguments_are_checked_before_the_side_effect(
+    tmp_path: Path, field: str, replacement: str
+):
+    db, core_path, effects, seed, pub = _fresh(tmp_path)
+    core = h.FileCore(core_path)
+    signed = h.signed_authorization(seed)
+    side_effects = h.SideEffects(effects)
+    executor = h.make_executor(
+        db=db, core=core, public_key=pub, performer=side_effects.performer()
+    )
+
+    changed = {**h.ARGS, field: replacement}
+    denied = executor.execute(
+        run_id=h.RUN, tool=h.TOOL.name, arguments=changed, signed=signed
+    )
+    assert not denied.executed
+    assert denied.reason == "authorization_arguments_mismatch"
+    assert side_effects.count() == 0
+
+    accepted = executor.execute(
+        run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed
+    )
+    assert accepted.executed
+    assert side_effects.count() == 1
+
+    replay = executor.execute(
+        run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed
+    )
+    assert not replay.executed
+    assert side_effects.count() == 1
