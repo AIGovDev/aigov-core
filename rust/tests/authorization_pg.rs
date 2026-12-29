@@ -7,7 +7,9 @@ use aigov_audit::authorization_hybrid::{
     sign_approval, sign_approval_revocation, sign_authorization, sign_revocation, Action,
     AuthorizationFields, Signed, Times,
 };
-use aigov_audit::pg_authorization::{append_authorized_checked, record_approval_revocation, Commit as PgCommit};
+use aigov_audit::pg_authorization::{
+    append_authorized_checked, reconcile_approval_revocation_evidence, record_approval_revocation, Commit as PgCommit,
+};
 use aigov_audit::pg_ledger::CheckInput;
 use aigov_audit::crypto_trust::{load_trust, public_keys_for_seeds, TrustStore};
 use aigov_audit::db;
@@ -597,4 +599,37 @@ async fn a_revocation_waiting_for_the_head_lock_is_ordered_after_the_consumption
     let err = revoked.unwrap_err();
     assert!(err.contains("approval_consumed"), "{err}");
     assert_eq!(ledger_count(&pool, "t1").await, 2);
+}
+
+/// Outbox recovery: a revocation whose authoritative row committed but whose evidence was lost (as after a crash) is recorded by the
+/// reconciler exactly once, and a second reconciliation writes nothing.
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_revocation_whose_evidence_was_lost_is_recorded_once_by_the_reconciler() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-rec", "appr-rec");
+    record_approval(&pool, "t1", &f.approval, &f.t, times_at(base), &action("t1", &f.hash))
+        .await
+        .unwrap();
+    let rev = approval_revocation_artifact(base, &f.t, "rev-rec", &["appr-rec"], -600);
+    // The authority row, written without its evidence: the state after a crash between the two writes.
+    sqlx::query("INSERT INTO approval_revocations (tenant_id, revocation_id, revocation_json) VALUES ($1, $2, $3)")
+        .bind("t1")
+        .bind("rev-rec")
+        .bind(json!({"envelope": rev.envelope, "payload": rev.payload}).to_string())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let evidence = |pool: sqlx::PgPool| async move {
+        sqlx::query_as::<_, (i64,)>("SELECT COUNT(*) FROM ledger_events WHERE tenant_id = 't1' AND event_type = 'human_approval_revoked'")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            .0
+    };
+    assert_eq!(evidence(pool.clone()).await, 0, "the evidence is missing before reconciliation");
+    assert_eq!(reconcile_approval_revocation_evidence(&pool).await.unwrap(), 1, "one event written");
+    assert_eq!(evidence(pool.clone()).await, 1);
+    assert_eq!(reconcile_approval_revocation_evidence(&pool).await.unwrap(), 0, "a second run writes nothing");
+    assert_eq!(evidence(pool.clone()).await, 1, "still exactly one evidence event");
 }
