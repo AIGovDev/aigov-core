@@ -394,3 +394,201 @@ pub fn check_at_ingest(
     key.verify_strict(&message, &Signature::from_bytes(&sig_bytes))
         .map_err(|_| "approval_signature_invalid")
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Approval lifecycle at ingest (UNVALIDATED: written without a build; see the draft PR).
+//
+// A `human_approved` event is a neutral decision envelope: `decision` is `approve` or `deny`. A request is identified by
+// its `tool_call_id` within a run. The first decision for a request is final: a denial is terminal for that request, and a
+// new request needs a new `tool_call_id`. A revocation names an existing approval, and only one revocation is recorded for
+// it. These checks run under the ledger lock with the run's existing events. They grant nothing: authority is still decided
+// by `execution_authorization::approval_refusal` at the consumption boundary, under the same lock.
+// ---------------------------------------------------------------------------------------------------------------------
+
+pub const DECISION_APPROVE: &str = "approve";
+pub const DECISION_DENY: &str = "deny";
+
+/// Refusal codes: `decision_invalid`, `decision_request_missing`, `request_already_decided`,
+/// `revocation_target_missing`, `revocation_target_unknown`, `revocation_target_not_approval`, `revocation_already_recorded`.
+pub fn check_lifecycle_at_ingest(
+    run_events: &[EvidenceEvent],
+    event: &EvidenceEvent,
+) -> Result<(), &'static str> {
+    match event.event_type.as_str() {
+        "human_approved" => {
+            let decision = text(event, "decision");
+            if decision != DECISION_APPROVE && decision != DECISION_DENY {
+                return Err("decision_invalid");
+            }
+            let request = text(event, "tool_call_id");
+            if request.is_empty() {
+                return Err("decision_request_missing");
+            }
+            let decided = run_events.iter().any(|e| {
+                e.event_type == "human_approved"
+                    && e.event_id != event.event_id
+                    && text(e, "tool_call_id") == request
+            });
+            if decided {
+                return Err("request_already_decided");
+            }
+            Ok(())
+        }
+        "human_approval_revoked" => {
+            let target_id = text(event, "approval_event_id");
+            if target_id.is_empty() {
+                return Err("revocation_target_missing");
+            }
+            let Some(target) = run_events
+                .iter()
+                .find(|e| e.event_type == "human_approved" && e.event_id == target_id)
+            else {
+                return Err("revocation_target_unknown");
+            };
+            if text(target, "decision") != DECISION_APPROVE {
+                return Err("revocation_target_not_approval");
+            }
+            let recorded = run_events.iter().any(|e| {
+                e.event_type == "human_approval_revoked"
+                    && e.event_id != event.event_id
+                    && text(e, "approval_event_id") == target_id
+            });
+            if recorded {
+                return Err("revocation_already_recorded");
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod lifecycle_ingest_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ev(id: &str, kind: &str, payload: Value) -> EvidenceEvent {
+        serde_json::from_value(json!({
+            "event_id": id,
+            "event_type": kind,
+            "ts_utc": "2026-01-01T00:00:00Z",
+            "actor": "approver",
+            "system": "test",
+            "run_id": "run-1",
+            "environment": null,
+            "payload": payload,
+        }))
+        .expect("test event")
+    }
+
+    fn approve(id: &str, tool: &str) -> EvidenceEvent {
+        ev(
+            id,
+            "human_approved",
+            json!({"decision": "approve", "tool_call_id": tool}),
+        )
+    }
+
+    #[test]
+    fn valid_approval_and_denial_are_accepted() {
+        assert_eq!(
+            check_lifecycle_at_ingest(&[], &approve("a1", "tc-1")),
+            Ok(())
+        );
+        let deny = ev(
+            "d1",
+            "human_approved",
+            json!({"decision": "deny", "tool_call_id": "tc-2"}),
+        );
+        assert_eq!(check_lifecycle_at_ingest(&[], &deny), Ok(()));
+    }
+
+    #[test]
+    fn unknown_decision_and_missing_request_are_refused() {
+        let bad = ev(
+            "x",
+            "human_approved",
+            json!({"decision": "maybe", "tool_call_id": "tc-1"}),
+        );
+        assert_eq!(
+            check_lifecycle_at_ingest(&[], &bad),
+            Err("decision_invalid")
+        );
+        let no_request = ev("x", "human_approved", json!({"decision": "approve"}));
+        assert_eq!(
+            check_lifecycle_at_ingest(&[], &no_request),
+            Err("decision_request_missing")
+        );
+    }
+
+    #[test]
+    fn a_denial_is_terminal_for_its_request() {
+        let deny = ev(
+            "d1",
+            "human_approved",
+            json!({"decision": "deny", "tool_call_id": "tc-1"}),
+        );
+        let later_approve = approve("a2", "tc-1");
+        assert_eq!(
+            check_lifecycle_at_ingest(&[deny], &later_approve),
+            Err("request_already_decided")
+        );
+    }
+
+    #[test]
+    fn a_second_decision_for_the_same_request_is_refused() {
+        let first = approve("a1", "tc-1");
+        assert_eq!(
+            check_lifecycle_at_ingest(&[first], &approve("a2", "tc-1")),
+            Err("request_already_decided")
+        );
+    }
+
+    #[test]
+    fn a_retry_of_the_same_event_is_not_a_conflict() {
+        let first = approve("a1", "tc-1");
+        assert_eq!(check_lifecycle_at_ingest(&[first.clone()], &first), Ok(()));
+    }
+
+    #[test]
+    fn revocation_needs_an_existing_approval_and_is_single() {
+        let rev = ev(
+            "r1",
+            "human_approval_revoked",
+            json!({"approval_event_id": "a1"}),
+        );
+        assert_eq!(
+            check_lifecycle_at_ingest(&[], &rev),
+            Err("revocation_target_unknown")
+        );
+        let a1 = approve("a1", "tc-1");
+        assert_eq!(check_lifecycle_at_ingest(&[a1.clone()], &rev), Ok(()));
+        let recorded = ev(
+            "r0",
+            "human_approval_revoked",
+            json!({"approval_event_id": "a1"}),
+        );
+        assert_eq!(
+            check_lifecycle_at_ingest(&[a1, recorded], &rev),
+            Err("revocation_already_recorded")
+        );
+    }
+
+    #[test]
+    fn revoking_a_denial_is_refused() {
+        let deny = ev(
+            "d1",
+            "human_approved",
+            json!({"decision": "deny", "tool_call_id": "tc-1"}),
+        );
+        let rev = ev(
+            "r1",
+            "human_approval_revoked",
+            json!({"approval_event_id": "d1"}),
+        );
+        assert_eq!(
+            check_lifecycle_at_ingest(&[deny], &rev),
+            Err("revocation_target_not_approval")
+        );
+    }
+}

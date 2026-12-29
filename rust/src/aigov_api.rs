@@ -1138,7 +1138,11 @@ async fn post_evidence(
     let needs_locked_check = principal.is_some()
         || st
             .policy_store
-            .event_type_requires_unconsumed_approval(&tenant_id, &event.event_type);
+            .event_type_requires_unconsumed_approval(&tenant_id, &event.event_type)
+        || matches!(
+            event.event_type.as_str(),
+            "human_approved" | "human_approval_revoked"
+        );
     if st.ledger_backend == LedgerBackend::Postgres {
         return append_postgres(
             &st,
@@ -1171,6 +1175,13 @@ async fn post_evidence(
             }
             let run_events = collect_events_for_run(path, &check_event.run_id)
                 .map_err(|e| format!("policy_violation: ledger history could not be read: {e}"))?;
+            if let Err(reason) =
+                crate::approval_evidence::check_lifecycle_at_ingest(&run_events, &check_event)
+            {
+                return Err(format!(
+                    "policy_violation: approval lifecycle refused reason={reason}"
+                ));
+            }
             let view = SnapshotLedgerView::from_run_events(&check_event.run_id, run_events.clone());
             check_store
                 .enforce_ingest_for_request(&check_tenant, &check_event, &view)
@@ -1432,6 +1443,13 @@ async fn append_postgres(
     let check = move |run_events: &[crate::schema::EvidenceEvent]| -> Result<(), String> {
         if !needs_locked_check {
             return Ok(());
+        }
+        if let Err(reason) =
+            crate::approval_evidence::check_lifecycle_at_ingest(run_events, &check_event)
+        {
+            return Err(format!(
+                "policy_violation: approval lifecycle refused reason={reason}"
+            ));
         }
         let view = SnapshotLedgerView::from_run_events(&check_event.run_id, run_events.to_vec());
         check_store
