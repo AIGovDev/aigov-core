@@ -166,7 +166,7 @@ def two_tenant_server() -> Generator[tuple[str, str, str], None, None]:
     if not database_url:
         pytest.skip("staging requires a signed policy bundle and a PostgreSQL anchor: set AIGOV_DATABASE_URL")
     issuer = PolicyIssuer()
-    bundle = issuer.bundle(Path(tempfile.mkdtemp(prefix="aigov-staging-bundle-")) / "policy.bundle.json", "1")
+    bundle = issuer.bundle(Path(tempfile.mkdtemp(prefix="aigov-staging-bundle-")) / "policy.bundle.json", "1", include_legacy_events=True)
     env = os.environ.copy()
     env.update(_principals_env({key_a: TENANT_A, key_b: TENANT_B}))
     env.update({
@@ -470,20 +470,20 @@ class TestTamperedEvidence:
             f"got {code2}: {body2}"
         )
 
-    def test_exact_duplicate_same_tenant_rejected(self, two_tenant_server):
-        """Identical re-submission of an event must also be rejected (idempotency boundary)."""
+    def test_exact_duplicate_same_tenant_is_idempotent(self, two_tenant_server):
+        """An identical retry acknowledges the existing record without reauthorization."""
         base_url, key_a, _ = two_tenant_server
         event_id = str(uuid.uuid4())
         run_id = f"dup-{uuid.uuid4().hex[:8]}"
 
         ev = _make_evidence(run_id, TENANT_A, event_id=event_id)
-        code1, _ = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=key_a)
+        code1, body1 = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=key_a)
         assert code1 in (200, 201)
 
         code2, body2 = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=key_a)
-        assert code2 in (409, 422, 400), (
-            f"Exact duplicate should be rejected, got {code2}: {body2}"
-        )
+        assert code2 == 200 and isinstance(body2, dict) and body2.get("duplicate") is True, (code2, body2)
+        assert body2.get("record_hash") and body2["record_hash"] == body1.get("record_hash")
+        assert "authorization" not in body2 and "execution_authorization" not in body2
 
 
 # ---------------------------------------------------------------------------
@@ -514,8 +514,8 @@ class TestCrossTenantEventIDNamespace:
             f"got {code_b}: {body_b}"
         )
 
-    def test_replay_in_same_tenant_rejected(self, two_tenant_server):
-        """Within one tenant, re-submitting the same event_id must be rejected."""
+    def test_replay_in_same_tenant_is_idempotent(self, two_tenant_server):
+        """Within one tenant, an identical replay must not issue authorization."""
         base_url, key_a, _ = two_tenant_server
         event_id = str(uuid.uuid4())
         run_id = f"replay-{uuid.uuid4().hex[:8]}"
@@ -525,9 +525,9 @@ class TestCrossTenantEventIDNamespace:
         assert code1 in (200, 201)
 
         code2, body2 = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=key_a)
-        assert code2 in (409, 422, 400), (
-            f"Replay in same tenant should be rejected, got {code2}: {body2}"
-        )
+        assert code2 == 200 and isinstance(body2, dict) and body2.get("duplicate") is True, (code2, body2)
+        assert body2.get("record_hash")
+        assert "authorization" not in body2 and "execution_authorization" not in body2
 
 
 # ---------------------------------------------------------------------------

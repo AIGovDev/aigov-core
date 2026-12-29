@@ -140,7 +140,7 @@ def api_base() -> Generator[tuple[str, str], None, None]:
     if not database_url:
         pytest.skip("staging requires a signed policy bundle and a PostgreSQL anchor: set AIGOV_DATABASE_URL")
     issuer = PolicyIssuer()
-    bundle = issuer.bundle(Path(tempfile.mkdtemp(prefix="aigov-staging-bundle-")) / "policy.bundle.json", "1")
+    bundle = issuer.bundle(Path(tempfile.mkdtemp(prefix="aigov-staging-bundle-")) / "policy.bundle.json", "1", include_legacy_events=True)
     env = os.environ.copy()
     env.update(_principals_env({api_key: TEST_TENANT, api_key_2: TEST_TENANT_2}))
     env.update({
@@ -299,17 +299,17 @@ def test_evidence_returns_record_hash(api_base):
 # Test 4 — Duplicate event rejection (immutability)
 # ---------------------------------------------------------------------------
 
-def test_duplicate_event_rejected(api_base):
+def test_identical_event_retry_is_acknowledged_without_reauthorization(api_base):
     base_url, api_key = api_base
     event_id = str(uuid.uuid4())
     run_id = f"e2e-dup-{uuid.uuid4().hex[:8]}"
     ev = _make_evidence(run_id, event_id=event_id, event_type="data_registered")
-    code1, _ = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=api_key)
-    assert code1 in (200, 201), f"First submission failed: {code1}"
+    code1, body1 = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=api_key)
+    assert code1 in (200, 201), f"First submission failed: {code1}: {body1}"
     code2, body2 = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=api_key)
-    assert code2 in (409, 422, 400), (
-        f"Duplicate event should be rejected (409/422/400), got {code2}: {body2}"
-    )
+    assert code2 == 200 and isinstance(body2, dict) and body2.get("duplicate") is True, (code2, body2)
+    assert body2.get("record_hash") and body2["record_hash"] == body1.get("record_hash")
+    assert "authorization" not in body2 and "execution_authorization" not in body2
 
 
 # ---------------------------------------------------------------------------
@@ -429,11 +429,11 @@ def test_persistence_across_requests(api_base):
     code, _ = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=api_key)
     assert code in (200, 201)
 
-    # Try to re-submit same event — must be rejected (proves it was stored)
-    code2, _ = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=api_key)
-    assert code2 in (409, 422, 400), (
-        f"Re-submission should be rejected after persistence, got {code2}"
-    )
+    # An identical retry acknowledges the persisted record without issuing authorization.
+    code2, body2 = _http(f"{base_url}/evidence", method="POST", body=ev, api_key=api_key)
+    assert code2 == 200 and isinstance(body2, dict) and body2.get("duplicate") is True, (code2, body2)
+    assert body2.get("record_hash")
+    assert "authorization" not in body2 and "execution_authorization" not in body2
 
 
 # ---------------------------------------------------------------------------
