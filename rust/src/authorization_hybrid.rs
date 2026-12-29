@@ -310,6 +310,11 @@ pub fn sign_revocation(payload: &Value, s: &CheckpointSigner) -> Result<Signed, 
     sign_as(REVOCATION_PURPOSE, payload, s)
 }
 
+/// Signs an approval revocation with the `approval_revocation` purpose.
+pub fn sign_approval_revocation(payload: &Value, s: &CheckpointSigner) -> Result<Signed, String> {
+    sign_as(APPROVAL_REVOCATION_PURPOSE, payload, s)
+}
+
 /// The authorization ids a revocation takes effect for, at the verifier's time. Not-yet-effective revocations contribute nothing.
 pub fn revoked_ids(
     r: &Signed,

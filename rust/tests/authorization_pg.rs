@@ -3,9 +3,12 @@
 mod common;
 
 use aigov_audit::authorization_hybrid::{
-    args_binding, build_approval, build_authorization, build_revocation, sign_approval,
-    sign_authorization, sign_revocation, Action, AuthorizationFields, Signed, Times,
+    args_binding, build_approval, build_approval_revocation, build_authorization, build_revocation,
+    sign_approval, sign_approval_revocation, sign_authorization, sign_revocation, Action,
+    AuthorizationFields, Signed, Times,
 };
+use aigov_audit::pg_authorization::{append_authorized_checked, record_approval_revocation, Commit as PgCommit};
+use aigov_audit::pg_ledger::CheckInput;
 use aigov_audit::crypto_trust::{load_trust, public_keys_for_seeds, TrustStore};
 use aigov_audit::db;
 use aigov_audit::ledger_checkpoint::CheckpointSigner;
@@ -21,6 +24,7 @@ const CORE: ([u8; 32], [u8; 32]) = ([0x71; 32], [0x72; 32]);
 const APPROVER: ([u8; 32], [u8; 32]) = ([0x73; 32], [0x74; 32]);
 const REVOKER: ([u8; 32], [u8; 32]) = ([0x75; 32], [0x76; 32]);
 const T2_CORE: ([u8; 32], [u8; 32]) = ([0x77; 32], [0x78; 32]);
+const APPROVAL_REVOKER: ([u8; 32], [u8; 32]) = ([0x79; 32], [0x7a; 32]);
 /// The event's own timestamp field. It is not an authority time: the ledger and the authorization checks never read it.
 const EVENT_TS: &str = "2029-12-31T12:00:00Z";
 
@@ -40,6 +44,7 @@ fn trust() -> TrustStore {
         {"issuer_id": "core", "keys": [key(CORE, "execution_authorization", &["t1"]), key(T2_CORE, "execution_authorization", &["t2"])]},
         {"issuer_id": "approvals", "keys": [key(APPROVER, "human_approval", &["t1"])]},
         {"issuer_id": "revocations", "keys": [key(REVOKER, "authorization_revocation", &["t1"])]},
+        {"issuer_id": "approval-revocations", "keys": [key(APPROVAL_REVOKER, "approval_revocation", &["t1"])]},
     ]}))
     .unwrap()
 }
@@ -482,4 +487,111 @@ async fn concurrent_submissions_of_one_authorization_commit_exactly_once() {
         2,
         "the approval and one authorized event"
     );
+}
+
+/// An approval revocation for `approval_ids`, effective `effective_offset` seconds from the database clock, signed by the
+/// approval-revocation key.
+fn approval_revocation_artifact(base: DateTime<Utc>, t: &TrustStore, id: &str, approval_ids: &[&str], effective_offset: i64) -> Signed {
+    let payload = build_approval_revocation(id, "t1", approval_ids, &ts(base, effective_offset));
+    sign_approval_revocation(
+        &payload,
+        &signer("approval-revocations", &APPROVAL_REVOKER, t, &ts(base, -7200), base),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn an_approval_revoked_before_authorization_authorizes_nothing() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-ar", "appr-ar");
+    record_approval(&pool, "t1", &f.approval, &f.t, times_at(base), &action("t1", &f.hash))
+        .await
+        .unwrap();
+    let rev = approval_revocation_artifact(base, &f.t, "rev-ar-1", &["appr-ar"], -600);
+    assert!(record_approval_revocation(&pool, "t1", &rev, &f.t, times_at(base)).await.unwrap());
+    let refusal = commit(&pool, &f, "t1", "exec-ar", &event("exec-ar"), &f.authorization)
+        .await
+        .unwrap_err();
+    assert_eq!(refusal, Refusal::Invalid("approval_revoked".to_string()));
+    assert_eq!(ledger_count(&pool, "t1").await, 1, "only the approval is recorded");
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn an_approval_cannot_be_revoked_after_it_authorized_an_operation() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-ac", "appr-ac");
+    record_approval(&pool, "t1", &f.approval, &f.t, times_at(base), &action("t1", &f.hash))
+        .await
+        .unwrap();
+    commit(&pool, &f, "t1", "exec-ac", &event("exec-ac"), &f.authorization)
+        .await
+        .expect("the approval authorizes once");
+    let rev = approval_revocation_artifact(base, &f.t, "rev-ac-1", &["appr-ac"], -600);
+    let err = record_approval_revocation(&pool, "t1", &rev, &f.t, times_at(base))
+        .await
+        .unwrap_err();
+    assert!(err.contains("approval_consumed"), "{err}");
+    assert_eq!(ledger_count(&pool, "t1").await, 2, "the approval and one authorized event; no revocation recorded");
+}
+
+/// Ordering under the head lock, made deterministic. The authorized append holds the tenant's head lock inside its policy check, and
+/// signals. A revocation of the same approval is started and must wait for that lock. The appender is released. The append commits
+/// first, so the revocation is ordered after the consumption and is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_revocation_waiting_for_the_head_lock_is_ordered_after_the_consumption() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-order", "appr-order");
+    record_approval(&pool, "t1", &f.approval, &f.t, times_at(base), &action("t1", &f.hash))
+        .await
+        .unwrap();
+    let (locked_tx, locked_rx) = std::sync::mpsc::channel::<()>();
+    let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+
+    let appender_pool = pool.clone();
+    let auth = f.authorization.clone();
+    let approval = f.approval.clone();
+    let hash = f.hash.clone();
+    let appender = tokio::spawn(async move {
+        let t = trust();
+        let act = action("t1", &hash);
+        let event_json = event("exec-order").to_string();
+        let c = PgCommit {
+            tenant: "t1",
+            event_id: "exec-order",
+            event_type: "consequential_tool_call",
+            event_json: &event_json,
+            action: act,
+            trust: &t,
+            times: times_at(base),
+        };
+        let p = Presented { authorization: &auth, approval: &approval };
+        let policy = move |_input: &CheckInput<'_>| -> Result<(), String> {
+            locked_tx.send(()).unwrap();
+            release_rx.recv().unwrap();
+            Ok(())
+        };
+        append_authorized_checked(&appender_pool, &c, &p, policy).await
+    });
+
+    // Wait until the appender holds the lock, inside its check.
+    tokio::task::spawn_blocking(move || locked_rx.recv().unwrap()).await.unwrap();
+
+    let rev = approval_revocation_artifact(base, &trust(), "rev-order", &["appr-order"], -600);
+    let revoker_pool = pool.clone();
+    let revoker = tokio::spawn(async move {
+        record_approval_revocation(&revoker_pool, "t1", &rev, &trust(), times_at(base)).await
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(!revoker.is_finished(), "the revocation must wait for the head lock");
+
+    release_tx.send(()).unwrap();
+    let appended = appender.await.unwrap();
+    assert!(appended.is_ok(), "the consumption commits first: {appended:?}");
+    let revoked = revoker.await.unwrap();
+    let err = revoked.unwrap_err();
+    assert!(err.contains("approval_consumed"), "{err}");
+    assert_eq!(ledger_count(&pool, "t1").await, 2);
 }
