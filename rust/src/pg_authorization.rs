@@ -204,6 +204,8 @@ pub async fn record_approval_revocation(
     // the authority; this event is its record. It is written after the commit, so a failure here leaves the revocation in force and
     // reports the evidence as pending. A retry writes the event if it is missing; a duplicate event id is already recorded.
     let event_id = id.clone();
+    let approval_ids: Vec<String> = approvals.clone();
+    let first_approval: String = approvals.first().cloned().unwrap_or_default();
     let stamp = |now: DateTime<Utc>| -> Result<String, String> {
         Ok(json!({
             "event_id": event_id,
@@ -212,7 +214,7 @@ pub async fn record_approval_revocation(
             "actor": "approval-revocation",
             "system": "aigov-core",
             "run_id": tenant,
-            "payload": {"revocation": revocation.payload, "envelope": revocation.envelope},
+            "payload": {"approval_id": first_approval, "revoked_approval_ids": approval_ids, "revocation": revocation.payload, "envelope": revocation.envelope},
         })
         .to_string())
     };
