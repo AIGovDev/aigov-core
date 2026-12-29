@@ -53,7 +53,7 @@ Required property: a revocation and an authorization for the same approval are o
 first and the append observes it, or the append commits first and the revocation is recorded after an authorization that was valid at
 its linearization point. The second case is the documented behaviour (a consumed approval cannot be revoked; see 4.3).
 
-## 3. Interface contract (proposed; final versioned names to be confirmed by the owner)
+## 3. Interface contract (unversioned paths required for CE compatibility)
 
 Common to all endpoints:
 - Service authentication: a tenant credential from the existing `AIGOV_API_KEYS_JSON` gate (`audit_api_key.rs`). The tenant is taken
@@ -95,9 +95,10 @@ Note: issuance can succeed for one approval more than once within its validity. 
 authorization is harmless but reported as the consumption refusal at commit.
 
 ### 3.3 Commit of an authorized event (through POST /evidence)
-A promotion event carrying `authorization` and `approval` is accepted by `/evidence` only when `event_type = model_promoted` and both
-artifacts are present. Core calls `append_authorized` (see 4.3). Replays and second uses fail at the database with `APPROVAL_CONSUMED`
-(HTTP 409) and write nothing. A duplicate event id is `DUPLICATE_EVENT_ID` (HTTP 409).
+`/evidence` is only the commit boundary for a promotion that already has an approval and Core-issued authorization. It is not the
+interface for recording a human decision or revocation. A promotion event carrying `authorization` and `approval` is accepted only
+when `event_type = model_promoted` and both artifacts are present. Core calls `append_authorized` (see 4.3). Replays and second uses
+fail at the database with `APPROVAL_CONSUMED` (HTTP 409) and write nothing. A duplicate event id is `DUPLICATE_EVENT_ID` (HTTP 409).
 Requests without a valid hybrid authorization for a `model_promoted` event are refused. This is the only path by which a promotion
 consumes an approval.
 
@@ -154,14 +155,16 @@ for key validity (existing `Times`).
 - If `/approvals` is lost after commit, a retry returns the recorded hash (idempotent replay).
 
 ## 6. Versioning
-Proposal: the paths above are served under `/v1` (for example `/v1/approvals`), with the contract version reported by `/status`. CE and
-Core are updated together. The owner decides whether the unversioned paths named by CE are kept as aliases during migration.
+The unversioned paths in section 3 are the compatibility contract because they are the paths currently called by CE. This work does
+not introduce `/v1` paths or require a CE migration. Any future versioned API must preserve these paths as compatible aliases until CE
+has migrated and its pinned Core revision has been validated.
 
 ## 7. Work required, in order (none started)
 W1. Identity-assertion verifier and shared canonical vectors (G2). Tests from the vectors, both directions with CE's canonicalisation.
 W2. Authorization signing key configuration and fail-closed startup (4.4).
 W3. Revocation under the ledger lock (4.3), with the concurrent test.
-W4. Endpoints 3.1 to 3.6, each with refusal tests for every stable code above.
+W4. Endpoints 3.1 to 3.6, each with refusal tests for every stable code above. Human decisions and revocations must use their dedicated
+    endpoints. Do not route either operation through `/evidence`.
 W5. `/evidence` commit path for `model_promoted` with a hybrid authorization (3.3, G1).
 W6. CE: align calls to the final paths and error codes; remove nothing that is user-facing; keep historical approvals read-only.
 W7. Pin CE to the Core merge commit that passes W1 to W5; update `rust/Dockerfile` `CORE_REF` only then.
