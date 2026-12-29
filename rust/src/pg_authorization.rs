@@ -210,8 +210,9 @@ pub async fn record_approval_revocation(
 }
 
 /// Writes the `human_approval_revoked` evidence of one stored revocation through the ledger's own append, under the tenant's head lock.
-/// Idempotent: an event id already recorded is success (a duplicate is not a second record).
-pub async fn append_revocation_evidence(pool: &DbPool, tenant: &str, revocation: &Signed) -> Result<(), String> {
+/// Idempotent: an event id already recorded is success (a duplicate is not a second record). Returns whether this call inserted the
+/// event (`true`) or found it already recorded (`false`).
+pub async fn append_revocation_evidence(pool: &DbPool, tenant: &str, revocation: &Signed) -> Result<bool, String> {
     let id = revocation.payload["revocation_id"].as_str().ok_or("approval revocation has no id")?.to_string();
     let approval_ids: Vec<String> = revocation.payload["revoked_approval_ids"]
         .as_array()
@@ -249,14 +250,15 @@ pub async fn append_revocation_evidence(pool: &DbPool, tenant: &str, revocation:
     )
     .await
     {
-        Ok(_) | Err(AppendError::Duplicate(_)) => Ok(()),
+        Ok(_) => Ok(true),
+        Err(AppendError::Duplicate(_)) => Ok(false),
         Err(e) => Err(format!("{e:?}")),
     }
 }
 
 /// Outbox reconciliation: writes the evidence of every stored approval revocation that has none yet, in every tenant. The pending set is
 /// derived, not stored: a revocation row with no `human_approval_revoked` event of the same id. Idempotent and safe to run repeatedly;
-/// returns how many events this call wrote.
+/// returns how many events this call inserted (an event recorded concurrently by another call is not counted here).
 pub async fn reconcile_approval_revocation_evidence(pool: &DbPool) -> Result<usize, String> {
     let pending: Vec<(String, String)> = sqlx::query_as(
         "SELECT r.tenant_id, r.revocation_json FROM approval_revocations r \
@@ -268,8 +270,9 @@ pub async fn reconcile_approval_revocation_evidence(pool: &DbPool) -> Result<usi
     .map_err(|e| e.to_string())?;
     let mut written = 0;
     for (tenant, json) in pending {
-        append_revocation_evidence(pool, &tenant, &signed_from_row(&json)?).await?;
-        written += 1;
+        if append_revocation_evidence(pool, &tenant, &signed_from_row(&json)?).await? {
+            written += 1;
+        }
     }
     Ok(written)
 }

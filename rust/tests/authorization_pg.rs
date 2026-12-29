@@ -8,7 +8,8 @@ use aigov_audit::authorization_hybrid::{
     AuthorizationFields, Signed, Times,
 };
 use aigov_audit::pg_authorization::{
-    append_authorized_checked, reconcile_approval_revocation_evidence, record_approval_revocation, Commit as PgCommit,
+    append_authorized_checked, append_revocation_evidence, reconcile_approval_revocation_evidence, record_approval_revocation,
+    Commit as PgCommit,
 };
 use aigov_audit::pg_ledger::CheckInput;
 use aigov_audit::crypto_trust::{load_trust, public_keys_for_seeds, TrustStore};
@@ -632,4 +633,81 @@ async fn a_revocation_whose_evidence_was_lost_is_recorded_once_by_the_reconciler
     assert_eq!(evidence(pool.clone()).await, 1);
     assert_eq!(reconcile_approval_revocation_evidence(&pool).await.unwrap(), 0, "a second run writes nothing");
     assert_eq!(evidence(pool.clone()).await, 1, "still exactly one evidence event");
+}
+
+/// The number of `human_approval_revoked` evidence events recorded for a tenant.
+async fn evidence_events(pool: &sqlx::PgPool, tenant: &str) -> i64 {
+    sqlx::query_as::<_, (i64,)>("SELECT COUNT(*) FROM ledger_events WHERE tenant_id = $1 AND event_type = 'human_approval_revoked'")
+        .bind(tenant)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+        .0
+}
+
+/// A stored revocation with no evidence: the authority row committed, its evidence lost (as after a crash between the two writes).
+async fn lose_evidence(pool: &sqlx::PgPool, tenant: &str, id: &str, rev: &Signed) {
+    sqlx::query("INSERT INTO approval_revocations (tenant_id, revocation_id, revocation_json) VALUES ($1, $2, $3)")
+        .bind(tenant)
+        .bind(id)
+        .bind(json!({"envelope": rev.envelope, "payload": rev.payload}).to_string())
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+/// Concurrent reconciliations (retries racing each other) insert each revocation's evidence exactly once in total.
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn concurrent_reconcilers_insert_each_revocation_evidence_exactly_once() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-cc", "appr-cc");
+    let r1 = approval_revocation_artifact(base, &f.t, "rev-cc1", &["appr-cc1"], -600);
+    let r2 = approval_revocation_artifact(base, &f.t, "rev-cc2", &["appr-cc2"], -600);
+    lose_evidence(&pool, "t1", "rev-cc1", &r1).await;
+    lose_evidence(&pool, "t1", "rev-cc2", &r2).await;
+    let (a, b, c, d) = tokio::join!(
+        reconcile_approval_revocation_evidence(&pool),
+        reconcile_approval_revocation_evidence(&pool),
+        reconcile_approval_revocation_evidence(&pool),
+        reconcile_approval_revocation_evidence(&pool),
+    );
+    let inserted: usize = [a, b, c, d].into_iter().map(|r| r.expect("reconciliation succeeds")).sum();
+    assert_eq!(inserted, 2, "each revocation's evidence is inserted by exactly one of the racing reconciliations");
+    assert_eq!(evidence_events(&pool, "t1").await, 2, "exactly two evidence events");
+}
+
+/// Duplicate delivery: the same evidence delivered twice is recorded once; the second delivery is reported as already recorded.
+/// A later reconciliation writes nothing for it.
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn duplicate_delivery_of_revocation_evidence_is_recorded_once() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-dup", "appr-dup");
+    let rev = approval_revocation_artifact(base, &f.t, "rev-dup", &["appr-dup"], -600);
+    lose_evidence(&pool, "t1", "rev-dup", &rev).await;
+    assert!(append_revocation_evidence(&pool, "t1", &rev).await.expect("first delivery"), "the first delivery inserts");
+    assert!(!append_revocation_evidence(&pool, "t1", &rev).await.expect("second delivery"), "the duplicate is already recorded");
+    assert_eq!(evidence_events(&pool, "t1").await, 1, "one evidence event after duplicate delivery");
+    assert_eq!(reconcile_approval_revocation_evidence(&pool).await.unwrap(), 0, "nothing pending remains");
+}
+
+/// Tenant isolation: each tenant's pending evidence is written to that tenant's ledger, and no other tenant's ledger receives it.
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn reconciliation_writes_each_tenants_evidence_only_to_that_tenant() {
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-iso", "appr-iso");
+    let ra = approval_revocation_artifact(base, &f.t, "rev-ta", &["appr-ta"], -600);
+    let rb = approval_revocation_artifact(base, &f.t, "rev-tb", &["appr-tb"], -600);
+    lose_evidence(&pool, "t1", "rev-ta", &ra).await;
+    lose_evidence(&pool, "t2", "rev-tb", &rb).await;
+    assert_eq!(reconcile_approval_revocation_evidence(&pool).await.unwrap(), 2);
+    assert_eq!(evidence_events(&pool, "t1").await, 1, "t1 has its own evidence");
+    assert_eq!(evidence_events(&pool, "t2").await, 1, "t2 has its own evidence");
+    let leaked: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM ledger_events WHERE tenant_id = 't1' AND event_id = 'rev-tb'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(leaked.0, 0, "t2's revocation evidence never enters t1's ledger");
 }
