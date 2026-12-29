@@ -1,0 +1,1280 @@
+{
+  "schema": "aigov.identity_assertion_vectors.v1",
+  "audience": "aigov-core",
+  "domain": "aigov-identity-assertion-v1\n",
+  "test_seeds": "derived from labels in generate_identity_vectors.py; not secrets",
+  "cases": [
+    {
+      "name": "valid_assertion_verifies",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "verified",
+        "subject": "alice@example.test"
+      }
+    },
+    {
+      "name": "valid_within_clock_skew",
+      "note": "iat 20 s ahead, within the 30 s skew",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:01:20Z",
+          "exp": "2026-12-29T10:05:20Z"
+        },
+        "signature": "RxhvhFq365IeRAWrP+WzNC6oI1H7YDllaBEOTdVNrMYZZ7R6ZBV50UjrrRw/BC52hVjX/RXtco9T3N2RVPHrCg=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "verified",
+        "subject": "alice@example.test"
+      }
+    },
+    {
+      "name": "non_ascii_subject_verifies",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "Zoë Ünïcode",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "l/M3B3sFxX+UaT97xU+OICVmrooEOPExMph7tQHUgSwOtSKVqGdGoupi8CIQdGkZ7JCb7rOybe+TxFsRd7qGAg=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "verified",
+        "subject": "Zoë Ünïcode"
+      }
+    },
+    {
+      "name": "tampered_subject_fails_signature",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "mallory",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "bad_signature"
+      }
+    },
+    {
+      "name": "signed_by_impostor_key",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "4tq5x/qepfNBENwCB7CER3kxQEZkwIwBlBybvvtVj2/X8Vi9J5TpsirGdx0naBmtXrf7it0rW5Q0cVLv8wANDA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "bad_signature"
+      }
+    },
+    {
+      "name": "unknown_key_id",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-9",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "unknown_key"
+      }
+    },
+    {
+      "name": "signature_without_domain_prefix",
+      "note": "domain separation: a signature over the bare canonical claims must not verify",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "WExM1FPL3FcSutUne3B+b9ULeq+cdfIEhHs62H9N3ccuqCeHPr6Cv66iG3cQ9yxeQuSrxIopUJBfdjxVXW+IDw=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "bad_signature"
+      }
+    },
+    {
+      "name": "signature_over_unsorted_json",
+      "note": "canonical form is key-sorted; insertion order must not be signed",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "R0Pu3eT1O9/Tc/0wkelyFmMmfhWK67nQEFEWI52RYRkqmAclkUYEUYXCPcDs0dzJ7ut3hUPlnBW+aWJ+eCe7DQ=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "bad_signature"
+      }
+    },
+    {
+      "name": "short_signature",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4"
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "bad_signature"
+      }
+    },
+    {
+      "name": "not_base64_signature",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "!!not-base64!!"
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "missing_claims_object",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "signature": "AAAA"
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "wrong_audience",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "someone-else",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "irc8mDcXUpi7Ozyg33A5IrJumjFVsHupbvL/X2P3Q8a/263dvQouVudf7rGAX2mj8e25sZNPfxkjVfFu97kVCg=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "audience_mismatch"
+      }
+    },
+    {
+      "name": "tenant_claim_differs_from_request",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t9",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "IVuORx7hwu9COrTunjk6xXXNBKi47tcJtiE4Tbk2rnz3YXCf1uhC9AphHP4LB80R3qFA7arzNboPQM/9ASTSBA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "tenant_mismatch"
+      }
+    },
+    {
+      "name": "key_not_authorised_for_tenant",
+      "note": "the key is bound to t2; the request is for t1",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t2"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t2",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "8h3pT02TvCrFLuLEgCRvaF2S0fYR9fNvTDl05Rj80IVglpPBdgW9SwYTeHNLlKjWbZeshHEic6OOJI/CZujnCg=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "key_not_for_tenant"
+      }
+    },
+    {
+      "name": "tool_differs",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "delete_all",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "uEnvrM8P999VX/BPdtRNpzUUxtqOaUoHRvO7UoxAQpmdo575/P41egk8XCeRaT2tGOPBRHMty0cFcGUWVGqRAA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "tool_mismatch"
+      }
+    },
+    {
+      "name": "arguments_differ",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "ruB8KBJvsb6fq/tPb1uZOJAN0e7DoNTA9bATEaT7FsYhMoe5i9PwvNcoyozBs3asoB0hWy44ImD1tCzy55X1Ag=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "arguments_binding_mismatch"
+      }
+    },
+    {
+      "name": "lifetime_over_five_minutes",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:30:00Z"
+        },
+        "signature": "HwOMB389KWL8BDvLZNYVO1VeuXD3UXP1PAXYhj948/In3XxUvAD180Uuh6knR69/PjqGUe07DN6aI8wvN1XeCw=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "ttl_too_long"
+      }
+    },
+    {
+      "name": "expiry_not_after_issue",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:04:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "+kmrUlW0NPiTqWC7ocq8z2PH9fuCAAqHahBisQpt4ILuTMKpLzhwMIdFK6UFYdRXbG0k+x3zDCH/o4xqrIuaDw=="
+      },
+      "now_utc": "2026-12-29T10:03:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "ttl_too_long"
+      }
+    },
+    {
+      "name": "expired",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:04:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "expired"
+      }
+    },
+    {
+      "name": "issued_too_far_in_future",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:10:00Z",
+          "exp": "2026-12-29T10:14:00Z"
+        },
+        "signature": "CuyylEMea2I0N1puoAIrMXXathyIy5ds/0XZrHg2cFqU3p91GpzIs7r4iI5IhW/6LY+bTaM202mGElKWuAMvCw=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "not_yet_valid"
+      }
+    },
+    {
+      "name": "leap_second_is_refused",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:60Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "z16QDdEbYm8ZlMqBZAncQ7XYTkNlBQR4ev245AiOnQxotc9f+HsKfki5iHGd/KBlDZx6JHT4bQUgrAUG54foAQ=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "time_format"
+      }
+    },
+    {
+      "name": "non_canonical_time_without_z",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00+00:00",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "wzjN1t9b4QkERQxpl3GYs+7zD8dKcy0eGl0nS2+KiBf3ulhyO9yqKudNgPcnuoCaWP/uhaAp9DGvm+NMpgGsBw=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "time_format"
+      }
+    },
+    {
+      "name": "key_revoked_before_assertion_time",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": "2026-12-29T10:00:30Z"
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "key_revoked"
+      }
+    },
+    {
+      "name": "key_revoked_after_time_still_verifies",
+      "note": "history is judged at its own time",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": "2026-12-29T10:00:30Z"
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:00:10Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "verified",
+        "subject": "alice@example.test"
+      }
+    },
+    {
+      "name": "key_expired",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": "2026-12-29T10:00:45Z",
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "key_expired"
+      }
+    },
+    {
+      "name": "key_not_yet_active",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-12-30T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "refused",
+        "reason": "key_not_yet_active"
+      }
+    },
+    {
+      "name": "trust_with_wrong_schema",
+      "note": "",
+      "trust": {
+        "schema": "aigov.crypto_trust.v3",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "trust_refused"
+      }
+    },
+    {
+      "name": "trust_with_duplicate_key_id",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          },
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [
+              "t1"
+            ],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "trust_refused"
+      }
+    },
+    {
+      "name": "trust_with_no_tenant",
+      "note": "",
+      "trust": {
+        "schema": "aigov.identity_gateway_trust.v1",
+        "keys": [
+          {
+            "key_id": "gw-1",
+            "issuer": "https://idp.identity-gateway.test",
+            "ed25519_public_key_base64": "jqGX72fmO30BImWDnz4w9Vk0N27ns5SqbrvqsPxwuwY=",
+            "tenants": [],
+            "active_from_utc": "2026-01-01T00:00:00Z",
+            "active_until_utc": null,
+            "revoked_at_utc": null
+          }
+        ]
+      },
+      "assertion": {
+        "key_id": "gw-1",
+        "claims": {
+          "iss": "https://idp.identity-gateway.test",
+          "sub": "alice@example.test",
+          "aud": "aigov-core",
+          "tenant": "t1",
+          "tool_name": "model_promoted",
+          "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f",
+          "iat": "2026-12-29T10:00:00Z",
+          "exp": "2026-12-29T10:04:00Z"
+        },
+        "signature": "FJrZ+J/NFAd2dppZxnbEhono68xaAyf51280xdtckYfbzZDgbmWXOFNCPKrPwrik8SbkRebe0Eg9lx7bUWRDCA=="
+      },
+      "now_utc": "2026-12-29T10:01:00Z",
+      "expect": {
+        "tenant": "t1",
+        "tool": "model_promoted",
+        "args_binding_hash": "3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f3a6f"
+      },
+      "expected": {
+        "result": "trust_refused"
+      }
+    }
+  ]
+}

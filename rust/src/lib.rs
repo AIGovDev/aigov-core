@@ -15,6 +15,7 @@ pub mod decision_trace;
 pub mod evidence_manifest;
 pub mod execution_authorization;
 pub mod hybrid_export_signing;
+pub mod identity_assertion;
 pub mod immutable_store;
 pub mod key_registry;
 pub mod ledger_anchor;
