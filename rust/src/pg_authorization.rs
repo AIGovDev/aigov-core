@@ -200,7 +200,44 @@ pub async fn record_approval_revocation(
     .map_err(|e| e.to_string())?
     .rows_affected();
     tx.commit().await.map_err(|e| e.to_string())?;
-    Ok(inserted == 1)
+    // The revocation is evidence too: a `human_approval_revoked` event, appended under the same head lock. The stored revocation is
+    // the authority; this event is its record. It is written after the commit, so a failure here leaves the revocation in force and
+    // reports the evidence as pending. A retry writes the event if it is missing; a duplicate event id is already recorded.
+    let event_id = id.clone();
+    let stamp = |now: DateTime<Utc>| -> Result<String, String> {
+        Ok(json!({
+            "event_id": event_id,
+            "event_type": "human_approval_revoked",
+            "ts_utc": now.to_rfc3339(),
+            "actor": "approval-revocation",
+            "system": "aigov-core",
+            "run_id": tenant,
+            "payload": {"revocation": revocation.payload, "envelope": revocation.envelope},
+        })
+        .to_string())
+    };
+    match append_stamped(
+        pool,
+        Request {
+            tenant,
+            run_id: tenant,
+            event_id: &id,
+            event_type: "human_approval_revoked",
+            event_json: "",
+            consumes_approval: None,
+            request_digest: "approval-revocation",
+            principal_id: "approval-revocation",
+        },
+        Pins::default(),
+        |_: &CheckInput<'_>| -> Result<(), String> { Ok(()) },
+        stamp,
+        None::<fn(&str, DateTime<Utc>) -> Result<crate::pg_ledger::Signed, String>>,
+    )
+    .await
+    {
+        Ok(_) | Err(AppendError::Duplicate(_)) => Ok(inserted == 1),
+        Err(e) => Err(format!("revocation recorded; its evidence is pending: {e:?}")),
+    }
 }
 
 /// The authorization ids revoked for a tenant as of the verifier's times. Each stored revocation is verified again before it counts.

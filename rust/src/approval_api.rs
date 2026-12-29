@@ -362,7 +362,7 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
     // The approval must verify now, for exactly this call. Anything else is refused before an authorization exists.
     let action = Action { tenant: &tenant, tool_name: TOOL, args_binding_hash: &args, executor_audience: audience };
     if let Err(msg) = verify_approval(&approval, auth.keys.trust(), now, now, &action) {
-        let code = if msg.contains("approval_expired") { "APPROVAL_EXPIRED" } else if msg.contains("argument_mismatch") || msg.contains("action_mismatch") { "BINDING_MISMATCH" } else { "APPROVAL_INVALID" };
+        let code = if msg.contains("approval_expired") || msg.contains("signature_expired") { "APPROVAL_EXPIRED" } else if msg.contains("argument_mismatch") || msg.contains("action_mismatch") { "BINDING_MISMATCH" } else { "APPROVAL_INVALID" };
         return refuse(StatusCode::FORBIDDEN, code, &msg);
     }
     let approval_expiry = match approval.payload["expires_at_utc"].as_str().and_then(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%SZ").ok()) {
