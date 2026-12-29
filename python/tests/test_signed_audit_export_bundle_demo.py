@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import subprocess
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -108,6 +110,30 @@ def test_offline_verifier_challenge(verifier_binary: Path, tmp_path: Path) -> No
     }
     assert all(row["zip_readable"] for row in result["cases"])
     manifest_case = next(r for r in result["cases"] if r["case"] == "missing_manifest")
+    assert manifest_case["overall_status"] == "incomplete_manifest"
     assert {"stage": "manifest", "code": "manifest_missing"} in manifest_case["failure_codes"]
     assert manifest_case["mutation"]["removed"] == "manifest.json"
     assert manifest_case["mutation"]["surviving_bytes_unchanged"] is True
+
+
+@pytest.mark.parametrize(
+    ("status", "observed"),
+    [("incomplete_manifest", "reject"), ("hash_mismatch", "error")],
+)
+def test_missing_manifest_requires_matching_status(
+    status: str, observed: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    evaluate = runpy.run_path(str(ROOT / "benchmarks/offline-verifier-challenge/run.py"))["evaluate"]
+    bundle = tmp_path / "bundle.zip"
+    bundle.write_bytes(b"fixture")
+    output = json.dumps({
+        "overall_status": status,
+        "failures": [{"stage": "manifest", "code": "manifest_missing"}],
+    })
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(
+        returncode=1, stdout=output
+    ))
+    result = evaluate(Path("unused"), bundle, "{}", "issuer", False,
+                      {"stage": "manifest", "code": "manifest_missing"},
+                      expected_status="incomplete_manifest")
+    assert result["observed"] == observed

@@ -70,7 +70,7 @@ def mutate(source, destination, kind):
     return surviving_entry_bytes(source, destination, removed, changed)
 
 
-def evaluate(binary, bundle, trust, issuer, expected_accept, expected_failure=None):
+def evaluate(binary, bundle, trust, issuer, expected_accept, expected_failure=None, expected_status=None):
     env = dict(os.environ, AIGOV_POLICY_TRUST_ED25519_JSON=trust)
     try:
         proc = subprocess.run(
@@ -97,7 +97,8 @@ def evaluate(binary, bundle, trust, issuer, expected_accept, expected_failure=No
             observed = ("accept" if all(result.get(f) is True for f in flags)
                         and result.get("unsigned_dependency_detected") is False
                         else "error")
-        elif proc.returncode == 1 and status != "success" and failures:
+        elif (proc.returncode == 1 and status != "success" and failures
+              and (expected_status is None or status == expected_status)):
             if expected_failure is None:
                 observed = "reject"
             elif expected_failure in failure_codes:
@@ -151,17 +152,20 @@ def main():
             mutation = mutate(source, path, kind)
             cases.append({"case": kind, "path": path, "issuer": ISSUER,
                           "accept": False, "expected_failure": expected_failure,
+                          "expected_status": "incomplete_manifest" if kind == "missing_manifest" else None,
                           "mutation": mutation})
         rows = []
         for case in cases:
             row = {"case": case["case"],
                    "zip_readable": zipfile.is_zipfile(case["path"])}
             row.update(evaluate(binary, case["path"], trust, case["issuer"],
-                                case["accept"], case.get("expected_failure")))
+                                case["accept"], case.get("expected_failure"), case.get("expected_status")))
             if "mutation" in case:
                 row["mutation"] = case["mutation"]
             if case.get("expected_failure"):
                 row["expected_failure"] = case["expected_failure"]
+            if case.get("expected_status"):
+                row["expected_status"] = case["expected_status"]
             rows.append(row)
     report = {"schema": "aigov.offline-verifier-challenge.v1",
               "revision": revision, "working_tree_dirty_before_run": dirty,

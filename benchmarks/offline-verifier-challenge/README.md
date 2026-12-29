@@ -31,7 +31,7 @@ The missing-manifest regression is additive: the four cases above it are unchang
 
 ## Integrators
 
-If you maintain an agent framework, CI runner or audit UI, try consuming the JSON report and display each verifier flag and failure reason instead of treating a readable ZIP or a model self-report as a successful audit. If you have an alternative verifier, use an adapter that maps its actual acceptance/error semantics and document any unsupported trust features; don't silently replace the target binary or claim equivalence from these four cases.
+If you maintain an agent framework, CI runner or audit UI, try consuming the JSON report and display each verifier flag and failure reason instead of treating a readable ZIP or a model self-report as a successful audit. If you have an alternative verifier, use an adapter that maps its actual acceptance/error semantics and document any unsupported trust features; don't silently replace the target binary or claim equivalence from these five cases.
 
 ## Independent replication
 
@@ -50,4 +50,4 @@ See the [offline verifier guide](../../docs/signed-audit-export-verifier.md) and
 
 ## Current evidence
 
-The committed ZIP was extracted via GitHub and both mutation transformations were checked locally; the runner was syntax-checked. The actual Rust verifier challenge has **not** been run in the current environment (repository clone blocked by certificate validation). No challenge result is claimed yet.
+The runner writes the observed verifier results, input hashes, revision and environment details to the specified output file. Run the commands above from a clean checkout to reproduce the five cases. Results depend on the built binary and local environment.
