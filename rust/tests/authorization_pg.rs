@@ -515,7 +515,8 @@ async fn an_approval_revoked_before_authorization_authorizes_nothing() {
         .await
         .unwrap_err();
     assert_eq!(refusal, Refusal::Invalid("approval_revoked".to_string()));
-    assert_eq!(ledger_count(&pool, "t1").await, 1, "only the approval is recorded");
+    // The approval, and the revocation's own evidence. No authorized event.
+    assert_eq!(ledger_count(&pool, "t1").await, 2, "the approval and the revocation evidence; nothing authorized");
 }
 
 #[tokio::test]
