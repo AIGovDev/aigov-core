@@ -17,6 +17,16 @@ Implemented (source written) > Compiled (`cargo check` passes) > Unit-tested > I
 | Versioned endpoints (W4): rust/src/approval_api.rs, /v1/* behind the tenant gate | yes | NOT CHECKED | no | NOT RUN | no |
 | Production hybrid enforcement (W5): model_promoted branch in append_postgres; filesystem refusal; executor, run, audience, binding checks | yes | NOT CHECKED | no | NOT RUN | no |
 | Compliance Engine client moved to /v1 paths; executor audience in authorization request | yes (CE integration branch) | NOT CHECKED (CE Rust) | no | NOT RUN | no |
+| Executor role: model_promoted and consequential_tool_call are executor-only (principals.rs), with unit tests | yes | NOT CHECKED | written, NOT RUN | no | no |
+| Legacy authorization retired: no execution-authorization issuance on /evidence; legacy approval_event_id requests refused (LEGACY_AUTHORIZATION_RETIRED) | yes | NOT CHECKED | no | NOT RUN | no |
+| Reserved fields: caller-supplied authenticated_* refused (RESERVED_FIELD) | yes | NOT CHECKED | no | NOT RUN | no |
+| Argument binding vectors: scripts/argument_binding/generate_argument_binding_vectors.py; contracts/argument-binding/vectors.json NOT generated | generator yes | n/a | NOT RUN | no | no |
+
+Legacy consumers affected by the retirement (inventory, Core, 29 non-test files): python/aigov_py/runtime/adapters/smolagents.py,
+python/aigov_py/trusted/{actors,integration,policy}.py, examples/integrations/{huggingface,langgraph,pydantic-ai,kubernetes-runtime-image},
+examples/agent-reference, examples/customer-pilot; Rust: aigov_api, approval_evidence, audit_export (historical verification unchanged),
+bundle, execution_authorization, ledger_migration, pg_ledger, policy_engine, policy_store, principals. The integrations and examples
+must move to the hybrid path (request authorization, then submit with authorization and approval) or they are refused explicitly.
 
 Test changes that are not yet reconciled: rust/tests/authorization_pg.rs was rewritten to database-relative fixtures (base time read
 from the database clock per test, passed explicitly; concurrency copies carry the base). It has NOT been compiled or run.
