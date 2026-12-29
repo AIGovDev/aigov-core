@@ -23,12 +23,15 @@ The output path must not already exist. Run from a clean working tree and record
 | Intact fixture; wrong expected issuer | true | reject |
 | Append whitespace to manifest-bound export JSON | true | reject |
 | Remove required export file | true | reject |
+| Remove `manifest.json` (missing-manifest regression) | true | reject · `manifest_missing` at stage `manifest` |
 
 The readability baseline is deliberately weak, not a competing security tool. The verdicts above are **hypotheses**, not new observed results. An infrastructure/parse/timeout error is counted separately and cannot satisfy an expected rejection. The harness returns nonzero on any mismatch.
 
+The missing-manifest regression is additive: the four cases above it are unchanged. Its ZIP is derived from the same public fixture in a temporary directory by removing exactly one entry, and the runner proves that every surviving entry is byte-identical and that the removed entry is `manifest.json` (`mutation.surviving_bytes_unchanged`). The case also requires the specific observed failure, `manifest_missing` at stage `manifest`, so a nonzero exit for an unrelated reason counts as `error`, not as a pass.
+
 ## Integrators
 
-If you maintain an agent framework, CI runner or audit UI, try consuming the JSON report and display each verifier flag and failure reason instead of treating a readable ZIP or a model self-report as a successful audit. If you have an alternative verifier, use an adapter that maps its actual acceptance/error semantics and document any unsupported trust features; don't silently replace the target binary or claim equivalence from these four cases.
+If you maintain an agent framework, CI runner or audit UI, try consuming the JSON report and display each verifier flag and failure reason instead of treating a readable ZIP or a model self-report as a successful audit. If you have an alternative verifier, use an adapter that maps its actual acceptance/error semantics and document any unsupported trust features; don't silently replace the target binary or claim equivalence from these five cases.
 
 ## Independent replication
 
@@ -47,4 +50,4 @@ See the [offline verifier guide](../../docs/signed-audit-export-verifier.md) and
 
 ## Current evidence
 
-The committed ZIP was extracted via GitHub and both mutation transformations were checked locally; the runner was syntax-checked. The actual Rust verifier challenge has **not** been run in the current environment (repository clone blocked by certificate validation). No challenge result is claimed yet.
+The runner writes the observed verifier results, input hashes, revision and environment details to the specified output file. Run the commands above from a clean checkout to reproduce the five cases. Results depend on the built binary and local environment.
