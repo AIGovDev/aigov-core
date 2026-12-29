@@ -11,11 +11,8 @@
 use aigov_audit::{build_app_state, build_router};
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
-use ed25519_dalek::SigningKey;
 use http_body_util::BodyExt;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::path::Path;
 use tower::ServiceExt;
 
@@ -64,12 +61,6 @@ fn code_of(body: &Value) -> String {
         .to_string()
 }
 
-fn message_of(body: &Value) -> String {
-    body.pointer("/error/message")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
-}
 
 fn ledger_records(ledger: &Path) -> usize {
     std::fs::read_to_string(ledger.join("audit_log__t1.jsonl"))
