@@ -566,6 +566,7 @@ where
     let action = Action { tenant, tool_name: &tool, args_binding_hash: &args, executor_audience: &executor };
     let commit = Commit {
         tenant,
+        run_id: &event.run_id,
         event_id: &event.event_id,
         event_type: &event.event_type,
         event_json: &event_json,

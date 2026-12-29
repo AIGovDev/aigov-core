@@ -172,6 +172,7 @@ async fn commit<'a>(
     let act = action(tenant, &f.hash);
     let c = Commit {
         tenant,
+        run_id: "run-1",
         event_id,
         event_type: "consequential_tool_call",
         event_json: json,
@@ -560,6 +561,7 @@ async fn a_revocation_waiting_for_the_head_lock_is_ordered_after_the_consumption
         let event_json = event("exec-order").to_string();
         let c = PgCommit {
             tenant: "t1",
+            run_id: "run-1",
             event_id: "exec-order",
             event_type: "consequential_tool_call",
             event_json: &event_json,

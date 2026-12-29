@@ -226,6 +226,8 @@ pub async fn load_revoked(
 /// database time read under the head lock, not at a time the caller supplies (`times.now` is not used for the linearization check).
 pub struct Commit<'a> {
     pub tenant: &'a str,
+    /// The run the event belongs to. The ledger records the event under this run, not under the tenant.
+    pub run_id: &'a str,
     pub event_id: &'a str,
     pub event_type: &'a str,
     pub event_json: &'a str,
@@ -287,7 +289,7 @@ where
         pool,
         Request {
             tenant: c.tenant,
-            run_id: c.action.tenant,
+            run_id: c.run_id,
             event_id: c.event_id,
             event_type: c.event_type,
             event_json: c.event_json,
