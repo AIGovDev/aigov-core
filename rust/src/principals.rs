@@ -259,13 +259,15 @@ mod tests {
 
     #[test]
     fn roles_allow_only_their_own_event_types() {
-        assert!(role_may_post(Role::Agent, "consequential_tool_call"));
+        // A consequential operation belongs to the executor (executor-only rule), so an agent may not post it.
+        assert!(!role_may_post(Role::Agent, "consequential_tool_call"));
         assert!(!role_may_post(Role::Agent, "human_approved"));
         assert!(!role_may_post(Role::Agent, "risk_reviewed"));
         assert!(!role_may_post(Role::Agent, "execution_receipt"));
         assert!(role_may_post(Role::Approver, "human_approved"));
         assert!(role_may_post(Role::Approver, "risk_reviewed"));
         assert!(!role_may_post(Role::Approver, "consequential_tool_call"));
+        assert!(role_may_post(Role::Executor, "consequential_tool_call"));
         assert!(role_may_post(Role::Executor, "execution_receipt"));
         assert!(!role_may_post(Role::Executor, "human_approved"));
         // Unowned types are pipeline or agent evidence. Other roles may not post them.
