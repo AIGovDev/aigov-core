@@ -47,6 +47,8 @@ Log `replay_verification_failed` with `error_code` when offline or CLI replay di
 
 `GET /metrics` exposes request latency and evidence ingest counters (when mounted). See [examples/observability/scrape-metrics.example.sh](../examples/observability/scrape-metrics.example.sh).
 
+For a local self-hosted Grafana dashboard and Prometheus scrape configuration, see [the Grafana example](../examples/observability/grafana/README.md).
+
 ## OpenTelemetry and trace linking
 
 AIGov Core does **not** bundle an OpenTelemetry SDK. Optional linking:

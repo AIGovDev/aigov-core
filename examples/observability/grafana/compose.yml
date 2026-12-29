@@ -1,0 +1,33 @@
+# Use with the repository's root docker-compose.yml as the first -f file.
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./examples/observability/grafana/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - aigov-prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set a local Grafana admin password}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./examples/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./examples/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - aigov-grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+volumes:
+  aigov-prometheus-data:
+  aigov-grafana-data:
