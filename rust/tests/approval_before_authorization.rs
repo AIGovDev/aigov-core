@@ -116,13 +116,13 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
         &call("call-made-up", "human_approved-does-not-exist"),
     )
     .await;
+    // An agent may not post a consequential operation at all (executor-only rule), so it is refused before any approval check.
     assert_eq!(
         status,
-        StatusCode::BAD_REQUEST,
+        StatusCode::FORBIDDEN,
         "unapproved call was accepted: {body}"
     );
-    assert_eq!(code_of(&body), "policy_violation", "{body}");
-    assert!(message_of(&body).contains("approval_not_found"), "{body}");
+    assert_eq!(code_of(&body), "ROLE_NOT_PERMITTED", "{body}");
     assert!(
         body.get("execution_authorization").is_none(),
         "authorization issued without approval: {body}"
@@ -135,8 +135,8 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
 
     // 2. An empty approval id is refused for the same reason class.
     let (status, body) = post(&app, "agent-k", &call("call-empty", "")).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(message_of(&body).contains("approval_missing"), "{body}");
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(code_of(&body), "ROLE_NOT_PERMITTED", "{body}");
     assert!(body.get("execution_authorization").is_none(), "{body}");
     assert_eq!(ledger_records(&ledger), 0);
 }
