@@ -447,6 +447,18 @@ async fn get_evidence_records(State(st): State<AppState>, headers: HeaderMap, ex
         .into_response()
 }
 
+/// The fields excluded from an operation's argument binding. Exactly these, and nothing else: the Python reference excludes the same five.
+pub const EXCLUDED_FROM_BINDING: [&str; 5] = ["authorization", "approval", "authenticated_principal", "authenticated_identity", "authenticated_role"];
+
+/// The argument binding of an operation: SHA-256 of the canonical JSON of its payload without [`EXCLUDED_FROM_BINDING`].
+pub fn operation_binding(payload: &serde_json::Map<String, Value>) -> Result<String, String> {
+    let mut body = payload.clone();
+    for k in EXCLUDED_FROM_BINDING {
+        body.remove(k);
+    }
+    args_binding(&Value::Object(body))
+}
+
 /// The consequential commit through `/evidence` (W5): `model_promoted`, or a `consequential_tool_call` naming its tool. It is the only
 /// path that consumes an approval.
 ///
@@ -490,11 +502,7 @@ where
             None => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "A consequential operation must name its tool_name."),
         }
     };
-    let mut operation = payload.clone();
-    for k in ["authorization", "approval", "authenticated_principal", "authenticated_identity", "authenticated_role"] {
-        operation.remove(k);
-    }
-    let args = match args_binding(&Value::Object(operation)) {
+    let args = match operation_binding(&payload) {
         Ok(a) => a,
         Err(e) => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", &e),
     };
@@ -545,4 +553,37 @@ pub fn routes() -> Router<AppState> {
         .route("/v1/authorizations", post(issue_authorization))
         .route("/v1/approval-revocations", post(revoke_approval))
         .route("/v1/evidence-records/{run_id}", get(get_evidence_records))
+}
+
+#[cfg(test)]
+mod argument_binding_vector_tests {
+    use super::*;
+
+    const VECTORS: &str = include_str!("../../contracts/argument-binding/vectors.json");
+
+    #[test]
+    fn every_shared_argument_binding_vector_matches_the_python_reference() {
+        let doc: Value = serde_json::from_str(VECTORS).unwrap();
+        let excluded: Vec<&str> = doc["excluded_keys"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        assert_eq!(excluded, EXCLUDED_FROM_BINDING.to_vec());
+        for case in doc["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let payload = case["payload"].as_object().unwrap();
+            match case["expect"]["result"].as_str().unwrap() {
+                "refused" => {
+                    assert!(operation_binding(payload).is_err(), "vector {name} must be refused");
+                }
+                "binding" => {
+                    let canonical = String::from_utf8(crate::canonical_json::canonical_json_bytes(&Value::Object(
+                        payload.iter().filter(|(k, _)| !EXCLUDED_FROM_BINDING.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),
+                    )))
+                    .unwrap();
+                    assert_eq!(canonical, case["expect"]["canonical"].as_str().unwrap(), "canonical text of {name}");
+                    let digest = operation_binding(payload).unwrap();
+                    assert_eq!(digest, case["expect"]["sha256"].as_str().unwrap(), "digest of {name}");
+                }
+                other => panic!("unknown expectation {other}"),
+            }
+        }
+    }
 }
