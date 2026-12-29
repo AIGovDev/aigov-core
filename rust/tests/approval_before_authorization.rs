@@ -99,11 +99,11 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     std::env::set_var("AIGOV_LEDGER_DIR", &ledger);
     std::env::set_var("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX", SEED_HEX);
     std::env::set_var("AIGOV_EXECUTION_AUTH_KEY_ID", KID);
-    std::env::set_var("AIGOV_API_KEYS", "agent-k");
-    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"agent-k":"t1"}"#);
+    std::env::set_var("AIGOV_API_KEYS", "agent-k,exec-k");
+    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"agent-k":"t1","exec-k":"t1"}"#);
     std::env::set_var(
         "AIGOV_PRINCIPALS_JSON",
-        r#"{"agent-k":{"principal":"agent:approval-test","identity":"agent:approval-test","role":"agent","tenant":"t1"}}"#,
+        r#"{"agent-k":{"principal":"agent:approval-test","identity":"agent:approval-test","role":"agent","tenant":"t1"},"exec-k":{"principal":"executor:approval-test","identity":"executor:approval-test","role":"executor","tenant":"t1"}}"#,
     );
 
     let state = build_app_state().await.expect("core state");
@@ -139,4 +139,12 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     assert_eq!(code_of(&body), "ROLE_NOT_PERMITTED", "{body}");
     assert!(body.get("execution_authorization").is_none(), "{body}");
     assert_eq!(ledger_records(&ledger), 0);
+
+    // 3. The retired legacy path: the executor, with the right role, names a legacy approval and carries no hybrid authorization.
+    // On the filesystem backend Core refuses it explicitly (the consequential operation requires the PostgreSQL ledger), and nothing
+    // is appended. The LEGACY_AUTHORIZATION_RETIRED refusal of the PostgreSQL path is a separate, still unpinned, assertion.
+    let (status, body) = post(&app, "exec-k", &call("call-legacy", "human_approved-legacy")).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(code_of(&body), "HYBRID_REQUIRES_POSTGRES", "{body}");
+    assert_eq!(ledger_records(&ledger), 0, "the retired path writes nothing");
 }
