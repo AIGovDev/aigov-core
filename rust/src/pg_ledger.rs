@@ -62,6 +62,7 @@ pub struct CheckInput<'a> {
     pub approval_revocations: &'a [String],
 }
 
+#[derive(Default)]
 pub struct Pins<'a> {
     pub policies: &'a [PolicyPin<'a>],
     pub registry: Option<RegistryPin<'a>>,

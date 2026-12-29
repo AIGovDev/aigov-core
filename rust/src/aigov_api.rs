@@ -1405,6 +1405,7 @@ async fn append_postgres(
     let tool_name = payload_str("tool_name");
     let args_hash = payload_str("args_binding_hash");
     let approval = payload_str("approval_event_id");
+    let legacy_approval_named = !approval.is_empty();
     let consumes = (event.event_type == "consequential_tool_call" && !approval.is_empty())
         .then(|| approval.clone());
 
@@ -1551,7 +1552,7 @@ async fn append_postgres(
     // A consequential operation consumes a hybrid authorization and its approval in the same transaction as the append (W5). It never
     // takes the legacy path below. A request that names a legacy approval and carries no hybrid authorization is refused explicitly.
     if event.event_type == crate::approval_api::TOOL || event.event_type == "consequential_tool_call" {
-        if !approval.is_empty() && event.payload.get("authorization").is_none() {
+        if legacy_approval_named && event.payload.get("authorization").is_none() {
             return api_error(
                 StatusCode::CONFLICT,
                 "LEGACY_AUTHORIZATION_RETIRED",
