@@ -18,3 +18,13 @@ The original scheduled run [52491533204](https://github.com/AIGovDev/aigov-core/
 [Manual release validation 52504645309](https://github.com/AIGovDev/aigov-core/actions/runs/52504645309) passed on commit 762d36c88b85e5868d2f78762202320d10cac3a3, with 2179 Python tests passed and 149 skipped. Rust tests, enterprise readiness, and release artifact builds also passed.
 
 The subsequent report-only commit supplies the required compliance report. Fresh compliance checks and human review remain necessary before merging.
+
+## Evaluation gate
+
+- [x] Full release validation passed for the implementation commit, as linked above.
+- [ ] Compliance and remaining required checks must pass on the final PR head.
+
+## Human approval gate
+
+- [ ] Review the signed test-policy scope and confirm production policy is unchanged.
+- [ ] Review retry, conflict, and ledger-count assertions before merging.
