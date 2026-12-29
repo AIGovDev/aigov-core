@@ -350,7 +350,7 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
         Err(r) => return r,
     };
     match revoked_approvals(&st.pool, &auth, &tenant, now).await {
-        Ok(s) if s.contains(approval_id) => return refuse(StatusCode::CONFLICT, "APPROVAL_REVOKED", "The approval is revoked."),
+        Ok(s) if s.contains(approval_id) => return refuse(StatusCode::FORBIDDEN, "APPROVAL_REVOKED", "The approval is revoked."),
         Ok(_) => {}
         Err(r) => return r,
     }
@@ -363,7 +363,7 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
     let action = Action { tenant: &tenant, tool_name: TOOL, args_binding_hash: &args, executor_audience: audience };
     if let Err(msg) = verify_approval(&approval, auth.keys.trust(), now, now, &action) {
         let code = if msg.contains("approval_expired") { "APPROVAL_EXPIRED" } else if msg.contains("argument_mismatch") || msg.contains("action_mismatch") { "BINDING_MISMATCH" } else { "APPROVAL_INVALID" };
-        return refuse(StatusCode::CONFLICT, code, &msg);
+        return refuse(StatusCode::FORBIDDEN, code, &msg);
     }
     let approval_expiry = match approval.payload["expires_at_utc"].as_str().and_then(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%SZ").ok()) {
         Some(n) => n.and_utc(),
