@@ -47,6 +47,7 @@ fn run(case: &Value) -> Result<Value, String> {
                     .map(|x| x.as_str().unwrap().to_string())
                     .collect::<HashSet<_>>(),
                 consumed: i["consumed"]
+                revoked_approvals: HashSet::new(),
                     .as_array()
                     .unwrap()
                     .iter()

@@ -29,6 +29,8 @@ pub const AUTH_SCHEMA: &str = "aigov.execution_authorization.v2";
 pub const AUTH_PURPOSE: &str = "execution_authorization";
 pub const REVOCATION_SCHEMA: &str = "aigov.authorization_revocation.v1";
 pub const REVOCATION_PURPOSE: &str = "authorization_revocation";
+pub const APPROVAL_REVOCATION_SCHEMA: &str = "aigov.approval_revocation.v1";
+pub const APPROVAL_REVOCATION_PURPOSE: &str = "approval_revocation";
 
 /// A signed artifact: the envelope and the payload it signs.
 #[derive(Debug, Clone, PartialEq)]
@@ -221,6 +223,8 @@ pub struct Times {
 pub struct KnownState {
     pub revoked: HashSet<String>,
     pub consumed: HashSet<String>,
+    /// Approval ids revoked for the tenant as of the verifier time (aigov.approval_revocation.v1).
+    pub revoked_approvals: HashSet<String>,
 }
 
 /// Verify an authorization for a call, given the approval it names. Returns the authorization id on acceptance.
@@ -268,6 +272,10 @@ pub fn verify_authorization(
     verify_approval(approval, trust, now, key_time, action)?;
     if p["approval_id"].as_str() != approval.payload["approval_id"].as_str() {
         return Err("approval_mismatch".to_string());
+    }
+    let approval_id = approval.payload["approval_id"].as_str().unwrap_or_default();
+    if state.revoked_approvals.contains(approval_id) {
+        return Err("approval_revoked".to_string());
     }
     if expires
         > check_time(
@@ -331,6 +339,36 @@ pub fn revoked_ids(
         .iter()
         .filter_map(|v| v.as_str().map(str::to_string))
         .collect())
+}
+
+/// The approval revocation payload. Signed with the `approval_revocation` purpose by a Core key, never by the Compliance Engine.
+pub fn build_approval_revocation(revocation_id: &str, tenant: &str, approval_ids: &[&str], effective_at_utc: &str) -> Value {
+    let mut ids: Vec<&str> = approval_ids.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    json!({
+        "schema": APPROVAL_REVOCATION_SCHEMA,
+        "revocation_id": revocation_id,
+        "tenant_id": tenant,
+        "revoked_approval_ids": ids,
+        "effective_at_utc": effective_at_utc,
+    })
+}
+
+/// The approval ids an approval revocation takes effect for, at the verifier time. Not-yet-effective revocations contribute nothing.
+pub fn approval_revoked_ids(r: &Signed, trust: &TrustStore, now: DateTime<Utc>, key_time: DateTime<Utc>, tenant: &str) -> Result<HashSet<String>, String> {
+    verify_envelope_checked(r, APPROVAL_REVOCATION_PURPOSE, APPROVAL_REVOCATION_SCHEMA, trust, now, key_time)
+        .map_err(|e| format!("approval revocation: {e}"))?;
+    if r.payload["tenant_id"].as_str() != Some(tenant) {
+        return Err("approval revocation: tenant_mismatch".to_string());
+    }
+    if check_time(r.payload["effective_at_utc"].as_str().unwrap_or_default())? > now {
+        return Ok(HashSet::new());
+    }
+    let ids = r.payload["revoked_approval_ids"].as_array().ok_or("approval revocation: malformed id list")?;
+    ids.iter()
+        .map(|v| v.as_str().map(str::to_string).ok_or_else(|| "approval revocation: malformed id list".to_string()))
+        .collect()
 }
 
 /// SHA-256 of canonical JSON bytes, hex. Used for receipts that bind an authorization to the event it allowed.

@@ -12,11 +12,11 @@
 //! the append is not seen by that append. This window is stated, not closed; closing it needs the revocation read inside the append transaction.
 
 use crate::authorization_hybrid::{
-    revoked_ids, verify_authorization, Action, KnownState, Signed, Times,
+    approval_revoked_ids, revoked_ids, verify_authorization, Action, KnownState, Signed, Times,
 };
 use crate::crypto_trust::TrustStore;
 use crate::db::DbPool;
-use crate::pg_ledger::{append_stamped, AppendError, Pins, Request};
+use crate::pg_ledger::{append_stamped, AppendError, CheckInput, Pins, Request, GENESIS};
 use chrono::{DateTime, Utc};
 use serde_json::json;
 use std::collections::HashSet;
@@ -86,8 +86,32 @@ pub async fn record_approval(
     .map_err(|e| format!("approval not recorded: {e:?}"))
 }
 
-/// Verify and store a revocation for a tenant. The revocation must be effective, or not yet effective, under the verifier's times and
-/// must name this tenant; an artifact the verifier refuses is not stored.
+/// Takes the tenant's ledger head lock: the same row lock every authorized append takes (`pg_ledger::append_stamped`). Revocation
+/// writers call this before they write, so a revocation and an approval consumption for one tenant are totally ordered: the one
+/// that takes the lock first is the one the other observes. Creates the head row first if the tenant has none.
+async fn lock_tenant_head(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, tenant: &str) -> Result<(), String> {
+    sqlx::query("INSERT INTO ledger_heads (tenant_id, seq, head_hash) VALUES ($1, 0, $2) ON CONFLICT (tenant_id) DO NOTHING")
+        .bind(tenant)
+        .bind(GENESIS)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    sqlx::query("SELECT seq FROM ledger_heads WHERE tenant_id = $1 FOR UPDATE")
+        .bind(tenant)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn signed_from_row(row: &str) -> Result<Signed, String> {
+    let v: serde_json::Value = serde_json::from_str(row).map_err(|e| e.to_string())?;
+    Ok(Signed { envelope: v["envelope"].clone(), payload: v["payload"].clone() })
+}
+
+/// Verify and store an authorization revocation for a tenant. The revocation must be effective, or not yet effective, under the
+/// verifier's times and must name this tenant; an artifact the verifier refuses is not stored. Serialised with consumption by the
+/// tenant's head lock (see `lock_tenant_head`).
 pub async fn record_revocation(
     pool: &DbPool,
     tenant: &str,
@@ -101,14 +125,78 @@ pub async fn record_revocation(
         .ok_or("revocation has no id")?
         .to_string();
     let json = json!({"envelope": revocation.envelope, "payload": revocation.payload}).to_string();
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    lock_tenant_head(&mut tx, tenant).await?;
     sqlx::query("INSERT INTO authorization_revocations (tenant_id, revocation_id, revocation_json) VALUES ($1, $2, $3)")
         .bind(tenant)
         .bind(&id)
         .bind(&json)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    tx.commit().await.map_err(|e| e.to_string())
+}
+
+/// Verify and store an approval revocation (`aigov.approval_revocation.v1`) for a tenant. Refused, and nothing stored, when a named
+/// approval is not recorded for the tenant or has already been consumed: a consumed approval is not revocable. Idempotent: a repeat
+/// of a stored revocation returns `Ok(false)`. Serialised with consumption by the tenant's head lock.
+pub async fn record_approval_revocation(
+    pool: &DbPool,
+    tenant: &str,
+    revocation: &Signed,
+    trust: &TrustStore,
+    times: Times,
+) -> Result<bool, String> {
+    approval_revoked_ids(revocation, trust, times.now, times.key_time, tenant)?;
+    let id = revocation.payload["revocation_id"]
+        .as_str()
+        .ok_or("approval revocation has no id")?
+        .to_string();
+    let approvals: Vec<String> = revocation.payload["revoked_approval_ids"]
+        .as_array()
+        .ok_or("approval revocation: malformed id list")?
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
+    let json = json!({"envelope": revocation.envelope, "payload": revocation.payload}).to_string();
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    lock_tenant_head(&mut tx, tenant).await?;
+    for approval_id in &approvals {
+        let recorded: Option<(i64,)> = sqlx::query_as(
+            "SELECT seq FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'",
+        )
+        .bind(tenant)
+        .bind(approval_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+        if recorded.is_none() {
+            return Err(format!("approval_not_recorded: {approval_id}"));
+        }
+        let consumed: Option<(i64,)> =
+            sqlx::query_as("SELECT consumed_by_seq FROM approval_consumptions WHERE tenant_id = $1 AND approval_event_id = $2")
+                .bind(tenant)
+                .bind(approval_id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(|e| e.to_string())?;
+        if consumed.is_some() {
+            return Err(format!("approval_consumed: {approval_id}"));
+        }
+    }
+    let inserted = sqlx::query(
+        "INSERT INTO approval_revocations (tenant_id, revocation_id, revocation_json) VALUES ($1, $2, $3) \
+         ON CONFLICT (tenant_id, revocation_id) DO NOTHING",
+    )
+    .bind(tenant)
+    .bind(&id)
+    .bind(&json)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| e.to_string())?
+    .rows_affected();
+    tx.commit().await.map_err(|e| e.to_string())?;
+    Ok(inserted == 1)
 }
 
 /// The authorization ids revoked for a tenant as of the verifier's times. Each stored revocation is verified again before it counts.
@@ -125,17 +213,13 @@ pub async fn load_revoked(
         .map_err(|e| e.to_string())?;
     let mut out = HashSet::new();
     for (json,) in rows {
-        let v: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
-        let s = Signed {
-            envelope: v["envelope"].clone(),
-            payload: v["payload"].clone(),
-        };
-        out.extend(revoked_ids(&s, trust, times.now, times.key_time, tenant)?);
+        out.extend(revoked_ids(&signed_from_row(&json)?, trust, times.now, times.key_time, tenant)?);
     }
     Ok(out)
 }
 
-/// The event to append and the call it is for, with the trust root and the verifier's times.
+/// The event to append and the call it is for, with the trust root and the verifier's key time. The authorization is judged at the
+/// database time read under the head lock, not at a time the caller supplies (`times.now` is not used for the linearization check).
 pub struct Commit<'a> {
     pub tenant: &'a str,
     pub event_id: &'a str,
@@ -153,31 +237,33 @@ pub struct Presented<'a> {
 }
 
 /// Verify an authorization for a call and append the event it allows, consuming the approval in the same transaction.
+///
+/// Linearization point: the tenant's ledger head lock, taken by `append_stamped`. Under that lock the database time is read, the
+/// authorization artifacts are verified at that time, and the authorization and approval revocations committed before the lock are
+/// applied (they are read under the lock, see `pg_ledger::CheckInput`). A revocation that commits after the lock waits for this append
+/// and is then refused for an approval that is consumed. A failed verification, a replay or a rollback writes nothing.
 pub async fn append_authorized(
     pool: &DbPool,
     c: &Commit<'_>,
     p: &Presented<'_>,
 ) -> Result<String, Refusal> {
-    let revoked = load_revoked(pool, c.tenant, c.trust, c.times)
-        .await
-        .map_err(Refusal::Invalid)?;
-    let state = KnownState {
-        revoked,
-        consumed: HashSet::new(),
-    };
-    verify_authorization(
-        p.authorization,
-        p.approval,
-        c.trust,
-        c.times,
-        &c.action,
-        &state,
-    )
-    .map_err(Refusal::Invalid)?;
     let approval_id = p.approval.payload["approval_id"]
         .as_str()
         .unwrap_or_default()
         .to_string();
+    let check = |input: &CheckInput<'_>| -> Result<(), String> {
+        let times = Times { now: input.now, key_time: c.times.key_time };
+        let mut revoked = HashSet::new();
+        for row in input.authorization_revocations {
+            revoked.extend(revoked_ids(&signed_from_row(row)?, c.trust, times.now, times.key_time, c.tenant)?);
+        }
+        let mut revoked_approvals = HashSet::new();
+        for row in input.approval_revocations {
+            revoked_approvals.extend(approval_revoked_ids(&signed_from_row(row)?, c.trust, times.now, times.key_time, c.tenant)?);
+        }
+        let state = KnownState { revoked, consumed: HashSet::new(), revoked_approvals };
+        verify_authorization(p.authorization, p.approval, c.trust, times, &c.action, &state).map(|_| ())
+    };
     let result = append_stamped(
         pool,
         Request {
@@ -191,7 +277,7 @@ pub async fn append_authorized(
             principal_id: "authorized-executor",
         },
         Pins::default(),
-        |_| Ok(()),
+        check,
         |_| Ok(c.event_json.to_string()),
         None::<fn(&str, DateTime<Utc>) -> Result<crate::pg_ledger::Signed, String>>,
     )
@@ -200,6 +286,7 @@ pub async fn append_authorized(
         Ok(appended) => Ok(appended.record_hash),
         Err(AppendError::ApprovalConsumed) => Err(Refusal::Replayed),
         Err(AppendError::ApprovalNotFound) => Err(Refusal::ApprovalNotRecorded),
+        Err(AppendError::PolicyRejected(reason)) => Err(Refusal::Invalid(reason)),
         Err(e) => Err(Refusal::Store(format!("{e:?}"))),
     }
 }

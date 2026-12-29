@@ -271,6 +271,7 @@ fn a_revoked_authorization_is_refused_and_a_not_yet_effective_revocation_is_not_
     let st = KnownState {
         revoked: ids,
         consumed: HashSet::new(),
+        revoked_approvals: HashSet::new(),
     };
     assert_eq!(
         accept(
@@ -321,6 +322,7 @@ fn a_replayed_authorization_is_refused() {
     let st = KnownState {
         revoked: HashSet::new(),
         consumed: HashSet::from(["auth-1".to_string()]),
+        revoked_approvals: HashSet::new(),
     };
     assert_eq!(
         accept(

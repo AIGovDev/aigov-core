@@ -1429,7 +1429,8 @@ async fn append_postgres(
     let check_store = st.policy_store.clone();
     let check_event = event.clone();
     let check_tenant = tenant_id.to_string();
-    let check = move |run_events: &[crate::schema::EvidenceEvent]| -> Result<(), String> {
+    let check = move |input: &crate::pg_ledger::CheckInput<'_>| -> Result<(), String> {
+        let run_events = input.events;
         if !needs_locked_check {
             return Ok(());
         }

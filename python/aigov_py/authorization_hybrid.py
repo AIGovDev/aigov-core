@@ -29,6 +29,8 @@ AUTH_SCHEMA = "aigov.execution_authorization.v2"
 AUTH_PURPOSE = "execution_authorization"
 REVOCATION_SCHEMA = "aigov.authorization_revocation.v1"
 REVOCATION_PURPOSE = "authorization_revocation"
+APPROVAL_REVOCATION_SCHEMA = "aigov.approval_revocation.v1"
+APPROVAL_REVOCATION_PURPOSE = "approval_revocation"
 PROFILES = ("hybrid-v1",)
 
 
@@ -54,6 +56,8 @@ class Times:
 class KnownState:
     revoked: set[str] = field(default_factory=set)
     consumed: set[str] = field(default_factory=set)
+    # Approval ids revoked for the tenant as of the verifier time (aigov.approval_revocation.v1).
+    revoked_approvals: set[str] = field(default_factory=set)
 
 
 def args_binding(args: Any) -> str:
@@ -210,6 +214,8 @@ def verify_authorization(
     verify_approval(approval_envelope, approval_payload, trust, times, action)
     if payload.get("approval_id") != approval_payload.get("approval_id"):
         raise AuthRefused("approval_mismatch")
+    if approval_payload.get("approval_id") in state.revoked_approvals:
+        raise AuthRefused("approval_revoked")
     if expires > _time(approval_payload.get("expires_at_utc")):
         raise AuthRefused("authorization_outlives_approval")
     return auth_id
@@ -245,6 +251,46 @@ def revoked_ids(
     if _time(payload.get("effective_at_utc")) > times.now:
         return set()
     return set(payload.get("revoked_authorization_ids", []))
+
+
+def build_approval_revocation(
+    revocation_id: str,
+    tenant: str,
+    approval_ids: Iterable[str],
+    effective_at_utc: str,
+) -> dict[str, Any]:
+    """The approval revocation payload. Signed with the approval_revocation purpose by a Core key, never by the Compliance Engine."""
+    return {
+        "schema": APPROVAL_REVOCATION_SCHEMA,
+        "revocation_id": revocation_id,
+        "tenant_id": tenant,
+        "revoked_approval_ids": sorted(set(approval_ids)),
+        "effective_at_utc": effective_at_utc,
+    }
+
+
+def approval_revoked_ids(
+    envelope: Mapping[str, Any],
+    payload: Mapping[str, Any],
+    trust: TrustStore,
+    times: Times,
+    tenant: str,
+) -> set[str]:
+    """The approval ids an approval revocation takes effect for, at the verifier time. Not-yet-effective ones contribute nothing."""
+    try:
+        _verify_checked(
+            envelope, payload, APPROVAL_REVOCATION_PURPOSE, APPROVAL_REVOCATION_SCHEMA, trust, times
+        )
+    except AuthRefused as exc:
+        raise AuthRefused(f"approval revocation: {exc}") from exc
+    if payload.get("tenant_id") != tenant:
+        raise AuthRefused("approval revocation: tenant_mismatch")
+    if _time(payload.get("effective_at_utc")) > times.now:
+        return set()
+    ids = payload.get("revoked_approval_ids")
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        raise AuthRefused("approval revocation: malformed id list")
+    return set(ids)
 
 
 def authorization_digest(

@@ -63,6 +63,7 @@ pub const PURPOSES: &[(&str, &str)] = &[
         "authorization_revocation",
         "aigov.authorization_revocation.v1\0",
     ),
+    ("approval_revocation", "aigov.approval_revocation.v1\0"),
 ];
 
 const ENVELOPE_FIELDS: &[&str] = &[
