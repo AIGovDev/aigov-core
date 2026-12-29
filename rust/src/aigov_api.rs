@@ -339,6 +339,11 @@ pub async fn build_app_state() -> Result<AppState, String> {
     let checkpoint_runtime =
         crate::checkpoint_runtime::CheckpointRuntime::from_env()?.map(std::sync::Arc::new);
     let approval_authority = crate::approval_api::ApprovalAuthority::from_env(chrono::Utc::now())?.map(std::sync::Arc::new);
+    // Outbox reconciliation at startup: approval revocations committed before a restart whose evidence was not yet written are recorded now.
+    // A failure is logged, not fatal: the revocations themselves are in force, and the next reconciliation retries.
+    if let Err(e) = crate::pg_authorization::reconcile_approval_revocation_evidence(&pool).await {
+        eprintln!("approval revocation evidence reconciliation at startup: {e}");
+    }
     Ok(AppState {
         checkpoint_runtime,
         approval_authority,

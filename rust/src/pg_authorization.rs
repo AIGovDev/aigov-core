@@ -200,15 +200,27 @@ pub async fn record_approval_revocation(
     .map_err(|e| e.to_string())?
     .rows_affected();
     tx.commit().await.map_err(|e| e.to_string())?;
-    // The revocation is evidence too: a `human_approval_revoked` event, appended under the same head lock. The stored revocation is
-    // the authority; this event is its record. It is written after the commit, so a failure here leaves the revocation in force and
-    // reports the evidence as pending. A retry writes the event if it is missing; a duplicate event id is already recorded.
-    let event_id = id.clone();
-    let approval_ids: Vec<String> = approvals.clone();
-    let first_approval: String = approvals.first().cloned().unwrap_or_default();
+    // The stored revocation is the authority. Its evidence is written by `append_revocation_evidence`. If that write fails here, the
+    // revocation stays in force and the evidence stays pending; `reconcile_approval_revocation_evidence` writes it later (at startup,
+    // and on every approval revocation). The caller is not told the revocation failed, because it did not.
+    if let Err(e) = append_revocation_evidence(pool, tenant, revocation).await {
+        eprintln!("approval revocation {id}: evidence pending ({e}); the reconciler will record it");
+    }
+    Ok(inserted == 1)
+}
+
+/// Writes the `human_approval_revoked` evidence of one stored revocation through the ledger's own append, under the tenant's head lock.
+/// Idempotent: an event id already recorded is success (a duplicate is not a second record).
+pub async fn append_revocation_evidence(pool: &DbPool, tenant: &str, revocation: &Signed) -> Result<(), String> {
+    let id = revocation.payload["revocation_id"].as_str().ok_or("approval revocation has no id")?.to_string();
+    let approval_ids: Vec<String> = revocation.payload["revoked_approval_ids"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    let first_approval: String = approval_ids.first().cloned().unwrap_or_default();
     let stamp = |now: DateTime<Utc>| -> Result<String, String> {
         Ok(json!({
-            "event_id": event_id,
+            "event_id": id,
             "event_type": "human_approval_revoked",
             "ts_utc": now.to_rfc3339(),
             "actor": "approval-revocation",
@@ -237,9 +249,29 @@ pub async fn record_approval_revocation(
     )
     .await
     {
-        Ok(_) | Err(AppendError::Duplicate(_)) => Ok(inserted == 1),
-        Err(e) => Err(format!("revocation recorded; its evidence is pending: {e:?}")),
+        Ok(_) | Err(AppendError::Duplicate(_)) => Ok(()),
+        Err(e) => Err(format!("{e:?}")),
     }
+}
+
+/// Outbox reconciliation: writes the evidence of every stored approval revocation that has none yet, in every tenant. The pending set is
+/// derived, not stored: a revocation row with no `human_approval_revoked` event of the same id. Idempotent and safe to run repeatedly;
+/// returns how many events this call wrote.
+pub async fn reconcile_approval_revocation_evidence(pool: &DbPool) -> Result<usize, String> {
+    let pending: Vec<(String, String)> = sqlx::query_as(
+        "SELECT r.tenant_id, r.revocation_json FROM approval_revocations r \
+         WHERE NOT EXISTS (SELECT 1 FROM ledger_events e WHERE e.tenant_id = r.tenant_id AND e.event_id = r.revocation_id \
+                           AND e.event_type = 'human_approval_revoked') ORDER BY r.tenant_id, r.revocation_id",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let mut written = 0;
+    for (tenant, json) in pending {
+        append_revocation_evidence(pool, &tenant, &signed_from_row(&json)?).await?;
+        written += 1;
+    }
+    Ok(written)
 }
 
 /// The authorization ids revoked for a tenant as of the verifier's times. Each stored revocation is verified again before it counts.
