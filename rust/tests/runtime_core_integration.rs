@@ -241,6 +241,15 @@ fn golden_path_valid_events(run_id: &str) -> Vec<Value> {
     ]
 }
 
+/// The golden governance chain without the promotion: the chain the filesystem backend accepts. The human approval stays, because
+/// the decision trace and the governance records cite it. Every assertion that is not about the promotion runs over this set.
+fn pre_promotion_events(run_id: &str) -> Vec<Value> {
+    golden_path_valid_events(run_id)
+        .into_iter()
+        .filter(|e| e["event_type"] != "model_promoted")
+        .collect()
+}
+
 async fn ingest_all(app: &axum::Router, events: &[Value], api_key: &str) {
     for ev in events {
         let (status, body) = send(app, "POST", "/evidence", Some(ev), api_key).await;
@@ -330,18 +339,20 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["ok"], true);
 
-    // VALID verdict
-    let run_id = "valid-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
-    let (_, body) = send(
-        &app,
-        "GET",
-        &format!("/compliance-summary?run_id={run_id}"),
-        None,
-        "tenant-a-key",
-    )
-    .await;
-    assert_eq!(body["verdict"], "VALID");
+    // Retired path (N1): the legacy chain's promotion (a human approval citing no hybrid authorization) is refused by Core on the
+    // filesystem backend, nothing is recorded, and the run's verdict is not VALID. VALID is asserted on the PostgreSQL hybrid path
+    // (runtime_promotion_hybrid_pg.rs), where it requires Core's authorization.
+    // The legacy human approval stays in the chain (Core's ordering rule requires it), so the refusal asserted is the authorization one.
+    let run_id = "legacy-promotion-run";
+    let (promotions, before): (Vec<Value>, Vec<Value>) =
+        golden_path_valid_events(run_id).into_iter().partition(|e| e["event_type"] == "model_promoted");
+    ingest_all(&app, &before, "tenant-a-key").await;
+    let legacy_promotion = promotions.into_iter().next().expect("the legacy chain carries a promotion");
+    let (status, body) = send(&app, "POST", "/evidence", Some(&legacy_promotion), "tenant-a-key").await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["error"]["code"], "HYBRID_REQUIRES_POSTGRES", "{body}");
+    let (_, summary) = send(&app, "GET", &format!("/compliance-summary?run_id={run_id}"), None, "tenant-a-key").await;
+    assert_ne!(summary["verdict"], "VALID", "{summary}");
 
     // INVALID verdict
     let run_id = "invalid-run";
@@ -447,7 +458,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
 
     // export schema + hash parity
     let run_id = "export-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
     let (_, hash_body) = send(
         &app,
         "GET",
@@ -478,7 +489,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
 
     // bundle reconstruction parity
     let run_id = "recon-run";
-    let events = golden_path_valid_events(run_id);
+    let events = pre_promotion_events(run_id);
     ingest_all(&app, &events, "tenant-a-key").await;
     let (_, bundle) = send(
         &app,
@@ -506,7 +517,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
 
     // replay validation on exported document
     let run_id = "replay-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
     let (_, export_for_replay) = send(
         &app,
         "GET",
@@ -523,13 +534,13 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         replay_report.errors
     );
     assert!(replay_report.events_content_sha256_ok);
-    assert_eq!(replay_events.len(), golden_path_valid_events(run_id).len());
+    assert_eq!(replay_events.len(), pre_promotion_events(run_id).len());
     assert!(export_for_replay.get("lineage").is_some());
 
     // Provider-neutral invocation evidence survives export and does not change
     // deterministic governance replay when the provider reports a new backend.
     let run_id = "decision-trace-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
     let source = json!({"event_id":"trace-source","event_type":"user_request","ts_utc":"2026-01-01T00:00:08Z","actor":"test","system":"test","run_id":run_id,"payload":{"request_id":"req-1"}});
     let (status, _) = send(&app, "POST", "/evidence", Some(&source), "tenant-a-key").await;
     assert_eq!(status, StatusCode::OK);
@@ -547,7 +558,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         assert_eq!(status, StatusCode::OK, "valid invocation rejected: {body}");
     }
     let rationale = json!({"event_id":"trace-rationale","event_type":"decision_reasoning_recorded","ts_utc":"2026-01-01T00:00:10Z","actor":"test","system":"test","run_id":run_id,
-        "payload":{"schema_version":"aigov.decision_reasoning.v1","run_id":run_id,"decision_id":"decision-1","step_id":"step-1","reasoning_type":"action_selection","source":"runtime","rationale_status":"available","rationale":"The recorded policy evidence requires a human approval gate.","representation":"concise_rationale","evidence_refs":[{"event_id":"trace-source"}],"source_event_ids":["trace-source","trace-i2"],"claims":[{"claim":"human approval required","source_event_ids":["trace-source"]}],"reliance":[{"source_event_id":"trace-source","use":"selected approval gate"}],"action_event_ids":[format!("{run_id}-promote")],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
+        "payload":{"schema_version":"aigov.decision_reasoning.v1","run_id":run_id,"decision_id":"decision-1","step_id":"step-1","reasoning_type":"action_selection","source":"runtime","rationale_status":"available","rationale":"The recorded policy evidence requires a human approval gate.","representation":"concise_rationale","evidence_refs":[{"event_id":"trace-source"}],"source_event_ids":["trace-source","trace-i2"],"claims":[{"claim":"human approval required","source_event_ids":["trace-source"]}],"reliance":[{"source_event_id":"trace-source","use":"selected approval gate"}],"action_event_ids":["trace-source"],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
     let (status, body) = send(&app, "POST", "/evidence", Some(&rationale), "tenant-a-key").await;
     assert_eq!(status, StatusCode::OK, "valid reasoning rejected: {body}");
     let mut malformed = rationale.clone();
@@ -571,7 +582,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let links = json!({"event_id":"trace-links","event_type":"decision_trace_links_recorded","ts_utc":"2026-01-01T00:00:11Z","actor":"test","system":"test","run_id":run_id,
-        "payload":{"schema_version":"aigov.decision_trace_links.v1","run_id":run_id,"decision_id":"decision-1","reasoning_event_id":"trace-rationale","action_event_ids":[format!("{run_id}-promote")],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
+        "payload":{"schema_version":"aigov.decision_trace_links.v1","run_id":run_id,"decision_id":"decision-1","reasoning_event_id":"trace-rationale","action_event_ids":["trace-source"],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
     let (status, body) = send(&app, "POST", "/evidence", Some(&links), "tenant-a-key").await;
     assert_eq!(
         status,
