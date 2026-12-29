@@ -5,8 +5,13 @@ This guide is for the public [AIGov Core repository](https://github.com/AIGovDev
 ## 1. Pick a small task
 
 - **No code:** [#598: independently reproduce the local evidence-verification fixture](https://github.com/AIGovDev/aigov-core/issues/598). Docker Compose v2, curl and Python 3; no hosted keys or model API.
-- **Rust documentation:** [#138](https://github.com/AIGovDev/aigov-core/issues/138).
-- **Integration validation:** [Argo CD #612](https://github.com/AIGovDev/aigov-core/issues/612), [Flux #613](https://github.com/AIGovDev/aigov-core/issues/613), or [Backstage #614](https://github.com/AIGovDev/aigov-core/issues/614). These require relevant domain experience and disposable environments.
+- **Documentation:** [#143: synthetic evidence request/response](https://github.com/AIGovDev/aigov-core/issues/143) or [#139: offline audit export example](https://github.com/AIGovDev/aigov-core/issues/139).
+- **Integration validation:** [Argo CD #612](https://github.com/AIGovDev/aigov-core/issues/612) or [Backstage #614](https://github.com/AIGovDev/aigov-core/issues/614). These require relevant domain experience and disposable environments.
+
+- **No Rust or Docker, Python-only:** [reproduce the learned-monitoring comparison](https://github.com/AIGovDev/aigov-monitoring-enforcement-benchmark/tree/6338c277ebf30432a060028c1189a866ba9ee5fe) with the pinned README commands. Report any differences to that benchmark's repository. This is a toy experiment, not native Core.
+- **No compiler, Linux x86-64:** use the [packaged offline verifier](https://github.com/AIGovDev/aigov-integrations/releases/tag/core-verifier-repro-a088a33) and measure the two synthetic intact/wrong-issuer cases as described in [#598](https://github.com/AIGovDev/aigov-core/issues/598#issuecomment-8144435535). Hash-only inspection is not execution.
+- **Framework specialists:** find the native versions, test scope and limitations in the [integration catalog](https://github.com/AIGovDev/aigov-integrations/blob/057a43180bd27ca8014b43b4ffef562b8fc47eeb/COMPATIBILITY.md); propose one concrete additional test rather than duplicating an existing example.
+- **More tasks by experience:** see the existing [contributor sprint #723](https://github.com/AIGovDev/aigov-core/issues/723).
 
 Check the issue is open and unclaimed. Leave a short comment describing your intended approach if you plan to submit a change. Independent negative or inconclusive results are welcome. Never publish secrets, private data, or undisclosed vulnerabilities; see [SECURITY](../../SECURITY.md).
 
