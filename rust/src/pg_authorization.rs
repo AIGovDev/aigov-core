@@ -31,10 +31,15 @@ pub enum Refusal {
     Replayed,
     /// The database did not confirm the write. Nothing was recorded.
     Store(String),
+    /// The event id is already recorded for this tenant. Nothing was written; a retry of the same event is a duplicate, not a new use.
+    Duplicate,
 }
 
 /// Record a verified human approval as the ledger event its authorization will consume. Idempotent per approval id: a second record
 /// of the same approval is a duplicate event and is reported as such.
+///
+/// The approval is verified under the tenant's head lock, at the database time read there (the same linearization point as every
+/// other authority decision). `times.key_time` is the verifier's key-validity time; `times.now` is not used.
 pub async fn record_approval(
     pool: &DbPool,
     tenant: &str,
@@ -43,27 +48,26 @@ pub async fn record_approval(
     times: Times,
     action: &Action<'_>,
 ) -> Result<String, String> {
-    crate::authorization_hybrid::verify_approval(
-        approval,
-        trust,
-        times.now,
-        times.key_time,
-        action,
-    )?;
     let approval_id = approval.payload["approval_id"]
         .as_str()
         .ok_or("approval has no id")?
         .to_string();
-    let event = json!({
-        "event_id": approval_id,
-        "event_type": "human_approved",
-        "ts_utc": times.now.to_rfc3339(),
-        "actor": approval.payload["approver_id"],
-        "system": "aigov-core",
-        "run_id": action.tenant,
-        "payload": {"approval": approval.payload, "envelope": approval.envelope},
-    });
-    let json = event.to_string();
+    let actor = approval.payload["approver_id"].clone();
+    let check = |input: &CheckInput<'_>| -> Result<(), String> {
+        crate::authorization_hybrid::verify_approval(approval, trust, input.now, times.key_time, action)
+    };
+    let stamp = |now: DateTime<Utc>| -> Result<String, String> {
+        Ok(json!({
+            "event_id": approval_id,
+            "event_type": "human_approved",
+            "ts_utc": now.to_rfc3339(),
+            "actor": actor,
+            "system": "aigov-core",
+            "run_id": action.tenant,
+            "payload": {"approval": approval.payload, "envelope": approval.envelope},
+        })
+        .to_string())
+    };
     append_stamped(
         pool,
         Request {
@@ -71,14 +75,14 @@ pub async fn record_approval(
             run_id: action.tenant,
             event_id: &approval_id,
             event_type: "human_approved",
-            event_json: &json,
+            event_json: "",
             consumes_approval: None,
             request_digest: "approval",
             principal_id: "human-approval",
         },
         Pins::default(),
-        |_| Ok(()),
-        |_| Ok(json.clone()),
+        check,
+        stamp,
         None::<fn(&str, DateTime<Utc>) -> Result<crate::pg_ledger::Signed, String>>,
     )
     .await
@@ -247,6 +251,20 @@ pub async fn append_authorized(
     c: &Commit<'_>,
     p: &Presented<'_>,
 ) -> Result<String, Refusal> {
+    append_authorized_checked(pool, c, p, |_| Ok(())).await
+}
+
+/// As [`append_authorized`], and also runs `policy` under the same head lock, against the run's events. The policy's refusal is
+/// reported as `Refusal::Invalid("policy_violation: ...")`, and nothing is written. Authorization is verified first.
+pub async fn append_authorized_checked<P>(
+    pool: &DbPool,
+    c: &Commit<'_>,
+    p: &Presented<'_>,
+    policy: P,
+) -> Result<String, Refusal>
+where
+    P: FnOnce(&CheckInput<'_>) -> Result<(), String>,
+{
     let approval_id = p.approval.payload["approval_id"]
         .as_str()
         .unwrap_or_default()
@@ -262,7 +280,8 @@ pub async fn append_authorized(
             revoked_approvals.extend(approval_revoked_ids(&signed_from_row(row)?, c.trust, times.now, times.key_time, c.tenant)?);
         }
         let state = KnownState { revoked, consumed: HashSet::new(), revoked_approvals };
-        verify_authorization(p.authorization, p.approval, c.trust, times, &c.action, &state).map(|_| ())
+        verify_authorization(p.authorization, p.approval, c.trust, times, &c.action, &state).map(|_| ())?;
+        policy(input)
     };
     let result = append_stamped(
         pool,
@@ -287,6 +306,7 @@ pub async fn append_authorized(
         Err(AppendError::ApprovalConsumed) => Err(Refusal::Replayed),
         Err(AppendError::ApprovalNotFound) => Err(Refusal::ApprovalNotRecorded),
         Err(AppendError::PolicyRejected(reason)) => Err(Refusal::Invalid(reason)),
+        Err(AppendError::Duplicate(_)) => Err(Refusal::Duplicate),
         Err(e) => Err(Refusal::Store(format!("{e:?}"))),
     }
 }

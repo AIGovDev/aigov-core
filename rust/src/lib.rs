@@ -1,6 +1,8 @@
 pub mod aigov_env;
 pub mod aigov_environment;
 pub mod approval_evidence;
+pub mod approval_api;
+pub mod authorization_keys;
 pub mod audit_export_bundle;
 pub mod audit_export_signing;
 pub mod audit_export_verification;

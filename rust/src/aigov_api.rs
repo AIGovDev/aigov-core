@@ -65,6 +65,8 @@ pub struct AppState {
     pub started_at: ProcessStartedAt,
     /// Signed checkpoints and independent anchoring on the PostgreSQL ledger. `None` unless configured (checkpoint_runtime.rs).
     pub checkpoint_runtime: Option<std::sync::Arc<crate::checkpoint_runtime::CheckpointRuntime>>,
+    /// The versioned approval authority (`/v1`). `None` unless an authorization key is configured; the endpoints then refuse (fail closed).
+    pub approval_authority: Option<std::sync::Arc<crate::approval_api::ApprovalAuthority>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -336,8 +338,10 @@ pub async fn build_app_state() -> Result<AppState, String> {
     // Fail closed: an inconsistent checkpoint or witness configuration stops startup.
     let checkpoint_runtime =
         crate::checkpoint_runtime::CheckpointRuntime::from_env()?.map(std::sync::Arc::new);
+    let approval_authority = crate::approval_api::ApprovalAuthority::from_env(chrono::Utc::now())?.map(std::sync::Arc::new);
     Ok(AppState {
         checkpoint_runtime,
+        approval_authority,
         request_limits,
         deployment_env,
         ledger_backend,
@@ -397,6 +401,7 @@ pub fn build_router(state: AppState) -> Router {
     let limits = state.request_limits;
     let shedder = crate::request_limits::Shedder::new(limits.max_concurrent);
     let ledger_routes = Router::new()
+        .merge(crate::approval_api::routes())
         .route("/evidence", post(post_evidence))
         .route("/governance-preview", post(post_governance_preview))
         .route("/bundle", get(get_bundle_query))
@@ -454,7 +459,7 @@ pub fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-async fn resolve_tenant(
+pub(crate) async fn resolve_tenant(
     st: &AppState,
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
@@ -1152,6 +1157,18 @@ async fn post_evidence(
         )
         .await;
     }
+    // The filesystem ledger has no transaction that can consume an approval with the append. A promotion is refused here, so it cannot
+    // be recorded without its hybrid authorization.
+    if event.event_type == crate::approval_api::TOOL {
+        return api_error(
+            StatusCode::CONFLICT,
+            "HYBRID_REQUIRES_POSTGRES",
+            "A model promotion needs the PostgreSQL ledger, where its authorization and approval are consumed atomically. Nothing was recorded.",
+            "Run AIGov Core with its PostgreSQL ledger.",
+            None,
+        )
+        .into_response();
+    }
     crash_point("before_append");
     // The append waits on the ledger lock and on disk. It runs on the blocking pool, so a request waiting for it does not hold
     // a runtime worker, and the in-flight limit counts it. The check that runs under the lock is an owned copy of the one that
@@ -1517,6 +1534,11 @@ async fn append_postgres(
         serde_json::to_string(&stamped).map_err(|e| e.to_string())
     };
 
+    // A promotion consumes a hybrid authorization and its approval in the same transaction as the append (W5). It never takes the
+    // legacy path below.
+    if event.event_type == crate::approval_api::TOOL {
+        return crate::approval_api::promotion_authorized(st, tenant_id, &event, check).await;
+    }
     // Independent anchoring: refuse (fail closed) before appending if the gate says the ledger has outrun its witness.
     if let Some(cp) = &st.checkpoint_runtime {
         if let Err(e) = cp.before_append(&st.pool, tenant_id).await {

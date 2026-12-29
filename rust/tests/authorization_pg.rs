@@ -21,7 +21,14 @@ const CORE: ([u8; 32], [u8; 32]) = ([0x71; 32], [0x72; 32]);
 const APPROVER: ([u8; 32], [u8; 32]) = ([0x73; 32], [0x74; 32]);
 const REVOKER: ([u8; 32], [u8; 32]) = ([0x75; 32], [0x76; 32]);
 const T2_CORE: ([u8; 32], [u8; 32]) = ([0x77; 32], [0x78; 32]);
-const NOW: &str = "2030-01-01T00:00:00Z";
+/// The event's own timestamp field. It is not an authority time: the ledger and the authorization checks never read it.
+const EVENT_TS: &str = "2029-12-31T12:00:00Z";
+
+/// Canonical UTC text for `base + offset_secs`. Fixtures are built relative to the database clock, read at the start of each test,
+/// so validity does not depend on when the suite runs.
+fn ts(base: DateTime<Utc>, offset_secs: i64) -> String {
+    (base + chrono::Duration::seconds(offset_secs)).format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
 
 fn at(s: &str) -> DateTime<Utc> {
     s.parse().unwrap()
@@ -45,33 +52,34 @@ fn signer<'a>(
     issuer: &'a str,
     seeds: &'a ([u8; 32], [u8; 32]),
     t: &'a TrustStore,
+    created: &'a str,
+    base: DateTime<Utc>,
 ) -> CheckpointSigner<'a> {
     CheckpointSigner {
         issuer_id: issuer,
         signer: issuer,
-        created_at_utc: "2029-12-31T12:00:00Z",
+        created_at_utc: created,
         ed25519_seed: &seeds.0,
         ml_dsa_65_seed: &seeds.1,
         trust: t,
-        now: at("2029-12-31T12:00:00Z"),
+        now: base,
     }
 }
 
-fn times() -> Times {
-    Times {
-        now: at(NOW),
-        key_time: at(NOW),
-    }
+/// The verifier's times for a test: the database-relative base for the authority check, and the same base as the key time.
+fn times_at(base: DateTime<Utc>) -> Times {
+    Times { now: base, key_time: base }
 }
 
 struct Fixture {
+    base: DateTime<Utc>,
     t: TrustStore,
     hash: String,
     approval: Signed,
     authorization: Signed,
 }
 
-fn fixture(id: &str, approval_id: &str) -> Fixture {
+fn fixture(base: DateTime<Utc>, id: &str, approval_id: &str) -> Fixture {
     let t = trust();
     let hash = args_binding(&json!({"path": "/tmp/report.txt"})).unwrap();
     let approval = sign_approval(
@@ -81,10 +89,10 @@ fn fixture(id: &str, approval_id: &str) -> Fixture {
             "alice",
             "write_file",
             &hash,
-            "2029-12-31T12:00:00Z",
-            "2030-06-01T00:00:00Z",
+            &ts(base, -3600),
+            &ts(base, 30 * 86400),
         ),
-        &signer("approvals", &APPROVER, &t),
+        &signer("approvals", &APPROVER, &t, &ts(base, -7200), base),
     )
     .unwrap();
     let authorization = sign_authorization(
@@ -96,13 +104,14 @@ fn fixture(id: &str, approval_id: &str) -> Fixture {
             args_binding_hash: &hash,
             executor_audience: "executor-a",
             approval_id,
-            issued_at_utc: "2029-12-31T12:00:00Z",
-            expires_at_utc: "2030-01-02T00:00:00Z",
+            issued_at_utc: &ts(base, -3600),
+            expires_at_utc: &ts(base, 3600),
         }),
-        &signer("core", &CORE, &t),
+        &signer("core", &CORE, &t, &ts(base, -7200), base),
     )
     .unwrap();
     Fixture {
+        base,
         t,
         hash,
         approval,
@@ -120,10 +129,10 @@ fn action<'a>(tenant: &'a str, hash: &'a str) -> Action<'a> {
 }
 
 fn event(id: &str) -> String {
-    json!({"event_id": id, "event_type": "consequential_tool_call", "ts_utc": NOW, "actor": "agent", "system": "exec", "run_id": "t1", "payload": {}}).to_string()
+    json!({"event_id": id, "event_type": "consequential_tool_call", "ts_utc": EVENT_TS, "actor": "agent", "system": "exec", "run_id": "t1", "payload": {}}).to_string()
 }
 
-async fn fresh() -> (String, sqlx::PgPool) {
+async fn fresh() -> (String, sqlx::PgPool, DateTime<Utc>) {
     let url = common::fresh_database_url()
         .await
         .expect("AIGOV_TEST_PG_ADMIN_URL");
@@ -134,7 +143,12 @@ async fn fresh() -> (String, sqlx::PgPool) {
         .await
         .expect("connect");
     db::run_sqlx_migrations(&pool).await.expect("migrations");
-    (url, pool)
+    // The base for every fixture of this test: the database clock, read once.
+    let (base,): (DateTime<Utc>,) = sqlx::query_as("SELECT clock_timestamp()")
+        .fetch_one(&pool)
+        .await
+        .expect("database clock");
+    (url, pool, base)
 }
 
 async fn ledger_count(pool: &sqlx::PgPool, tenant: &str) -> i64 {
@@ -162,7 +176,7 @@ async fn commit<'a>(
         event_json: json,
         action: act,
         trust: &f.t,
-        times: times(),
+        times: times_at(f.base),
     };
     let p = Presented {
         authorization: auth,
@@ -174,14 +188,14 @@ async fn commit<'a>(
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn an_approved_authorization_commits_once_and_a_replay_writes_nothing() {
-    let (_, pool) = fresh().await;
-    let f = fixture("auth-1", "appr-1");
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-1", "appr-1");
     record_approval(
         &pool,
         "t1",
         &f.approval,
         &f.t,
-        times(),
+        times_at(base),
         &action("t1", &f.hash),
     )
     .await
@@ -219,14 +233,14 @@ async fn an_approved_authorization_commits_once_and_a_replay_writes_nothing() {
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn a_second_authorization_for_the_same_approval_is_refused() {
-    let (_, pool) = fresh().await;
-    let f = fixture("auth-1", "appr-2");
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-1", "appr-2");
     record_approval(
         &pool,
         "t1",
         &f.approval,
         &f.t,
-        times(),
+        times_at(base),
         &action("t1", &f.hash),
     )
     .await
@@ -241,7 +255,7 @@ async fn a_second_authorization_for_the_same_approval_is_refused() {
     )
     .await
     .unwrap();
-    let second = fixture("auth-OTHER", "appr-2");
+    let second = fixture(base, "auth-OTHER", "appr-2");
     let refusal = commit(
         &pool,
         &f,
@@ -263,8 +277,8 @@ async fn a_second_authorization_for_the_same_approval_is_refused() {
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn an_authorization_whose_approval_was_not_recorded_writes_nothing() {
-    let (_, pool) = fresh().await;
-    let f = fixture("auth-1", "appr-never");
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-1", "appr-never");
     let refusal = commit(
         &pool,
         &f,
@@ -282,24 +296,24 @@ async fn an_authorization_whose_approval_was_not_recorded_writes_nothing() {
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn a_recorded_revocation_refuses_the_authorization_before_commit() {
-    let (_, pool) = fresh().await;
-    let f = fixture("auth-rev", "appr-rev");
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-rev", "appr-rev");
     record_approval(
         &pool,
         "t1",
         &f.approval,
         &f.t,
-        times(),
+        times_at(base),
         &action("t1", &f.hash),
     )
     .await
     .unwrap();
     let rev = sign_revocation(
-        &build_revocation("rev-1", "t1", &["auth-rev"], "2029-12-31T23:00:00Z"),
-        &signer("revocations", &REVOKER, &f.t),
+        &build_revocation("rev-1", "t1", &["auth-rev"], ts(base, -600).as_str()),
+        &signer("revocations", &REVOKER, &f.t, &ts(base, -7200), base),
     )
     .unwrap();
-    record_revocation(&pool, "t1", &rev, &f.t, times())
+    record_revocation(&pool, "t1", &rev, &f.t, times_at(base))
         .await
         .unwrap();
     let refusal = commit(
@@ -326,34 +340,34 @@ async fn a_recorded_revocation_refuses_the_authorization_before_commit() {
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn a_revocation_for_another_tenant_is_not_stored() {
-    let (_, pool) = fresh().await;
-    let f = fixture("auth-x", "appr-x");
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-x", "appr-x");
     // The revoker key is scoped to t1; a t2 revocation made with it is refused by the signer, and a raw one by record_revocation.
     assert!(sign_revocation(
-        &build_revocation("rev-2", "t2", &["auth-x"], "2029-12-31T23:00:00Z"),
-        &signer("revocations", &REVOKER, &f.t)
+        &build_revocation("rev-2", "t2", &["auth-x"], ts(base, -600).as_str()),
+        &signer("revocations", &REVOKER, &f.t, &ts(base, -7200), base)
     )
     .is_err());
     let raw = aigov_audit::crypto_trust::sign_envelope(&aigov_audit::crypto_trust::SignRequest {
         purpose: "authorization_revocation",
         issuer_id: "revocations",
         signer: "revocations",
-        created_at_utc: "2029-12-31T12:00:00Z",
+        created_at_utc: &ts(base, -7200),
         expires_at_utc: None,
-        payload: &build_revocation("rev-2", "t2", &["auth-x"], "2029-12-31T23:00:00Z"),
+        payload: &build_revocation("rev-2", "t2", &["auth-x"], ts(base, -600).as_str()),
         ed25519_seed: &REVOKER.0,
         ml_dsa_65_seed: &REVOKER.1,
         trust: &f.t,
-        now: at("2029-12-31T12:00:00Z"),
+        now: base,
         profile: "hybrid-v1",
         policy_bundle_digest: None,
     })
     .unwrap();
     let forged = Signed {
         envelope: raw,
-        payload: build_revocation("rev-2", "t2", &["auth-x"], "2029-12-31T23:00:00Z"),
+        payload: build_revocation("rev-2", "t2", &["auth-x"], ts(base, -600).as_str()),
     };
-    assert!(record_revocation(&pool, "t1", &forged, &f.t, times())
+    assert!(record_revocation(&pool, "t1", &forged, &f.t, times_at(base))
         .await
         .is_err());
     let n: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM authorization_revocations")
@@ -366,14 +380,14 @@ async fn a_revocation_for_another_tenant_is_not_stored() {
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn cross_tenant_and_tampered_presentations_write_nothing() {
-    let (_, pool) = fresh().await;
-    let f = fixture("auth-1", "appr-t");
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-1", "appr-t");
     record_approval(
         &pool,
         "t1",
         &f.approval,
         &f.t,
-        times(),
+        times_at(base),
         &action("t1", &f.hash),
     )
     .await
@@ -417,14 +431,14 @@ async fn cross_tenant_and_tampered_presentations_write_nothing() {
 #[tokio::test]
 #[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
 async fn concurrent_submissions_of_one_authorization_commit_exactly_once() {
-    let (url, pool) = fresh().await;
-    let f = fixture("auth-race", "appr-race");
+    let (url, pool, base) = fresh().await;
+    let f = fixture(base, "auth-race", "appr-race");
     record_approval(
         &pool,
         "t1",
         &f.approval,
         &f.t,
-        times(),
+        times_at(base),
         &action("t1", &f.hash),
     )
     .await
@@ -433,6 +447,7 @@ async fn concurrent_submissions_of_one_authorization_commit_exactly_once() {
     for h in 0..4 {
         let url = url.clone();
         let f = Fixture {
+            base,
             t: trust(),
             hash: f.hash.clone(),
             approval: f.approval.clone(),

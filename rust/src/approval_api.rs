@@ -1,0 +1,458 @@
+//! The versioned approval-authority HTTP surface (`/v1`, W4). Authoritative: every decision is made here, from the trust files, the
+//! identity gateway trust and the PostgreSQL ledger. Nothing is decided by the caller's copy of any state.
+//!
+//! Endpoints (all behind the tenant API-key gate; the tenant comes from the credential, never from the body):
+//! - POST `/v1/approvals`: records a verified human approval (approver principal; identity assertion; signed approval).
+//! - GET  `/v1/approvals/{approval_id}`: the approval's state (recorded, revoked, consumed, expiry).
+//! - POST `/v1/authorizations`: issues an execution authorization for a recorded approval (agent principal). Issuance consumes nothing.
+//! - POST `/v1/approval-revocations`: revokes an approval for its approver (approver principal; identity assertion bound to the id).
+//! - GET  `/v1/evidence-records/{run_id}`: the run's records with their hashes, in ledger order.
+//!
+//! Fail closed: without a configured authority (see [`ApprovalAuthority::from_env`]) every endpoint refuses with 503. There is no
+//! unversioned alias: these endpoints are new, and the Compliance Engine is their only consumer, updated together with this surface.
+//!
+//! Serialisation: approval registration and revocation take the tenant's ledger head lock through `pg_authorization`; an authorization is
+//! judged at the database time read under that lock at commit (`/evidence`, W5). Issuance itself writes nothing to the ledger.
+
+use crate::aigov_api::{resolve_tenant, AppState};
+use crate::authorization_hybrid::{
+    args_binding, build_approval_revocation, build_authorization, verify_approval, verify_authorization, Action, AuthorizationFields,
+    KnownState, Signed, Times,
+};
+use crate::authorization_keys::AuthorizationKeys;
+use crate::identity_assertion::{self as ia, GatewayTrust};
+use crate::pg_authorization::{self, Commit, Presented, Refusal};
+use crate::pg_ledger::CheckInput;
+use crate::principals::{request_principal, Principal, Role};
+use axum::{
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use chrono::{DateTime, Duration, Utc};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+/// The tool every approval and authorization in this surface is bound to.
+pub const TOOL: &str = "model_promoted";
+/// The tool named in an approval-revocation identity assertion. Must equal the Compliance Engine's `REVOCATION_TOOL`.
+pub const REVOCATION_TOOL: &str = "approval_revocation";
+const IDENTITY_ENV: &str = "AIGOV_IDENTITY_GATEWAY_TRUST_FILE";
+const TTL_ENV: &str = "AIGOV_AUTHORIZATION_TTL_SECONDS";
+const DEFAULT_TTL_SECONDS: i64 = 300;
+
+/// The configured authority: the authorization keys (with the trust file) and the identity-gateway trust. Both must load.
+pub struct ApprovalAuthority {
+    pub keys: AuthorizationKeys,
+    pub gateway: GatewayTrust,
+    pub ttl_seconds: i64,
+}
+
+fn env_nonempty(name: &str) -> Option<String> {
+    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// The checkpoint seeds, if a checkpoint seed file is configured. Only read here, to refuse a shared key; the checkpoint runtime
+/// validates the file itself.
+fn checkpoint_seeds() -> Vec<[u8; 32]> {
+    let Some(path) = env_nonempty("AIGOV_CHECKPOINT_SEED_FILE") else { return Vec::new() };
+    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    text.lines()
+        .take(2)
+        .filter_map(|l| hex::decode(l.trim()).ok())
+        .filter_map(|b| <[u8; 32]>::try_from(b.as_slice()).ok())
+        .collect()
+}
+
+impl ApprovalAuthority {
+    /// `Ok(None)` when no authorization key is configured (the endpoints then refuse). Set but inconsistent is an error.
+    pub fn from_env(now: DateTime<Utc>) -> Result<Option<Self>, String> {
+        let Some(keys) = AuthorizationKeys::from_env(now, &checkpoint_seeds())? else { return Ok(None) };
+        let path = env_nonempty(IDENTITY_ENV).ok_or_else(|| format!("the approval authority needs {IDENTITY_ENV}"))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+        let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        let gateway = GatewayTrust::load(&doc)?;
+        let ttl_seconds = match env_nonempty(TTL_ENV) {
+            None => DEFAULT_TTL_SECONDS,
+            Some(v) => v.parse::<i64>().ok().filter(|t| (1..=ia::MAX_TTL_SECONDS).contains(t)).ok_or_else(|| format!("{TTL_ENV} must be 1 to {}", ia::MAX_TTL_SECONDS))?,
+        };
+        Ok(Some(Self { keys, gateway, ttl_seconds }))
+    }
+}
+
+fn refuse(status: StatusCode, code: &str, message: &str) -> Response {
+    (status, Json(json!({"ok": false, "error": {"code": code, "message": message}}))).into_response()
+}
+
+fn unavailable() -> Response {
+    refuse(StatusCode::SERVICE_UNAVAILABLE, "APPROVAL_AUTHORITY_UNAVAILABLE", "The approval authority is not configured on this AIGov Core.")
+}
+
+fn iso(t: DateTime<Utc>) -> String {
+    t.format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+/// The database clock, read once per request. Time-based decisions on reads use it; registration and revocation use the clock read
+/// under the head lock.
+async fn db_now(pool: &crate::db::DbPool) -> Result<DateTime<Utc>, Response> {
+    sqlx::query_as::<_, (DateTime<Utc>,)>("SELECT clock_timestamp()")
+        .fetch_one(pool)
+        .await
+        .map(|r| r.0)
+        .map_err(|_| refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The ledger database could not be read. Nothing was decided."))
+}
+
+/// The authenticated tenant and principal. A request without a principal, or whose principal belongs to another tenant, is refused.
+async fn caller(st: &AppState, headers: &HeaderMap, extensions: &axum::http::Extensions) -> Result<(String, Principal), Response> {
+    let tenant = resolve_tenant(st, headers, extensions).await.map_err(|(s, j)| (s, j).into_response())?;
+    let principal = request_principal(headers, extensions)
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "AUTH_REQUIRED", "A principal credential is required."))?;
+    if principal.tenant != tenant {
+        return Err(refuse(StatusCode::FORBIDDEN, "PRINCIPAL_TENANT_MISMATCH", "The principal does not belong to this tenant."));
+    }
+    Ok((tenant, principal))
+}
+
+fn require_role(principal: &Principal, role: Role) -> Result<(), Response> {
+    if principal.role == role {
+        Ok(())
+    } else {
+        Err(refuse(StatusCode::FORBIDDEN, "ROLE_REQUIRED", "This operation requires a different principal role."))
+    }
+}
+
+/// The signed approval `{envelope, payload}` from its stored ledger event, with the stored record hash.
+async fn recorded_approval(pool: &crate::db::DbPool, tenant: &str, approval_id: &str) -> Result<Option<(Signed, String)>, Response> {
+    let row: Option<(String, String)> = sqlx::query_as(
+        "SELECT event_json, record_hash FROM ledger_events WHERE tenant_id = $1 AND event_id = $2 AND event_type = 'human_approved'",
+    )
+    .bind(tenant)
+    .bind(approval_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|_| refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The ledger database could not be read. Nothing was decided."))?;
+    let Some((json, hash)) = row else { return Ok(None) };
+    let event: Value = serde_json::from_str(&json).map_err(|_| refuse(StatusCode::INTERNAL_SERVER_ERROR, "LEDGER_RECORD_INVALID", "A recorded approval is not readable."))?;
+    let stored = Signed { envelope: event["payload"]["envelope"].clone(), payload: event["payload"]["approval"].clone() };
+    Ok(Some((stored, hash)))
+}
+
+/// The approval ids revoked for the tenant at `now`, each stored revocation verified again.
+async fn revoked_approvals(pool: &crate::db::DbPool, auth: &ApprovalAuthority, tenant: &str, now: DateTime<Utc>) -> Result<std::collections::HashSet<String>, Response> {
+    let rows: Vec<(String,)> = sqlx::query_as("SELECT revocation_json FROM approval_revocations WHERE tenant_id = $1 ORDER BY revocation_id")
+        .bind(tenant)
+        .fetch_all(pool)
+        .await
+        .map_err(|_| refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The ledger database could not be read. Nothing was decided."))?;
+    let mut out = std::collections::HashSet::new();
+    for (json,) in rows {
+        let v: Value = serde_json::from_str(&json).map_err(|_| refuse(StatusCode::INTERNAL_SERVER_ERROR, "LEDGER_RECORD_INVALID", "A stored revocation is not readable."))?;
+        let s = Signed { envelope: v["envelope"].clone(), payload: v["payload"].clone() };
+        let ids = crate::authorization_hybrid::approval_revoked_ids(&s, auth.keys.trust(), now, now, tenant)
+            .map_err(|_| refuse(StatusCode::INTERNAL_SERVER_ERROR, "LEDGER_RECORD_INVALID", "A stored revocation does not verify."))?;
+        out.extend(ids);
+    }
+    Ok(out)
+}
+
+async fn is_consumed(pool: &crate::db::DbPool, tenant: &str, approval_id: &str) -> Result<bool, Response> {
+    let row: Option<(i64,)> = sqlx::query_as("SELECT consumed_by_seq FROM approval_consumptions WHERE tenant_id = $1 AND approval_event_id = $2")
+        .bind(tenant)
+        .bind(approval_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|_| refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The ledger database could not be read. Nothing was decided."))?;
+    Ok(row.is_some())
+}
+
+/// Revocation binding: SHA-256 of the canonical JSON `{"approval_id": id}`. Matches the Compliance Engine's `revocation_binding`.
+pub fn revocation_binding(approval_id: &str) -> String {
+    hex::encode(Sha256::digest(crate::canonical_json::canonical_json_bytes(&json!({"approval_id": approval_id}))))
+}
+
+// ------------------------------------------------------------------ POST /v1/approvals
+
+async fn register_approval(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Json(body): Json<Value>) -> Response {
+    let Some(auth) = st.approval_authority.clone() else { return unavailable() };
+    let (tenant, principal) = match caller(&st, &headers, &extensions).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    if let Err(r) = require_role(&principal, Role::Approver) {
+        return r;
+    }
+    let Some(promotion) = body.get("promotion_payload").filter(|v| v.is_object()) else {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "promotion_payload must be an object.");
+    };
+    let (Some(envelope), Some(payload)) = (body["approval"]["envelope"].as_object(), body["approval"]["payload"].as_object()) else {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "approval must be a signed {envelope, payload} object.");
+    };
+    let approval = Signed { envelope: Value::Object(envelope.clone()), payload: Value::Object(payload.clone()) };
+    let args = match args_binding(promotion) {
+        Ok(a) => a,
+        Err(e) => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", &e),
+    };
+    let now = match db_now(&st.pool).await {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    let assertion = match ia::verify(&body["identity_assertion"], &auth.gateway, now, &ia::Expect { tenant: &tenant, tool: TOOL, args_binding_hash: &args }) {
+        Ok(v) => v,
+        Err(ia::Refusal(reason)) => return refuse(StatusCode::UNAUTHORIZED, "IDENTITY_INVALID", &format!("identity assertion refused: {}", reason.as_str())),
+    };
+    // The human who authenticated must be the principal's identity, and the approval must name that principal as its approver.
+    if assertion.subject != principal.identity || approval.payload["approver_id"].as_str() != Some(principal.principal_id.as_str()) {
+        return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "The identity, the principal and the approver of the approval do not agree.");
+    }
+    let Some(approval_id) = approval.payload["approval_id"].as_str().map(str::to_string) else {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "the approval has no approval_id.");
+    };
+
+    // Idempotent registration: the same approval again is a replay; a different approval under the same id is a conflict.
+    if let Ok(Some((stored, hash))) = recorded_approval(&st.pool, &tenant, &approval_id).await {
+        if stored.payload == approval.payload && stored.envelope == approval.envelope {
+            return (StatusCode::OK, Json(json!({"ok": true, "approval_id": approval_id, "record_hash": hash, "recorded": false}))).into_response();
+        }
+        return refuse(StatusCode::CONFLICT, "APPROVAL_ID_CONFLICT", "A different approval is already recorded under this id.");
+    }
+
+    let action = Action { tenant: &tenant, tool_name: TOOL, args_binding_hash: &args, executor_audience: "" };
+    match pg_authorization::record_approval(&st.pool, &tenant, &approval, auth.keys.trust(), Times { now, key_time: now }, &action).await {
+        Ok(hash) => (StatusCode::OK, Json(json!({"ok": true, "approval_id": approval_id, "record_hash": hash, "recorded": true}))).into_response(),
+        Err(msg) if msg.contains("Duplicate") => {
+            // Lost a race with an identical registration: confirm it is the same approval.
+            match recorded_approval(&st.pool, &tenant, &approval_id).await {
+                Ok(Some((stored, hash))) if stored.payload == approval.payload && stored.envelope == approval.envelope => {
+                    (StatusCode::OK, Json(json!({"ok": true, "approval_id": approval_id, "record_hash": hash, "recorded": false}))).into_response()
+                }
+                _ => refuse(StatusCode::CONFLICT, "APPROVAL_ID_CONFLICT", "A different approval is already recorded under this id."),
+            }
+        }
+        Err(msg) if msg.contains("Store(") => refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The approval was not recorded. Retry."),
+        Err(msg) => refuse(StatusCode::UNPROCESSABLE_ENTITY, "APPROVAL_INVALID", &msg),
+    }
+}
+
+// ------------------------------------------------------------------ GET /v1/approvals/{approval_id}
+
+async fn get_approval(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Path(approval_id): Path<String>) -> Response {
+    let Some(auth) = st.approval_authority.clone() else { return unavailable() };
+    let (tenant, _principal) = match caller(&st, &headers, &extensions).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let now = match db_now(&st.pool).await {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    let (approval, hash) = match recorded_approval(&st.pool, &tenant, &approval_id).await {
+        Ok(Some(v)) => v,
+        Ok(None) => return refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_FOUND", "No approval with that id is recorded for this tenant."),
+        Err(r) => return r,
+    };
+    let revoked = match revoked_approvals(&st.pool, &auth, &tenant, now).await {
+        Ok(s) => s.contains(&approval_id),
+        Err(r) => return r,
+    };
+    let consumed = match is_consumed(&st.pool, &tenant, &approval_id).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    (StatusCode::OK, Json(json!({
+        "ok": true,
+        "approval_id": approval_id,
+        "tenant": tenant,
+        "recorded": true,
+        "revoked": revoked,
+        "consumed": consumed,
+        "expires_at_utc": approval.payload["expires_at_utc"],
+        "record_hash": hash,
+    })))
+        .into_response()
+}
+
+// ------------------------------------------------------------------ POST /v1/authorizations
+
+async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Json(body): Json<Value>) -> Response {
+    let Some(auth) = st.approval_authority.clone() else { return unavailable() };
+    let (tenant, principal) = match caller(&st, &headers, &extensions).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    if let Err(r) = require_role(&principal, Role::Agent) {
+        return r;
+    }
+    let (Some(promotion), Some(approval_id), Some(run_id), Some(audience)) = (
+        body.get("promotion_payload").filter(|v| v.is_object()),
+        body["approval_id"].as_str(),
+        body["run_id"].as_str().filter(|s| !s.is_empty()),
+        body["executor_audience"].as_str().filter(|s| !s.is_empty()),
+    ) else {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "promotion_payload, approval_id, run_id and executor_audience are required.");
+    };
+    let args = match args_binding(promotion) {
+        Ok(a) => a,
+        Err(e) => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", &e),
+    };
+    let now = match db_now(&st.pool).await {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    let (approval, _hash) = match recorded_approval(&st.pool, &tenant, approval_id).await {
+        Ok(Some(v)) => v,
+        Ok(None) => return refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with that id is recorded for this tenant."),
+        Err(r) => return r,
+    };
+    match revoked_approvals(&st.pool, &auth, &tenant, now).await {
+        Ok(s) if s.contains(approval_id) => return refuse(StatusCode::CONFLICT, "APPROVAL_REVOKED", "The approval is revoked."),
+        Ok(_) => {}
+        Err(r) => return r,
+    }
+    match is_consumed(&st.pool, &tenant, approval_id).await {
+        Ok(true) => return refuse(StatusCode::CONFLICT, "APPROVAL_ALREADY_CONSUMED", "The approval has already authorized an operation."),
+        Ok(false) => {}
+        Err(r) => return r,
+    }
+    // The approval must verify now, for exactly this call. Anything else is refused before an authorization exists.
+    let action = Action { tenant: &tenant, tool_name: TOOL, args_binding_hash: &args, executor_audience: audience };
+    if let Err(msg) = verify_approval(&approval, auth.keys.trust(), now, now, &action) {
+        let code = if msg.contains("approval_expired") { "APPROVAL_EXPIRED" } else if msg.contains("argument_mismatch") || msg.contains("action_mismatch") { "BINDING_MISMATCH" } else { "APPROVAL_INVALID" };
+        return refuse(StatusCode::CONFLICT, code, &msg);
+    }
+    let approval_expiry = match approval.payload["expires_at_utc"].as_str().and_then(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%SZ").ok()) {
+        Some(n) => n.and_utc(),
+        None => return refuse(StatusCode::INTERNAL_SERVER_ERROR, "LEDGER_RECORD_INVALID", "A recorded approval has no expiry."),
+    };
+    let expires = std::cmp::min(now + Duration::seconds(auth.ttl_seconds), approval_expiry);
+    let authorization_id = format!("auth_{}", uuid::Uuid::new_v4().simple());
+    let payload = build_authorization(&AuthorizationFields {
+        authorization_id: &authorization_id,
+        tenant: &tenant,
+        run_id,
+        tool_name: TOOL,
+        args_binding_hash: &args,
+        executor_audience: audience,
+        approval_id,
+        issued_at_utc: &iso(now),
+        expires_at_utc: &iso(expires),
+    });
+    let signed = match auth.keys.sign("execution_authorization", &payload, &iso(now), now) {
+        Ok(s) => s,
+        Err(e) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "SIGNING_UNAVAILABLE", &format!("The authorization could not be signed: {e}")),
+    };
+    // Self-check: the artifact must verify against the same trust, now, before it is returned.
+    if let Err(e) = verify_authorization(&signed, &approval, auth.keys.trust(), Times { now, key_time: now }, &action, &KnownState::default()) {
+        return refuse(StatusCode::INTERNAL_SERVER_ERROR, "SIGNING_UNAVAILABLE", &format!("The issued authorization did not verify: {e}"));
+    }
+    (StatusCode::OK, Json(json!({
+        "ok": true,
+        "authorization": {"envelope": signed.envelope, "payload": signed.payload},
+        "approval_id": approval_id,
+        "expires_at_utc": iso(expires),
+    })))
+        .into_response()
+}
+
+// ------------------------------------------------------------------ POST /v1/approval-revocations
+
+async fn revoke_approval(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Json(body): Json<Value>) -> Response {
+    let Some(auth) = st.approval_authority.clone() else { return unavailable() };
+    let (tenant, principal) = match caller(&st, &headers, &extensions).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    if let Err(r) = require_role(&principal, Role::Approver) {
+        return r;
+    }
+    let Some(approval_id) = body["approval_id"].as_str().filter(|s| !s.is_empty()).map(str::to_string) else {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "approval_id is required.");
+    };
+    let reason = body["reason"].as_str().unwrap_or("revoked");
+    let now = match db_now(&st.pool).await {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    let binding = revocation_binding(&approval_id);
+    let assertion = match ia::verify(&body["identity_assertion"], &auth.gateway, now, &ia::Expect { tenant: &tenant, tool: REVOCATION_TOOL, args_binding_hash: &binding }) {
+        Ok(v) => v,
+        Err(ia::Refusal(reason)) => return refuse(StatusCode::UNAUTHORIZED, "IDENTITY_INVALID", &format!("identity assertion refused: {}", reason.as_str())),
+    };
+    let (approval, _hash) = match recorded_approval(&st.pool, &tenant, &approval_id).await {
+        Ok(Some(v)) => v,
+        Ok(None) => return refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_FOUND", "No approval with that id is recorded for this tenant."),
+        Err(r) => return r,
+    };
+    if assertion.subject != principal.identity || approval.payload["approver_id"].as_str() != Some(principal.principal_id.as_str()) {
+        return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "Only the recorded approver of this approval can revoke it.");
+    }
+    let revocation_id = format!("rev_{}", uuid::Uuid::new_v4().simple());
+    let payload = build_approval_revocation(&revocation_id, &tenant, &[approval_id.as_str()], &iso(now));
+    let signed = match auth.keys.sign("approval_revocation", &payload, &iso(now), now) {
+        Ok(s) => s,
+        Err(e) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "SIGNING_UNAVAILABLE", &format!("The revocation could not be signed: {e}")),
+    };
+    let _ = reason; // the reason is recorded by the caller's own workflow; the signed artifact carries the ids and the effective time only
+    match pg_authorization::record_approval_revocation(&st.pool, &tenant, &signed, auth.keys.trust(), Times { now, key_time: now }).await {
+        Ok(recorded) => (StatusCode::OK, Json(json!({"ok": true, "revoked": true, "approval_id": approval_id, "recorded": recorded}))).into_response(),
+        Err(msg) if msg.contains("approval_consumed") => refuse(StatusCode::CONFLICT, "APPROVAL_CONSUMED", "A consumed approval is not revocable."),
+        Err(msg) if msg.contains("approval_not_recorded") => refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_FOUND", "No approval with that id is recorded for this tenant."),
+        Err(msg) => refuse(StatusCode::UNPROCESSABLE_ENTITY, "REVOCATION_INVALID", &msg),
+    }
+}
+
+// ------------------------------------------------------------------ GET /v1/evidence-records/{run_id}
+
+async fn get_evidence_records(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Path(run_id): Path<String>) -> Response {
+    let (tenant, _principal) = match caller(&st, &headers, &extensions).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    // One snapshot: a single statement reads the run's rows in ledger order.
+    let rows: Vec<(i64, String, String, String)> = match sqlx::query_as(
+        "SELECT seq, record_hash, prev_hash, event_json FROM ledger_events WHERE tenant_id = $1 AND run_id = $2 ORDER BY seq",
+    )
+    .bind(&tenant)
+    .bind(&run_id)
+    .fetch_all(&st.pool)
+    .await
+    {
+        Ok(r) => r,
+        Err(_) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The ledger database could not be read."),
+    };
+    if rows.is_empty() {
+        return (StatusCode::NOT_FOUND, Json(json!({"ok": false, "code": "run_not_found", "error": {"code": "run_not_found", "message": "No records for this run."}}))).into_response();
+    }
+    let mut records = Vec::with_capacity(rows.len());
+    let mut events = Vec::with_capacity(rows.len());
+    for (seq, hash, prev, json) in rows {
+        let event: crate::schema::EvidenceEvent = match serde_json::from_str(&json) {
+            Ok(v) => v,
+            Err(_) => return refuse(StatusCode::INTERNAL_SERVER_ERROR, "LEDGER_RECORD_INVALID", "A stored record is not readable."),
+        };
+        let raw: Value = serde_json::from_str(&json).unwrap_or(Value::Null);
+        records.push(json!({"seq": seq, "record_hash": hash, "prev_hash": prev, "event": raw}));
+        events.push(event);
+    }
+    // The same portable digest the other read endpoints publish, so the Compliance Engine can check the records it is given.
+    let events_content_sha256 = crate::bundle::portable_evidence_digest_v1(&run_id, &events);
+    (StatusCode::OK, Json(json!({
+        "ok": true,
+        "run_id": run_id,
+        "records": records,
+        "events_content_sha256": events_content_sha256,
+        "checkpoint": Value::Null,
+    })))
+        .into_response()
+}
+
+/// The `/v1` approval-authority routes. They sit behind the tenant API-key gate, like the other ledger routes.
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/v1/approvals", post(register_approval))
+        .route("/v1/approvals/{approval_id}", get(get_approval))
+        .route("/v1/authorizations", post(issue_authorization))
+        .route("/v1/approval-revocations", post(revoke_approval))
+        .route("/v1/evidence-records/{run_id}", get(get_evidence_records))
+}
