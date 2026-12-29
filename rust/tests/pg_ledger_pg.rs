@@ -11,7 +11,7 @@ use aigov_audit::pg_ledger::{
 };
 use aigov_audit::schema::EvidenceEvent;
 
-fn ok_check(_: &CheckInput<'_>) -> Result<(), String> {
+fn ok_check(_: &[EvidenceEvent]) -> Result<(), String> {
     Ok(())
 }
 use chrono::{DateTime, Utc};
@@ -779,7 +779,7 @@ async fn a_stale_registry_copy_is_refused_and_the_current_one_is_accepted() {
 async fn a_policy_rejection_under_the_lock_records_nothing() {
     let (_url, pool) = fresh().await;
     let ej = event_json("rejected");
-    let reject = |_: &CheckInput<'_>| -> Result<(), String> {
+    let reject = |_: &[EvidenceEvent]| -> Result<(), String> {
         Err("policy_violation: refused by the run's history".to_string())
     };
     let r = append(
@@ -1015,7 +1015,7 @@ async fn a_stamped_event_that_names_another_event_is_refused_inside_the_transact
             principal_id: "p",
         },
         Pins::default(),
-        ok_check,
+        |input: &CheckInput<'_>| ok_check(input.events),
         stamp,
         no_sign(),
     )
@@ -1076,7 +1076,7 @@ async fn policy_activation_waits_for_a_pinned_decision_to_commit() {
                         head_hash: D2,
                     }),
                 },
-                |_: &CheckInput<'_>| {
+                |_: &[EvidenceEvent]| {
                     signal.notify_one();
                     release_rx
                         .recv_timeout(std::time::Duration::from_secs(10))
