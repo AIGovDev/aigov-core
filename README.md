@@ -14,7 +14,10 @@ AIGov Core accepts structured evidence, evaluates configured governance rules, d
 | --- | --- |
 | Inspect an example without installing anything | [Open the synthetic evidence viewer](https://huggingface.co/spaces/MonikaDvorackova/aigov-core-evidence-viewer). It checks record-chain consistency in the browser. |
 | Try the runtime locally | [Run the Docker quickstart](#try-it-locally). It requires Docker Compose v2, curl and Python 3. The sample returns `BLOCKED` by design. |
-| Make a first contribution | [Choose a task](docs/project/contributor_quickstart.md#1-pick-a-small-task). For a no-code start, [reproduce the fixture in #598](https://github.com/AIGovDev/aigov-core/issues/598) and report the actual outcome. |
+| Explore agent action evidence without an account | [Compare a matching write, a wrong value, and missing evidence](https://govbase.dev/agent-action-check). Illustrative records; no runtime connection. |
+| Compare monitoring and runtime enforcement | [Choose a reproducible benchmark](docs/research/public-evidence-index.md#compare-decisions-and-effects), including an offline Python-only experiment and a native Core replay. |
+| Find your framework | [Choose a scoped integration reference](https://github.com/AIGovDev/aigov-integrations/blob/057a43180bd27ca8014b43b4ffef562b8fc47eeb/COMPATIBILITY.md) or [the agent-framework pack](https://github.com/AIGovDev/aigov-integrations/blob/057a43180bd27ca8014b43b4ffef562b8fc47eeb/AGENT_RUNTIME_REFERENCES.md) for LangGraph, LangChain, Pydantic AI and others. Check version, tests and limitations. |
+| Make a first contribution | [Choose a task](docs/project/contributor_quickstart.md#1-pick-a-small-task). No code needed to [report an independent reproduction in #598](https://github.com/AIGovDev/aigov-core/issues/598). |
 
 For design and integration details, see [Architecture](ARCHITECTURE.md), the [API contract](docs/runtime-api-contract.md), and the [independent replication protocol](docs/research/independent-replication.md). The [Glama MCP listing](https://glama.ai/mcp/servers/AIGovDev/aigov-core) describes the local bridge.
 
@@ -123,6 +126,10 @@ For offline signed-bundle verification, configure the trusted public key and fol
 
 ## Benchmarks
 
+**Decision-only checks versus signed authorization.** In the [fixed OpenAI Agents SDK replay](https://github.com/AIGovDev/aigov-openai-agents-runtime-benchmark/tree/8bef8eba14841e2c5ac56126d97d1f1f67959905), the direct and decision-only arms each produced 8/8 ineligible SQLite effects; the governed arm produced 0/8, with 4/4 healthy eligible effects in every arm. Across all eligible proposals, direct and decision-only produced 6/8 effects versus 4/8 governed, including stipulated outage and performer-refusal cases. These are counts from a small scripted local fixture, not population estimates, a live model evaluation, or a comparison against the SDK's own approval controls.
+
+**Learned monitoring versus gating.** The [Python-only synthetic comparison](https://github.com/AIGovDev/aigov-monitoring-enforcement-benchmark/tree/6338c277ebf30432a060028c1189a866ba9ee5fe) demonstrates a separate toy policy and learned classifier, without native Core or a model API. See [the evidence index](docs/research/public-evidence-index.md#compare-decisions-and-effects) for exact reproduction options, observed outcomes and limitations.
+
 - [Offline audit verifier challenge](benchmarks/offline-verifier-challenge/README.md): a five-case (including the missing-manifest regression) synthetic conformance test with raw verification results and independent replication protocol (not a performance benchmark or independent validation).
 
 The [auditability failure catalogue](benchmarks/auditability-failures/README.md) is a deterministic regression suite, not a performance benchmark. A separate [Rust file-backed ledger verification run](docs/evidence/benchmarks/ledger-verification-report-2026-11-30.md) measured the production verifier on synthetic 1k/10k/100k-record ledgers; the [raw output](docs/evidence/benchmarks/ledger-verification-run-2026-11-30.json) and command are published with environment and limitations. On one GitHub-hosted Linux x86_64 run, 100k intact records had a 165.3 ms median and 174.7 ms nearest-rank p95 (five repetitions). This excludes HTTP, PostgreSQL, concurrency, and durability; it is not a capacity guarantee or product comparison.
@@ -152,9 +159,10 @@ The [auditability failure catalogue](benchmarks/auditability-failures/README.md)
 New to AIGov Core? You can start with a local reproduction or a small documentation change; you do not need a hosted account or an external model API.
 
 - [First contribution guide](docs/project/contributor_quickstart.md) — public fork, test commands, and PR workflow.
+- [Contributor sprint (#723)](https://github.com/AIGovDev/aigov-core/issues/723) — existing documentation, integration and engineering tasks grouped by experience.
 - [Reproduce the evidence-verification fixture (#598)](https://github.com/AIGovDev/aigov-core/issues/598) — report successes, failures, or setup friction.
-- [Improve Rust API documentation (#138)](https://github.com/AIGovDev/aigov-core/issues/138) — a focused first documentation contribution.
-- [Integration validation tasks](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3Aintegration-request+label%3A%22help+wanted%22) — for Argo CD, Flux, and Backstage practitioners.
+- [Document a synthetic evidence request/response (#143)](https://github.com/AIGovDev/aigov-core/issues/143) — a focused first documentation contribution.
+- [Integration validation tasks](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3Aintegration-request+label%3A%22help+wanted%22) — check open tasks for your framework.
 - [All open good first issues](https://github.com/AIGovDev/aigov-core/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 Please report security vulnerabilities privately using [SECURITY.md](SECURITY.md). External replication reports do not establish production guarantees, certification, or endorsements.
