@@ -6,12 +6,12 @@ mod common;
 
 use aigov_audit::db;
 use aigov_audit::pg_ledger::{
-    append, append_stamped, verify_chain, AppendError, Pins, PolicyPin, RegistryPin, Request,
-    Signed,
+    append, append_stamped, verify_chain, AppendError, CheckInput, Pins, PolicyPin, RegistryPin,
+    Request, Signed,
 };
 use aigov_audit::schema::EvidenceEvent;
 
-fn ok_check(_: &[EvidenceEvent]) -> Result<(), String> {
+fn ok_check(_: &CheckInput<'_>) -> Result<(), String> {
     Ok(())
 }
 use chrono::{DateTime, Utc};
@@ -779,7 +779,7 @@ async fn a_stale_registry_copy_is_refused_and_the_current_one_is_accepted() {
 async fn a_policy_rejection_under_the_lock_records_nothing() {
     let (_url, pool) = fresh().await;
     let ej = event_json("rejected");
-    let reject = |_: &[EvidenceEvent]| -> Result<(), String> {
+    let reject = |_: &CheckInput<'_>| -> Result<(), String> {
         Err("policy_violation: refused by the run's history".to_string())
     };
     let r = append(
@@ -1076,7 +1076,7 @@ async fn policy_activation_waits_for_a_pinned_decision_to_commit() {
                         head_hash: D2,
                     }),
                 },
-                |_: &[EvidenceEvent]| {
+                |_: &CheckInput<'_>| {
                     signal.notify_one();
                     release_rx
                         .recv_timeout(std::time::Duration::from_secs(10))
