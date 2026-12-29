@@ -48,6 +48,45 @@ pub struct ApprovalAuthority {
     pub keys: AuthorizationKeys,
     pub gateway: GatewayTrust,
     pub ttl_seconds: i64,
+    /// Human bindings: a verified human (issuer, subject, tenant) maps to the registered approver principal they act as.
+    /// The transport credential is one per tenant; the human is identified by the gateway's assertion, never by the credential.
+    pub bindings: Vec<HumanBinding>,
+}
+
+/// One registered human: the identity-gateway issuer and subject, for one tenant, and the approver principal they act as.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HumanBinding {
+    pub issuer: String,
+    pub subject: String,
+    pub tenant: String,
+    pub principal_id: String,
+}
+
+const BINDINGS_ENV: &str = "AIGOV_HUMAN_BINDINGS_JSON";
+
+/// Parses the binding list: a JSON array of {issuer, subject, tenant, principal}. Duplicates are refused.
+pub fn parse_bindings(text: &str) -> Result<Vec<HumanBinding>, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("{BINDINGS_ENV}: {e}"))?;
+    let arr = v.as_array().ok_or_else(|| format!("{BINDINGS_ENV} must be a JSON array"))?;
+    let mut out: Vec<HumanBinding> = Vec::new();
+    for e in arr {
+        let field = |k: &str| {
+            e.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string).ok_or_else(|| format!("{BINDINGS_ENV}: {k} missing"))
+        };
+        let b = HumanBinding { issuer: field("issuer")?, subject: field("subject")?, tenant: field("tenant")?, principal_id: field("principal")? };
+        if out.iter().any(|o| o.issuer == b.issuer && o.subject == b.subject && o.tenant == b.tenant) {
+            return Err(format!("{BINDINGS_ENV}: duplicate binding for {}/{} in {}", b.issuer, b.subject, b.tenant));
+        }
+        out.push(b);
+    }
+    Ok(out)
+}
+
+impl ApprovalAuthority {
+    /// The approver principal a verified human acts as in this tenant. `None` when the human is not registered there.
+    pub fn principal_for(&self, issuer: &str, subject: &str, tenant: &str) -> Option<&str> {
+        self.bindings.iter().find(|b| b.issuer == issuer && b.subject == subject && b.tenant == tenant).map(|b| b.principal_id.as_str())
+    }
 }
 
 fn env_nonempty(name: &str) -> Option<String> {
@@ -78,7 +117,8 @@ impl ApprovalAuthority {
             None => DEFAULT_TTL_SECONDS,
             Some(v) => v.parse::<i64>().ok().filter(|t| (1..=ia::MAX_TTL_SECONDS).contains(t)).ok_or_else(|| format!("{TTL_ENV} must be 1 to {}", ia::MAX_TTL_SECONDS))?,
         };
-        Ok(Some(Self { keys, gateway, ttl_seconds }))
+        let bindings = parse_bindings(&env_nonempty(BINDINGS_ENV).ok_or_else(|| format!("the approval authority needs {BINDINGS_ENV}"))?)?;
+        Ok(Some(Self { keys, gateway, ttl_seconds, bindings }))
     }
 }
 
@@ -203,8 +243,12 @@ async fn register_approval(State(st): State<AppState>, headers: HeaderMap, exten
         Err(ia::Refusal(reason)) => return refuse(StatusCode::UNAUTHORIZED, "IDENTITY_INVALID", &format!("identity assertion refused: {}", reason.as_str())),
     };
     // The human who authenticated must be the principal's identity, and the approval must name that principal as its approver.
-    if assertion.subject != principal.identity || approval.payload["approver_id"].as_str() != Some(principal.principal_id.as_str()) {
-        return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "The identity, the principal and the approver of the approval do not agree.");
+    // The human, as attested by the gateway, must be registered in this tenant, and the approval must name that human's principal.
+    let Some(human_principal) = auth.principal_for(&assertion.issuer, &assertion.subject, &tenant) else {
+        return refuse(StatusCode::FORBIDDEN, "HUMAN_NOT_REGISTERED", "The verified human is not registered as an approver of this tenant.");
+    };
+    if approval.payload["approver_id"].as_str() != Some(human_principal) {
+        return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "The approval does not name the principal of the verified human.");
     }
     let Some(approval_id) = approval.payload["approval_id"].as_str().map(str::to_string) else {
         return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "the approval has no approval_id.");
@@ -384,7 +428,10 @@ async fn revoke_approval(State(st): State<AppState>, headers: HeaderMap, extensi
         Ok(None) => return refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_FOUND", "No approval with that id is recorded for this tenant."),
         Err(r) => return r,
     };
-    if assertion.subject != principal.identity || approval.payload["approver_id"].as_str() != Some(principal.principal_id.as_str()) {
+    let Some(human_principal) = auth.principal_for(&assertion.issuer, &assertion.subject, &tenant) else {
+        return refuse(StatusCode::FORBIDDEN, "HUMAN_NOT_REGISTERED", "The verified human is not registered as an approver of this tenant.");
+    };
+    if approval.payload["approver_id"].as_str() != Some(human_principal) {
         return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "Only the recorded approver of this approval can revoke it.");
     }
     let revocation_id = format!("rev_{}", uuid::Uuid::new_v4().simple());
