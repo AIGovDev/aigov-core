@@ -378,3 +378,40 @@ pub fn authorization_digest(a: &Signed) -> Result<String, String> {
     );
     Ok(hex::encode(Sha256::digest(bytes)))
 }
+
+#[cfg(test)]
+mod approval_revocation_vector_tests {
+    use super::*;
+    use crate::crypto_trust::load_trust;
+
+    const VECTORS: &str = include_str!("../../contracts/approval-revocation/vectors.json");
+
+    fn at(s: &str) -> DateTime<Utc> {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn every_shared_approval_revocation_vector_matches_the_expectation() {
+        let doc: Value = serde_json::from_str(VECTORS).unwrap();
+        assert_eq!(doc["purpose"], APPROVAL_REVOCATION_PURPOSE);
+        for case in doc["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let trust = load_trust(&case["trust"]).unwrap();
+            let now = at(case["now_utc"].as_str().unwrap());
+            let tenant = case["tenant"].as_str().unwrap();
+            let artifact = Signed {
+                envelope: case["artifact"]["envelope"].clone(),
+                payload: case["artifact"]["payload"].clone(),
+            };
+            let observed = match approval_revoked_ids(&artifact, &trust, now, now, tenant) {
+                Ok(ids) => {
+                    let mut v: Vec<String> = ids.into_iter().collect();
+                    v.sort();
+                    json!({"result": "revoked", "approval_ids": v})
+                }
+                Err(_) => json!({"result": "refused"}),
+            };
+            assert_eq!(observed, case["expected"], "vector {name}");
+        }
+    }
+}

@@ -30,10 +30,6 @@ fn ts(base: DateTime<Utc>, offset_secs: i64) -> String {
     (base + chrono::Duration::seconds(offset_secs)).format("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
-fn at(s: &str) -> DateTime<Utc> {
-    s.parse().unwrap()
-}
-
 fn key(seeds: ([u8; 32], [u8; 32]), purpose: &str, tenants: &[&str]) -> Value {
     let (e, m) = public_keys_for_seeds(&seeds.0, &seeds.1).unwrap();
     json!({"profile": "hybrid-v1", "ed25519_public_key_base64": STANDARD.encode(e), "ml_dsa_65_public_key_base64": STANDARD.encode(m), "purposes": [purpose], "tenants": tenants, "active_from_utc": "2020-01-01T00:00:00Z", "active_until_utc": null, "revoked_at_utc": null})
