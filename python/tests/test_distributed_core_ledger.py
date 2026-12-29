@@ -68,9 +68,10 @@ class Core:
         self.log.close()
 
 
-def _post(url: str, run_id: str, event_id: str) -> int:
+def _post(url: str, run_id: str, event_id: str, *, payload_value: str | None = None) -> int:
     body = {"event_id": event_id, "event_type": "tool_call", "ts_utc": "2026-11-26T10:00:00Z", "actor": "agent",
-            "system": "dist", "run_id": run_id, "payload": {"tool_name": "create_file", "n": event_id}}
+            "system": "dist", "run_id": run_id,
+            "payload": {"tool_name": "create_file", "n": event_id if payload_value is None else payload_value}}
     req = urllib.request.Request(url + "/evidence", data=json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"},
                                  method="POST")
@@ -126,8 +127,8 @@ def test_concurrent_appends_through_two_instances_keep_one_valid_chain(two_cores
     assert _post(a.url, run, "after-read-check") == 200
 
 
-def test_a_duplicate_event_id_is_accepted_exactly_once_across_instances(two_cores):
-    a, b, _log = two_cores
+def test_identical_retries_write_once_and_conflicts_are_rejected_across_instances(two_cores):
+    a, b, log = two_cores
     run = "run-dup-" + uuid.uuid4().hex[:8]
     outcomes = []
     for trial in range(10):
@@ -135,4 +136,8 @@ def test_a_duplicate_event_id_is_accepted_exactly_once_across_instances(two_core
         with ThreadPoolExecutor(max_workers=2) as pool:
             codes = list(pool.map(lambda u: _post(u, run, eid), [a.url, b.url]))
         outcomes.append(tuple(sorted(codes)))
-    assert Counter(outcomes) == Counter({(200, 409): 10}), Counter(outcomes)
+    assert Counter(outcomes) == Counter({(200, 200): 10}), Counter(outcomes)
+    records, dups, bad = _verify_chain(log)
+    assert (records, dups, bad) == (10, 0, 0)
+    assert _post(b.url, run, eid, payload_value="different") == 409
+    assert _verify_chain(log) == (10, 0, 0)
