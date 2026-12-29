@@ -447,6 +447,96 @@ async fn get_evidence_records(State(st): State<AppState>, headers: HeaderMap, ex
         .into_response()
 }
 
+/// The consequential commit through `/evidence` (W5): `model_promoted`, or a `consequential_tool_call` naming its tool. It is the only
+/// path that consumes an approval.
+///
+/// Enforced under the tenant's ledger head lock, in one transaction with the ledger append: the authorization verifies (hybrid
+/// signature, tenant and key scope, exact tool and argument binding, run, executor audience, validity at the database time, revocation
+/// of the authorization and of its approval), the approval is consumed exactly once, and the event is appended. `policy` is the ledger's
+/// own policy check for the run, run under the same lock. Any refusal writes nothing.
+///
+/// The argument binding is the canonical operation payload without `authorization`, `approval` and the server-written
+/// `authenticated_*` fields. The executor is the authenticated principal recorded on the event: its role must be `executor`, and its
+/// identity must be the authorization's executor audience.
+pub(crate) async fn promotion_authorized<P>(st: &AppState, tenant: &str, event: &crate::schema::EvidenceEvent, policy: P) -> Response
+where
+    P: FnOnce(&CheckInput<'_>) -> Result<(), String>,
+{
+    let Some(auth) = st.approval_authority.clone() else { return unavailable() };
+    let payload = event.payload.as_object().cloned().unwrap_or_default();
+    if payload.get("authenticated_role").and_then(Value::as_str) != Some("executor") {
+        return refuse(StatusCode::FORBIDDEN, "ROLE_REQUIRED", "A consequential operation must be submitted by an executor principal.");
+    }
+    let executor = payload.get("authenticated_identity").and_then(Value::as_str).unwrap_or_default().to_string();
+    let (Some(authorization), Some(approval)) = (payload.get("authorization"), payload.get("approval")) else {
+        return refuse(StatusCode::FORBIDDEN, "HYBRID_AUTHORIZATION_REQUIRED", "A consequential operation must carry its hybrid authorization and approval.");
+    };
+    let signed = |v: &Value| -> Option<Signed> { Some(Signed { envelope: v.get("envelope")?.clone(), payload: v.get("payload")?.clone() }) };
+    let (Some(authorization), Some(approval)) = (signed(authorization), signed(approval)) else {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "authorization and approval must be signed {envelope, payload} objects.");
+    };
+    if authorization.payload["run_id"].as_str() != Some(event.run_id.as_str()) {
+        return refuse(StatusCode::FORBIDDEN, "AUTHORIZATION_INVALID", "The authorization names another run.");
+    }
+    if authorization.payload["executor_audience"].as_str() != Some(executor.as_str()) {
+        return refuse(StatusCode::FORBIDDEN, "AUTHORIZATION_INVALID", "The authorization is for another executor.");
+    }
+    // The operation's tool: a promotion is always model_promoted; a consequential operation names its tool in its payload.
+    let tool: String = if event.event_type == TOOL {
+        TOOL.to_string()
+    } else {
+        match payload.get("tool_name").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            Some(t) => t.to_string(),
+            None => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "A consequential operation must name its tool_name."),
+        }
+    };
+    let mut operation = payload.clone();
+    for k in ["authorization", "approval", "authenticated_principal", "authenticated_identity", "authenticated_role"] {
+        operation.remove(k);
+    }
+    let args = match args_binding(&Value::Object(operation)) {
+        Ok(a) => a,
+        Err(e) => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", &e),
+    };
+    let now = match db_now(&st.pool).await {
+        Ok(n) => n,
+        Err(r) => return r,
+    };
+    if let Some(cp) = &st.checkpoint_runtime {
+        if let Err(e) = cp.before_append(&st.pool, tenant).await {
+            return refuse(StatusCode::SERVICE_UNAVAILABLE, "INDEPENDENT_ANCHOR_REQUIRED", &e);
+        }
+    }
+    let event_json = serde_json::to_string(event).unwrap_or_default();
+    let action = Action { tenant, tool_name: &tool, args_binding_hash: &args, executor_audience: &executor };
+    let commit = Commit {
+        tenant,
+        event_id: &event.event_id,
+        event_type: &event.event_type,
+        event_json: &event_json,
+        action,
+        trust: auth.keys.trust(),
+        times: Times { now, key_time: now },
+    };
+    let presented = Presented { authorization: &authorization, approval: &approval };
+    match pg_authorization::append_authorized_checked(&st.pool, &commit, &presented, policy).await {
+        Ok(hash) => {
+            if let Some(cp) = &st.checkpoint_runtime {
+                if let Err(e) = cp.after_append(&st.pool, tenant).await {
+                    eprintln!("checkpoint not recorded for tenant {tenant}: {e}");
+                }
+            }
+            (StatusCode::OK, Json(json!({"ok": true, "record_hash": hash, "event_id": event.event_id, "authorized": true}))).into_response()
+        }
+        Err(Refusal::Replayed) => refuse(StatusCode::CONFLICT, "APPROVAL_CONSUMED", "The approval has already authorized an operation. Nothing was written."),
+        Err(Refusal::ApprovalNotRecorded) => refuse(StatusCode::CONFLICT, "APPROVAL_NOT_RECORDED", "The approval is not recorded for this tenant. Nothing was written."),
+        Err(Refusal::Duplicate) => refuse(StatusCode::CONFLICT, "DUPLICATE_EVENT_ID", "The event id is already recorded. Nothing was written."),
+        Err(Refusal::Invalid(reason)) if reason.starts_with("policy_violation") => refuse(StatusCode::FORBIDDEN, "POLICY_VIOLATION", &reason),
+        Err(Refusal::Invalid(reason)) => refuse(StatusCode::FORBIDDEN, "AUTHORIZATION_INVALID", &reason),
+        Err(Refusal::Store(_)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The operation was not recorded. Retry."),
+    }
+}
+
 /// The `/v1` approval-authority routes. They sit behind the tenant API-key gate, like the other ledger routes.
 pub fn routes() -> Router<AppState> {
     Router::new()

@@ -959,6 +959,18 @@ async fn post_evidence(
             )
             .into_response();
         };
+        // The authenticated_* fields are written by the server from the credential. A caller may not supply them: they would otherwise
+        // be taken for the executor identity in the promotion path. Refused before anything is written.
+        if ["authenticated_principal", "authenticated_identity", "authenticated_role"].iter().any(|k| payload.contains_key(*k)) {
+            return api_error(
+                StatusCode::BAD_REQUEST,
+                "RESERVED_FIELD",
+                "The authenticated_* fields are written by the server and cannot be supplied by the caller.",
+                "Remove the authenticated_* fields from the payload.",
+                None,
+            )
+            .into_response();
+        }
         payload.insert("authenticated_principal".into(), json!(p.principal_id));
         payload.insert("authenticated_identity".into(), json!(p.identity));
         payload.insert("authenticated_role".into(), json!(p.role.as_str()));
@@ -1006,8 +1018,10 @@ async fn post_evidence(
         .as_ref()
         .map(|p| p.principal_id.clone())
         .unwrap_or_default();
-    let issuance_eligible = principal.is_some()
-        && (event.event_type == "consequential_tool_call" || event.event_type == "tool_call");
+    // Legacy execution-authorization issuance is retired: a consequential operation is authorized only by a hybrid authorization
+    // (`/v1/authorizations`) and committed through `approval_api::promotion_authorized`. No event is issued a legacy authorization.
+    let issuance_eligible = false;
+    let _ = principal.is_some();
     // Database mode reads the key and the registry head here, and the transaction pins the head before it signs. The file mode
     // keeps its existing preparation.
     let (prepared, plan) = if !issuance_eligible {
@@ -1159,7 +1173,7 @@ async fn post_evidence(
     }
     // The filesystem ledger has no transaction that can consume an approval with the append. A promotion is refused here, so it cannot
     // be recorded without its hybrid authorization.
-    if event.event_type == crate::approval_api::TOOL {
+    if event.event_type == crate::approval_api::TOOL || event.event_type == "consequential_tool_call" {
         return api_error(
             StatusCode::CONFLICT,
             "HYBRID_REQUIRES_POSTGRES",
@@ -1534,9 +1548,19 @@ async fn append_postgres(
         serde_json::to_string(&stamped).map_err(|e| e.to_string())
     };
 
-    // A promotion consumes a hybrid authorization and its approval in the same transaction as the append (W5). It never takes the
-    // legacy path below.
-    if event.event_type == crate::approval_api::TOOL {
+    // A consequential operation consumes a hybrid authorization and its approval in the same transaction as the append (W5). It never
+    // takes the legacy path below. A request that names a legacy approval and carries no hybrid authorization is refused explicitly.
+    if event.event_type == crate::approval_api::TOOL || event.event_type == "consequential_tool_call" {
+        if !approval.is_empty() && event.payload.get("authorization").is_none() {
+            return api_error(
+                StatusCode::CONFLICT,
+                "LEGACY_AUTHORIZATION_RETIRED",
+                "The legacy approval_event_id authorization is retired. Request a hybrid authorization and resend with authorization and approval.",
+                "Use POST /v1/authorizations, then submit the event with its authorization and approval. Nothing was recorded.",
+                None,
+            )
+            .into_response();
+        }
         return crate::approval_api::promotion_authorized(st, tenant_id, &event, check).await;
     }
     // Independent anchoring: refuse (fail closed) before appending if the gate says the ledger has outrun its witness.
