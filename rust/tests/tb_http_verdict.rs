@@ -88,16 +88,15 @@ async fn signed_policy_governs_ingest_and_verdict_in_production() {
     let (s, body) = post(&app, &discovery(run)).await;
     assert_eq!(s, 200, "allowed event must be admitted: {body}");
 
-    // Approval by a non-allowlisted approver is refused by the signed policy.
+    // Decision B: a human approval is never generic evidence, whoever posts it. Both the non-allowlisted and the allowlisted approver are
+    // refused by the approval lifecycle rule. The signed policy's approver allowlist applies on the lifecycle route (POST /v1/approvals),
+    // which this test does not drive: that coverage is an open item in the closure report, not a claim of this test.
     let (s, body) = post(&app, &approval(run, "tb-appr-1", "mallory")).await;
-    assert!(
-        s >= 400,
-        "non-allowlisted approver must be refused, got {s}: {body}"
-    );
-
-    // Allowlisted approver is admitted.
+    assert_eq!(s, 403, "a generic approval is refused, got {s}: {body}");
+    assert_eq!(body["error"]["code"], "APPROVAL_LIFECYCLE_REQUIRED", "{body}");
     let (s, body) = post(&app, &approval(run, "tb-appr-2", "alice")).await;
-    assert_eq!(s, 200, "allowlisted approver must be admitted: {body}");
+    assert_eq!(s, 403, "an allowlisted approver's generic approval is refused too, got {s}: {body}");
+    assert_eq!(body["error"]["code"], "APPROVAL_LIFECYCLE_REQUIRED", "{body}");
 
     // Verdict path returns a verdict for the run.
     let (s, body) = get(&app, &format!("/compliance-summary?run_id={run}")).await;
