@@ -1,10 +1,12 @@
 """Unit tests for the informational CLA audit verdicts."""
 import importlib.util
 import pathlib
+import sys
 import unittest
 from unittest.mock import patch
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "cla_audit.py"
+sys.path.insert(0, str(SCRIPT.parent))
 spec = importlib.util.spec_from_file_location("cla_audit", SCRIPT)
 cla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cla)
