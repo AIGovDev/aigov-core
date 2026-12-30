@@ -49,12 +49,16 @@ def _docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 
 def _docker_ok(*args: str) -> bool:
-    return (
-        subprocess.run(
-            ["docker", *args], capture_output=True, text=True, check=False
-        ).returncode
-        == 0
-    )
+    try:
+        return (
+            subprocess.run(
+                ["docker", *args], capture_output=True, text=True, check=False
+            ).returncode
+            == 0
+        )
+    except FileNotFoundError:
+        # Binary-mode cleanup must work on systems without the Docker CLI.
+        return False
 
 
 def _wait(predicate: Callable[[], bool], timeout_s: float, what: str) -> None:
