@@ -1,6 +1,6 @@
 # Cross-repository security matrix
 
-Core `5b96bd64` (validated) and Compliance Engine `b45d123e` (validated against that Core). Every result below is taken from a log kept
+Core `0cc5253f` (validated) and Compliance Engine `7e25393f` (validated against that Core). Every result below is taken from a log kept
 in the validation scratchpad; the log file name and exit code are given. A row marked OPEN is not met and is not claimed as met.
 
 Logs: `core-default-5b96bd64.log` (Core default regression), `core-optin-5b96bd64.log` (Core opt-in), `two-volume-5b96bd64.log`
@@ -26,7 +26,7 @@ vectors).
 | 15 | Executor credential provisioning fails closed when missing or mis-scoped | engine `core_promotion_gate_http` (`CORE_UNAVAILABLE`); `docs/operations/executor-provisioning.md` | PASS |
 | 16 | Historical evidence remains readable and verifiable; it never authorizes a new operation | Core default suite (export, replay, bundle, verification tests); approval records are read-only history | PASS (see note) |
 | 17 | Two-volume rollback is refused and recovers from the anchor | `two-volume-5b96bd64.log`: `two-volume-rollback: OK` | PASS |
-| 18 | Approver allowlist of the signed policy governs the approval lifecycle route | The opt-in test no longer drives the lifecycle route (it asserts the generic refusal) | OPEN (coverage gap) |
+| 18 | The signed policy's approver allowlist governs the approval lifecycle route (POST /v1/approvals) | engine `approval_allowlist_pg` (positive and negative) against a real Core under an enforcing development policy: a verified human not on the allowlist is refused `APPROVER_NOT_ALLOWLISTED`, nothing is recorded, the request stays open; the allowlisted human's approval is recorded once and decides the request | PASS |
 | 19 | The trusted SDK, smolagents adapter, CLI and integration examples are migrated to the gateway boundary (Decision A) | Not migrated: they still submit the retired form, which Core refuses explicitly (fail closed) | OPEN |
 
 Note on 16: the historical verification code paths were preserved and are exercised by the default suite. The matrix does not claim that
@@ -41,4 +41,4 @@ archival bundles created under the earlier contract were re-verified against the
 
 ## Result
 
-Rows 1–17 PASS on the validated commits. Rows 18 and 19 are OPEN. The separation is not closed while row 19 is OPEN.
+Rows 1–18 PASS on the validated commits. Row 19 is OPEN. The separation is not closed while row 19 is OPEN.
