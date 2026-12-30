@@ -250,6 +250,15 @@ async fn register_approval(State(st): State<AppState>, headers: HeaderMap, exten
     if approval.payload["approver_id"].as_str() != Some(human_principal) {
         return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "The approval does not name the principal of the verified human.");
     }
+    // The signed policy's approver allowlist applies to the lifecycle, as it applied to the generic path before Decision B. The verified
+    // human's approver principal must be on it (case-insensitive). With no covering policy, approvals are refused.
+    match st.policy_store.approver_allowlist(&tenant) {
+        Ok(Some(list)) if !list.iter().any(|a| a == &human_principal.to_lowercase()) => {
+            return refuse(StatusCode::FORBIDDEN, "APPROVER_NOT_ALLOWLISTED", "The verified human is not on this policy's approver allowlist.");
+        }
+        Ok(_) => {}
+        Err(_) => return refuse(StatusCode::FORBIDDEN, "POLICY_NOT_IN_FORCE", "No policy covers this tenant; approvals are refused."),
+    }
     let Some(approval_id) = approval.payload["approval_id"].as_str().map(str::to_string) else {
         return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "the approval has no approval_id.");
     };
