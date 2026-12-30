@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 
 import cla_audit as trusted_audit
+import cla_corporate
 from cla_evidence import CONSENT, EvidenceError, record
 
 CONTEXT = "CLA / agreement"
@@ -142,8 +143,14 @@ def audit(repo, number):
             continue
         if (login.casefold(), uid) in old:
             continue
-        if not verify_evidence(repo, uid):
-            missing.append(login)
+        if verify_evidence(repo, uid):
+            continue
+        try:
+            if cla_corporate.approved(repo, login, uid, trusted_audit.get):
+                continue
+        except ValueError as exc:
+            raise trusted_audit.AuditError(str(exc)) from exc
+        missing.append(login)
     return pr, sorted(missing)
 
 def set_status(repo, sha, state, description):
