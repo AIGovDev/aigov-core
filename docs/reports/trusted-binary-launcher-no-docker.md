@@ -1,0 +1,12 @@
+# Trusted launcher binary-mode cleanup without Docker
+
+## Evaluation gate
+
+- Scope: Python trusted launcher and focused regression tests only. A binary-mode Core starts without Docker, but the original cleanup first probes the Docker executable and raises FileNotFoundError if the executable is absent. Treat that missing executable as an unavailable probe and continue the existing cleanup. Docker-mode start still refuses an unavailable runtime. No changes to authorization semantics, policy, evidence formats, runtime endpoints, credentials, or deployment behavior.
+- Reproduction: from staging Core pin `40d103a4a7fa280a3be77798475131060222a07a`, installed matching SDK 0.4.0rc1 and ran the existing Temporal reference using an isolated loopback PostgreSQL 17.12 database, release Core artifact and Temporal SDK 1.22.0 (CLI 1.11.0 / server 1.33.0). Both scenario checks succeeded with the original SDK, but the entry point failed during shutdown with exit 1. With the proposed patch, the same native reference ran to completion (exit 0). Current approval: ALLOW, one synthetic effect, receipt recorded, evidence verified. Revoked approval: DENY (approval_revoked), no effect, no receipt, evidence verified. Owned Core process and PostgreSQL stopped; no residual process or temporary test data remains. Release binary SHA-256 `7fb0fdb24c82910d8d7059ef8d4e24ba930086f0a84d0971a96efab069d74d3d`.
+- Focused validation: `python -m unittest discover -s python/tests -p test_trusted_launch.py -v` passed four tests (original code failed three); Ruff 0.17.8 check and formatting passed. The larger pytest run stopped at the repository's 8 GiB free disk preflight; it was not bypassed. Hosted checks on this PR must complete before merge. The [same-pin hosted Temporal run](https://github.com/AIGovDev/aigov-core/actions/runs/52707176372/job/163121689555) independently corroborates the two scenario outcomes from the unpatched release in its Docker-equipped runner.
+- Bounds: graceful Worker replacement and local synthetic callback only, not a hard crash, production integration, or external exactly-once guarantee. No external ticket changes, paid resources, or customer data.
+
+## Human approval gate
+
+The requested scope was disposable local integration validation and a pull request for any demonstrated defect. Test approval and revocation were exercised with distinct Core identities. No production deployment or merge is authorized by this report. Normal independent maintainer review and all required CI checks remain required.
