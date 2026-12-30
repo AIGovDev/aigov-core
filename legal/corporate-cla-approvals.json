@@ -1,4 +1,16 @@
 {
   "schema": 1,
-  "approvals": []
+  "approvals": [
+    {
+      "repo": "AIGovDev/aigov-core",
+      "github_login": "Neomundi-Labs",
+      "github_user_id": 241382809,
+      "organization": "NeoMundi Recherche",
+      "status": "approved",
+      "reviewed_by": "MonikaDvorackova",
+      "reviewed_at": "2026-12-30T18:57:40Z",
+      "agreement_sha256": "658d381162b94612757d6a62b26945f196131ea569e1e547c9132dd759ee948e",
+      "evidence_sha256": "92e55bed3546148cfcf9d9d2b4735802a90722e0056a41578060365eb513a0e0"
+    }
+  ]
 }
