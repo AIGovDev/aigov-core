@@ -36,6 +36,8 @@ Legacy dev single-tenant mode (no allowlist, empty map, no bearer token) may use
 
 ## Example: append a discovery event
 
+When using the linked fixture, replace `REPLACE_EVENT_ID` with `docs-demo-1-discovery` and `REPLACE_RUN_ID` with `docs-demo-1` before sending it. Use that same run ID in the summary request below.
+
 Send this synthetic [discovery event](../examples/basic-runtime-client/fixtures/discovery-event.json) as the JSON body of `POST /evidence`:
 
 ```json
