@@ -67,7 +67,7 @@ A successful first append returns HTTP 200. The values in angle brackets below a
 }
 ```
 
-`ok: true` acknowledges that the event was appended. To see the verdict for this run, request `GET /compliance-summary/docs-demo-1`. A single discovery event does not imply `VALID`.
+`ok: true` acknowledges that the event was appended. To see the verdict for this run, request `GET /compliance-summary?run_id=docs-demo-1`. A single discovery event does not imply `VALID`.
 
 ## Verdict semantics (`GET /compliance-summary`)
 
