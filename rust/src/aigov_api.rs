@@ -1771,6 +1771,13 @@ fn duplicate_outcome(
 }
 
 fn policy_violation_response(policy_version: &str, message: &str) -> axum::response::Response {
+    // The stable rule code is the `reason=` token of the message (for example missing_data_registered). It is a field of its own, so
+    // clients need not parse the message. `code` keeps its earlier meaning (the event type or the named check).
+    let policy_code: Option<String> = message
+        .split("reason=")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .map(str::to_string);
     let code = if message.contains("policy_violation:") {
         message
             .split(':')
@@ -1788,6 +1795,7 @@ fn policy_violation_response(policy_version: &str, message: &str) -> axum::respo
         None,
         Some(json!({
             "code": code,
+            "policy_code": policy_code,
             "policy_version": policy_version,
             "metering": if metering::metering_enabled() { "on" } else { "off" },
         })),
