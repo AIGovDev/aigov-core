@@ -9,9 +9,11 @@ This guide uses **AIGov Core** terminology only. It does not start a hosted SaaS
 | Requirement | Notes |
 |-------------|--------|
 | Rust toolchain | Build `aigov_audit` |
-| Writable ledger directory | `AIGOV_LEDGER_DIR` |
-| API key allowlist + tenant map | `AIGOV_API_KEYS` and `AIGOV_API_KEYS_JSON` |
-| Policy files | `AIGOV_POLICY_DIR` pointing at `rust/` (ships `policy.dev.json`) |
+| `AIGOV_LEDGER_DIR` | For this local run, set a writable ledger directory such as `./.aigov-ledger` (step 1). |
+| `AIGOV_API_KEYS` | Set the comma-separated bearer allowlist for this authenticated example, e.g. `<key>`. Only use the no-key mode for single-tenant development. See the [runtime contract](runtime-api-contract.md#authentication-and-tenant-isolation). |
+| `AIGOV_API_KEYS_JSON` | Required at startup when the allowlist is nonempty. Map each key to its ledger tenant, e.g. `{"<key>":"local-dev"}`. `X-AIGov-Project` is metadata and cannot select or isolate a ledger. |
+| `AIGOV_POLICY_DIR` | For the development policy in step 1, point this at `./rust`, which contains `policy.dev.json`. |
+| `AIGOV_BIND` | Optional for local runs. Step 2 uses the default `127.0.0.1:8088`. [Docker Compose](../docker-compose.yml) explicitly sets `0.0.0.0:8088` inside the container. |
 
 PostgreSQL is **optional** for core ledger routes. It is only required when you enable DB-issued API keys or want `GET /ready` to check migrations.
 
