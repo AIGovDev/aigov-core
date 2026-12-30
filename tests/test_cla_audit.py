@@ -1,10 +1,12 @@
 """Unit tests for the informational CLA audit verdicts."""
 import importlib.util
 import pathlib
+import sys
 import unittest
 from unittest.mock import patch
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "cla_audit.py"
+sys.path.insert(0, str(SCRIPT.parent))
 spec = importlib.util.spec_from_file_location("cla_audit", SCRIPT)
 cla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cla)
@@ -282,6 +284,18 @@ class PrOverRestCapTests(unittest.TestCase):
             with self.assertRaises(cla.AuditError):
                 cla.contributors("owner/repo", 1, expected_count=300, base_sha="a" * 40, head_sha="b" * 40)
 
+
+
+# Unit tests use synthetic repositories and identities. Never load the live
+# approval manifest or contact GitHub for corporate approval in these tests.
+def setUpModule():
+    from unittest.mock import patch
+    global _corporate_approval_patch
+    _corporate_approval_patch = patch("cla_corporate.approved", return_value=False)
+    _corporate_approval_patch.start()
+
+def tearDownModule():
+    _corporate_approval_patch.stop()
 
 if __name__ == "__main__":
     unittest.main()
