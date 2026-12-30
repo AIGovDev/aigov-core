@@ -72,6 +72,12 @@ const PROTECTED_EVENT_TYPES: &[(&str, Role)] = &[
     ("consequential_tool_call", Role::Executor),
 ];
 
+/// Approval lifecycle event types. A human approval, and its revocation, is authoritative only when it is recorded by the approval
+/// lifecycle (`POST /v1/approvals`, `POST /v1/approval-revocations`). Generic evidence never establishes one, in any mode.
+pub fn is_approval_lifecycle_type(event_type: &str) -> bool {
+    matches!(event_type, "human_approved" | "human_approval_revoked")
+}
+
 /// True when `role` may post `event_type` to `POST /evidence`.
 ///
 /// Protected types belong to exactly one role (above). Every other event type is evidence from the automated pipeline or

@@ -910,6 +910,18 @@ async fn post_evidence(
     let log_path = ledger_path_for_tenant(&tenant_id);
     let policy_version = active_policy_version(&st, &tenant_id);
 
+    // A human approval is never authoritative as generic evidence: it is recorded only by the approval lifecycle, in every mode.
+    if crate::principals::is_approval_lifecycle_type(event.event_type.as_str()) {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "APPROVAL_LIFECYCLE_REQUIRED",
+            "A human approval is recorded only through the approval lifecycle. Generic evidence never establishes one.",
+            "Record the approval with POST /v1/approvals (hybrid), and revoke it with POST /v1/approval-revocations.",
+            None,
+        )
+        .into_response();
+    }
+
     // Authenticated principals. When configured, the caller's key decides the principal, its role, and the event
     // types it may post. Core writes the authenticated fields itself, so a client cannot choose its own identity.
     let principal = if crate::principals::principals_configured() {
@@ -1140,7 +1152,29 @@ async fn post_evidence(
         return policy_violation_response(&policy_version, &e);
     }
 
-    if let Err(e) = crate::decision_trace::validate_trace_event(&event, &existing) {
+    // An endorsement cites a human approval the lifecycle recorded for this tenant. Those are recorded under the tenant's own run.
+    let recorded_approvals: Vec<String> = if event.event_type.starts_with("decision_") {
+        match read_run_events(&st, &tenant_id, &log_path, &tenant_id).await {
+            Ok(events) => events
+                .iter()
+                .filter(|e| e.event_type == "human_approved")
+                .map(|e| e.event_id.clone())
+                .collect(),
+            Err(e) => {
+                return api_error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "LEDGER_READ_ERROR",
+                    &e,
+                    "Retry once the ledger is readable.",
+                    None,
+                )
+                .into_response();
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    if let Err(e) = crate::decision_trace::validate_trace_event_with_approvals(&event, &existing, &recorded_approvals) {
         return policy_violation_response(
             &policy_version,
             &format!("policy_violation: invalid_decision_trace {e}"),

@@ -184,7 +184,7 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
 
     // 1. A human approver may post an approval.
     let alice = token("k1", &idp, json!({"sub": "alice"}));
-    let (status, body) = post(&app, Some(&alice), &event("human_approved")).await;
+    let (status, body) = post(&app, Some(&alice), &event("risk_reviewed")).await;
     assert_ne!(
         code_of(&body),
         "ROLE_NOT_PERMITTED",
@@ -196,7 +196,12 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         "valid human token refused: {body}"
     );
 
-    // 2. A workload may never post an approval, however its claims are shaped.
+    // 1b. Decision B: a human approval is never generic evidence, whoever posts it (the approval lifecycle records it).
+    let (status, body) = post(&app, Some(&alice), &event("human_approved")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(code_of(&body), "APPROVAL_LIFECYCLE_REQUIRED", "{body}");
+
+    // 2. A workload may never post an approval-owned event, however its claims are shaped.
     let shapes = [
         json!({"sub": "svc-executor", "client_id": "svc-executor"}),
         json!({"sub": "svc-executor", "azp": "svc-executor"}),
@@ -206,7 +211,7 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
     ];
     for claims in shapes {
         let t = token("k1", &idp, claims.clone());
-        let (status, body) = post(&app, Some(&t), &event("human_approved")).await;
+        let (status, body) = post(&app, Some(&t), &event("risk_reviewed")).await;
         assert!(
             status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN,
             "claims {claims} reached ingest with {status}: {body}"
@@ -241,7 +246,7 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         )
         .unwrap()
     };
-    let (status, body) = post(&app, Some(&hs), &event("human_approved")).await;
+    let (status, body) = post(&app, Some(&hs), &event("risk_reviewed")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
     assert_eq!(code_of(&body), "JWT_ALGORITHM_NOT_PERMITTED");
 
@@ -252,7 +257,7 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         ..Header::default()
     };
     let wrong_aud = encode(&h, &json!({"sub":"alice","iss":idp,"aud":"other-api","iat":now(),"nbf":now()-5,"exp":now()+300}), &EncodingKey::from_rsa_pem(private_pem().as_bytes()).unwrap()).unwrap();
-    let (status, body) = post(&app, Some(&wrong_aud), &event("human_approved")).await;
+    let (status, body) = post(&app, Some(&wrong_aud), &event("risk_reviewed")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(code_of(&body), "JWT_INVALID_AUDIENCE");
 
@@ -261,20 +266,20 @@ async fn oidc_gate_refuses_workload_approval_and_confused_tokens() {
         "https://evil.test.invalid/realm",
         json!({"sub": "alice"}),
     );
-    let (status, body) = post(&app, Some(&wrong_iss), &event("human_approved")).await;
+    let (status, body) = post(&app, Some(&wrong_iss), &event("risk_reviewed")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(code_of(&body), "JWT_INVALID_ISSUER");
 
     // 5. Unknown signing key is refused.
     let unknown = token("not-trusted", &idp, json!({"sub": "alice"}));
-    let (status, body) = post(&app, Some(&unknown), &event("human_approved")).await;
+    let (status, body) = post(&app, Some(&unknown), &event("risk_reviewed")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(code_of(&body), "JWT_UNKNOWN_KEY");
 
     // 6. No credential, and a non-JWT credential, are both refused. There is no API-key fallback when OIDC is configured.
-    let (status, body) = post(&app, None, &event("human_approved")).await;
+    let (status, body) = post(&app, None, &event("risk_reviewed")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-    let (status, body) = post(&app, Some("sk_live_not_a_jwt"), &event("human_approved")).await;
+    let (status, body) = post(&app, Some("sk_live_not_a_jwt"), &event("risk_reviewed")).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
     // In dev the API-key map is initialized (empty), so a non-JWT credential reaches the API-key lookup, which refuses it.
     // Either refusal code is acceptable: the request fails with 401, and no fallback can succeed.
