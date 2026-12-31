@@ -185,6 +185,11 @@ class Executor:
 
     # --- verification ----------------------------------------------------------------------------------------------
 
+    @property
+    def audience(self) -> str:
+        """The executor audience this executor serves. An authorization must name it."""
+        return self._audience
+
     def _verify(
         self, run_id: str, tool: str, arguments: dict[str, Any], signed: dict[str, Any]
     ) -> tuple[dict, str, ToolSpec]:

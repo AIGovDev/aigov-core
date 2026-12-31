@@ -9,10 +9,12 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from threading import BoundedSemaphore, Lock
+from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
 
 from aigov_py.trusted import AgentActor, CoreDecision, Decision, Executor, Refused
+from aigov_py.trusted.approval_flow import Authorizer, LifecycleRefused, bundle
 
 MAX_PENDING_APPROVALS = 128
 
@@ -34,7 +36,8 @@ def invoke_registered_tool(
     arguments: dict[str, Any],
     *,
     call_id: str | None = None,
-    approval_event_id: str | None = None,
+    approval: Mapping[str, Any] | None = None,
+    authorizer: Authorizer | None = None,
     _pending_approvals: dict[str, PendingApproval] | None = None,
     _pending_lock: Any = None,
     _pending_slots: Any = None,
@@ -49,7 +52,7 @@ def invoke_registered_tool(
     args = json.loads(json.dumps(arguments, allow_nan=False))
     cid = call_id or str(uuid4())
     spec = agent.tools[tool]
-    if spec.kind == "write" and not approval_event_id:
+    if spec.kind == "write" and approval is None:
         slot_reserved = False
         if _pending_approvals is not None:
             if _pending_lock is None or _pending_slots is None:
@@ -86,30 +89,42 @@ def invoke_registered_tool(
             if slot_reserved:
                 _pending_slots.release()
     if spec.kind == "write":
+        # The host passes the approval artifact (signed by the approver through the gateway). Core issues the authorization for
+        # exactly this operation, and the executor runs the bundle. The model never supplies either.
         if not call_id:
             raise Refused("approval_call_id_required")
-        decision = agent.submit_write(tool, args, cid, approval_event_id)
-    else:
-        decision = agent.read(tool, args, cid)
-    if decision.decision is not Decision.ALLOW or not decision.authorization:
+        if authorizer is None:
+            raise Refused("authorizer_required")
+        try:
+            authorization = authorizer.authorize(
+                approval_id=approval["payload"]["approval_id"],
+                promotion_payload=args,
+                executor_audience=executor.audience,
+            )
+        except LifecycleRefused as exc:
+            return {"decision": "REFUSED", "call_id": cid, "reason": exc.code, "executed": False}
+        outcome = executor.execute(
+            run_id=agent.run_id,
+            tool=tool,
+            arguments=args,
+            signed=bundle(authorization, approval),
+        )
         return {
-            "decision": decision.decision.value
-            if decision.decision is not Decision.ALLOW
-            else "INDETERMINATE",
+            "decision": "ALLOW",
             "call_id": cid,
-            "executed": False,
+            "executed": outcome.executed,
+            "reason": outcome.reason,
+            "receipt_recorded": outcome.receipt_recorded,
         }
-    outcome = executor.execute(
-        run_id=agent.run_id, tool=tool, arguments=args, signed=decision.authorization
-    )
+    # A read is evidence only. Core issues no authorization for a read, so nothing performs it through the trusted executor: the
+    # read is recorded, and the call is reported as not executed. This is fail-closed, not a bypass.
+    decision = agent.read(tool, args, cid)
     return {
-        "decision": "ALLOW",
+        "decision": "ALLOW" if decision.decision is Decision.ALLOW else decision.decision.value,
         "call_id": cid,
-        "executed": outcome.executed,
-        "reason": outcome.reason,
-        "receipt_recorded": outcome.receipt_recorded,
+        "executed": False,
+        "reason": "read_not_authorizable",
     }
-
 
 def take_pending_approval(tool: Any, call_id: str | None = None) -> PendingApproval:
     """Consume a Core-backed approval request from host-only adapter state.
@@ -158,7 +173,7 @@ def make_smolagents_tool(
         raise Refused("tool_not_registered")
     if not isinstance(inputs, dict):
         raise TypeError("Tool inputs must be a mapping")
-    if {"call_id", "approval_event_id"} & inputs.keys():
+    if {"call_id", "approval", "authorizer"} & inputs.keys():
         raise ValueError("Reserved host-only input")
 
     pending_approvals: dict[str, PendingApproval] = {}
