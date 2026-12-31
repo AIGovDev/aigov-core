@@ -3,7 +3,7 @@
 What a customer application imports:
 
 - configuration and a run: ``IntegrationConfig``, ``Tool`` (``ToolSpec``), ``Integration``, ``start_core``, ``stop_core``
-- the roles: ``AgentActor``, ``ApproverActor``, ``Executor``, ``ExecutionStore``
+- the roles: ``AgentActor``, ``ApprovalChannel`` (approvals, through the gateway), ``Authorizer``, ``Executor``, ``ExecutionStore``
 - the lifecycle: ``State``, ``ReceiptState``, ``RecoveryAction``
 - decisions and Core's client: ``Decision``, ``CoreDecision``, ``CoreClient``
 - refusals and outcomes: ``ExecutionOutcome``, ``Refused``, ``ReconciliationRefused``
@@ -18,7 +18,8 @@ Nothing here imports from ``examples/``. The framework adapters are not part of 
 See ``docs/trusted-execution-sdk.md`` and ``docs/operations/executor-store-runbook.md``.
 """
 
-from .actors import AgentActor, ApproverActor
+from .actors import AgentActor
+from .approval_flow import ApprovalChannel, ApproverKey, Authorizer, Gateway, LifecycleRefused, bundle
 from .authorization import Refused, verify_authorization_signature
 from .core import CoreClient, CoreDecision, Decision, new_event
 from .evidence import offline_evidence_checks
@@ -67,7 +68,12 @@ __all__ = [
     "RECON_SCHEMA",
     "SCHEMA_VERSION",
     "AgentActor",
-    "ApproverActor",
+    "ApprovalChannel",
+    "ApproverKey",
+    "Authorizer",
+    "Gateway",
+    "LifecycleRefused",
+    "bundle",
     "CoreClient",
     "CoreDecision",
     "Decision",

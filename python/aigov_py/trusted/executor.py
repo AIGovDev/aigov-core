@@ -215,14 +215,16 @@ class Executor:
     ) -> None:
         """Commit the operation at Core before the side effect. Core consumes the approval in the same transaction as the append.
 
-        The event id is derived from the authorization, so a retry of the same commit is an identical request, not a second operation.
+        The commit is under the authorized tool's own event type (Core's contract: ``model_promoted``), and its payload is the operation's
+        arguments with the authorization and approval attached. The payload's digest is the one the authorization bound, so no tool
+        name is added to it. The event id is derived from the authorization, so a retry of the same commit is an identical request.
         Raises Refused with Core's reason; ``core_unavailable`` means nothing was recorded.
         """
         body = dict(_hybrid.operation_payload(tool, arguments))
         body["authorization"] = {"envelope": signed["envelope"], "payload": signed["payload"]}
         body["approval"] = signed["approval"]
         event = new_event(
-            "consequential_tool_call",
+            tool,
             run_id,
             body,
             event_id=f"exec-{auth_id}",

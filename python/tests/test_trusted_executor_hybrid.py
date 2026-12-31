@@ -221,7 +221,7 @@ def test_a_committed_operation_is_performed_once_after_the_commit():
     assert performed == [(TOOL, ARGS)]
     assert len(core.commits) == 1
     event = core.commits[0]
-    assert event.event_type == "consequential_tool_call"
+    assert event.event_type == TOOL  # the authorized tool is the event type; no tool name is added to the digested payload
     assert event.event_id == "exec-auth-1"
     assert event.payload["authorization"]["payload"]["authorization_id"] == "auth-1"
     assert event.payload["approval"]["payload"]["approval_id"] == "ha_req_1"

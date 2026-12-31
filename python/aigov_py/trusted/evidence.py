@@ -12,6 +12,9 @@ from typing import Any
 
 from . import hybrid as _hybrid
 
+# Keys Core leaves out of an operation's binding (see approval_api.operation_binding).
+CORE_BINDING_EXCLUDED = frozenset({"authorization", "approval", "authenticated_principal", "authenticated_identity", "authenticated_role"})
+
 
 def offline_evidence_checks(
     export: dict[str, Any],
@@ -36,20 +39,27 @@ def offline_evidence_checks(
         }
     )
     recorded = {entry["event_id"]: entry["record_hash"] for entry in chain}
+    # A committed operation is the record that carries its authorization, whatever its event type (the authorized tool's name).
     consequential = {
         e.get("payload", {}).get("authorization", {}).get("payload", {}).get("authorization_id"): e
         for e in export.get("evidence_events", [])
-        if e.get("event_type") == "consequential_tool_call"
+        if isinstance(e.get("payload", {}).get("authorization"), dict)
     }
     for bundle in authorizations:
         payload = bundle.get("payload", {}) if isinstance(bundle, dict) else {}
         auth_id = payload.get("authorization_id", "")
         record = consequential.get(auth_id)
         # The operation is the one the committed record carries: its tool and arguments are what the authorization must bind.
-        operation = record.get("payload", {}) if record is not None else {}
+        # The operation is the committed payload without what Core leaves out of the binding: the authorization and approval the
+        # commit carries, and the fields Core's server writes (authenticated_*). The same set as Core's operation binding.
+        operation = {
+            k: v
+            for k, v in (record.get("payload", {}) if record is not None else {}).items()
+            if k not in CORE_BINDING_EXCLUDED
+        }
         try:
             if record is None:
-                raise ValueError("no committed consequential record for this authorization")
+                raise ValueError("no committed record carries this authorization")
             _hybrid.verify_bundle(
                 bundle,
                 trust=trust,
@@ -57,8 +67,8 @@ def offline_evidence_checks(
                 tenant=tenant,
                 run_id=run_id,
                 historical=True,
-                tool=operation.get("tool_name", ""),
-                arguments=operation.get("arguments", {}),
+                tool=payload.get("tool_name", ""),
+                arguments=operation,
                 audience=audience,
             )
             sig_ok, sig_detail = True, "hybrid bundle verifies for this tenant, run and audience"
@@ -76,7 +86,7 @@ def offline_evidence_checks(
             {
                 "name": f"authorization_bound_to_ledger {auth_id}",
                 "ok": bound,
-                "detail": "a consequential_tool_call record in the export carries this authorization",
+                "detail": "a record in the export carries this authorization",
             }
         )
         checks.append(

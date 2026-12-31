@@ -147,32 +147,12 @@ def build_policy_document(
                         }
                     ],
                 },
-                "consequential_tool_call": {
-                    "schema": _nonempty(
-                        "tool_name",
-                        "approval_event_id",
-                        "tool_call_id",
-                        "args_binding_hash",
-                        "policy_revision",
-                    ),
-                    "gates": [
-                        {
-                            "type": "requires_decision_enum",
-                            "field": "tool_name",
-                            "allowed": write_list,
-                            "code": "tool_not_permitted",
-                            "message": "policy_violation: tool is not permitted for this agent",
-                        },
-                        {
-                            "type": "requires_unconsumed_approval",
-                            "approval_field": "approval_event_id",
-                            "scope": approval_scope,
-                            "max_age_seconds": approval_max_age_seconds,
-                            "linkage_keys": linkage,
-                            "code": "approval_required",
-                            "message": "policy_violation: a human approval is required",
-                        },
-                    ],
+                # A consequential operation is committed under its own event type, with its authorization and approval attached.
+                # Core verifies both and consumes the approval in the same transaction (approval_api.promotion_authorized), so this
+                # rule checks only that the operation names its model version.
+                "model_promoted": {
+                    "schema": _nonempty("model_version_id"),
+                    "gates": [],
                 },
                 "execution_receipt": {
                     "schema": _nonempty(

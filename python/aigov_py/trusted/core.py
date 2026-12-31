@@ -127,21 +127,26 @@ class CoreClient:
         return decision
 
     def commit(self, event: EvidenceEvent) -> tuple[bool, str]:
-        """Commit a consequential operation at Core. Returns (True, "committed") when Core records it, or (False, reason).
+        """Commit a consequential operation at Core (``POST /evidence``). Returns (True, reason) when it is recorded, or (False, reason).
 
-        Core's stable refusal code becomes the reason in lowercase (APPROVAL_CONSUMED -> approval_consumed). Anything that is not a
-        definitive answer from Core is ``core_unavailable``: nothing was recorded, and the caller may retry the same event.
+        Core's answer is read directly: success means ``ok`` and ``authorized`` are true. Core's stable refusal code becomes the reason in
+        lowercase (APPROVAL_CONSUMED -> approval_consumed). ``DUPLICATE_EVENT_ID`` means this event was already recorded. The event id is
+        derived from the authorization, which commits at most once, so that answer is the same operation committed by an earlier attempt
+        whose answer was lost; it is reported as ``committed``. Anything that is not a definitive answer is ``core_unavailable``: nothing
+        is claimed as recorded, and the caller may retry the same event.
         """
         try:
-            self._sdk.submit_evidence(event)
-        except ServiceHTTPError as exc:
-            code, _message = _error(exc.body)
-            if exc.status_code in (400, 401, 403, 404, 409, 422):
-                return False, (code or f"http_{exc.status_code}").lower()
+            status, body = self.post("/evidence", event.to_wire_dict())
+        except OSError:
             return False, "core_unavailable"
-        except (TransportError, MalformedResponse):
-            return False, "core_unavailable"
-        return True, "committed"
+        if status == 200 and isinstance(body, dict) and body.get("ok") is True and body.get("authorized") is True:
+            return True, "committed"
+        code, _message = _error(body)
+        if status == 409 and code == "DUPLICATE_EVENT_ID":
+            return True, "committed"
+        if status in (400, 401, 403, 404, 409, 422):
+            return False, (code or f"http_{status}").lower()
+        return False, "core_unavailable"
 
     def _submit(self, event: EvidenceEvent) -> CoreDecision:
         started = time.perf_counter()
@@ -217,6 +222,28 @@ class CoreClient:
             except json.JSONDecodeError:
                 body = None
             return exc.code, body
+
+    def post(self, path: str, body: Any) -> tuple[int, Any]:
+        """A JSON POST to a Core lifecycle endpoint. Returns (status, body). Raises OSError if no answer (Core unreachable)."""
+        req = urllib.request.Request(
+            self._base + path,
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self._api_key}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with self._opener.open(req, timeout=self._timeout) as resp:
+                return resp.status, json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as exc:
+            try:
+                parsed = json.loads(exc.read() or b"null")
+            except json.JSONDecodeError:
+                parsed = None
+            return exc.code, parsed
 
     def status(self, run_id: str, authorization_id: str) -> tuple[int, Any]:
         """Executor status check (``GET /execution-authorizations/{run}/{id}/status``). Raises OSError if no answer."""

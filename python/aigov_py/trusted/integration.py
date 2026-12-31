@@ -17,18 +17,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .actors import AgentActor, ApproverActor
+from ..crypto_trust import load_trust
+from .actors import AgentActor
 from .authorization import Refused
 from .core import CoreClient, CoreDecision, Decision
 from .evidence import offline_evidence_checks
 from .executor import ExecutionOutcome, Executor, Performer
 from .launch import Running, start_binary, start_docker, stop
+from .approval_flow import Authorizer, bundle
 from .policy import build_policy_document
-from .provision import provision
+from .provision import approver_principal, provision
 from .store import ExecutionStore
 from .tools import ToolSpec, tool_registry
 
 Tool = ToolSpec
+CORE_WRITE_TOOL = "model_promoted"  # the one consequential tool Core authorizes (approval_api.TOOL)
 UNREACHABLE_URL = "http://127.0.0.1:9"  # a port nothing listens on, for tests of fail-closed behaviour
 POLICY_EXPIRES_AT = "2999-01-01T00:00:00Z"
 
@@ -61,6 +64,13 @@ class IntegrationConfig:
             raise ValueError(
                 "at least one write tool is needed; reads alone need no approval"
             )
+        # Core issues authorizations for one consequential tool only: model_promoted. Any other write tool would need a binding Core
+        # does not issue, so it is refused here, before a Core is started.
+        for t in registry.values():
+            if t.kind == "write" and t.name != CORE_WRITE_TOOL:
+                raise ValueError(
+                    f"write tool {t.name!r} cannot be authorized: Core issues authorizations for {CORE_WRITE_TOOL!r} only"
+                )
         if not self.approvers:
             raise ValueError("at least one approver is needed for write tools")
         if not self.tenant or not self.policy_id:
@@ -105,7 +115,7 @@ class IntegrationConfig:
             created_at_utc=_now_policy(),
             read_tools=[t.name for t in reg.values() if t.kind == "read"],
             write_tools=[t.name for t in reg.values() if t.kind == "write"],
-            approvers=list(self.approvers.values()),
+            approvers=[approver_principal(self.tenant, name).lower() for name in self.approvers],
             approval_max_age_seconds=self.approval_max_age_seconds,
             approval_max_skew_seconds=self.approval_max_skew_seconds,
         )
@@ -139,7 +149,12 @@ def _now_policy() -> str:
 
 
 class Integration:
-    """One business process against one Core. Use one instance per run."""
+    """One business process against one Core. Use one instance per run.
+
+    The integration holds the agent's and the executor's Core credentials, and the executor's public trust document. It holds no
+    approver key, no gateway key, and no authorization signing seed. Approvals are made by ``ApprovalChannel`` objects that the
+    deployment builds, with the gateway it supplies (``approval_flow.py``). The flow is: approve, authorize, execute, then verify.
+    """
 
     def __init__(
         self,
@@ -159,23 +174,16 @@ class Integration:
         self._performer = performer
         self._tools = config.registry
         keys = self.state["keys"]
-        self.agent = AgentActor(
-            self._client(keys["agent"], config.agent_identity), self.run_id, self._tools
-        )
-        self._approvers = {
-            name: ApproverActor(
-                self._client(keys[name], identity), identity, self._tools
-            )
-            for name, identity in {
-                **config.approvers,
-                **config.unlisted_approvers,
-            }.items()
-        }
+        self._agent_core = self._client(keys["agent"], config.agent_identity)
+        self.agent = AgentActor(self._agent_core, self.run_id, self._tools)
+        self._authorizer = Authorizer(self._agent_core, run_id=self.run_id)
         self._executor_core = self._client(keys["executor"], config.executor_identity)
+        self._trust = load_trust(dict(self.state["authorization_trust"]))
         self._out_dir.mkdir(parents=True, exist_ok=True)
         self.executor = Executor(
             core=self._executor_core,
-            public_key_b64=self.state["authorization_public_key"],
+            trust=self._trust,
+            tenant=config.tenant,
             audience=config.executor_identity,
             store=ExecutionStore(self._out_dir / "executor.sqlite"),
             tools=self._tools,
@@ -183,9 +191,7 @@ class Integration:
         )
 
     def _client(self, key: str, identity: str) -> CoreClient:
-        return CoreClient(
-            self.core_url, key, actor=identity, system="aigov-integration"
-        )
+        return CoreClient(self.core_url, key, actor=identity, system="aigov-integration")
 
     def unreachable_view(self) -> Integration:
         """The same run with Core unreachable, sharing the executor store. For tests of fail-closed behaviour."""
@@ -200,72 +206,46 @@ class Integration:
 
     # --- agent side ----------------------------------------------------------------------------------------------
 
-    def request_approval(
-        self, tool: str, args: dict[str, Any], call_id: str
-    ) -> CoreDecision:
-        """Record that the agent wants a write. A human then decides it."""
+    def read(self, tool: str, args: dict[str, Any], call_id: str) -> CoreDecision:
+        """A read needs no approval; it is recorded as evidence."""
+        spec = self.config.tool(tool)
+        if spec.kind != "read":
+            raise ValueError(f"{tool!r} is a write; it needs an approval and an authorization")
+        return self.agent.read(tool, args, call_id)
+
+    def request_approval(self, tool: str, args: dict[str, Any], call_id: str) -> CoreDecision:
+        """Record that the agent wants a write. A request is evidence; it approves nothing (Decision B)."""
         self.config.tool(tool)
         return self.agent.request_approval(tool, args, call_id)
 
-    def call(
-        self, tool: str, args: dict[str, Any], call_id: str, approval_event_id: str = ""
-    ) -> CoreDecision:
-        """Submit a call. A read needs no approval. A write needs an approval event that Core accepts for this call."""
-        spec = self.config.tool(tool)
-        if spec.kind == "read":
-            return self.agent.read(tool, args, call_id)
-        return self.agent.submit_write(tool, args, call_id, approval_event_id)
-
-    # --- human side ----------------------------------------------------------------------------------------------
-
-    def approve(
-        self,
-        approver: str,
-        request: CoreDecision,
-        tool: str,
-        args: dict[str, Any],
-        call_id: str,
-        *,
-        approve: bool = True,
-        claimed_approver: str | None = None,
-    ) -> CoreDecision:
-        """The named approver decides under its own credential. ``claimed_approver`` exists for impersonation tests."""
-        return self._approvers[approver].decide(
-            run_id=self.run_id,
-            request=request,
-            tool=tool,
-            args=args,
-            tool_call_id=call_id,
-            approve=approve,
-            claimed_approver=claimed_approver,
-        )
-
-    def revoke(
-        self, approver: str, approval_event_id: str, reason: str
-    ) -> CoreDecision:
-        return self._approvers[approver].revoke(
-            run_id=self.run_id, approval_event_id=approval_event_id, reason=reason
+    def authorize(
+        self, *, tool: str, approval_id: str, promotion_payload: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """Ask Core for an authorization for an approved write. Core refuses an unapproved, revoked or consumed approval."""
+        if self.config.tool(tool).kind != "write":
+            raise ValueError(f"{tool!r} is a read; it needs no authorization")
+        return self._authorizer.authorize(
+            approval_id=approval_id,
+            promotion_payload=promotion_payload,
+            executor_audience=self.config.executor_identity,
         )
 
     # --- executor side -------------------------------------------------------------------------------------------
 
     def execute(
-        self, tool: str, args: dict[str, Any], decision: CoreDecision
+        self,
+        tool: str,
+        args: dict[str, Any],
+        *,
+        authorization: Mapping[str, Any],
+        approval: Mapping[str, Any],
     ) -> ExecutionOutcome:
-        """Hand the executor Core's authorization. It verifies, reserves, performs once, and records a receipt."""
+        """Hand the executor the authorization and the approval it consumes. It verifies, commits at Core, then performs once."""
         return self.executor.execute(
             run_id=self.run_id,
             tool=tool,
             arguments=args,
-            signed=decision.authorization or {},
-        )
-
-    def execute_with(
-        self, tool: str, args: dict[str, Any], signed: dict[str, Any]
-    ) -> ExecutionOutcome:
-        """Execute with an explicit authorization. For tests of replay and modified arguments."""
-        return self.executor.execute(
-            run_id=self.run_id, tool=tool, arguments=args, signed=signed
+            signed=bundle(authorization, approval),
         )
 
     # --- evidence ------------------------------------------------------------------------------------------------
@@ -273,16 +253,17 @@ class Integration:
     def export(self) -> dict[str, Any]:
         return self._executor_core.export(self.run_id)
 
-    def verify(self, authorizations: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Core's chain check, plus offline checks that need only the export and the pinned public key."""
+    def verify(self, bundles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Core's chain check, plus offline checks that need only the export and the public trust document."""
         ok, msg = self._executor_core.verify_run(self.run_id)
         checks = [{"name": "core_chain_verifies", "ok": ok, "detail": msg}]
         checks += offline_evidence_checks(
             self.export(),
-            authorizations,
-            self.state["authorization_public_key"],
+            bundles,
+            self._trust,
             self.config.executor_identity,
             self.run_id,
+            self.config.tenant,
         )
         return checks
 

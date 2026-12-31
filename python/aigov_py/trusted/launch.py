@@ -105,6 +105,13 @@ def _write_state(
         )
     )
     state_file.chmod(0o600)
+    # Approver signing keys and the gateway seed are not state. They go to their own owner-only file, which the approval channels and
+    # the gateway read. The agent and the executor never read it.
+    if "secrets" in built:
+        secrets_file = state_dir / "secrets.json"
+        fd = os.open(secrets_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(built["secrets"], indent=2))
     return state_file
 
 

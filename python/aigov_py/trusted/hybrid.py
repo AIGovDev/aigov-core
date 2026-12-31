@@ -23,13 +23,18 @@ RETIRED_SCHEMAS = frozenset({"aigov.execution_authorization.v1"})
 
 
 def operation_payload(tool: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
-    """The operation a hybrid authorization binds. The approval, the authorization and the commit all bind exactly this payload."""
-    return {"tool_name": tool, "arguments": dict(arguments)}
+    """The operation's arguments as Core binds them: the payload itself, not a wrapper.
+
+    Core issues an authorization for ``model_promoted`` with ``args_binding(promotion_payload)``. The approval, the authorization and
+    the committed record all bind this payload. ``tool`` is the authorized tool; it is not part of the digest.
+    """
+    del tool  # the tool is bound by the authorization's tool_name, checked separately
+    return dict(arguments)
 
 
 def operation_binding(tool: str, arguments: Mapping[str, Any]) -> str:
     """The argument binding of the operation: the hash Core computes over the payload (excluding its authorization and approval)."""
-    return ah.args_binding(operation_payload(tool, arguments))
+    return ah.args_binding(operation_payload(tool, arguments))  # Core's binding: the digest of the payload itself
 
 
 def verify_bundle(

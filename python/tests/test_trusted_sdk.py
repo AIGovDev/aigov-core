@@ -154,9 +154,10 @@ def test_policy_allowlists_and_approval_gates_are_built_from_the_arguments():
     approved = {g["type"]: g for g in events["human_approved"]["gates"]}
     assert approved["requires_approver_allowlist"]["allowlist"] == ["a@example.test"]
     assert approved["requires_principal_relation"]["relation"] == "distinct"
-    consequential = {g["type"]: g for g in events["consequential_tool_call"]["gates"]}
-    assert consequential["requires_decision_enum"]["allowed"] == ["w1"]
-    assert consequential["requires_unconsumed_approval"]["max_age_seconds"] == 45
+    # A consequential operation is committed under its tool's name with its own authorization and approval (Core verifies both and
+    # consumes the approval under its lock). The policy names the model version; it no longer carries the legacy approval linkage.
+    assert events["model_promoted"]["schema"]["required_nonempty_strings"] == ["model_version_id"]
+    assert "consequential_tool_call" not in events
     assert events["tool_call"]["gates"][0]["allowed"] == ["r1"]
     assert doc["ingest_rules"]["unknown_event_types"] == {"behavior": "reject"}
 
@@ -214,8 +215,21 @@ def test_provisioning_gives_each_principal_its_own_key_and_role():
             policy_created_at_utc="2026-01-01T00:00:00Z",
             policy_expires_at_utc="2999-01-01T00:00:00Z",
         )
-        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" in built["env"]
-        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" not in json.dumps(built["state"])
+        # Core gets the seed file and the trust files; no seed is in the environment, and none is in the state the agent reads.
+        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" not in built["env"]
+        seed_file = Path(built["env"]["AIGOV_AUTHORIZATION_SEED_FILE"])
+        assert seed_file.stat().st_mode & 0o777 == 0o600
+        assert len(seed_file.read_text(encoding="utf-8").split()) == 6
+        trust = json.loads(Path(built["env"]["AIGOV_AUTHORIZATION_TRUST_FILE"]).read_text(encoding="utf-8"))
+        purposes = sorted(i["keys"][0]["purposes"][0] for i in trust["issuers"] if i["issuer_id"].startswith("core-authorization/"))
+        assert purposes == ["approval_revocation", "authorization_revocation", "execution_authorization"]
+        state_text = json.dumps(built["state"])
+        for seed in seed_file.read_text(encoding="utf-8").split():
+            assert seed not in state_text
+        assert "ed25519_seed_hex" not in state_text
+        assert "gateway_ed25519_seed_hex" not in state_text
+        assert "authorization_public_key" not in built["state"]
+        assert built["state"]["authorization_trust"]["schema"] == "aigov.crypto_trust.v3"
     keys = built["state"]["keys"]
     assert len(set(keys.values())) == len(keys)
     principals = json.loads(built["env"]["AIGOV_PRINCIPALS_JSON"])
