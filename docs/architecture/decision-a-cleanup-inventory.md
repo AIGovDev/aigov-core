@@ -39,38 +39,66 @@ Production consumers that stay: `executor.py`, `hybrid.py`, `integration.py` and
 `policy_bundle_signing.py` (outside `trusted`) is a policy-bundle signer for a different artifact and is not an authorization signer;
 it is retained as a legitimate cryptographic utility, with its own tests.
 
-## 2. The 27 dependent test files
+## 2. The dependent test files: final dispositions
 
-Dependency set: every file under `python/tests` that names a retired module or helper
-(`retired-dependent-files.txt` in the scratchpad). Running the set after removing the modules gave 17 collection errors, all from the
-removed imports. The other ten import helpers or run without the removed names.
+The set was every test file under `python/tests` that named a retired module or helper. Dispositions below are final for the files
+removed in the Workstream 3 commit. "Gap" means the retired invariant has no replacement in the hybrid contract. A gap is recorded, not
+claimed as covered.
 
-| File | Dispositions and evidence |
-|---|---|
-| `test_key_registry.py` (25) | **retire**, proposed: the v2 registry. Invariants to map to `crypto_trust` vectors and `test_trusted_executor_hybrid.py` |
-| `test_registry_attacks.py` (22) | **retire**, proposed: registry log, anchor and trust-file attacks. Replacement invariant: the trust file is operator-provided and each authorization verifies against it (hybrid suite) |
-| `test_registry_migration.py` (8) | **retire**: v1-to-v2 registry migration, which no longer exists |
-| `test_registry_postgres.py` (7) | **retire**: the registry anchor in PostgreSQL |
-| `test_registry_fixture.py` (3) | **retire**: cross-language fixture of the v2 registry |
-| `test_trust_anchoring.py` (15) | **retire**: registry anchoring |
-| `test_trust_root_lifecycle_dpv.py` (4) | **retire**: trust-root lifecycle of the registry |
-| `test_trust_root_rotation_dpv.py` (10) | **retire**: trust-root rotation of the registry. Rotation of the hybrid trust is covered by `test_key_rotation_regressions.py` (rewritten) |
-| `test_authorization_registry.py` (9) | **retire**: authorizations verified through the v2 registry |
-| `test_key_admin_cli.py` (9) | **retire** with `key_admin.py` |
-| `test_issuance_cross_process.py` (1) | **retire**, proposed: issuance across Core processes during rotation |
-| `test_cross_organization_key_trust.py` (1) | **retire**, proposed: independently pinned roots of the registry |
-| `test_partner_consumer_verify.py` (6), `partner/consumer_verify.py` | **retire**, proposed: a partner verifying the registry handoff |
-| `test_adversarial_review_dpv.py` (17) | **review each test**: the G13 adversarial suite mixes registry bypasses (retire) with trust-boundary bypasses that still apply (retarget) |
-| `test_executor_lifecycle.py` (44) | **retarget**, not retire. Store tests (migration, history, transitions, lines ~92-383) do not sign and only need the import fixed. Execution lifecycle tests (crash, recovery, race, lines ~384-790) keep their invariants on the hybrid stand-in. Reconciliation tests (lines ~874-1160) retire with `reconcile.py`. Operator CLI reconciliation (~1163-1260) retires. Performer idempotency and materialized-argument tests (~1261-1321) retarget |
-| `test_distributed_executor_pg.py` (10) | **retarget**: the PostgreSQL executor store across processes keeps its invariants on the hybrid executor |
-| `test_governance_http.py` (10) | **review**: signed governance with a signed key registry (retire) and HTTP policy bundles (retain) |
-| `test_agent_reference_core.py` (10) | **retarget**: trusted-execution regression for the agent reference |
-| `test_smolagents_adapter.py` (16) | **done**: migrated; passes in the pinned environment |
-| `test_trusted_sdk.py` | **done**: migrated |
-| `_lifecycle_harness.py`, `_registry_world.py`, `_registry_fixture.py`, `_legacy_v1_keys.py`, `_distributed_worker.py`, `governance_fixture.py` | **retarget or retire with their tests**. Helpers have no independent invariants |
+### Retired with the registry (deleted)
 
-Counts are the number of test functions counted from the source with `grep '^def test_'`, not from a run. The per-test mapping (each
-retired invariant to its replacement test) is **not written**. It must be completed for every file before the file is deleted.
+| File | Tests | Invariant | Replacement or gap |
+|---|---|---|---|
+| test_key_registry.py | 25 | purpose separation; wrong purpose refused | `test_trusted_executor_hybrid.py::test_an_authorization_signed_under_another_purpose_is_refused` |
+| | | ordinary rotation keeps history trusted; post-compromise signature untrusted; pre-compromise uncertain | `test_key_rotation_regressions.py` (survives rotation; refused after compromise; refused by default before it; history verifiable) |
+| | | operator authority, forged or replayed operator requests, stale versions | **gap**: the hybrid contract has no online operator flow. Trust is an owner-only file |
+| test_registry_attacks.py | 22 | substituted log, anchor, rollback, deleted or reordered events | **gap**: the trust file is not anchored (see section 4) |
+| | | replayed authorization; old authorization after rotation | `test_lifecycle_harness` single-use tests; `test_key_rotation_regressions.py` |
+| test_registry_migration.py | 8 | v1 to v2 registry migration | retired: no registry format exists to migrate |
+| test_registry_postgres.py | 7 | PostgreSQL anchor, concurrent revocation under the row lock | **gap**: no anchor (section 4) |
+| test_registry_fixture.py | 3 | cross-language fixture of the v2 registry | retired with the registry; the hybrid trust digest is covered by the crypto vectors in `python/tests` (to verify) |
+| test_trust_anchoring.py | 15 | trust file version anchored; rollback and substitution refused | **gap** (section 4) |
+| test_trust_root_lifecycle_dpv.py | 4 | rollback, substitution and tamper of an exchanged log | **gap** (section 4) |
+| test_trust_root_rotation_dpv.py | 10 | root rotation, retirement cutoff, unpinned extension | rotation of the execution key: `test_key_rotation_regressions.py`. Root rotation and retirement cutoffs: **gap** |
+| test_authorization_registry.py | 9 | current key verifies; pre-rotation authorization verifies; compromise; uncertain; tamper; cross-purpose | `test_key_rotation_regressions.py`, `test_trusted_executor_hybrid.py`. Stale registry instance and anchor disagreement: **gap** |
+| test_key_admin_cli.py | 9 | operator tool lifecycle, owner-only seed files | retired with the operator tool |
+| test_issuance_cross_process.py | 1 | rotation during issuance across three processes | `test_distributed_executor_pg.py` (executor side). Issuance across Core processes is a Core-side property: **to verify** in the Rust suite |
+| test_cross_organization_key_trust.py | 1 | independently pinned roots exchanged between organisations | **gap**: no cross-organisation trust exchange in the hybrid contract |
+| test_partner_consumer_verify.py (+ partner/consumer_verify.py) | 6 | a second organisation verifies a handoff without supplier keys | **gap** (as above) |
+| test_adversarial_review_dpv.py | 17 | epoch checks (registry concept); signature domain; other key; operator identity and revocation; trust-file permissions; nonce replay | epoch: retired concept. Domain and other key: hybrid suite. Replay: lifecycle single-use. Trust-file permissions and operator identity: **gap** |
+| test_governance_http.py | 10 | signed registry governance over HTTP | retired. Policy-bundle HTTP paths survive in `test_policy_hybrid_interop.py`, `test_security_isolation.py` and `test_staging_e2e.py` |
+| test_governance_activation_kill_dpv.py, test_policy_activation_crash_dpv.py, test_shared_traces_approval_dpv.py | (not counted) | policy activation, kill switch, crash consistency, shared traces | **gap**: hybrid authorization carries no policy revision; activation consistency is not re-expressed |
+| _registry_world.py, _registry_fixture.py, _legacy_v1_keys.py | helpers | | retired with their tests |
+
+### Retired with the signed reconciler (removed from test_executor_lifecycle.py)
+
+Signed reconciliation changed an execution's recorded outcome on the strength of a reconciler's signature. It is retired, and no
+signed path replaces it. The tests removed were: valid evidence reconciles, forged evidence rejected, altered evidence rejected, an
+unlisted reconciler rejected, evidence bound to another execution rejected, the same evidence applied twice rejected, a not-executed
+finding, evidence observed before the reservation or in the future rejected, reconciliation interrupted before commit, a signed
+escalation, the reconciliation domain separated from the authorization domain, and the operator command that reconciles.
+Replacement: none. An unknown outcome stays `outcome_unknown` and is never settled from an unverified claim.
+
+### Retargeted and kept
+
+- `test_executor_lifecycle.py`: 46 tests on the hybrid contract. Store, crash, recovery, race and single-use invariants are kept.
+- `test_distributed_executor_pg.py`: 10 tests on the hybrid contract, against PostgreSQL.
+- `test_trusted_sdk.py`, `test_smolagents_adapter.py`, `test_trusted_executor_hybrid.py`, `test_trusted_core_e2e.py`,
+  `test_key_rotation_regressions.py`: the hybrid contract, migrated or new.
+
+### Pending migration (consumer suites, WS4)
+
+- `test_agent_reference_core.py` (examples; uses the retired approver actor and the v1 domain)
+- `test_customer_pilot.py` (uses the retired approver actor)
+- `test_customer_integration.py` (uses a write tool that Core does not authorize; the configuration now refuses it)
+
+These are excluded from the default run with an explicit reason until migrated. They are not counted as passing.
+
+### Compliance Engine
+
+- `python/tests/test_core_ce_process_integration.py` (CE repository, commit `ff6e47be`): retired. Its five client-protocol tests
+  (malformed response, incompatible version, non-AIGov server, timeout, non-loopback address) are a **gap** until re-expressed over
+  hybrid artifacts.
 
 ## 3. Phase 4 scope (recovered, not started)
 
@@ -87,7 +115,41 @@ It starts only after architectural closure (W1-W8 and row 19), and only after th
 `docs/security/POST_QUANTUM_MIGRATION_ROADMAP.md` uses the name "Phase 4" for historical re-sealing, and `docs/project/roadmap.md`
 uses it for the policy engine. Those are different programmes and are not this task list.
 
-## 4. Not yet executed
+## 4. Open security gaps (not covered by the hybrid contract)
+
+These are not claimed as covered. Each needs a decision or a contract element before it can close.
+
+1. **Trust file is not anchored.** The registry anchored its log in PostgreSQL, so a rolled-back or substituted registry was refused.
+   The hybrid trust file (`aigov.crypto_trust.v3`) has no version anchor: a rollback or substitution of the file is detected by
+   nothing in Core or the executor. Confirmed: `crypto_trust.rs` and `crypto_trust.py` define no trust-file anchor; the only anchor
+   is the ledger anchor. Protection today is the owner-only file and deployment control. Closing this needs a contract element
+   (for example, a trust version recorded in the ledger and checked on load). It is a decision for the owner, not a test.
+2. **No operator or key-administration flow.** The hybrid contract has no online key registry. Rotation is a new trust file.
+   Operator authority, forged or replayed operator requests, and stale versions have no replacement.
+3. **No cross-organisation trust exchange.** The partner handoff and independently pinned roots have no hybrid equivalent.
+4. **Policy revision is not bound to authorization.** The hybrid authorization carries no policy revision, so supersession of a
+   policy during issuance has no replacement.
+5. **Phase 4 revocation race.** The ledger reads authorization revocations before the append, not under the head lock. The
+   formal refinement map does not model that read. See the strict expected failures in section 5.
+6. **Unknown outcomes are never settled from an unverified claim.** A side effect whose outcome cannot be recorded is left as an
+   unknown outcome and is never retried. No signed reconciliation path exists.
+
+## 5. Reviewed dispositions in the Python suite
+
+The file `python/tests/hybrid_migration_dispositions.json` is the single record. Its entries are enforced by `python/tests/conftest.py`:
+
+- `skip` entries keep the test visible with its reason. A skipped test is not counted as passing.
+- `xfail` entries are strict: the run fails if the test starts passing, so a fix is never silently absorbed.
+- `module_exclusions` removes a module from collection, with its reason. It is not counted as passing.
+
+Categories: `pending-phase4` (the test uses the retired consequential or approval path; re-express over the hybrid lifecycle in
+Phase 4); `xfail` for the revocation-race drift; `xfail-none` for the retired-role case, which the Compliance Engine's
+`core_principal_roles_http.rs` covers.
+
+The exact count and the run logs are recorded in the closure report, not here, so that this document does not carry stale numbers.
+
+## 6. Not yet executed
+
 
 - Core Rust gates at the final SHA (default, opt-in, two-volume, Compliance Engine full regression).
 - Skipped-test disposition across the Python suite (81 skips in the executor-dependent set).

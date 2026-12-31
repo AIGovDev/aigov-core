@@ -314,8 +314,15 @@ def test_connection_exhaustion_refuses_before_any_side_effect_and_never_duplicat
                     refused_at_start.append(err.strip().splitlines()[-1] if err.strip() else "")
             reasons = [r["reason"] for o in outs for r in o["results"]]
             executed = [r["authorization_id"] for o in outs for r in o["results"] if r["executed"]]
+            # A side effect whose outcome could not be written is reported as outcome_not_recorded: the row stays under its lease,
+            # recovery marks it outcome_unknown, and nothing retries it. Such an effect is an honest unknown, not a recorded execution.
+            unknown = [r["authorization_id"] for o in outs for r in o["results"] if r["reason"] == "outcome_not_recorded"]
             assert len(set(executed)) == len(executed), "an authorization ran twice"
-            assert w.effect_count() == len(set(executed)), "a side effect happened without a recorded execution"
+            assert not set(unknown) & set(executed), "an authorization reported both executed and unrecorded"
+            # Each authorization above has at least one effect and no more than one, so the total is exactly their number.
+            assert w.effect_count() == len(set(executed)) + len(set(unknown)), (
+                "an effect has no recorded execution and no unknown outcome"
+            )
             # Exhaustion was actually reached: a process could not open its store (refused at start), or a call was refused.
             assert refused_at_start or "store_unavailable" in reasons, (reasons, refused_at_start)
             assert all("StoreUnavailable" in e for e in refused_at_start), refused_at_start

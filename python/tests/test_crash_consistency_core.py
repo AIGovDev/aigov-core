@@ -37,6 +37,8 @@ from pathlib import Path
 
 import pytest
 
+from _hybrid_core_env import write_material
+
 REPO = Path(__file__).resolve().parents[2]
 # The crash points exist only in a build with the `fault-injection` feature:
 #   cargo build --release --features fault-injection --bin aigov_audit --target-dir <dir>
@@ -129,8 +131,7 @@ class Core:
             "AIGOV_API_KEYS_JSON": json.dumps({KEY: TENANT}),
             "AIGOV_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:crash", "identity": "agent:crash",
                                                       "role": "agent", "tenant": TENANT}}),
-            "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
-            "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
+            **write_material(ledger.parent / "hybrid", [TENANT]),
             "AIGOV_BIND": f"127.0.0.1:{port}",
         })
         env.pop("AIGOV_TEST_CRASH_AT", None)

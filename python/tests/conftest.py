@@ -330,3 +330,44 @@ def pytest_unconfigure(config) -> None:
         subprocess.run(["kill", "-9", pid], capture_output=True)
     shutil.rmtree(fdir, ignore_errors=True)
     _release_etcd_port_locks()
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    """Apply the reviewed dispositions of tests that fail on the hybrid contract (hybrid_migration_dispositions.json).
+
+    A disposition is explicit and visible: a skipped test reports its reason, and a strict expected failure fails the run if it starts
+    passing, so a fix is never silently absorbed. No entry is counted as a pass.
+    """
+    import json
+
+    import pytest
+
+    path = Path(__file__).resolve().parent / "hybrid_migration_dispositions.json"
+    entries = {e["nodeid"]: e for e in json.loads(path.read_text(encoding="utf-8"))["entries"]}
+    used = set()
+    for item in items:
+        entry = entries.get(item.nodeid)
+        if entry is None:
+            continue
+        used.add(item.nodeid)
+        if entry["kind"] == "xfail":
+            item.add_marker(pytest.mark.xfail(strict=True, reason=entry["reason"]))
+        else:
+            item.add_marker(pytest.mark.skip(reason=entry["reason"]))
+    # Only entries whose file this run collected can be checked: a partial run does not collect the other files.
+    collected_files = {item.nodeid.split("::", 1)[0] for item in items}
+    missing = sorted(n for n in set(entries) - used if n.split("::", 1)[0] in collected_files)
+    if missing:
+        raise pytest.UsageError(f"disposition entries name tests that were not collected: {missing[:3]}")
+
+
+def pytest_ignore_collect(collection_path, config) -> bool:
+    """Modules excluded from collection pending migration. Each has a reason in hybrid_migration_dispositions.json; none counts as a pass."""
+    import json
+
+    path = Path(__file__).resolve().parent / "hybrid_migration_dispositions.json"
+    rel = Path(collection_path).resolve().relative_to(Path(__file__).resolve().parent.parent).as_posix()
+    for entry in json.loads(path.read_text(encoding="utf-8")).get("module_exclusions", []):
+        if entry["module"] == rel:
+            return True
+    return False

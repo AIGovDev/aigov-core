@@ -27,6 +27,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 
+from _hybrid_core_env import write_material
+
 from test_crash_consistency_core import _append_injected, _drop_sidecars, free_port
 
 REPO = Path(__file__).resolve().parents[2]
@@ -129,9 +131,8 @@ class Core:
             "AIGOV_API_KEYS": ",".join(keys),
             "AIGOV_API_KEYS_JSON": json.dumps(keys),
             "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
-            "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
-            "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
-            "AIGOV_EXECUTION_AUTH_TTL_SECONDS": str(ttl),
+            **write_material(self.ledger.parent / "hybrid", [TENANT, OTHER_TENANT]),
+            "AIGOV_AUTHORIZATION_TTL_SECONDS": str(ttl),
             "AIGOV_BIND": "127.0.0.1:0",
             # Standalone test databases have no synchronous standby. The durability guard is tested separately with
             # explicit modes (test_pg_durability_dpv.py); everything else opts in to single_node here.

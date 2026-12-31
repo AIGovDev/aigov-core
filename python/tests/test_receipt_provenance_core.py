@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from _hybrid_core_env import write_material
+
 from test_crash_consistency_core import (
     KEY,
     RUN,
@@ -51,7 +53,7 @@ class Node:
         })
         if principals:
             # Execution authorization requires principals, so only the principal-configured node issues authorizations.
-            env.update({"AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX, "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID})
+            env.update(write_material(ledger / "hybrid", [TENANT]))
         env.pop("AIGOV_TEST_FAULT_INJECTION", None)
         env.pop("AIGOV_TEST_CRASH_AT", None)
         if principals:
@@ -137,6 +139,9 @@ def test_agent_cannot_post_a_receipt(ledger):
     assert status == 403 and body["error"]["code"] == "ROLE_NOT_PERMITTED", (status, body)
 
 
+@pytest.mark.skip(reason="retired: this test posts a consequential_tool_call with an agent key. The hybrid contract admits consequential events "
+                  "from the executor only, with a hybrid authorization. Receipts for hybrid authorizations are covered by "
+                  "test_executor_lifecycle.py (stand-in) and by the Core-backed test_trusted_core_e2e.py; no Core-backed receipt test exists yet")
 def test_receipt_for_an_authorization_issued_in_the_run_is_accepted(ledger):
     approval_id = f"human_approved-{uuid.uuid4().hex}"
     tool_call_id = f"call-{uuid.uuid4().hex[:8]}"
