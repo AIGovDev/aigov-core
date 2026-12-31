@@ -1,8 +1,8 @@
 # ADR: authenticated, versioned trust manifest with a persistent freshness anchor
 
-Status: **Proposed. Not accepted. No trust-model change is implemented by this record.**
-Accepting it requires the owner's explicit approval, because it introduces a trust root (section 2) and a new trust-state record
-(section 4), each an irreversible trust-model decision.
+Status: **Accepted for implementation, in units**, on the owner's approval of the direction (2027-01-01), subject to the review in section 11.
+The review found no conflict with Decision A or Decision B. The concrete choices are in section 11. Coordinated rollback of trusted state
+remains unprotected, as section 7 records.
 
 Scope: the authorization trust file (`AIGOV_AUTHORIZATION_TRUST_FILE`, the execution keys and the human-approval issuers) and the
 identity-gateway trust file (`AIGOV_IDENTITY_GATEWAY_TRUST_FILE`). Facts about the current model are in
@@ -75,9 +75,10 @@ any operation other than `model_promoted`.
 
 ## 7. Database rollback and what is not claimed
 
-- A rollback of the database alone is detected: the anchor is older than what the manifest file was accepted under, or the file's
-  version is higher and is accepted as a forward step. A rollback of the database to a state below a revocation that the operator
-  has since installed is detected only if the operator's manifest file is also at the newer version.
+- **Database-only rollback is detected.** If the database is restored to an older anchor while the manifest file is at a newer version,
+  the file's version is more than one above the anchor. Core refuses it as a gap (`MANIFEST_VERSION_GAP`). The operator must then install
+  the intermediate manifests, which the ledger's transition records show. Nothing is accepted silently.
+- **Manifest-only rollback is detected.** An older file is a rollback (`MANIFEST_VERSION_ROLLBACK`) under the anchor.
 - **Coordinated rollback** (database and manifest file restored from the same older backup) is **not** protected by this design. Nothing
   in the deployment's own host and database can detect it. Protection against it needs an anchor outside the host (a witness), which is
   excluded at this stage. This record does not claim otherwise.
@@ -98,7 +99,10 @@ any operation other than `model_promoted`.
 - The executor still receives public trust only. It gains no signing role. Its check of version and digest is a read of the manifest it
   was given, with the pinned root, so the executor needs the anchor only through Core's accepted state or through its own pinned digest.
 
-## 10. Owner decisions needed before any implementation
+## 10. Owner decisions (resolved)
+
+Resolved by the owner's approval of the direction. The four decisions below are accepted as written, and section 11 gives the concrete
+choices. The first decision, the trust-root model, is accepted with the separate `trust_manifest` purpose.
 
 1. Accept or reject the trust-root model (section 2), including whether the root is a new purpose.
 2. Accept the freshness anchor in the deployment database (section 4), knowing that coordinated rollback is not covered.
@@ -107,3 +111,32 @@ any operation other than `model_promoted`.
 
 Until those are decided, the trust-file integrity item stays open in the closure report, and the interim option E (refuse a
 group- or other-writable trust file) is the only trust hardening in force.
+
+## 11. Review (2027-01-01) and the concrete choices
+
+Review against Decision A: the manifest holds public keys only. The trust root is an operator key, outside the SDK, the agent, the
+adapter and the executor. The executor receives public trust only, and gains no signing role. Consistent.
+
+Review against Decision B: a manifest is trust, not approval. It installs issuers. It never records an approval or an authorization. An
+approval still needs the approval lifecycle. Consistent.
+
+Choices made by this review:
+
+1. **Root purpose.** A new purpose `trust_manifest`, domain `aigov.trust_manifest.v1`, added to the shared registry
+   (`contracts/crypto-trust/registry.json`) and to both implementations. A separate purpose means the key that signs authorizations
+   cannot sign the trust that verifies them.
+2. **Bootstrap.** Deployment configuration supplies `AIGOV_TRUST_BOOTSTRAP_VERSION` and `AIGOV_TRUST_BOOTSTRAP_DIGEST`. The first
+   manifest must match both exactly (`MANIFEST_BOOTSTRAP_MISMATCH` otherwise). An anchor is never created from an unpinned file.
+3. **Anchor.** One row, `trust_anchor(version, digest, accepted_at)`, in the deployment's PostgreSQL. Each accepted transition writes
+   the row and an append-only `trust_transitions` record (kind `bootstrap`, `advance` or `reset`, version, digest, previous digest,
+   actor, reason, recorded time) in the same transaction.
+4. **Reset.** A reset is the only way to move the anchor to a lower version. It needs an explicit operator command with a reason, and it
+   is recorded as a transition. It is not implemented in the first units.
+5. **Failure semantics.** Any refusal stops issuance. A startup refusal stops Core. The executor refuses each bundle whose verification
+   needs the affected trust. No fallback, no pinned key from the environment, no legacy plain trust file.
+6. **Verification units.** The pure verifier and the version rule (`rust/src/trust_manifest.rs`, 18 unit tests) are the first unit. The
+   PostgreSQL anchor and transition record are the second. Switching startup to require a manifest, and migrating every harness that
+   writes a trust file, is the third. Each unit is validated and committed on its own.
+7. **Limits carried forward.** Coordinated rollback of the database and the manifest file together is not detected. A compromised trust
+   root is not detected. Protection beyond the deployment needs an external witness, which is excluded at this stage.
+
