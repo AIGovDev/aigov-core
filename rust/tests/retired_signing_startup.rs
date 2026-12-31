@@ -58,3 +58,11 @@ fn without_retired_variables_the_refusal_does_not_fire() {
     let (_code, stderr) = start(&[]);
     assert!(!stderr.contains("retired execution-authorization signing"), "{stderr}");
 }
+
+#[test]
+fn a_release_build_refuses_to_start_with_the_signing_failure_switch() {
+    // The fault-injection switch exists only in a fault-injection build. This binary is the default build, which must refuse it.
+    let (code, stderr) = start(&[("AIGOV_TEST_FAIL_SIGN", "once")]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("AIGOV_TEST_FAIL_SIGN"), "{stderr}");
+}

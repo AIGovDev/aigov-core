@@ -887,10 +887,15 @@ fn refuse_fault_injection_outside_test(deployment_env: AIGovEnvironment) -> Resu
 
 #[cfg(not(feature = "fault-injection"))]
 fn refuse_fault_injection_outside_test(_deployment_env: AIGovEnvironment) -> Result<(), String> {
-    if std::env::var("AIGOV_TEST_FAULT_INJECTION").is_ok()
-        || std::env::var("AIGOV_TEST_CRASH_AT").is_ok()
-    {
-        return Err("fault-injection variables are set but this build has no fault-injection feature; refusing to start".to_string());
+    let set: Vec<&str> = ["AIGOV_TEST_FAULT_INJECTION", "AIGOV_TEST_CRASH_AT", "AIGOV_TEST_FAIL_SIGN"]
+        .into_iter()
+        .filter(|name| std::env::var(name).is_ok())
+        .collect();
+    if !set.is_empty() {
+        return Err(format!(
+            "fault-injection variables are set ({}) but this build has no fault-injection feature; refusing to start",
+            set.join(", ")
+        ));
     }
     Ok(())
 }

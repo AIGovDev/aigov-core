@@ -329,6 +329,39 @@ async fn get_approval(State(st): State<AppState>, headers: HeaderMap, extensions
 
 // ------------------------------------------------------------------ POST /v1/authorizations
 
+/// Signs an execution authorization. In the fault-injection build only, `AIGOV_TEST_FAIL_SIGN` makes this step fail, so that the
+/// SIGNING_UNAVAILABLE refusal can be tested without changing a key: `1` fails every call, `once` fails the first call only. The variable
+/// is honoured only when `AIGOV_TEST_FAULT_INJECTION=1` is also set, and a release build refuses to start while it is set. A release build
+/// never reads it.
+#[cfg(feature = "fault-injection")]
+fn sign_execution_authorization(
+    keys: &AuthorizationKeys,
+    payload: &Value,
+    now: DateTime<Utc>,
+) -> Result<crate::authorization_hybrid::Signed, String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static FIRST_CALL_TAKEN: AtomicBool = AtomicBool::new(false);
+    if std::env::var("AIGOV_TEST_FAULT_INJECTION").as_deref() == Ok("1") {
+        match std::env::var("AIGOV_TEST_FAIL_SIGN").as_deref() {
+            Ok("1") => return Err("injected signing failure (AIGOV_TEST_FAIL_SIGN=1)".to_string()),
+            Ok("once") if !FIRST_CALL_TAKEN.swap(true, Ordering::SeqCst) => {
+                return Err("injected signing failure (AIGOV_TEST_FAIL_SIGN=once)".to_string());
+            }
+            _ => {}
+        }
+    }
+    keys.sign("execution_authorization", payload, &iso(now), now)
+}
+
+#[cfg(not(feature = "fault-injection"))]
+fn sign_execution_authorization(
+    keys: &AuthorizationKeys,
+    payload: &Value,
+    now: DateTime<Utc>,
+) -> Result<crate::authorization_hybrid::Signed, String> {
+    keys.sign("execution_authorization", payload, &iso(now), now)
+}
+
 async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Json(body): Json<Value>) -> Response {
     let Some(auth) = st.approval_authority.clone() else { return unavailable() };
     let (tenant, principal) = match caller(&st, &headers, &extensions).await {
@@ -392,7 +425,7 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
         issued_at_utc: &iso(now),
         expires_at_utc: &iso(expires),
     });
-    let signed = match auth.keys.sign("execution_authorization", &payload, &iso(now), now) {
+    let signed = match sign_execution_authorization(&auth.keys, &payload, now) {
         Ok(s) => s,
         Err(e) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "SIGNING_UNAVAILABLE", &format!("The authorization could not be signed: {e}")),
     };
