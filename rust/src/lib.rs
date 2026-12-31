@@ -13,6 +13,7 @@ pub mod canonical_json;
 pub mod checkpoint_migration;
 pub mod checkpoint_runtime;
 pub mod crypto_trust;
+pub mod trust_manifest;
 pub mod decision_trace;
 pub mod evidence_manifest;
 pub mod execution_authorization;
