@@ -19,7 +19,7 @@ commit d7a54b1c, 2026-12-29). These are the programme's own definitions; they ar
 | W4 | Endpoints 3.1 to 3.6, each with refusal tests for every stable code | PARTIAL | Engine `w4_refusal_codes_pg` (3 tests, real Core) pins IDENTITY_INVALID, APPROVAL_NOT_FOUND, APPROVAL_NOT_RECORDED, PRINCIPAL_MISMATCH, HUMAN_NOT_REGISTERED, APPROVAL_ROUTE_RETIRED, CORE_TENANT_MISMATCH, APPROVAL_ALREADY_CONSUMED, BINDING_MISMATCH, APPROVAL_INVALID; the rest of the emitted codes are pinned by the engine's and Core's suites. Open: see the contract-decision list below |
 | W5 | `/evidence` commit path for `model_promoted` with a hybrid authorization (3.3, G1) | PASS | engine `hybrid_promotion_e2e_pg` 1/1, `runtime_promotion_hybrid_pg` 1/1, `approval_lifecycle_http` 5/5 |
 | W6 | Engine: align calls to the final paths and error codes; keep historical approvals read-only | PASS for the paths and codes; historical read-only is per Decision B | engine lifecycle and identity suites on `/v1` routes |
-| W7 | Pin the engine to the Core merge commit that passes W1 to W5; update `CORE_REF` only then | NOT DONE (blocked by row 19). The pin was moved to `00642ac6` on the owner's direction; see the pin section | The pin is `00642ac6`. See the pin section |
+| W7 | Pin the engine to the Core merge commit that passes W1 to W5; update `CORE_REF` only then | NOT DONE (blocked by row 19). The pin is `4fa1f328`; an earlier move was reverted, see the pin section | The pin is `4fa1f328`. See the pin section |
 | W8 | Validation: Core unit and PostgreSQL tests; engine Core-backed suites against a real Core built from the pinned SHA; the cross-repository matrix (scenarios below) | PARTIAL | The W8 scenario table below |
 
 ## W8 scenarios (contract section 7)
@@ -70,11 +70,12 @@ contract to the code the implementation emits. No test is written for a code the
 
 ## Pin
 
-The engine's `CORE_REF` is `00642ac62b9d2c37e29fd908539939dafd0f3d13` (engine commit `5f020fd1`). Before this stage it was `4fa1f328`.
+The engine's `CORE_REF` is `4fa1f328` again. The pin was moved to `00642ac6` in engine commit `5f020fd1` and restored in `281aef67`, because
+W7 moves the pin only after row 19 closes, and row 19 is open.
 
-W7 as written in the contract requires the pin to follow a Core commit that passes W1 to W5, and it is blocked by row 19. Row 19 is still
-open. The pin moved anyway, on the owner's direction, after the gates below passed at `00642ac6`. That is a departure from the W7 sequence,
-recorded here so that it is visible. W7 stays NOT DONE until row 19 closes.
+W7 requires the pin to follow a Core commit that passes W1 to W5 and only after row 19 closes. Row 19 is open, so the pin is restored to
+`4fa1f328`. The earlier move to `00642ac6` departed from this sequence and is reverted. The gate evidence for `00642ac6` stays recorded
+below, and the pin moves to the then-final Core commit when row 19 closes, with the gates run against that commit. W7 stays NOT DONE.
 
 ## Status at Core `00642ac6` (this stage)
 
