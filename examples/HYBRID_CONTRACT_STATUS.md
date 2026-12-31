@@ -60,3 +60,37 @@ The identity gateway's approval path is validated in the Compliance Engine's iso
 branch `agent/aigov-separation-integration`). A production gateway is not wired to any runtime in this repository, and this record does
 not claim one.
 
+## Classification of the 26 disabled examples (review of 2027-01-01)
+
+Grounds: the tool names each file uses, read from its source. Core authorizes one consequential tool, `model_promoted`. Anything else is
+unsupported functionality under the approved scope, and it is not expanded to make an example run.
+
+**A. Migratable within the supported scope (not yet migrated):**
+- `integrations/github-build-provenance/run_demo.py`. It promotes an artifact with the tool `promote_artifact`. Migration renames the
+  tool to `model_promoted` and sends a promotion payload. It is a candidate, not a verified migration.
+
+**B. Demonstrate unsupported functionality (generic write tools Core does not authorize):**
+- `authorization-quickstart/run.py` (`resolve_ticket`). This is the canonical quickstart. Its write is not a promotion, so it cannot be
+  migrated faithfully within scope. Its historical pinned artifact stays as it is.
+- `customer-pilot/*` (customer record create, read, update, delete and export tools).
+- `guide-driven-boundary/run.py` (`reserve_slot`).
+- `agent-reference/negative_controls.py` and `agent-reference/aigov_agent_reference/trusted_scenarios.py` (`create_file`, a repository write).
+- `customer-integration/*` (`pay_vendor`, which the consumer test also refuses).
+- `integrations/langgraph`, `integrations/temporal`, `integrations/pydantic-ai`, `integrations/aionara`,
+  `integrations/kubernetes-runtime-image`, `integrations/huggingface` (generic write tools; their promotion mentions are documentation).
+
+**C. Formally retire (they depend on the retired registry, gate or approval path, or on a removed surface):**
+- `agent-reference/service/trust_setup.py`: sets up the retired key registry.
+- `agent-reference/aigov_agent_reference/core_gate.py`, `core_policy.py`, `gate.py`: the retired Core gate and policy.
+- `agent-reference/aigov_agent_reference/trusted_benchmark.py`: a benchmark of the retired path.
+- `mcp-trusted-execution/approve_template_request.py`: governed writes are refused by the MCP server.
+- `integrations/pydantic-ai/pydantic_ai_flow_helpers.py`, `pydantic_ai_live.py`, `integrations/aionara/run_core.py`,
+  `integrations/kubernetes-runtime-image/run_demo.py`, `integrations/huggingface/smolagents_live.py`, `customer-integration/acme/*`,
+  `customer-integration/quickstart.py`, `customer-pilot/pilot_launch.py`, `pilot_report.py`, `pilot_workflow.py`, `pilot_config.py`:
+  these use the retired approver and submission surfaces directly. They are retired, not migrated. Any future example of this kind is written
+  against the lifecycle, not restored from these files.
+
+Counts: 1 migratable candidate, 13 unsupported functionality, and the remaining 12 formally retired (group C). The classification is a
+judgement from the source, so a file in group B or C that has a real promotion flow would move to group A on review. No disabled example
+is a successful migration.
+
