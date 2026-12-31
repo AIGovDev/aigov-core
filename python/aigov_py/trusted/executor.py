@@ -558,9 +558,10 @@ class Executor:
         spec = self._tools.get(row["tool_name"])
         if spec is None:
             return self._refuse_reserved(row, "tool_not_registered")
+        # The reservation stored the operation binding (hybrid.operation_binding): recovery must recompute that same binding.
         if (
             arguments is None
-            or args_binding_hash(spec, arguments) != row["args_digest"]
+            or _hybrid.operation_binding(row["tool_name"], arguments) != row["args_digest"]
         ):
             # Without the original arguments the side effect cannot be performed. Refuse; never guess.
             self._point("recovery_before_resume")

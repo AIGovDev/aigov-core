@@ -78,7 +78,7 @@ def _job(
         "db": str(db),
         "core": str(core),
         "effects": str(effects),
-        "public_key": pub,
+        "trust": pub,
         "run_id": h.RUN,
         "arguments": h.ARGS,
         "signed": signed,
@@ -307,7 +307,7 @@ def _one_execution(tmp: Path):  # type: ignore[no-untyped-def]
     core = h.FileCore(core_path)
     signed = h.signed_authorization(seed)
     perform = h.SideEffects(effects).performer()
-    ex = h.make_executor(db=db, core=core, public_key=pub, performer=perform)
+    ex = h.make_executor(db=db, core=core, trust=pub, performer=perform)
     out = ex.execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed)
     return db, core, out, signed, ex
 
@@ -387,14 +387,14 @@ def test_a_second_worker_cannot_start_or_reserve_the_same_execution():
         first = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             worker_id="worker-a",
         )
         second = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             worker_id="worker-b",
         )
@@ -404,10 +404,11 @@ def test_a_second_worker_cannot_start_or_reserve_the_same_execution():
         again = second.execute(
             run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed
         )
-        # Core already records a receipt for this authorization, so its status check refuses the second use before
-        # the local reservation is even attempted. Both refusals are correct; the status check is the earlier one.
+        # The local reservation already exists for this authorization, so the second worker is refused before any side effect
+        # (authorization_replayed). Core is not asked again: the retired status check is gone. The reservation is the single-use
+        # guard, and the receipt, once recorded, closes it.
         assert (
-            not again.executed and again.reason == "authorization_receipt_recorded"
+            not again.executed and again.reason == "authorization_replayed"
         ), again.reason
         assert h.SideEffects(effects).count() == 1
 
@@ -420,7 +421,7 @@ def test_an_ambiguous_outcome_is_never_retried():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(raise_inside=True),
         )
         out = ex.execute(
@@ -451,14 +452,14 @@ def test_a_revoked_reservation_is_closed_without_any_action():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             clock=lambda: clock["t"],
         )
         h_crashed = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             fault=exit_at("after_reserve"),
         )
@@ -488,7 +489,7 @@ def test_stored_arguments_that_do_not_match_the_digest_are_never_performed():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             fault=exit_at("after_reserve"),
         )
@@ -504,7 +505,7 @@ def test_stored_arguments_that_do_not_match_the_digest_are_never_performed():
         clean = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
         )
         actions = clean.recover()
@@ -523,7 +524,7 @@ def test_core_unavailable_during_recovery_performs_nothing():
         crashed = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             fault=exit_at("after_reserve"),
         )
@@ -535,7 +536,7 @@ def test_core_unavailable_during_recovery_performs_nothing():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
         )
         actions = ex.recover()
@@ -556,7 +557,7 @@ def test_a_live_worker_is_not_mistaken_for_a_dead_one():
         crashed = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             lease_seconds=300,
             fault=exit_at("before_side_effect"),
@@ -568,7 +569,7 @@ def test_a_live_worker_is_not_mistaken_for_a_dead_one():
         other = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
         )
         actions = other.recover()
@@ -831,7 +832,7 @@ def _unknown_execution(tmp: Path):  # type: ignore[no-untyped-def]
     ex = h.make_executor(
         db=db,
         core=core,
-        public_key=pub,
+        trust=pub,
         performer=h.SideEffects(effects).performer(raise_inside=True),
     )
     out = ex.execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed)
@@ -1273,10 +1274,10 @@ def test_the_performer_receives_a_stable_idempotency_key_for_each_authorization(
             seen.append(execution_id)
             return {"success": True, "data": {}, "blocked_reason": None}
 
-        crashed = h.make_executor(db=db, core=core, public_key=pub, performer=recording, fault=exit_at("after_reserve"))
+        crashed = h.make_executor(db=db, core=core, trust=pub, performer=recording, fault=exit_at("after_reserve"))
         with pytest.raises(SystemExit):
             crashed.execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed)
-        h.make_executor(db=db, core=core, public_key=pub, performer=recording).recover()
+        h.make_executor(db=db, core=core, trust=pub, performer=recording).recover()
         assert seen == [execution_key(auth)], "the resumed call carries the same key the first attempt would have"
         assert execution_key(auth).startswith("exe_") and len(execution_key(auth)) == 36
 
@@ -1297,7 +1298,7 @@ def test_materialized_arguments_are_checked_before_the_side_effect(
     signed = h.signed_authorization(seed)
     side_effects = h.SideEffects(effects)
     executor = h.make_executor(
-        db=db, core=core, public_key=pub, performer=side_effects.performer()
+        db=db, core=core, trust=pub, performer=side_effects.performer()
     )
 
     changed = {**h.ARGS, field: replacement}
@@ -1305,7 +1306,8 @@ def test_materialized_arguments_are_checked_before_the_side_effect(
         run_id=h.RUN, tool=h.TOOL.name, arguments=changed, signed=signed
     )
     assert not denied.executed
-    assert denied.reason == "authorization_arguments_mismatch"
+    # The reference verifier's stable reason for a binding that does not match (hybrid.py: argument_mismatch).
+    assert denied.reason == "argument_mismatch"
     assert side_effects.count() == 0
 
     accepted = executor.execute(

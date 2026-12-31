@@ -23,6 +23,7 @@ from pathlib import Path
 
 import _lifecycle_harness as h
 import pytest
+from aigov_py.crypto_trust import load_trust
 
 from aigov_py.trusted import store_admin
 from aigov_py.trusted.store_pg import PostgresExecutionStore
@@ -75,7 +76,7 @@ class World:
 
     def job(self, step: str, worker: str, **extra) -> dict:
         return {"step": step, "url": self.url, "tenant": "tenant-a", "core": str(self.core), "effects": str(self.effects),
-                "public_key": self.pub, "worker": worker, **extra}
+                "trust": self.pub, "worker": worker, **extra}
 
     def write_job(self, job: dict) -> Path:
         p = self.root / f"job-{uuid.uuid4().hex[:8]}.json"
@@ -129,7 +130,12 @@ def test_contention_four_processes_perform_each_authorization_exactly_once(world
 
 
 def test_an_unauthorized_authorization_never_reaches_the_side_effect(world):
-    forged = h.signed_authorization(h.new_authorization_key()[0])  # signed by a key the executor does not trust
+    # Signed under a key the executor's trust document does not name: the hybrid verifier refuses it.
+    from tests.hybrid_fixtures import make_bundle, strip_trust, utc_now
+
+    other_key = [{"seeds": (bytes([0x77]) * 32, bytes([0x78]) * 32), "revoked_at": None}]
+    forged = strip_trust(make_bundle(now=utc_now(), run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, audience=h.AUDIENCE,
+                                     execution_keys=other_key))
     rc, out = world.run(world.job("execute", "w-forged", items=[{"run_id": h.RUN, "arguments": h.ARGS, "signed": forged}]))
     assert rc == 0
     assert out["results"][0]["executed"] is False
@@ -261,7 +267,7 @@ def test_a_recovery_host_whose_clock_is_two_hours_ahead_does_not_expire_a_live_l
     live = world.popen(world.job("execute", "w-live", items=items, pause_inside=4, lease=300))
     time.sleep(1.5)  # the live worker has claimed the execution and is inside its side effect
     skewed = time.time() + 7200
-    recovery = Executor(core=h.FileCore(world.core), public_key_b64=world.pub, audience=h.AUDIENCE, store=world.store(),
+    recovery = Executor(core=h.FileCore(world.core), trust=load_trust(world.pub), tenant=h.TENANT, audience=h.AUDIENCE, store=world.store(),
                         tools=h.TOOLS, performer=h.SideEffects(world.effects).performer(), worker_id="skewed",
                         lease_seconds=300, clock=lambda: skewed)
     actions = {a.authorization_id: a.action for a in recovery.recover()}

@@ -76,9 +76,12 @@ def main(job_path: str) -> int:
         from aigov_py.trusted.store_pg import PostgresExecutionStore  # imported here: staging trees have no store_pg
 
         store = PostgresExecutionStore(job["url"], tenant=job.get("tenant", "tenant-a"), fault=fault)
+    from aigov_py.crypto_trust import load_trust
+
     executor = Executor(
         core=core,
-        public_key_b64=job["public_key"],
+        trust=load_trust(job["trust"]),
+        tenant=h.TENANT,
         audience=h.AUDIENCE,
         store=store,
         tools=h.TOOLS,
