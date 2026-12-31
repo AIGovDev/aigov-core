@@ -44,6 +44,24 @@ pub struct AuthorizationKeys {
     trust: TrustStore,
 }
 
+/// Refuse a trust file that group or others can write. Only the owner may change what the verifier trusts. A trust file that others
+/// can read is fine; one they can write is not. Unix only; other platforms have no mode bits to check.
+pub fn refuse_group_or_other_writable(path: &str) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(path).map_err(|e| format!("{path}: {e}"))?.permissions().mode();
+        if mode & 0o022 != 0 {
+            return Err(format!("{path}: the trust file must not be writable by group or others"));
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+    Ok(())
+}
+
 fn env_nonempty(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
@@ -85,6 +103,7 @@ impl AuthorizationKeys {
         };
         let (seeds_path, trust_path) = seed_path;
         let keys = read_seed_file(&seeds_path)?;
+        refuse_group_or_other_writable(&trust_path)?;
         let text = fs::read_to_string(&trust_path).map_err(|e| format!("{trust_path}: {e}"))?;
         let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{trust_path}: {e}"))?;
         let trust = load_trust(&doc).map_err(|e| format!("{trust_path}: {}", e.reason.as_str()))?;
@@ -183,5 +202,42 @@ mod tests {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
         }
         assert!(read_seed_file(path.to_str().unwrap()).is_err());
+    }
+}
+
+#[cfg(all(test, unix))]
+mod trust_file_writability {
+    use super::refuse_group_or_other_writable;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn file_with_mode(mode: u32) -> (tempfile::TempDir, String) {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("trust.json");
+        std::fs::write(&path, "{}").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        let p = path.to_str().unwrap().to_string();
+        (dir, p)
+    }
+
+    #[test]
+    fn owner_only_and_read_only_for_others_are_accepted() {
+        for mode in [0o600, 0o644, 0o640] {
+            let (_d, p) = file_with_mode(mode);
+            assert!(refuse_group_or_other_writable(&p).is_ok(), "mode {mode:o}");
+        }
+    }
+
+    #[test]
+    fn group_or_other_writable_is_refused() {
+        for mode in [0o620, 0o602, 0o666, 0o664, 0o646] {
+            let (_d, p) = file_with_mode(mode);
+            let err = refuse_group_or_other_writable(&p).unwrap_err();
+            assert!(err.contains("must not be writable by group or others"), "mode {mode:o}: {err}");
+        }
+    }
+
+    #[test]
+    fn a_missing_file_is_refused_not_ignored() {
+        assert!(refuse_group_or_other_writable("/nonexistent/aigov-trust.json").is_err());
     }
 }

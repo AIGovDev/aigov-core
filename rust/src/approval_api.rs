@@ -110,6 +110,7 @@ impl ApprovalAuthority {
     pub fn from_env(now: DateTime<Utc>) -> Result<Option<Self>, String> {
         let Some(keys) = AuthorizationKeys::from_env(now, &checkpoint_seeds())? else { return Ok(None) };
         let path = env_nonempty(IDENTITY_ENV).ok_or_else(|| format!("the approval authority needs {IDENTITY_ENV}"))?;
+        crate::authorization_keys::refuse_group_or_other_writable(&path)?;
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
         let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
         let gateway = GatewayTrust::load(&doc)?;
