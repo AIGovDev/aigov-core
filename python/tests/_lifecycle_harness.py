@@ -292,8 +292,6 @@ def child_main(job_path: str) -> int:
         if crash_at == point:
             os._exit(137)
 
-    if job["step"] == "reconcile":
-        return _child_reconcile(job, crash_at)
     if job.get("core_url"):
         from aigov_py.trusted.core import CoreClient
 
@@ -331,23 +329,6 @@ def child_main(job_path: str) -> int:
         actions = executor.recover()
         result = {"actions": [a.as_dict() for a in actions]}
     print(json.dumps(result))
-    return 0
-
-
-def _child_reconcile(job: dict[str, Any], crash_at: str | None) -> int:
-    from aigov_py.trusted.reconcile import ReconcilerRegistry, apply_reconciliation
-    from aigov_py.trusted.store import ExecutionStore
-
-    def fault(point: str) -> None:
-        if crash_at == point:
-            os._exit(137)
-
-    registry = ReconcilerRegistry(keys=job["registry"]["reconcilers"])
-    store = ExecutionStore(Path(job["db"]), fault=fault)
-    evidence = apply_reconciliation(
-        store, job["envelope"], registry, receipt_event_id="execution_receipt-child"
-    )
-    print(json.dumps({"reconciled": evidence["authorization_id"]}))
     return 0
 
 

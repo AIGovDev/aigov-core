@@ -573,52 +573,6 @@ class PostgresExecutionStore:
             now=datetime.now(UTC).isoformat(),
         )
 
-    def reconcile(
-        self,
-        *,
-        authorization_id: str,
-        outcome: str,
-        evidence: dict[str, Any],
-        now: str,
-        actor: str,
-        receipt_event_id: str,
-    ) -> None:
-        """Apply verified reconciliation evidence. Refuses evidence that was already applied, in any tenant."""
-        with self._txn() as cur:
-            state, _f, _o = self._state_of(cur, authorization_id, lock=True)
-            check_transition(state, State.RECONCILED)
-            digest = evidence["evidence_sha256"]
-            cur.execute(
-                "SELECT 1 FROM execution_events WHERE detail_json::jsonb ->> 'evidence_sha256' = %s LIMIT 1",
-                (digest,),
-            )
-            if cur.fetchone():
-                raise ExecutionStoreError("this evidence has already been applied")
-            cur.execute(
-                "UPDATE executions SET state = %s, reconciled_outcome = %s, receipt_state = %s, "
-                "receipt_event_id_pending = %s, finished_at_utc = %s WHERE authorization_id = %s AND tenant_id = %s",
-                (
-                    State.RECONCILED.value,
-                    outcome,
-                    ReceiptState.PENDING.value,
-                    receipt_event_id,
-                    now,
-                    authorization_id,
-                    self._tenant,
-                ),
-            )
-            self._append(
-                cur,
-                authorization_id=authorization_id,
-                event="reconciled",
-                from_state=state,
-                to_state=State.RECONCILED.value,
-                actor=actor,
-                ts_utc=now,
-                detail={**evidence, "receipt_event_id": receipt_event_id},
-            )
-            self._fault_point("reconcile_before_commit")
-
     def escalate(self, *, authorization_id: str, actor: str, now: str, reason: str, evidence: dict[str, Any]) -> None:
         with self._txn() as cur:
             state, _f, _o = self._state_of(cur, authorization_id, lock=True)

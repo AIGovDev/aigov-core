@@ -587,58 +587,6 @@ class ExecutionStore:
             now=datetime.now(UTC).isoformat(),
         )
 
-    def reconcile(
-        self,
-        *,
-        authorization_id: str,
-        outcome: str,
-        evidence: dict[str, Any],
-        now: str,
-        actor: str,
-        receipt_event_id: str,
-    ) -> None:
-        """Apply an already-verified reconciliation. reconciliation_required -> reconciled, with the evidence appended.
-
-        The caller verifies the signed evidence (``reconcile.verify_reconciliation``). This method repeats the state
-        check inside the transaction, and refuses evidence it has already seen.
-        """
-        with self._txn() as c:
-            state = _state_of(c, authorization_id)
-            check_transition(state, State.RECONCILED)
-            digest = evidence["evidence_sha256"]
-            seen = c.execute(
-                "SELECT 1 FROM execution_events WHERE json_extract(detail_json, '$.evidence_sha256') = ?",
-                (digest,),
-            ).fetchone()
-            if seen:
-                raise ExecutionStoreError("this evidence has already been applied")
-            c.execute(
-                "UPDATE executions SET state = ?, reconciled_outcome = ?, receipt_state = ?, "
-                "receipt_event_id_pending = ?, finished_at_utc = ? WHERE authorization_id = ?",
-                (
-                    State.RECONCILED.value,
-                    outcome,
-                    ReceiptState.PENDING.value,
-                    receipt_event_id,
-                    now,
-                    authorization_id,
-                ),
-            )
-            self._append(
-                c,
-                authorization_id=authorization_id,
-                event="reconciled",
-                from_state=state,
-                to_state=State.RECONCILED.value,
-                actor=actor,
-                ts_utc=now,
-                detail={**evidence, "receipt_event_id": receipt_event_id},
-            )
-            if self._fault is not None:
-                self._fault(
-                    "reconcile_before_commit"
-                )  # test hook: a crash here must leave nothing behind
-
     def escalate(
         self,
         *,
