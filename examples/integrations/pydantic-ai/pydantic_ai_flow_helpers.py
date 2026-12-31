@@ -1,5 +1,9 @@
 """Local fixture: real SDK, real unreachable HTTP endpoint, no Core responses."""
 
+# UNAVAILABLE under the hybrid authorization contract. This example uses the retired approval, authorization or key path.
+# It stops before doing anything. Status and the migration plan: examples/HYBRID_CONTRACT_STATUS.md.
+raise SystemExit("unavailable under the hybrid authorization contract: see examples/HYBRID_CONTRACT_STATUS.md")
+
 from aigov_py.trusted import Integration, IntegrationConfig, Tool, migrate
 from pydantic_ai import DeferredToolRequests, DeferredToolResults
 from pydantic_ai_live import TOOL, GovernedTicket, make_agent

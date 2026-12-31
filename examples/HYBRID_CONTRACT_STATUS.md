@@ -1,0 +1,46 @@
+# Examples under the hybrid authorization contract
+
+Status: **unavailable**, explicitly. Each Python entry point listed below stops with a message before it does anything. The guard
+is at the top of each file. Nothing here is a supported integration until it is migrated.
+
+## Why
+
+The examples were written for the retired approval and authorization path: generic approval events (`human_approved`), a
+consequential submission with an approval event id (`submit_write`), an Ed25519 pinned authorization key, or the local key
+registry. Core refuses all of these. The hybrid contract authorizes one consequential tool, `model_promoted`, and requires an
+approval recorded through the approval lifecycle, with a hybrid authorization. See
+`docs/architecture/decision-a-cleanup-inventory.md` and `docs/architecture/separation-closure-report.md`.
+
+## Files and what migration needs
+
+| File | Retired path | Migration needs |
+|---|---|---|
+| `agent-reference/aigov_agent_reference/core_gate.py` | Core client for the retired submission | the approval lifecycle through the gateway port, `approval_flow.Authorizer` |
+| `agent-reference/aigov_agent_reference/core_policy.py` | policy with the retired approval gates | the `model_promoted` policy rule (`trusted/policy.py`) |
+| `agent-reference/aigov_agent_reference/core_trusted.py` | trusted SDK with `submit_write` | `Integration.authorize` and `execute` |
+| `agent-reference/aigov_agent_reference/gate.py` | gate on the retired approval | lifecycle approval and authorization |
+| `agent-reference/aigov_agent_reference/trusted_benchmark.py` | benchmark over the retired path | re-run against the hybrid path |
+| `agent-reference/aigov_agent_reference/trusted_scenarios.py` | scenarios with the v1 domain | hybrid bundles (`tests/hybrid_fixtures.py`) |
+| `agent-reference/negative_controls.py` | negative controls for the retired path | hybrid negative controls (see `test_trusted_executor_hybrid.py`) |
+| `agent-reference/service/trust_setup.py` | sets up the retired key registry | operator trust file (`AIGOV_AUTHORIZATION_TRUST_FILE`) |
+| `authorization-quickstart/run.py` | pinned to an older Core build and the retired flow | a new Core validation pin and the lifecycle flow |
+| `customer-integration/quickstart.py`, `acme/app.py`, `acme/validate.py` | retired approve and submit | lifecycle flow; write tools must be `model_promoted` |
+| `customer-pilot/pilot_config.py`, `pilot_launch.py`, `pilot_report.py`, `pilot_workflow.py` | retired approver actor | lifecycle flow with the gateway port |
+| `guide-driven-boundary/run.py` | retired approval | lifecycle flow |
+| `integrations/aionara/run_core.py` | retired submission | lifecycle flow |
+| `integrations/github-build-provenance/run_demo.py` | retired approval | lifecycle flow for `model_promoted` only |
+| `integrations/huggingface/smolagents_live.py` | retired adapter call | the smolagents adapter, now on `Authorizer` (done) plus the lifecycle |
+| `integrations/kubernetes-runtime-image/run_demo.py` | retired approval | lifecycle flow for `model_promoted` only |
+| `integrations/langgraph/run_demo.py` | retired approval | lifecycle flow |
+| `integrations/pydantic-ai/pydantic_ai_flow_helpers.py`, `pydantic_ai_live.py` | retired approval | lifecycle flow |
+| `integrations/temporal/run_demo.py` | retired approval | lifecycle flow |
+| `mcp-trusted-execution/approve_template_request.py` | retired approval | none: the MCP server refuses governed writes (see its tests) |
+
+Non-code files (`README.md`, `INTEGRATION.md`, `results/*.json`) describe the retired path and are kept as historical evidence. Their
+results are not regenerated.
+
+## Not migrated here, and why
+
+The migration of each example is a flow rewrite, and most flows have no approval-recording path yet: the identity gateway and its
+approval submission are not wired to a runtime in this repository. An example cannot be migrated without that. Until the gateway is
+wired, the lifecycle is exercised by `python/tests/test_trusted_core_e2e.py` (real Core) and `python/tests/test_trusted_executor_hybrid.py`.
