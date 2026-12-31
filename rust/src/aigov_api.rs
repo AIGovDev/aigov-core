@@ -260,6 +260,8 @@ pub fn enforce_policy_file_trust(
 }
 
 pub async fn build_app_state() -> Result<AppState, String> {
+    // First: a retired signing configuration refuses startup before any other setting is read.
+    crate::execution_authorization::refuse_retired_signing_configuration(|k| std::env::var(k).ok())?;
     let deployment_env = aigov_environment::resolve_from_env()?;
     refuse_fault_injection_outside_test(deployment_env)?;
     // Fail closed: a limit that cannot be read stops startup, before any other configuration is used.

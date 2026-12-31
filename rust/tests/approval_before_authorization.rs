@@ -16,9 +16,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 use tower::ServiceExt;
 
-const KID: &str = "exe-approval-test";
 /// A throwaway 32-byte seed for the single-key issuance mode. Nothing in the repository depends on it.
-const SEED_HEX: &str = "2929292929292929292929292929292929292929292929292929292929292929";
 
 async fn post(app: &axum::Router, key: &str, body: &Value) -> (StatusCode, Value) {
     let req = Request::builder()
@@ -74,7 +72,8 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     let ledger = dir.path().join("ledger");
     std::fs::create_dir_all(&ledger).unwrap();
 
-    // Issuance on (single-key mode). The built-in dev policy is in force: no policy file.
+    // Core holds no legacy signer: a consequential call needs a recorded hybrid approval, and none is issued without one.
+    // The built-in dev policy is in force: no policy file.
     for k in [
         "AIGOV_POLICY_FILE",
         "AIGOV_POLICY_DIR",
@@ -88,8 +87,6 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     }
     std::env::set_var("AIGOV_ENV", "dev");
     std::env::set_var("AIGOV_LEDGER_DIR", &ledger);
-    std::env::set_var("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX", SEED_HEX);
-    std::env::set_var("AIGOV_EXECUTION_AUTH_KEY_ID", KID);
     std::env::set_var("AIGOV_API_KEYS", "agent-k,exec-k");
     std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"agent-k":"t1","exec-k":"t1"}"#);
     std::env::set_var(

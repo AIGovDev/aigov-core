@@ -31,12 +31,6 @@ OPTIONAL_TUNING = {
     "AIGOV_MAX_CONCURRENT_REQUESTS": "default 256",
     "AIGOV_MAX_BODY_BYTES": "default 2097152",
 }
-REGISTRY_MODE = {
-    "AIGOV_KEY_REGISTRY_PATH": "key registry file (needed for registry-mode authorization)",
-    "AIGOV_KEY_REGISTRY_TRUST_FILE": "owner-only trust file for the registry roots",
-    "AIGOV_KEY_REGISTRY_ANCHOR_URL": "PostgreSQL anchor URL for the registry",
-    "AIGOV_EXECUTION_AUTH_SIGNING_SEEDS_DIR": "directory of <kid>.seed files, owner-only",
-}
 # Set in any of these names, the process refuses to start in staging or production, or the name is a test-only switch.
 FORBIDDEN_IN_TARGET = {
     "AIGOV_POLICY_FILE": "unsigned policy file: refused in staging and production",
@@ -44,8 +38,19 @@ FORBIDDEN_IN_TARGET = {
     "AIGOV_APPROVER_ALLOWLIST": "env approver list: refused in staging and production",
     "AIGOV_TEST_FAULT_INJECTION": "fault injection is test-only; a release binary refuses to start with it set",
     "AIGOV_TEST_CRASH_AT": "fault injection is test-only; a release binary refuses to start with it set",
-    "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": "environment seed: use the registry in staging and production",
 }
+# The retired execution-authorization signers. Core refuses to start while any of these is set (execution_authorization.rs), so a
+# deployment that sets one is blocked here, before a release is started. Authorizations are signed under AIGOV_AUTHORIZATION_SEED_FILE.
+RETIRED_SIGNING = {
+    "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": "retired Ed25519 seed: Core refuses to start",
+    "AIGOV_EXECUTION_AUTH_SIGNING_SEEDS_DIR": "retired Ed25519 seed directory: Core refuses to start",
+    "AIGOV_EXECUTION_AUTH_KEY_ID": "retired Ed25519 key id: Core refuses to start",
+    "AIGOV_EXECUTION_AUTH_TTL_SECONDS": "retired TTL: Core refuses to start (use AIGOV_AUTHORIZATION_TTL_SECONDS)",
+    "AIGOV_KEY_REGISTRY_PATH": "retired key registry: Core refuses to start",
+    "AIGOV_KEY_REGISTRY_TRUST_FILE": "retired key registry trust file: Core refuses to start",
+    "AIGOV_KEY_REGISTRY_ANCHOR_URL": "retired key registry anchor: Core refuses to start",
+}
+FORBIDDEN_IN_TARGET.update(RETIRED_SIGNING)
 ALIASES = {"AIGOV_DATABASE_URL": ("AIGOV_DATABASE_URL", "DATABASE_URL")}
 
 
@@ -81,14 +86,6 @@ def main(argv: list[str]) -> int:
     if names.get("AIGOV_ENVIRONMENT", "").strip() and names["AIGOV_ENVIRONMENT"].strip() != args.environment:
         problems.append(f"AIGOV_ENVIRONMENT is {names['AIGOV_ENVIRONMENT'].strip()!r}, expected {args.environment!r}")
         print(f"  [MISMATCH] AIGOV_ENVIRONMENT is not {args.environment}")
-
-    print("\nRegistry mode (needed when execution authorization is issued from the registry):")
-    registry_set = [n for n in REGISTRY_MODE if present(n)]
-    for name, note in REGISTRY_MODE.items():
-        print(f"  [{'set' if present(name) else 'not set'}] {name} - {note}")
-    if registry_set and len(registry_set) != len(REGISTRY_MODE):
-        problems.append("registry mode is partly configured")
-        print("  [INCOMPLETE] set all four registry names or none")
 
     print("\nTuning (optional; defaults apply when unset):")
     for name, note in OPTIONAL_TUNING.items():

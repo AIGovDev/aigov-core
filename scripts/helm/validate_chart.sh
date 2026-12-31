@@ -34,18 +34,15 @@ trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/no-principals.yaml" <<'YAML'
 secrets:
   AIGOV_API_KEYS_JSON: '{"render-only-key":"render-tenant"}'
-  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"
 YAML
 cat > "$TMP/no-key-mapping.yaml" <<'YAML'
 secrets:
   AIGOV_PRINCIPALS_JSON: '{"render-only-key":{"principal":"agent:render","identity":"agent:render","role":"agent","tenant":"render-tenant"}}'
-  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"
 YAML
 cat > "$TMP/principal-key-not-listed.yaml" <<'YAML'
 secrets:
   AIGOV_API_KEYS_JSON: '{"listed-key":"render-tenant"}'
   AIGOV_PRINCIPALS_JSON: '{"unlisted-key":{"principal":"agent:render","identity":"agent:render","role":"agent","tenant":"render-tenant"}}'
-  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"
 YAML
 refuse "no principals (the Core cannot issue without them)" "AIGOV_PRINCIPALS_JSON is required" -f "$TMP/no-principals.yaml"
 refuse "no API key tenant mapping" "AIGOV_API_KEYS_JSON is required" -f "$TMP/no-key-mapping.yaml"

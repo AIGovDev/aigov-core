@@ -253,6 +253,40 @@ fn mode_from_settings(s: &IssuerSettings) -> Result<Option<Mode>, String> {
     }
 }
 
+/// The variables of the retired execution-authorization signers: an Ed25519 seed or key registry held by Core. Core now signs hybrid
+/// authorizations with the operator's seed file (AIGOV_AUTHORIZATION_SEED_FILE) under the trust file, and holds no legacy signer.
+pub const RETIRED_SIGNING_ENV: &[&str] = &[
+    "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX",
+    "AIGOV_EXECUTION_AUTH_SIGNING_SEEDS_DIR",
+    "AIGOV_EXECUTION_AUTH_KEY_ID",
+    "AIGOV_EXECUTION_AUTH_TTL_SECONDS",
+    "AIGOV_KEY_REGISTRY_PATH",
+    "AIGOV_KEY_REGISTRY_TRUST_FILE",
+    "AIGOV_KEY_REGISTRY_ANCHOR_URL",
+];
+
+/// The retired variables that are set to a non-empty value, read through `lookup`. Pure, so it is tested without the process environment.
+pub fn retired_signing_variables_set(lookup: impl Fn(&str) -> Option<String>) -> Vec<&'static str> {
+    RETIRED_SIGNING_ENV
+        .iter()
+        .copied()
+        .filter(|k| lookup(k).is_some_and(|v| !v.trim().is_empty()))
+        .collect()
+}
+
+/// Startup refusal. A retired signing variable is never ignored: Core refuses to start while one is configured.
+pub fn refuse_retired_signing_configuration(lookup: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    let set = retired_signing_variables_set(lookup);
+    if set.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "refusing to start: retired execution-authorization signing is configured ({}). Core signs hybrid authorizations with \
+         AIGOV_AUTHORIZATION_SEED_FILE and AIGOV_AUTHORIZATION_TRUST_FILE. Remove the retired variables.",
+        set.join(", ")
+    ))
+}
+
 /// Load issuance settings from the environment. Without a seed or a registry, issuance is disabled and consequential calls
 /// are accepted without an authorization (the pre-existing behaviour).
 pub fn init_from_env() -> Result<(), String> {
@@ -1492,5 +1526,46 @@ pub async fn registry_key_record(
             Ok(view.keys.get(kid).cloned())
         }
         _ => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod retired_signing_refusal {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn no_retired_variable_is_accepted() {
+        let none = env(&[("AIGOV_AUTHORIZATION_SEED_FILE", "/x")]);
+        assert!(refuse_retired_signing_configuration(|k| none.get(k).cloned()).is_ok());
+    }
+
+    #[test]
+    fn each_retired_variable_refuses_startup_and_is_named() {
+        for var in RETIRED_SIGNING_ENV {
+            let set = env(&[(var, "1")]);
+            let err = refuse_retired_signing_configuration(|k| set.get(k).cloned()).unwrap_err();
+            assert!(err.contains("retired execution-authorization signing"), "{err}");
+            assert!(err.contains(var), "{err}");
+        }
+    }
+
+    #[test]
+    fn an_empty_or_blank_retired_variable_is_not_configuration() {
+        let blank = env(&[("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX", "   "), ("AIGOV_KEY_REGISTRY_PATH", "")]);
+        assert!(refuse_retired_signing_configuration(|k| blank.get(k).cloned()).is_ok());
+    }
+
+    #[test]
+    fn every_retired_variable_is_listed_once() {
+        let mut seen = std::collections::HashSet::new();
+        for var in RETIRED_SIGNING_ENV {
+            assert!(seen.insert(*var), "{var} listed twice");
+        }
+        assert_eq!(seen.len(), 7);
     }
 }
