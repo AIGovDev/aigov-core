@@ -44,3 +44,19 @@ results are not regenerated.
 The migration of each example is a flow rewrite, and most flows have no approval-recording path yet: the identity gateway and its
 approval submission are not wired to a runtime in this repository. An example cannot be migrated without that. Until the gateway is
 wired, the lifecycle is exercised by `python/tests/test_trusted_core_e2e.py` (real Core) and `python/tests/test_trusted_executor_hybrid.py`.
+
+## The canonical quickstart: why it is blocked, not migrated
+
+`authorization-quickstart` is pinned to a published historical reproducibility asset: a Linux x86-64 Core binary (`aigov_audit`, Core
+`b5c898ec`, SHA-256 pinned in `quickstart.sh`) and an SDK wheel (`aigov_py-0.4.0rc1`, pinned). That archive is preserved unchanged as
+historical evidence. Migrating the quickstart means a new pinned artifact pair built for the hybrid contract. This environment cannot
+produce the Linux x86-64 Core artifact, and a locally built macOS binary would not be the artifact the quickstart pins. The migration is
+therefore blocked on a release artifact. Its run script stays disabled until that artifact exists and is pinned.
+
+## Gateway integration: where it is validated
+
+The identity gateway's approval path is validated in the Compliance Engine's isolated tests against a real Core process on PostgreSQL:
+`approval_identity_http`, `approval_identity_db`, `approval_lifecycle_http`, `w8_scenarios_pg` and `hybrid_promotion_e2e_pg` (engine
+branch `agent/aigov-separation-integration`). A production gateway is not wired to any runtime in this repository, and this record does
+not claim one.
+
