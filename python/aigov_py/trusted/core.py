@@ -126,6 +126,23 @@ class CoreClient:
         self.samples.append((event.event_type, decision.latency_ms))
         return decision
 
+    def commit(self, event: EvidenceEvent) -> tuple[bool, str]:
+        """Commit a consequential operation at Core. Returns (True, "committed") when Core records it, or (False, reason).
+
+        Core's stable refusal code becomes the reason in lowercase (APPROVAL_CONSUMED -> approval_consumed). Anything that is not a
+        definitive answer from Core is ``core_unavailable``: nothing was recorded, and the caller may retry the same event.
+        """
+        try:
+            self._sdk.submit_evidence(event)
+        except ServiceHTTPError as exc:
+            code, _message = _error(exc.body)
+            if exc.status_code in (400, 401, 403, 404, 409, 422):
+                return False, (code or f"http_{exc.status_code}").lower()
+            return False, "core_unavailable"
+        except (TransportError, MalformedResponse):
+            return False, "core_unavailable"
+        return True, "committed"
+
     def _submit(self, event: EvidenceEvent) -> CoreDecision:
         started = time.perf_counter()
         try:

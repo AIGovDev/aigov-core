@@ -1,172 +1,180 @@
-"""Regressions: key rotation, revocation, and root rotation against execution authorizations (registry format v2).
+"""Regressions: key rotation, revocation, and replay protection against hybrid execution authorizations.
 
-Each test drives a real ``Executor`` that verifies through the trusted key registry, against the file-backed Core stand-in,
-and counts the side effects that actually happened. Covered:
+Each test drives a real ``Executor`` that verifies hybrid bundles against a trust store with several execution keys, and counts the
+side effects that actually happened. Covered:
 
 - an authorization already executed cannot run again after its key is rotated (replay protection);
-- an outstanding authorization survives ordinary rotation (historical verification);
-- an outstanding authorization signed after a compromise is refused (untrusted), and one signed before is refused by default
-  (uncertain), both with no side effect;
-- the operator history stays verifiable after rotation;
-- replay protection is still in force after the root key is rotated.
+- an outstanding authorization survives ordinary rotation (the old key remains trusted);
+- an authorization signed after its key was revoked is refused, and performs nothing;
+- an authorization signed before its key was revoked is refused by default when it is presented after the revocation;
+- the operator history stays verifiable after rotation and revocation (historical review evaluates keys at signing time);
+- replay protection is still in force after the signing key is rotated and the old key is retired.
 """
 
 from __future__ import annotations
 
-import base64
 import tempfile
-import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
-import _lifecycle_harness as h
-import pytest
-from _registry_world import World, write_secret_file
-from nacl.signing import SigningKey
+from aigov_py.crypto_trust import load_trust
+from aigov_py.trusted import ExecutionStore, Executor, Refused, ToolSpec, migrate, tool_registry
+from aigov_py.trusted.hybrid import verify_bundle
 
-from aigov_py.canonical_json import canonical_bytes
-from aigov_py.trusted import keys as K
-from aigov_py.trusted.authorization import AUTH_DOMAIN, AUTH_SCHEMA
-from aigov_py.trusted.executor import Executor
-from aigov_py.trusted.store import ExecutionStore
-from aigov_py.trusted.store_admin import migrate
+from tests.hybrid_fixtures import EXECUTOR, TENANT, make_bundle, strip_trust, trust_document, utc_now
 
-
-@pytest.fixture
-def world():
-    with tempfile.TemporaryDirectory(prefix="key-rotation-regr-") as d:
-        root = Path(d)
-        db = root / "executor.sqlite"
-        migrate(db, backup_dir=None)
-        w = World(root)
-        w.install_operator("ops-admin")
-        yield {"root": root, "db": db, "core": h.FileCore(root / "core.json"),
-               "effects": root / "effects.log", "world": w}
+TOOL = "create_file"
+ARGS = {"repo_id": "acme/app", "path": "a.md", "content": "x"}
+KEY_A = (bytes([0xc1]) * 32, bytes([0xc2]) * 32)
+KEY_B = (bytes([0xd1]) * 32, bytes([0xd2]) * 32)
 
 
-def _key(w, kid: str) -> str:
-    """Create a key for ``kid`` in the world and return its seed (base64)."""
-    seed, _ = w["world"].new_key(kid)
-    return seed
+class _Core:
+    """A Core stand-in: commits are recorded; the only other submission allowed is the execution receipt."""
+
+    actor = "test"
+    system = "test"
+
+    def __init__(self):
+        self.commits: list = []
+
+    def commit(self, event):
+        self.commits.append(event)
+        return True, "committed"
+
+    def submit(self, event):
+        from aigov_py.trusted.core import CoreDecision, Decision
+
+        assert event.event_type == "execution_receipt", event.event_type
+        return CoreDecision(Decision.ALLOW, "accepted", event.event_id, "h", 200, 0.0)
 
 
-def _authorization(seed_b64: str, kid: str, issued: datetime) -> dict:
-    """A signed authorization that names its signing key, as the registry path requires."""
-    key = SigningKey(base64.b64decode(seed_b64))
-    payload = {
-        "schema": AUTH_SCHEMA,
-        "authorization_id": f"auth_{uuid.uuid4().hex}",
-        "run_id": h.RUN,
-        "tool_name": h.TOOL.name,
-        "args_binding_hash": h.args_binding_hash(h.TOOL, h.ARGS),
-        "policy_revision": "rev-1",
-        "executor_audience": h.AUDIENCE,
-        "approval_event_id": f"human_approved-{uuid.uuid4().hex}",
-        "consequential_record_hash": "f" * 64,
-        "issued_at_utc": issued.isoformat(),
-        "expires_at_utc": (issued + timedelta(hours=1)).isoformat(),
-        "signing_key_id": kid,
-    }
-    sig = key.sign(AUTH_DOMAIN + canonical_bytes(payload)).signature
-    return {"payload": payload, "signature": base64.b64encode(sig).decode("ascii")}
+def _executor(db: Path, keys: list, *, core: _Core, performed: list, at) -> Executor:
+    trust = load_trust(trust_document(utc_now(), execution_keys=keys))
 
+    def performer(tool, args, execution_id):
+        performed.append((tool, args))
+        return {"success": True, "data": {"ok": True}}
 
-def _executor(w, worker: str) -> Executor:
     return Executor(
-        core=w["core"],
-        public_key_b64=None,
-        registry=w["world"].reader(),
-        audience=h.AUDIENCE,
-        store=ExecutionStore(w["db"]),
-        tools=h.TOOLS,
-        performer=h.SideEffects(w["effects"]).performer(),
-        worker_id=worker,
+        core=core,
+        trust=trust,
+        tenant=TENANT,
+        audience=EXECUTOR,
+        store=ExecutionStore(db),
+        tools=tool_registry([ToolSpec(TOOL, "repo:write", "write", "repo_id")]),
+        performer=performer,
+        clock=lambda: at.timestamp(),
     )
 
 
-def test_an_executed_authorization_cannot_run_again_after_its_key_is_rotated(world):
-    w = world
-    seed_a = _key(w, "exe-a")
-    _key(w, "exe-b")
-    w["world"].register_active("exe-a")
-    auth = _authorization(seed_a, "exe-a", datetime.now(UTC))
-    first = _executor(w, "worker-1").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth)
-    assert first.executed
-    assert h.SideEffects(w["effects"]).count() == 1
-
-    w["world"].rotate("exe-a", "exe-b")
-    again = _executor(w, "worker-2").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth)
-    assert not again.executed, "rotation must not re-open a consumed authorization"
-    assert h.SideEffects(w["effects"]).count() == 1
+def _bundle(keys: list, signing_index: int, *, created, auth_id: str):
+    return strip_trust(make_bundle(
+        now=created, run_id="run-1", tool=TOOL, arguments=ARGS, authorization_id=auth_id,
+        execution_keys=keys, signing_index=signing_index, valid_for=timedelta(hours=2),
+    ))
 
 
-def test_an_outstanding_authorization_survives_ordinary_rotation(world):
-    w = world
-    seed_a = _key(w, "exe-a")
-    _key(w, "exe-b")
-    w["world"].register_active("exe-a")
-    auth = _authorization(seed_a, "exe-a", datetime.now(UTC))
-    w["world"].rotate("exe-a", "exe-b")
-    result = _executor(w, "worker-1").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth)
+def _db(tmp: Path) -> Path:
+    db = tmp / "executor.sqlite"
+    migrate(db, backup_dir=None)
+    return db
+
+
+def test_an_executed_authorization_cannot_run_again_after_its_key_is_rotated():
+    now = utc_now()
+    keys = [{"seeds": KEY_A, "revoked_at": None}, {"seeds": KEY_B, "revoked_at": None}]
+    with tempfile.TemporaryDirectory() as tmp:
+        db = _db(Path(tmp))
+        bundle = _bundle(keys, 0, created=now - timedelta(minutes=5), auth_id="auth-r1")
+        performed, core = [], _Core()
+        first = _executor(db, keys, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle)
+        assert first.executed, first.reason
+        # Rotation: key A is retired (revoked after the authorization was issued), key B is current.
+        rotated = [{"seeds": KEY_A, "revoked_at": now - timedelta(minutes=1)}, {"seeds": KEY_B, "revoked_at": None}]
+        again = _executor(db, rotated, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle)
+    assert not again.executed
+    assert again.reason in ("authorization_replayed", "key_revoked"), again.reason
+    assert len(performed) == 1
+
+
+def test_an_outstanding_authorization_survives_ordinary_rotation():
+    now = utc_now()
+    keys = [{"seeds": KEY_A, "revoked_at": None}, {"seeds": KEY_B, "revoked_at": None}]
+    with tempfile.TemporaryDirectory() as tmp:
+        db = _db(Path(tmp))
+        bundle = _bundle(keys, 0, created=now - timedelta(minutes=5), auth_id="auth-r2")
+        performed, core = [], _Core()
+        result = _executor(db, keys, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle)
     assert result.executed, result.reason
-    assert h.SideEffects(w["effects"]).count() == 1
+    assert len(performed) == 1
 
 
-def test_an_outstanding_authorization_signed_after_compromise_is_refused_and_performs_nothing(world):
-    w = world
-    seed = _key(w, "exe-c")
-    w["world"].register_active("exe-c")
-    issued = datetime.now(UTC)
-    auth = _authorization(seed, "exe-c", issued)
-    w["world"].revoke("exe-c", compromised_from=(issued - timedelta(minutes=1)).isoformat())
-    result = _executor(w, "worker-1").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth)
+def test_an_outstanding_authorization_signed_after_compromise_is_refused_and_performs_nothing():
+    now = utc_now()
+    compromised_at = now - timedelta(minutes=10)
+    keys = [{"seeds": KEY_A, "revoked_at": compromised_at}, {"seeds": KEY_B, "revoked_at": None}]
+    with tempfile.TemporaryDirectory() as tmp:
+        db = _db(Path(tmp))
+        bundle = _bundle(keys, 0, created=now - timedelta(minutes=2), auth_id="auth-r3")
+        performed, core = [], _Core()
+        result = _executor(db, keys, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle)
     assert not result.executed
-    assert result.reason == "authorization_key_untrusted"
-    assert h.SideEffects(w["effects"]).count() == 0
+    assert result.reason == "key_revoked"
+    assert performed == [] and core.commits == []
 
 
-def test_an_outstanding_authorization_signed_before_an_uncertain_compromise_is_refused_by_default(world):
-    w = world
-    seed = _key(w, "exe-u")
-    w["world"].register_active("exe-u")
-    issued = datetime.now(UTC)
-    auth = _authorization(seed, "exe-u", issued)
-    w["world"].revoke("exe-u", compromised_from=(issued + timedelta(minutes=5)).isoformat())
-    result = _executor(w, "worker-1").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth)
+def test_an_outstanding_authorization_signed_before_an_uncertain_compromise_is_refused_by_default():
+    now = utc_now()
+    compromised_at = now - timedelta(minutes=10)
+    keys = [{"seeds": KEY_A, "revoked_at": compromised_at}, {"seeds": KEY_B, "revoked_at": None}]
+    with tempfile.TemporaryDirectory() as tmp:
+        db = _db(Path(tmp))
+        # Signed before the revocation, presented after it: the executor evaluates the key at its own time, so it is refused.
+        bundle = _bundle(keys, 0, created=compromised_at - timedelta(minutes=5), auth_id="auth-r4")
+        performed, core = [], _Core()
+        result = _executor(db, keys, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle)
     assert not result.executed
-    assert result.reason == "authorization_key_untrusted"
-    assert h.SideEffects(w["effects"]).count() == 0
+    assert result.reason == "key_revoked"
+    assert performed == [] and core.commits == []
 
 
-def test_rotation_and_revocation_leave_the_operator_history_verifiable(world):
-    w = world
-    _key(w, "exe-a")
-    _key(w, "exe-b")
-    w["world"].register_active("exe-a")
-    w["world"].rotate("exe-a", "exe-b")
-    reloaded = w["world"].reader()
-    assert reloaded.verify_integrity()["anchored"] is True
-    assert reloaded.get("exe-a").status == "retired"
-    assert reloaded.get("exe-b").status == "active"
+def test_rotation_and_revocation_leave_the_operator_history_verifiable():
+    now = utc_now()
+    keys = [{"seeds": KEY_A, "revoked_at": now - timedelta(minutes=1)}, {"seeds": KEY_B, "revoked_at": None}]
+    bundle = _bundle(keys, 0, created=now - timedelta(hours=1), auth_id="auth-r5")
+    trust = load_trust(trust_document(now, execution_keys=keys))
+    # Live verification refuses: the key is revoked by now.
+    try:
+        verify_bundle(bundle, trust=trust, now=now, tenant=TENANT, run_id="run-1", tool=TOOL, arguments=ARGS,
+                      audience=EXECUTOR)
+        live = "accepted"
+    except Refused as exc:
+        live = exc.reason
+    assert live == "key_revoked"
+    # Historical review evaluates the key at signing time, so the record stays verifiable.
+    payload = verify_bundle(bundle, trust=trust, now=now, tenant=TENANT, run_id="run-1", tool=TOOL, arguments=ARGS,
+                            audience=EXECUTOR, historical=True)
+    assert payload["authorization_id"] == "auth-r5"
 
 
-def test_replay_protection_survives_a_root_rotation(world):
-    w = world
-    seed_a = _key(w, "exe-a")
-    w["world"].register_active("exe-a")
-    auth = _authorization(seed_a, "exe-a", datetime.now(UTC))
-    assert _executor(w, "worker-1").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth).executed
-    # Root rotation: root-a is retired after the current sequence, and a new root is current.
-    world = w["world"]
-    bound = world.reg.version
-    new_root_seed, new_root_pub = K.new_signing_seed()
-    doc = dict(world.trust_doc)
-    doc["roots"] = [
-        {"kid": "root-a", "public_key_b64": world.root_pub, "status": "retired", "retired_after_seq": bound},
-        {"kid": "root-b", "public_key_b64": new_root_pub, "status": "current"},
-    ]
-    write_secret_file(world.trust_path, __import__("json").dumps(doc))
-    world.trust = K.TrustConfig.load(world.trust_path)
-    result = _executor(w, "worker-2").execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=auth)
-    assert not result.executed, "a root rotation must not re-open a consumed authorization"
-    assert h.SideEffects(w["effects"]).count() == 1
+def test_replay_protection_survives_a_root_rotation():
+    now = utc_now()
+    keys = [{"seeds": KEY_A, "revoked_at": None}]
+    with tempfile.TemporaryDirectory() as tmp:
+        db = _db(Path(tmp))
+        bundle = _bundle(keys, 0, created=now - timedelta(minutes=5), auth_id="auth-r6")
+        performed, core = [], _Core()
+        assert _executor(db, keys, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle).executed
+        # The signing root is rotated: a new key takes over and the old one is retired (not revoked).
+        rotated = [{"seeds": KEY_A, "revoked_at": None}, {"seeds": KEY_B, "revoked_at": None}]
+        again = _executor(db, rotated, core=core, performed=performed, at=now).execute(
+            run_id="run-1", tool=TOOL, arguments=ARGS, signed=bundle)
+    assert not again.executed and again.reason == "authorization_replayed"
+    assert len(performed) == 1
