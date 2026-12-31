@@ -441,6 +441,10 @@
   {
    "module": "tests/test_customer_integration.py",
    "reason": "Pending migration (consumer, WS4): configures a write tool (pay_vendor) that Core does not authorize; IntegrationConfig now refuses it. Migrate to model_promoted or assert the refusal. Not counted as passing."
+  },
+  {
+   "module": "tests/test_agent_reference_integration.py",
+   "reason": "Pending migration (consumer, WS4): imports the agent-reference example package, which is explicitly unavailable under the hybrid contract (examples/HYBRID_CONTRACT_STATUS.md). Not counted as passing."
   }
  ]
 }
