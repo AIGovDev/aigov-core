@@ -394,83 +394,38 @@ _MCP_TEMPLATE_TOOL = "aigov_generate_audit_report_template"
 _SAFE_CORE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$")
 
 
-def _trusted_runtime_config() -> dict[str, str]:
-    """Load the separate agent/executor credentials required by trusted execution."""
-    names = {
-        "core_url": "AIGOV_RUNTIME_AUTH_URL",
-        "agent_key": "AIGOV_AGENT_API_KEY",
-        "executor_key": "AIGOV_EXECUTOR_API_KEY",
-        "public_key": "AIGOV_EXECUTION_AUTH_PUBLIC_KEY_B64",
-        "audience": "AIGOV_EXECUTOR_AUDIENCE",
-        "store_path": "AIGOV_EXECUTOR_STORE_PATH",
-    }
-    values = {
-        key: (os.environ.get(env_name) or "").strip()
-        for key, env_name in names.items()
-    }
-    missing = [env_name for key, env_name in names.items() if not values[key]]
-    if missing:
-        raise ValueError("trusted MCP execution is not configured: " + ", ".join(missing))
-    for key in ("agent_key", "executor_key"):
-        if len(values[key]) > 4096 or "\r" in values[key] or "\n" in values[key]:
-            raise ValueError("trusted MCP API credential is invalid")
-    if values["agent_key"] == values["executor_key"]:
-        raise ValueError("agent and executor must use separate API credentials")
+_GOVERNED_WRITE_UNAVAILABLE_MESSAGE = (
+    "Governed writes through this server are unavailable. Core issues execution authorizations only for "
+    "model_promoted, so no approval of a report write can be executed. Use dry_run=true for a local preview."
+)
+
+
+def _governed_write_unavailable(arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """Refuse a governed write before any Core request, approval or file write.
+
+    The request is still validated, so a malformed call gets its own error. A well-formed call is refused as unavailable: no approval is
+    requested for an operation that Core cannot authorize, and no retired signing key or approval event is consulted.
+    """
     try:
-        parsed = urlsplit(values["core_url"])
-        local_hosts = {"localhost", "127.0.0.1", "::1"}
-        if (
-            not parsed.hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-            or (
-                parsed.scheme != "https"
-                and not (parsed.scheme == "http" and parsed.hostname in local_hosts)
-            )
-        ):
-            raise ValueError
-        public_key = base64.b64decode(values["public_key"], validate=True)
-    except (ValueError, TypeError) as exc:
-        raise ValueError("trusted MCP Core URL or authorization public key is invalid") from exc
-    if len(public_key) != 32:
-        raise ValueError("trusted MCP authorization public key must decode to 32 bytes")
-    if not _SAFE_CORE_ID.fullmatch(values["audience"]):
-        raise ValueError("trusted MCP executor audience is invalid")
-    return values
+        _template_arguments(arguments)
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "error": "invalid_write_arguments", "reason": type(exc).__name__}
+    return {
+        "ok": False,
+        "error": "governed_write_unavailable",
+        "reason": "core_authorizes_model_promoted_only",
+        "message": _GOVERNED_WRITE_UNAVAILABLE_MESSAGE,
+    }
 
 
-def _trusted_sdk() -> tuple[Any, ...]:
-    """Import the already-shipped trusted execution SDK only when a governed write is requested."""
-    from aigov_py.trusted import (
-        AgentActor,
-        CoreClient,
-        Decision,
-        ExecutionStore,
-        Executor,
-        ToolSpec,
-        args_binding_hash,
-    )
-
-    return (
-        AgentActor,
-        CoreClient,
-        Decision,
-        ExecutionStore,
-        Executor,
-        ToolSpec,
-        args_binding_hash,
-    )
+def _request_template_approval(arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """Refused: a request would invite an approval that could never be executed (see _governed_write_unavailable)."""
+    return _governed_write_unavailable(arguments)
 
 
-def _template_tool_spec(ToolSpec: Any) -> Any:
-    return ToolSpec(
-        _MCP_TEMPLATE_TOOL,
-        action="docs:write",
-        kind="write",
-        resource_key="stem",
-    )
+def _execute_approved_template(arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """Refused: an approved template write cannot be authorized by Core (see _governed_write_unavailable)."""
+    return _governed_write_unavailable(arguments)
 
 
 def _template_arguments(arguments: Mapping[str, Any]) -> dict[str, Any]:
@@ -487,167 +442,6 @@ def _template_arguments(arguments: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(force, bool):
         raise TypeError("force must be a boolean")
     return {"stem": stem, "force": force}
-
-
-def _request_template_approval(arguments: Mapping[str, Any]) -> dict[str, Any]:
-    """Record a write request. An independent approver must approve it before execution."""
-    try:
-        config = _trusted_runtime_config()
-        (
-            AgentActor,
-            CoreClient,
-            Decision,
-            _Store,
-            _Executor,
-            ToolSpec,
-            args_binding_hash,
-        ) = _trusted_sdk()
-        supplied_run_id = arguments.get("run_id")
-        if supplied_run_id is not None and not isinstance(supplied_run_id, str):
-            raise ValueError("run_id must be a string")
-        run_id = supplied_run_id or f"run-{uuid.uuid4().hex}"
-        if not _SAFE_CORE_ID.fullmatch(run_id):
-            raise ValueError("run_id is invalid")
-        tool_call_id = f"mcp-call-{uuid.uuid4().hex}"
-        tool = _template_tool_spec(ToolSpec)
-        core = CoreClient(
-            config["core_url"],
-            config["agent_key"],
-            actor="mcp-agent",
-            system="aigov-mcp",
-        )
-        actor = AgentActor(core, run_id, {tool.name: tool})
-        business_args = _template_arguments(arguments)
-        decision = actor.request_approval(tool.name, business_args, tool_call_id)
-        if decision.decision != Decision.ALLOW or not decision.event_id:
-            return {
-                "ok": False,
-                "error": "approval_request_refused",
-                "reason": decision.reason,
-                "decision": decision.decision.value,
-            }
-        return {
-            "ok": True,
-            "approval_status": "pending_human_approval",
-            "run_id": run_id,
-            "tool_call_id": tool_call_id,
-            "request_event_id": decision.event_id,
-            "args_binding_hash": args_binding_hash(tool, business_args),
-            "target_path": f"docs/reports/{business_args['stem']}.md",
-            "policy_revision": decision.policy_revision,
-            "hint": (
-                "A separately authenticated approver must approve this exact request "
-                "before the write can execute."
-            ),
-        }
-    except Exception as exc:  # noqa: BLE001 - all configuration and transport failures must deny
-        return {
-            "ok": False,
-            "error": "trusted_authorization_unavailable",
-            "reason": type(exc).__name__,
-        }
-
-
-def _execute_approved_template(arguments: Mapping[str, Any]) -> dict[str, Any]:
-    """Submit the approved call to Core and execute only through the trusted SDK executor."""
-    try:
-        config = _trusted_runtime_config()
-        (
-            AgentActor,
-            CoreClient,
-            Decision,
-            ExecutionStore,
-            Executor,
-            ToolSpec,
-            _args_hash,
-        ) = _trusted_sdk()
-        run_id = arguments.get("run_id")
-        tool_call_id = arguments.get("tool_call_id")
-        approval_event_id = arguments.get("approval_event_id")
-        identifiers = (run_id, tool_call_id, approval_event_id)
-        if not all(
-            isinstance(value, str) and _SAFE_CORE_ID.fullmatch(value)
-            for value in identifiers
-        ):
-            raise ValueError(
-                "run_id, tool_call_id, and approval_event_id must be safe identifiers"
-            )
-        business_args = _template_arguments(arguments)
-        tool = _template_tool_spec(ToolSpec)
-        tools = {tool.name: tool}
-        agent_core = CoreClient(
-            config["core_url"],
-            config["agent_key"],
-            actor="mcp-agent",
-            system="aigov-mcp",
-        )
-        agent = AgentActor(agent_core, run_id, tools)
-        decision = agent.submit_write(tool.name, business_args, tool_call_id, approval_event_id)
-        if decision.decision != Decision.ALLOW or not decision.authorization:
-            return {
-                "ok": False,
-                "error": "execution_authorization_refused",
-                "reason": decision.reason,
-                "decision": decision.decision.value,
-            }
-
-        executor_core = CoreClient(
-            config["core_url"],
-            config["executor_key"],
-            actor="mcp-executor",
-            system="aigov-mcp",
-        )
-
-        performed: list[dict[str, Any]] = []
-
-        def perform(_tool: str, args: dict[str, Any], _execution_id: str) -> dict[str, Any]:
-            result = tool_aigov_generate_audit_report_template(
-                stem=args.get("stem"), force=args["force"], dry_run=False
-            )
-            performed.append(result)
-            return {
-                "success": bool(result.get("ok") and result.get("wrote_file")),
-                "data": {"path": result.get("path"), "wrote_file": result.get("wrote_file")},
-                "blocked_reason": result.get("error"),
-            }
-
-        store = ExecutionStore(Path(config["store_path"]))
-        executor = Executor(
-            core=executor_core,
-            public_key_b64=config["public_key"],
-            audience=config["audience"],
-            store=store,
-            tools=tools,
-            performer=perform,
-        )
-        outcome = executor.execute(
-            run_id=run_id,
-            tool=tool.name,
-            arguments=business_args,
-            signed=decision.authorization,
-        )
-        response = {
-            "ok": outcome.executed and outcome.reason == "executed",
-            "error": (
-                None
-                if outcome.executed and outcome.reason == "executed"
-                else "execution_refused"
-            ),
-            "reason": outcome.reason,
-            "authorization_id": outcome.authorization_id,
-            "receipt_recorded": outcome.receipt_recorded,
-            "execution_state": outcome.execution_state,
-        }
-        if performed:
-            response["path"] = performed[0].get("path")
-            response["wrote_file"] = performed[0].get("wrote_file", False)
-        return response
-    except Exception as exc:  # noqa: BLE001 - all auth, storage, and transport failures must deny
-        return {
-            "ok": False,
-            "error": "trusted_authorization_unavailable",
-            "reason": type(exc).__name__,
-        }
 
 
 def tool_aigov_generate_audit_report_template(
@@ -789,19 +583,14 @@ _MCP_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "aigov_generate_audit_report_template",
         "description": (
-            "[write; trusted execution required] Create docs/reports/<stem>.md. For a real write, "
-            "first request and obtain separate human approval, then provide its run_id, tool_call_id, "
-            "and approval_event_id here. Core issues a signed execution authorization and the local "
-            "trusted executor verifies it before writing. Use dry_run=true for a local preview."
+            "[write; unavailable through this server] Create docs/reports/<stem>.md. A real write is refused: "
+            "Core authorizes only model_promoted. Use dry_run=true for a local preview."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "stem": {"type": "string"},
                 "force": {"type": "boolean", "default": False},
-                "run_id": {"type": "string"},
-                "tool_call_id": {"type": "string"},
-                "approval_event_id": {"type": "string"},
                 "dry_run": {
                     "type": "boolean",
                     "default": False,
@@ -1002,29 +791,18 @@ def main(argv: list[str] | None = None) -> int:
 
     p_tpl = sub.add_parser(
         "aigov-generate-audit-report-template",
-        help="Preview a report template or execute an approved template write.",
+        help="Preview a report template. A real write is unavailable through this server.",
     )
     p_tpl.add_argument("--stem", default=None, help="Filename stem (no extension).")
     p_tpl.add_argument("--force", action="store_true", help="Overwrite if exists.")
     p_tpl.add_argument("--dry-run", action="store_true", help="Print preview JSON only; do not write.")
-    p_tpl.add_argument("--run-id", help="Run ID returned by the MCP approval request.")
-    p_tpl.add_argument("--tool-call-id", help="Tool call ID returned by the MCP approval request.")
-    p_tpl.add_argument("--approval-event-id", help="Human approval event ID.")
     p_tpl.set_defaults(
         func=lambda ns: _emit(
             tool_aigov_generate_audit_report_template(
                 stem=ns.stem, force=ns.force, dry_run=True
             )
             if ns.dry_run
-            else _execute_approved_template(
-                {
-                    "stem": ns.stem,
-                    "force": ns.force,
-                    "run_id": ns.run_id,
-                    "tool_call_id": ns.tool_call_id,
-                    "approval_event_id": ns.approval_event_id,
-                }
-            )
+            else _execute_approved_template({"stem": ns.stem, "force": ns.force})
         )
     )
 
