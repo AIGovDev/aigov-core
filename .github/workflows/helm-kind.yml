@@ -103,7 +103,7 @@ jobs:
         env:
           PGSERVICEFILE: ${{ runner.temp }}/aigov-doctor-pg-service.conf
           PGSERVICE: aigov-doctor
-          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
           set -euo pipefail
           command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
