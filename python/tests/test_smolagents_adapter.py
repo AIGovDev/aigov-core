@@ -1,6 +1,9 @@
+import importlib.util
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -343,3 +346,111 @@ def test_smolagents_tool_rejects_host_approval_fields_in_model_schema():
             },
         )
     executor.execute.assert_not_called()
+
+
+def test_smolagents_live_ticket_controls_offline_checkpoints(tmp_path):
+    pytest.importorskip("smolagents")
+    example_path = (
+        Path(__file__).resolve().parents[2]
+        / "examples/integrations/huggingface/smolagents_live.py"
+    )
+    spec = importlib.util.spec_from_file_location("smolagents_live", example_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    work = tmp_path / "work"
+    work.mkdir()
+    checkpoint_dir = tmp_path / "ticket-evidence"
+
+    approvals: dict[str, bool] = {}
+    seq = count(1)
+    executor_calls: list[dict[str, object]] = []
+
+    agent = Mock()
+    agent.run_id = "offline-ticket-run"
+    agent.tools = {
+        "resolve_ticket": ToolSpec("resolve_ticket", "ticket:resolve", "write")
+    }
+    agent.request_approval.side_effect = lambda *_args: CoreDecision(
+        Decision.ALLOW,
+        "request_recorded",
+        f"req-{next(seq)}",
+        "record-hash",
+        200,
+        1,
+        policy_revision="policy-1",
+    )
+
+    def submit_write(_tool, _arguments, _call_id, approval_event_id):
+        if approvals.get(approval_event_id):
+            return CoreDecision(
+                Decision.ALLOW,
+                "approved",
+                f"auth-{next(seq)}",
+                "record-hash",
+                200,
+                1,
+                authorization={"fixture": True},
+            )
+        return CoreDecision(Decision.DENY, "denied", None, None, 403, 0)
+
+    agent.submit_write.side_effect = submit_write
+
+    def execute(*, run_id, tool, arguments, signed):
+        execution_id = f"exec-{len(executor_calls) + 1}"
+        executor_calls.append(
+            {
+                "run_id": run_id,
+                "tool": tool,
+                "arguments": arguments,
+                "signed": signed,
+            }
+        )
+        module.apply_ticket_effect(work, arguments, execution_id)
+        return Mock(executed=True, reason="ok", receipt_recorded=True)
+
+    executor = Mock()
+    executor.execute.side_effect = execute
+
+    class OfflineIntegration:
+        def __init__(self):
+            self.agent = agent
+            self.executor = executor
+
+        def approve(
+            self, _approver, _request, _tool, _arguments, _call_id, *, approve=True
+        ):
+            event_id = f"approval-{next(seq)}"
+            approvals[event_id] = approve
+            return CoreDecision(Decision.ALLOW, "recorded", event_id, "hash", 200, 1)
+
+    cases = module.exercise_ticket_controls(
+        OfflineIntegration(), work, checkpoint_dir=checkpoint_dir
+    )
+
+    assert [
+        (case["case"], case["before"], case["after"], case["effect_count"])
+        for case in cases
+    ] == [
+        ("denied", "pending", "pending", 0),
+        ("approved", "pending", "resolved", 1),
+        ("approved_noop", "resolved", "resolved", 0),
+    ]
+    assert len(executor_calls) == 2
+
+    expected_checkpoints = [
+        ("00-initial.sqlite", ("pending", 0)),
+        ("01-denied.sqlite", ("pending", 0)),
+        ("02-approved.sqlite", ("resolved", 1)),
+        ("03-approved_noop.sqlite", ("resolved", 1)),
+    ]
+    for filename, expected in expected_checkpoints:
+        db_path = checkpoint_dir / filename
+        assert db_path.is_file()
+        with sqlite3.connect(db_path) as db:
+            row = db.execute(
+                "SELECT state, (SELECT count(*) FROM effects) "
+                "FROM ticket WHERE id = 'T-17'"
+            ).fetchone()
+        assert row == expected
