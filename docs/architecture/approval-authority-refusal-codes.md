@@ -1,7 +1,6 @@
 # Approval authority: refusal codes (W4 deliverable)
 
-Status: complete for the endpoints of the contract (`docs/architecture/approval-authority-http-contract.md`, sections 3.1 to 3.6, as
-recovered from commit `d7a54b1c`). Each contract code is listed with what Core emits, where it is pinned, and its status.
+Status: complete for the W4 refusal-code reconciliation on the recorded scope. The [original contract](approval-authority-http-contract.md) (sections 3.1–3.6, originally drafted at `d7a54b1c`) is now preserved exactly from PR #740. See [contract reconciliation](approval-authority-http-contract-reconciliation.md) for other original-contract equivalence questions. Each contract code is listed with what Core emits, where it is pinned, and its status.
 
 Status labels: **Emitted** (the contract name is emitted and pinned by a test); **Amended** (the contract name is replaced by the name
 Core emits, for the reason given; the contract text is amended to match, and the owner reviews the amendment); **Implemented in W4** (the

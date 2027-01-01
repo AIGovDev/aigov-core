@@ -1,6 +1,8 @@
 # Architectural separation: closure report
 
-## Verdict: ARCHITECTURAL CLOSURE DECLARED
+> **Contract incorporation review (1 January 2027).** The original [approval authority HTTP contract](approval-authority-http-contract.md) from PR #740 is now preserved verbatim in this branch. See [the reconciliation and retained requirements](approval-authority-http-contract-reconciliation.md) for the current review, including unresolved original-contract equivalence questions. The earlier scoped declaration below is preserved as the programme's historical decision; the reconciliation does not authorize an unconditional closure, merge or deployment. PR #742 remains draft until the required dispositions and Phase 4 conditions are satisfied. Current candidate pin and latest recorded evidence take precedence over earlier stage tables.
+
+## Earlier scoped verdict: ARCHITECTURAL CLOSURE DECLARED
 
 Declared at Core `7addbb67` (Rust tree identical to `e449e1c7`, the pinned revision; later commits change documentation, formal artifacts
 and Python harnesses only), with the Compliance Engine at `b3f03cd3` (`CORE_REF = e449e1c7416cdd18b74b4b14e81125112412d204`).
@@ -25,19 +27,18 @@ Scope of the declaration, stated so that it is not over-read:
 
 ## W1–W8: the authoritative definitions
 
-Source: `docs/architecture/approval-authority-http-contract.md`, section 7 "Work required, in order" (branch `docs/approval-authority-http-contract`,
-commit d7a54b1c, 2026-12-29). These are the programme's own definitions; they are not inferred.
+Source: [original contract](approval-authority-http-contract.md), section 7 "Work required, in order", originally drafted in commit d7a54b1c and recovered exactly from final PR #740 head 37df62f1. See the [reconciliation](approval-authority-http-contract-reconciliation.md) for current scope and outstanding original-contract questions. These are the programme's own definitions; they are not inferred.
 
 | W | Definition (contract section 7) | State | Evidence |
 |---|---|---|---|
-| W1 | Identity-assertion verifier and shared canonical vectors (G2); tests from the vectors, both directions with the engine's canonicalisation | PASS | Core default suite; `py-vectors-5b96.log` (69 passed); engine `approval_identity_http` 21/21 |
+| W1 | Identity-assertion verifier and shared canonical vectors (G2); tests from the vectors, both directions with the engine's canonicalisation | PASS | Core default suite; historical scratch log `py-vectors-5b96.log` (69 reported; not retained in this tree); engine `approval_identity_http` 21/21 |
 | W2 | Authorization signing key configuration and fail-closed startup (4.4) | PASS | Core default (`authorization_keys` unit tests); the engine harness provisions per-purpose keys |
 | W3 | Revocation under the ledger lock (4.3), with the concurrent test | PASS | Core `authorization_pg` (opt-in, all pass); two-volume rollback OK |
 | W4 | Endpoints 3.1 to 3.6, each with refusal tests for every stable code | COMPLETE | `approval-authority-refusal-codes.md` maps every contract code to its emitted code and its pin; new Core tests `approval_authority_unavailable_http`, `human_approval_tenant_http` and the `DOWNGRADE_REFUSED` unit tests; engine `w4_refusal_codes_pg` and the other Core-backed suites |
 | W5 | `/evidence` commit path for `model_promoted` with a hybrid authorization (3.3, G1) | PASS | engine `hybrid_promotion_e2e_pg` 1/1, `runtime_promotion_hybrid_pg` 1/1, `approval_lifecycle_http` 5/5 |
 | W6 | Engine: align calls to the final paths and error codes; keep historical approvals read-only | PASS for the paths and codes; historical read-only is per Decision B | engine lifecycle and identity suites on `/v1` routes |
-| W7 | Pin the engine to the Core merge commit that passes W1 to W5; update `CORE_REF` only then | NOT DONE (the closure condition is open: four Stripe test-mode tests are not executed). `CORE_REF` stays `4fa1f328` | See open item 1 |
-| W8 | Validation: Core unit and PostgreSQL tests; engine Core-backed suites against a real Core built from the pinned SHA; the cross-repository matrix | PASS except four Stripe test-mode tests (not executed: no test key) | Engine 726 passed, 0 failed, 4 not executed; Core and Python gates in `validation-2027-01-01/README.md` |
+| W7 | Pin the engine to the Core merge commit that passes W1 to W5; update `CORE_REF` only then | Candidate pin moved; release/merge verification remains pending | CE candidate `b3f03cd3` pins `e449e1c7`; see reconciliation for original W7 wording |
+| W8 | Validation: Core unit and PostgreSQL tests; engine Core-backed suites against a real Core built from the pinned SHA; the cross-repository matrix | PASS as recorded within owner-amended separation scope; no new run in this reconciliation | Engine 725 release-regression passes + 1 separately validated fault-injection test; 4 Stripe tests NOT RUN and outside separation scope; [validation logs](validation-2027-01-01/README.md) |
 
 ## W8 scenarios (contract section 7)
 
@@ -68,7 +69,7 @@ contract to the code the implementation emits. No test is written for a code the
 - `APPROVER_NOT_RECORDED` (revocation): the implementation emits `PRINCIPAL_MISMATCH` / `APPROVAL_NOT_FOUND`.
 - `SIGNING_UNAVAILABLE`: emitted only if the issued authorization does not verify; a missing signing key fails closed at startup, so the code is not reachable at runtime.
 
-## Decisions
+## Decisions (earlier stage; see current reconciliation)
 
 - **Decision A (SDK identity boundary).** The key boundary holds: the gateway seed is read only by the engine's gateway route; the Python
   identity module only verifies; `docs/operations/sdk-identity-boundary.md` documents the trust model. The functional migration (row 19) is
@@ -87,7 +88,7 @@ contract to the code the implementation emits. No test is written for a code the
 4. The development policy of this repository (`policy.dev.json`) disables the approver allowlist. That is the development configuration;
    the allowlist is enforced in staging and production by the signed bundle. The test of row 18 runs under an enforcing development policy.
 
-## Pin (unchanged: CORE_REF is not moved)
+## Pin (previous stage: superseded; candidate pin now e449e1c7)
 
 The engine's `CORE_REF` is `4fa1f328` again. The pin was moved to `00642ac6` in engine commit `5f020fd1` and restored in `281aef67`, because
 W7 moves the pin only after row 19 closes, and row 19 is open.
@@ -124,11 +125,11 @@ Still open, in order of effect on the claim of closure:
 4. Core's dead legacy issuance code is unreachable and not yet deleted (`rust/src/aigov_api.rs`, `rust/src/execution_authorization.rs`).
 5. Phase 4 has not started. Its authoritative list is in `docs/architecture/decision-a-cleanup-inventory.md`, section 3.
 
-## Phase 4
+## Phase 4 (previous stage, superseded by the execution record)
 
 Phase 4 is deferred until the separation is complete (the programme's standing decision). No Phase 4 task has been started.
 
-## Final validation (this stage)
+## Final validation (earlier pass; latest Python log in the validation index)
 
 Exact commands, exit codes and logs: `docs/architecture/validation-2027-01-01/README.md`. Missing prerequisites are not counted as passes.
 
@@ -149,7 +150,7 @@ Exact commands, exit codes and logs: `docs/architecture/validation-2027-01-01/RE
 Retirements and dispositions are kept separate from passes: retired consumers (`test_retired_consumers.py`, the CLI demo refusals), the
 removed legacy-signer tests (27, listed in `legacy-signer-retirement.md`), and the Phase 4 dispositions. None of them is counted as a pass.
 
-## Open items (in order of effect on closure)
+## Open items (previous stage, superseded by scope amendment and Phase 4 record)
 
 1. **Four engine tests need STRIPE_TEST_SECRET_KEY (Stripe test mode).** They are the only unexecuted engine regression tests. Decide:
    (a) provide a Stripe test-mode key in a test environment, so the suite runs; or (b) amend the closure requirement to state that the
