@@ -1,0 +1,193 @@
+name: Optional external integration demonstrations
+# Explicit dispatch only; never invoked by standard development or release checks.
+on:
+  workflow_dispatch:
+    inputs:
+      integration:
+        description: Select one isolated demonstration
+        required: true
+        type: choice
+        options:
+          - huggingface
+          - argocd
+          - flux
+          - backstage
+          - terraform
+          - grafana
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-demo:
+    if: inputs.integration == 'huggingface'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ./python -r examples/integrations/huggingface/requirements-demo.txt
+          python -m pip check
+          python -m pip freeze
+      - name: Run real Hub evaluation and tampering check
+        run: |
+          set -euo pipefail
+          REVISION=$(python -c 'from huggingface_hub import HfApi; print(HfApi().model_info("hf-internal-testing/tiny-random-bert", token=False).sha)')
+          echo "Model revision: $REVISION"
+          python examples/integrations/huggingface/evaluation_demo.py --revision "$REVISION"
+
+  argocd-live:
+    if: inputs.integration == 'argocd'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-argocd-live
+          wait: 120s
+
+      - name: Run existing PostSync observer against one synthetic application
+        shell: bash
+        run: bash examples/integrations/expansion/argocd/live/run.sh
+
+      - name: Print scoped lab diagnostics on failure
+        if: failure()
+        run: |
+          kubectl --context kind-aigov-argocd-live -n argocd get pods,application,jobs || true
+          kubectl --context kind-aigov-argocd-live -n argocd get application aigov-fixture -o json || true
+          kubectl --context kind-aigov-argocd-live -n argocd logs job/aigov-revision-observer --tail=20 || true
+          kubectl --context kind-aigov-argocd-live -n argocd logs statefulset/argocd-application-controller --tail=40 || true
+
+      - name: Delete the disposable cluster
+        if: always()
+        run: kind delete cluster --name aigov-argocd-live
+
+  flux-live:
+    if: inputs.integration == 'flux'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: helm/kind-action@3af270e3dacc4feded63d810def7e19de77cba72
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          cluster_name: aigov-flux-live
+          wait: 120s
+
+      - name: Reconcile the synthetic workload and verify a delivered Flux notification
+        shell: bash
+        run: bash examples/integrations/expansion/flux/live/run.sh
+
+      - name: Print scoped lab diagnostics on failure
+        if: failure()
+        run: |
+          kubectl --context kind-aigov-flux-live -n flux-system get pods,gitrepositories,kustomizations,providers,alerts || true
+          for controller in source-controller kustomize-controller notification-controller; do
+            kubectl --context kind-aigov-flux-live -n flux-system logs "deployment/$controller" --tail=40 || true
+          done
+
+      - name: Delete the disposable cluster
+        if: always()
+        run: kind delete cluster --name aigov-flux-live
+
+  backstage-dry-run:
+    if: inputs.integration == 'backstage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: examples/integrations/expansion/backstage/dry-run
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.24.0"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install locked smoke dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Python policy smoke dependency
+        run: 'python3 -m pip install --only-binary=:all: --no-deps PyYAML==6.0.3'
+      - name: Verify the template against the local Backstage dry-run API
+        run: npm test
+
+  terraform-mock:
+    if: inputs.integration == 'terraform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+        working-directory: examples/integrations/expansion/terraform
+    env:
+      TF_IN_AUTOMATION: "true"
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.13.5"
+          terraform_wrapper: false
+
+      - name: Check formatting and initialize without a backend
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+
+      - name: Validate provider schema and run only mock plan tests
+        run: |
+          terraform validate -no-color
+          terraform test -no-color -filter=tests/least-privilege.tftest.hcl
+
+  compose-smoke:
+    if: inputs.integration == 'grafana'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRAFANA_ADMIN_PASSWORD: ci-local-only
+      COMPOSE_PROJECT_NAME: aigov-grafana-ci
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate example files
+        run: python3 -m unittest discover -s tests -p test_grafana_integration.py -v
+      - name: Validate Compose configuration
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml config -q
+      - name: Start Core, PostgreSQL, Prometheus and Grafana
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml up --build -d
+      - name: Check live scrape and dashboard queries
+        run: python3 examples/observability/grafana/smoke.py
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml logs --no-color --tail=100
+      - name: Stop isolated CI services
+        if: always()
+        run: docker compose -f docker-compose.yml -f examples/observability/grafana/compose.yml down --volumes
