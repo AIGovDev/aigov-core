@@ -146,8 +146,9 @@ class Core:
             env["AIGOV_LEDGER_BACKEND"] = "postgres"
             env["AIGOV_DATABASE_URL"] = db_url
             # One host migrates before the others start: no two hosts race to migrate.
-            if migrate:
-                env["AIGOV_AUTO_MIGRATE"] = "1"
+        # A host that anchors its trust manifest in a database needs the schema too (anchor_url), so migrate applies either way.
+        if migrate:
+            env["AIGOV_AUTO_MIGRATE"] = "1"
         if skew is not None:
             if not FAULT_BIN.exists():
                 pytest.skip("clock-skew tests need the fault-injection build (AIGOV_TEST_FAULT_CORE_BIN)")

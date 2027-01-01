@@ -13,6 +13,7 @@ import uuid
 
 import pytest
 
+from _fresh_pg import fresh_database
 from test_pg_multihost_http import (  # noqa: F401
     AGENT_KEY,
     APPROVER_KEY,
@@ -29,11 +30,13 @@ SECRET_MARKERS = [SEED_HEX, "postgres:postgres"]
 
 @pytest.fixture()
 def core(tmp_path):
-    c = Core(tmp_path, "adv")
-    try:
-        yield c
-    finally:
-        c.close()
+    # The trust manifest is anchored in a fresh, migrated database: Core refuses to start with authorization configured without one.
+    with fresh_database("adv") as anchor:
+        c = Core(tmp_path, "adv", anchor_url=anchor, migrate=True)
+        try:
+            yield c
+        finally:
+            c.close()
 
 
 def _raw_get(core: Core, path: str, key: str | None = None) -> tuple[int, bytes]:
