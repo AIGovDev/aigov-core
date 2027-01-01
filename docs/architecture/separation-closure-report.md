@@ -1,13 +1,22 @@
 # Architectural separation: closure report
 
-Status: **NOT CLOSED.** Row 19 is closed on its consumer side: supported consumers are migrated to the gateway boundary and historical
-consumers are explicitly retired, which is not migration (evidence in the matrix, row 19). The separation still does not close, for three
-reasons the closure conditions name: the final engine regression has 10 blocked tests (open item 1), W4 is partial, and W7 (the `CORE_REF`
-move) follows closure. Phase 4 has not started.
+Status: **NOT CLOSED, for one remaining condition.** Every mandatory condition that can be executed here is satisfied:
+- Row 19 is closed on its consumer side (supported consumers migrated, historical consumers explicitly retired).
+- W4 is complete: every contract refusal code is emitted under its contract name or an amended name, each is pinned, and the mapping is
+  documented (`docs/architecture/approval-authority-refusal-codes.md`).
+- The legacy Ed25519 execution-authorization signer is retired (`docs/architecture/legacy-signer-retirement.md`).
+- The approval-v2 dependency is resolved: the engine's ten blocked tests now pass.
+- The engine regression passes 726 tests against the final Core. Four tests are not executed: the Stripe test-mode tests need
+  `STRIPE_TEST_SECRET_KEY`, which this environment does not have. They are an environmental blocker, not a pass.
 
-Validated code: Core `f7aa0f71` (final Core tooling, on branch `feat/trust-manifest-startup`; the commits after it, up to `5124d5cd`,
-change only Python test harnesses and documents), and the Compliance Engine branch `feat/ce-core-manifest-harness` at `6d8eaaea` (its Core-backed tests run against the
-Core build above). The final validation logs and their exit codes are in `docs/architecture/validation-2027-01-01/README.md`.
+The remaining condition is those four unexecuted engine tests. The authoritative closure requirement is a complete engine regression, so
+`CORE_REF` is not moved and Phase 4 does not start. A decision is needed: run the Stripe test-mode suite with a test key, or amend the
+closure requirement to exclude the billing tests. See "Open items".
+
+Validated code: Core `9d7e0ada` and later documentation commits (the Core tree; `9d7e0ada` is the final code commit, with `5ea0bf9b`
+as the previous pushed tip); Compliance Engine `ac789d29` on `feat/ce-core-manifest-harness`. The logs and exit codes are in
+`docs/architecture/validation-2027-01-01/README.md`.
+
 ## W1–W8: the authoritative definitions
 
 Source: `docs/architecture/approval-authority-http-contract.md`, section 7 "Work required, in order" (branch `docs/approval-authority-http-contract`,
@@ -18,11 +27,11 @@ commit d7a54b1c, 2026-12-29). These are the programme's own definitions; they ar
 | W1 | Identity-assertion verifier and shared canonical vectors (G2); tests from the vectors, both directions with the engine's canonicalisation | PASS | Core default suite; `py-vectors-5b96.log` (69 passed); engine `approval_identity_http` 21/21 |
 | W2 | Authorization signing key configuration and fail-closed startup (4.4) | PASS | Core default (`authorization_keys` unit tests); the engine harness provisions per-purpose keys |
 | W3 | Revocation under the ledger lock (4.3), with the concurrent test | PASS | Core `authorization_pg` (opt-in, all pass); two-volume rollback OK |
-| W4 | Endpoints 3.1 to 3.6, each with refusal tests for every stable code | PARTIAL | Engine `w4_refusal_codes_pg` pins the codes listed in the previous stage; the rest are not pinned by a test (see the contract decisions below) |
+| W4 | Endpoints 3.1 to 3.6, each with refusal tests for every stable code | COMPLETE | `approval-authority-refusal-codes.md` maps every contract code to its emitted code and its pin; new Core tests `approval_authority_unavailable_http`, `human_approval_tenant_http` and the `DOWNGRADE_REFUSED` unit tests; engine `w4_refusal_codes_pg` and the other Core-backed suites |
 | W5 | `/evidence` commit path for `model_promoted` with a hybrid authorization (3.3, G1) | PASS | engine `hybrid_promotion_e2e_pg` 1/1, `runtime_promotion_hybrid_pg` 1/1, `approval_lifecycle_http` 5/5 |
 | W6 | Engine: align calls to the final paths and error codes; keep historical approvals read-only | PASS for the paths and codes; historical read-only is per Decision B | engine lifecycle and identity suites on `/v1` routes |
-| W7 | Pin the engine to the Core merge commit that passes W1 to W5; update `CORE_REF` only then | NOT DONE (blocked by row 19). The pin is `4fa1f328`; an earlier move was reverted, see the pin section | The pin is `4fa1f328`. See the pin section |
-| W8 | Validation: Core unit and PostgreSQL tests; engine Core-backed suites against a real Core built from the pinned SHA; the cross-repository matrix | PARTIAL | Core gates pass (final validation below). The engine regression passes 716 of 726 tests; 10 are blocked (open item 1), 7 are ignored by their own design |
+| W7 | Pin the engine to the Core merge commit that passes W1 to W5; update `CORE_REF` only then | NOT DONE (the closure condition is open: four Stripe test-mode tests are not executed). `CORE_REF` stays `4fa1f328` | See open item 1 |
+| W8 | Validation: Core unit and PostgreSQL tests; engine Core-backed suites against a real Core built from the pinned SHA; the cross-repository matrix | PASS except four Stripe test-mode tests (not executed: no test key) | Engine 726 passed, 0 failed, 4 not executed; Core and Python gates in `validation-2027-01-01/README.md` |
 
 ## W8 scenarios (contract section 7)
 
@@ -40,7 +49,9 @@ commit d7a54b1c, 2026-12-29). These are the programme's own definitions; they ar
 | legacy bypass | engine `legacy_retired_pg` (PostgreSQL); Core `approval_before_authorization` (filesystem) | PASS |
 | unauthorized signing | Core `identity_assertion` tests and vectors (a wrong key is refused); engine `core_promotion_gate_http` (forged approval) | PASS |
 
-## Contract decisions open for the owner (W4)
+## Contract decisions for the owner (W4): resolved in the final stage
+
+Superseded. Each item is now resolved as stated in `approval-authority-refusal-codes.md` (emitted or amended name, with its pin).
 
 The contract names these stable codes; the implementation does not emit them. Each needs an owner decision: implement the code, or amend the
 contract to the code the implementation emits. No test is written for a code the implementation does not emit.
@@ -59,7 +70,7 @@ contract to the code the implementation emits. No test is written for a code the
 - **Decision B (generic evidence).** Implemented and validated. The approval lifecycle is the only writer of a human approval, and the
   lifecycle enforces the policy's approver allowlist (row 18, closed by `approval_allowlist_pg`).
 
-## Open items
+## Open items (previous stage: superseded)
 
 1. **Row 19: Decision A's functional migration.** The trusted SDK (`python/aigov_py/trusted/*`), the smolagents adapter, the CLI and the
    integration examples still send the retired form. Core refuses it explicitly, so they fail closed. The migration is a redesign of the
@@ -70,7 +81,7 @@ contract to the code the implementation emits. No test is written for a code the
 4. The development policy of this repository (`policy.dev.json`) disables the approver allowlist. That is the development configuration;
    the allowlist is enforced in staging and production by the signed bundle. The test of row 18 runs under an enforcing development policy.
 
-## Pin
+## Pin (unchanged: CORE_REF is not moved)
 
 The engine's `CORE_REF` is `4fa1f328` again. The pin was moved to `00642ac6` in engine commit `5f020fd1` and restored in `281aef67`, because
 W7 moves the pin only after row 19 closes, and row 19 is open.
@@ -113,46 +124,38 @@ Phase 4 is deferred until the separation is complete (the programme's standing d
 
 ## Final validation (this stage)
 
-All results are from the logs in `docs/architecture/validation-2027-01-01/`. Missing prerequisites are not counted as passes.
+Exact commands, exit codes and logs: `docs/architecture/validation-2027-01-01/README.md`. Missing prerequisites are not counted as passes.
 
-| Gate | Result |
+| Category | Count and cause |
 |---|---|
-| Core standard suite (`cargo test --no-fail-fast`) | exit 0; 901 passed, 0 failed, 86 ignored |
-| Core PostgreSQL opt-in (`--ignored`) | 90 passed. The three failures were missing inputs, supplied and run: the enterprise test (DATABASE_URL), the ledger benchmark (output path) and the two-volume test (below) |
-| Two-volume rollback gate (`scripts/two_volume_rollback.sh`) | exit 0, "two-volume-rollback: OK" |
-| Complete Python suite (`python -m pytest python/tests`, every local prerequisite set) | exit 0; 2098 passed, 0 failed, 95 skipped, 2 xfailed. Of the 95 skips: 68 are dispositioned Phase 4 markers (the test sends a retired form and is pending the Phase 4 migration), 1 is a retired test, and 26 need external infrastructure this host does not have (external hosts, a live identity service, a Sigstore identity, a destructive-run switch). The 26 are not passes |
-| Trust-manifest and identity-trust validation | `trust_anchor_pg` 5/5; `trust_manifest_startup_pg` 4/4; `trust_manifest_boot_pg` 1/1 (one child process per start); the verifier and startup unit tests (`trust_manifest`, `trust_manifest_startup`) |
-| Supported gateway lifecycle (trusted SDK, real Core, PostgreSQL) | `test_trusted_core_e2e.py` 7/7 |
-| Reproducible canonical quickstart | `examples/model-promotion-quickstart/quickstart.sh` exit 0, 4/4 checks, from a fresh venv |
-| Container runtime (local image) | 16 passed |
-| Interoperability (Rust binaries built locally) and smolagents adapter | 94 passed |
-| Compliance Engine regression (`cargo test --no-fail-fast`, `AIGOV_REQUIRE_INTEGRATION=1`, against the Core build above) | 715 passed, 11 failed, 7 ignored. Of the 11: 10 are blocked by the missing signer command `approval-v2` (open item 1); 1 (`a_failed_signature_issues_nothing...`) needs the fault-injection Core and passes against it. Effective: 716 passed, 10 blocked, 7 ignored |
+| Core standard suite | exit 0; 878 passed, 0 failed, 86 ignored |
+| Core ignored (PostgreSQL opt-in, two-volume) | the 86 ignored run; the three inputs-dependent tests passed once their inputs were supplied (enterprise: DATABASE_URL; benchmark: output path; two-volume: `scripts/two_volume_rollback.sh`, exit 0) |
+| Python complete suite | exit 0; 2098 passed, 0 failed, 95 skipped, 2 expected failures (xfailed) |
+| Python skipped, 95, by disposition | 68 dispositioned Phase 4 ("pending migration to the hybrid lifecycle", the tests send a retired form); 1 retired test; 26 externally blocked (external hosts, a live identity or Sigstore service, a destructive-run switch, a Core image). The 26 are not passes |
+| Python expected failures | 2, the strict xfails in `hybrid_migration_dispositions.json` |
+| Engine regression (`AIGOV_REQUIRE_INTEGRATION=1`) | 726 passed, 0 failed, 4 not executed (Stripe test mode, needs a test key) |
+| Engine, previously blocked | 10 tests (approval-v2); now pass |
+| Engine, ignored, other | bench and performance (pass), single-team (pass) |
+| Trusted lifecycle, real Core on PostgreSQL | 7/7 |
+| Reproducible quickstart | exit 0, 4/4 |
+| Two-volume gate | exit 0 |
 
-Ignored and dispositioned tests, by cause. Engine ignored (7): Stripe test mode and its database (4, need a Stripe test key), a performance
-measurement (1), a JWKS single-flight test run on request (1), a benchmark (1). Core ignored: the PostgreSQL opt-in suites (86, run above).
-The Phase 4 dispositions are in `python/tests/hybrid_migration_dispositions.json` and the retirement list is in
-`python/tests/test_retired_consumers.py`.
+Retirements and dispositions are kept separate from passes: retired consumers (`test_retired_consumers.py`, the CLI demo refusals), the
+removed legacy-signer tests (27, listed in `legacy-signer-retirement.md`), and the Phase 4 dispositions. None of them is counted as a pass.
 
 ## Open items (in order of effect on closure)
 
-1. **Engine regression: 10 blocked tests, an owner decision.** The engine's identity-token tests call the Core test signer command
-   `approval-v2`. That command exists only in Core commit `d68ee7d3` on branch `agent/core-p0-on-staging`, which also adds production
-   behaviour (a tenant-scoped approval status read and a human-approval tenant check, in `aigov_api.rs`, `pg_authorization.rs`,
-   `approval_evidence.rs`). Bringing it in expands the authorization scope, so it was not taken. Decide: (a) accept that behaviour into the
-   final Core, with its own validation; or (b) amend the engine's identity-token tests to the contract this Core implements. Until then these
-   10 tests are blocked, not passed.
-2. **W4 refusal tests** for every stable contract code (unchanged from the previous stage).
-3. **W7 and the pin.** `CORE_REF` stays `4fa1f328` until the closure conditions above are satisfied. It is not moved in this stage.
-4. **Dead legacy issuance code.** The evidence-append branches are removed (`27c3bfcc`). `rust/src/execution_authorization.rs` still carries
-   the unreachable Ed25519 signers (`Mode::EnvKey`, `Mode::Registry`, `plan_issuance`, `prepare`, `sign_prepared`, `sign_planned_at`,
-   `IssuancePlan`). Startup refuses their configuration, so they cannot run. They are kept for one stage because the startup refusal names
-   them; removal is the next Core change.
-5. **Operational consequence of the trust anchor (ADR section 8).** A filesystem-mode Core with authorization configured must reach the
-   deployment database to anchor its trust, and it fails closed without it. A rollback target therefore still needs the database. This is the
-   intended behaviour; it is recorded here so that an operator does not expect a database-free rollback.
-6. **Production gateway.** The gateways used in validation are test and demonstration stand-ins. No production gateway integration is
-   claimed.
-7. **Phase 4** starts only after verified architectural closure (items 1 to 3). It has not started.
+1. **Four engine tests need STRIPE_TEST_SECRET_KEY (Stripe test mode).** They are the only unexecuted engine regression tests. Decide:
+   (a) provide a Stripe test-mode key in a test environment, so the suite runs; or (b) amend the closure requirement to state that the
+   billing tests are outside the separation's regression. Until one of them holds, closure is not satisfied and `CORE_REF` does not move.
+2. **Operational: the trust anchor on rollback.** A filesystem-mode Core with authorization configured must reach the deployment database at
+   startup (ADR section 8). A rollback target needs the database.
+3. **Production gateway.** The gateways used in validation are test and demonstration stand-ins. No production gateway integration is claimed.
+4. **Phase 4.** Starts only after item 1 is resolved and closure is verified. It has not started.
+
+A documented conflict, for the owner's record: the contract's draft names (`CORE_TRUST_UNAVAILABLE`, `APPROVER_NOT_REGISTERED`,
+`APPROVER_NOT_RECORDED`) are amended to the emitted names in `approval-authority-refusal-codes.md`. The owner reviews the amendment.
+
 
 ## Trust file anchoring (closed in this stage)
 

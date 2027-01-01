@@ -1,0 +1,15 @@
+volume A: /var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T//aigov-two-volume-aeb1092a.BPbj/mnt-a (device 16777243)
+volume B: /var/folders/2f/99s96wd91275cbk7cbk8y8280000gp/T//aigov-two-volume-aeb1092a.BPbj/mnt-b (device 16777247)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running tests/two_volume_rollback_pg.rs (target/debug/build/aigov_audit/1425bdba64d0bfbc/out/two_volume_rollback_pg-1425bdba64d0bfbc)
+
+running 1 test
+refused on B (rollback to 1): aigov_audit failed: rollback refused: revision 1 is older than the anchored revision 2
+refused on A (rollback to 1): aigov_audit failed: rollback refused: revision 1 is older than the anchored revision 2
+refused on A (deleted record, revision 1): aigov_audit failed: rollback refused: revision 1 is older than the anchored revision 2
+test rollback_across_two_volumes_is_refused_and_recovers_from_the_anchor ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.11s
+
+two-volume-rollback: OK
+cleaned up: aeb1092a

@@ -20,3 +20,19 @@ last line of the file where the command wrote one.
 | e2e-final.log | trusted lifecycle against a real Core on PostgreSQL | exit 0; 7 passed |
 | qs-final.log | `examples/model-promotion-quickstart/quickstart.sh` from a fresh venv | exit 0; 4/4 checks |
 | ce-rust-v4.log | Compliance Engine `cargo test --no-fail-fast` in mandatory integration mode, at engine 6d8eaaea and Core test tooling f7aa0f71 | exit 101; 715 passed, 11 failed (10 blocked: see the closure report; 1 passes against the fault-injection build, see signing-unavailable.log), 7 ignored |
+
+## Final pass (Core 9d7e0ada, engine ac789d29, Python at 9d7e0ada)
+
+| File | Command | Exit / result |
+|---|---|---|
+| core-default-9d7e0ada.log | `cargo test --no-fail-fast` in `rust/` | exit 0; 878 passed, 0 failed, 86 ignored |
+| core-pg-9d7e0ada-first-run.log | `cargo test --no-fail-fast -- --ignored` | exit 101; 90 passed, 3 failed for missing inputs, then run with inputs (next rows) |
+| core-enterprise-final.log | `cargo test --test enterprise_api_http -- --ignored` with DATABASE_URL | exit 0 |
+| core-benchmark-final.log | `cargo test --test long_ledger_benchmark -- --ignored` with AIGOV_LEDGER_BENCHMARK_OUT | exit 0 |
+| two-volume-final-9d7e0ada.log | `bash scripts/two_volume_rollback.sh` | exit 0 |
+| final-py-9d7e0ada.log | `python -m pytest python/tests -q -rs` with every local prerequisite | exit 0; 2098 passed, 0 failed, 95 skipped, 2 xfailed |
+| quickstart-final.log | `examples/model-promotion-quickstart/quickstart.sh` | exit 0; 4/4 |
+| ce-regression-final.log | engine `cargo test --no-fail-fast`, `AIGOV_REQUIRE_INTEGRATION=1`, release Core 9d7e0ada | exit 101; 725 passed, 1 failed (the fault-injection test, below), 7 ignored |
+| ce-signing-fault-final.log | engine `signing_unavailable_http` with the fault-injection Core 9d7e0ada | exit 0; 1 passed |
+| ce-ignored-nonstripe.log | the three non-Stripe ignored engine tests: `bench_state_reconstruction` (library binary), `since_performance_small_and_large_traces` (`ai_decision_events_since_http`), `concurrent_first_requests_create_a_single_team` (`tenant_provisioning_audit_http`) | each passes with its own binary; the four Stripe test-mode tests (`stripe_real_test_mode`) need STRIPE_TEST_SECRET_KEY and were not run |
+
