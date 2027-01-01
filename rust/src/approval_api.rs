@@ -9,7 +9,8 @@
 //! - GET  `/v1/evidence-records/{run_id}`: the run's records with their hashes, in ledger order.
 //!
 //! Fail closed: without a configured authority (see [`ApprovalAuthority::from_env`]) every endpoint refuses with 503. There is no
-//! unversioned alias: these endpoints are new, and the Compliance Engine is their only consumer, updated together with this surface.
+//! Served under `/v1` only. The contract's unversioned aliases are withdrawn (contract section 6): the Compliance Engine is the only consumer
+//! and calls the `/v1` paths at its pinned revision.
 //!
 //! Serialisation: approval registration and revocation take the tenant's ledger head lock through `pg_authorization`; an authorization is
 //! judged at the database time read under that lock at commit (`/evidence`, W5). Issuance itself writes nothing to the ledger.

@@ -16,7 +16,7 @@ any operation other than `model_promoted`.
 - **Decision B** (binding): generic evidence never establishes approval.
 - No external witness and no paid infrastructure at this stage (programme constraint). The anchor must therefore live in the
   deployment's own PostgreSQL and host.
-- Today the trust file is an unsigned, unversioned document, read once at startup (see the security note, section 2 there).
+- Before this ADR (historical, superseded by sections 11 and 12): the trust file was an unsigned, unversioned document, read once at startup (see the security note, section 2 there).
 
 ## 2. Trust roots: ownership and provisioning
 

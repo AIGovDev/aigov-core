@@ -153,6 +153,6 @@ The exact count and the run logs are recorded in the closure report, not here, s
 
 - Core Rust gates at the final SHA (default, opt-in, two-volume, Compliance Engine full regression).
 - Skipped-test disposition across the Python suite (81 skips in the executor-dependent set).
-- W4 reconciliation (`DOWNGRADE_REFUSED`, `CORE_TRUST_UNAVAILABLE`, `APPROVER_NOT_REGISTERED`, `APPROVER_NOT_RECORDED`, `SIGNING_UNAVAILABLE` fault injection).
+- W4 reconciliation: resolved. `DOWNGRADE_REFUSED` is emitted; the draft names are amended to the emitted names (`approval-authority-refusal-codes.md`); `SIGNING_UNAVAILABLE` fault injection is tested (`signing_unavailable_http`). Historical text kept.
 - Approval revocation through the lifecycle, and the CLI and examples.
 - Row 19, `CORE_REF`, W1-W8 and the closure report. None may close before the items above.
