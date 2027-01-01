@@ -5,7 +5,7 @@
 - Main: [296fc395](https://github.com/AIGovDev/aigov-core/tree/296fc39571f77113e5ef5fee9c41a51b729d9056).
 - Staging: [182b534](https://github.com/AIGovDev/aigov-core/tree/182b534cce5e3a543e66cbbfd709ff25e6fc23af).
 - Architectural migration: [PR #742](https://github.com/AIGovDev/aigov-core/pull/742), audited head [20b15fa](https://github.com/AIGovDev/aigov-core/tree/20b15fabdbb595af780e16ef53adf2b023813348). All 43 workflow blobs match staging at these heads.
-- Cleanup branch: `ci/core-workflow-audit-20270101` (targets staging); implementation SHA and pull request link to be recorded after publication. No merge or deployment authorized.
+- Cleanup: [PR #755](https://github.com/AIGovDev/aigov-core/pull/755), branch `ci/core-workflow-audit-20270101` (targets staging), implementation [d45fe2f](https://github.com/AIGovDev/aigov-core/commit/d45fe2f2ea46865ec8e056a145d07b36404dc319). No merge or deployment authorized.
 - No Core/SDK runtime code, external integration examples, architectural decisions, evidence reports, release gates, or rulesets are changed by this cleanup.
 
 ## Inventory summary
