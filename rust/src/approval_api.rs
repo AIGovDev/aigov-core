@@ -425,6 +425,9 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
     let (approval, _hash) = match recorded_approval(&st.pool, &tenant, approval_id).await {
         Ok(Some(v)) => v,
         Ok(None) => return refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with that id is recorded for this tenant."),
+        Ok(Some((stored, _))) if !is_hybrid_approval(&stored.envelope) => {
+            return refuse(StatusCode::FORBIDDEN, "APPROVAL_LEGACY_REFUSED", "This approval was recorded before the hybrid contract. It is read-only and cannot authorize an operation (4.10).");
+        }
         Err(r) => return r,
     };
     match revoked_approvals(&st.pool, &auth, &tenant, now).await {
@@ -479,6 +482,23 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
 
 // ------------------------------------------------------------------ POST /v1/approval-revocations
 
+/// An approval can authorize only if it carries a hybrid envelope recorded under the contract (4.7, 4.10). A historical approval, with no
+/// envelope or another profile, is read-only.
+pub fn is_hybrid_approval(envelope: &Value) -> bool {
+    envelope.get("profile").and_then(Value::as_str) == Some("hybrid-v1")
+}
+
+/// The deterministic id of the revocation of one approval in one tenant (contract 3.4: a repeat is not a second write).
+pub fn revocation_id_for(tenant: &str, approval_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(b"aigov.approval_revocation_id.v1\0");
+    h.update(tenant.as_bytes());
+    h.update(b"\0");
+    h.update(approval_id.as_bytes());
+    format!("rev_{}", hex::encode(h.finalize()))
+}
+
 async fn revoke_approval(State(st): State<AppState>, headers: HeaderMap, extensions: axum::http::Extensions, Json(body): Json<Value>) -> Response {
     let Some(auth) = st.approval_authority.clone() else { return unavailable() };
     let (tenant, principal) = match caller(&st, &headers, &extensions).await {
@@ -512,7 +532,9 @@ async fn revoke_approval(State(st): State<AppState>, headers: HeaderMap, extensi
     if approval.payload["approver_id"].as_str() != Some(human_principal) {
         return refuse(StatusCode::FORBIDDEN, "PRINCIPAL_MISMATCH", "Only the recorded approver of this approval can revoke it.");
     }
-    let revocation_id = format!("rev_{}", uuid::Uuid::new_v4().simple());
+    // One revocation per approval: its id derives from the tenant and the approval, so a repeat names the same row. The stored
+    // insert is `ON CONFLICT DO NOTHING` under the tenant's head lock, so a repeat, even a concurrent one, writes nothing (3.4).
+    let revocation_id = revocation_id_for(&tenant, &approval_id);
     let payload = build_approval_revocation(&revocation_id, &tenant, &[approval_id.as_str()], &iso(now));
     let signed = match auth.keys.sign("approval_revocation", &payload, &iso(now), now) {
         Ok(s) => s,
@@ -766,5 +788,31 @@ mod run_binding_tests {
         assert_eq!(granted_run(&empty), None);
         assert!(run_binding_refusal(&none, "run-a").is_some());
         assert!(run_binding_refusal(&empty, "run-a").is_some());
+    }
+}
+
+#[cfg(test)]
+mod revocation_id_tests {
+    use super::revocation_id_for;
+
+    #[test]
+    fn the_revocation_id_is_the_same_for_every_request_about_one_approval() {
+        assert_eq!(revocation_id_for("t1", "appr-1"), revocation_id_for("t1", "appr-1"));
+        assert_ne!(revocation_id_for("t1", "appr-1"), revocation_id_for("t1", "appr-2"));
+        assert_ne!(revocation_id_for("t1", "appr-1"), revocation_id_for("t2", "appr-1"));
+    }
+}
+
+#[cfg(test)]
+mod historical_approval_tests {
+    use super::is_hybrid_approval;
+    use serde_json::json;
+
+    #[test]
+    fn only_a_hybrid_v1_envelope_can_authorize() {
+        assert!(is_hybrid_approval(&json!({"profile": "hybrid-v1"})));
+        assert!(!is_hybrid_approval(&serde_json::Value::Null), "a historical approval has no envelope");
+        assert!(!is_hybrid_approval(&json!({})));
+        assert!(!is_hybrid_approval(&json!({"profile": "ed25519-v1"})), "an Ed25519-only artifact is refused (4.7)");
     }
 }

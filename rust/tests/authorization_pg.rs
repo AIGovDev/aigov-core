@@ -711,3 +711,26 @@ async fn reconciliation_writes_each_tenants_evidence_only_to_that_tenant() {
         .unwrap();
     assert_eq!(leaked.0, 0, "t2's revocation evidence never enters t1's ledger");
 }
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_repeat_revocation_of_the_same_approval_writes_nothing_more() {
+    // Contract 3.4: a repeat is idempotent (revoked: true, no second write). Two different signed revocations of one approval
+    // must leave one revocation row and one revocation evidence event.
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-rr", "appr-rr");
+    record_approval(&pool, "t1", &f.approval, &f.t, times_at(base), &action("t1", &f.hash)).await.unwrap();
+    let first = approval_revocation_artifact(base, &f.t, "rev-rr-1", &["appr-rr"], -600);
+    assert!(record_approval_revocation(&pool, "t1", &first, &f.t, times_at(base)).await.unwrap());
+    let second = approval_revocation_artifact(base, &f.t, "rev-rr-2", &["appr-rr"], -300);
+    assert!(
+        !record_approval_revocation(&pool, "t1", &second, &f.t, times_at(base)).await.unwrap(),
+        "a repeat is not a second revocation"
+    );
+    let rows: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM approval_revocations WHERE tenant_id = 't1'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows.0, 1, "one revocation row for the approval");
+    assert_eq!(ledger_count(&pool, "t1").await, 2, "the approval and one revocation evidence event");
+}

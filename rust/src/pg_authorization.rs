@@ -188,6 +188,21 @@ pub async fn record_approval_revocation(
             return Err(format!("approval_consumed: {approval_id}"));
         }
     }
+    // Contract 3.4: a repeat revocation of an approval is idempotent. If a stored revocation already names one of these approvals,
+    // this one writes nothing (a different revocation id is not a second revocation). Checked under the head lock, in Rust.
+    let stored: Vec<(String,)> = sqlx::query_as("SELECT revocation_json FROM approval_revocations WHERE tenant_id = $1")
+        .bind(tenant)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    for (text,) in &stored {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else { continue };
+        let named = v["payload"]["revoked_approval_ids"].as_array().into_iter().flatten().filter_map(|x| x.as_str());
+        if named.clone().any(|id| approvals.iter().any(|a| a == id)) {
+            tx.commit().await.map_err(|e| e.to_string())?;
+            return Ok(false);
+        }
+    }
     let inserted = sqlx::query(
         "INSERT INTO approval_revocations (tenant_id, revocation_id, revocation_json) VALUES ($1, $2, $3) \
          ON CONFLICT (tenant_id, revocation_id) DO NOTHING",
