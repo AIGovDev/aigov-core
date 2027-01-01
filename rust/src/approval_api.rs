@@ -128,6 +128,22 @@ fn refuse(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(json!({"ok": false, "error": {"code": code, "message": message}}))).into_response()
 }
 
+/// The run an approval is granted for: the `run_id` of the promotion it binds (contract section 3.2). The approver's signature covers
+/// the promotion payload through the argument hash, so this run is authenticated by the approval itself.
+pub fn granted_run(promotion: &Value) -> Option<&str> {
+    promotion.get("run_id").and_then(Value::as_str).filter(|r| !r.is_empty())
+}
+
+/// The run binding of an authorization (contract section 3.2): the run requested must be the run the approval was granted for. An
+/// approval that names no run, or a different one, authorizes nothing. Returns the refusal message, or `None` when the runs agree.
+pub fn run_binding_refusal(promotion: &Value, requested_run: &str) -> Option<&'static str> {
+    match granted_run(promotion) {
+        Some(granted) if granted == requested_run => None,
+        Some(_) => Some("The authorization names another run than the one the approval was granted for."),
+        None => Some("The approval was not granted for a run: its promotion payload names no run_id."),
+    }
+}
+
 /// The stable code for an approval the verifier refused. A single-algorithm envelope, or a profile other than the hybrid profile, is a
 /// downgrade and is refused as `DOWNGRADE_REFUSED` (contract section 3.1). Every other refusal is `APPROVAL_INVALID`.
 pub fn approval_refusal_code(message: &str) -> &'static str {
@@ -239,6 +255,9 @@ async fn register_approval(State(st): State<AppState>, headers: HeaderMap, exten
     let Some(promotion) = body.get("promotion_payload").filter(|v| v.is_object()) else {
         return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "promotion_payload must be an object.");
     };
+    if granted_run(promotion).is_none() {
+        return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "promotion_payload.run_id is required: an approval is granted for one run.");
+    }
     let (Some(envelope), Some(payload)) = (body["approval"]["envelope"].as_object(), body["approval"]["payload"].as_object()) else {
         return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "approval must be a signed {envelope, payload} object.");
     };
@@ -395,6 +414,10 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
         Ok(a) => a,
         Err(e) => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", &e),
     };
+    // Run binding (contract section 3.2): the run requested is the run the approval was granted for, before anything else is decided.
+    if let Some(msg) = run_binding_refusal(promotion, run_id) {
+        return refuse(StatusCode::FORBIDDEN, "BINDING_MISMATCH", msg);
+    }
     let now = match db_now(&st.pool).await {
         Ok(n) => n,
         Err(r) => return r,
@@ -656,6 +679,13 @@ pub fn routes() -> Router<AppState> {
         .route("/v1/authorizations", post(issue_authorization))
         .route("/v1/approval-revocations", post(revoke_approval))
         .route("/v1/evidence-records/{run_id}", get(get_evidence_records))
+        // The contract's unversioned paths (section 3, required for CE compatibility by contract section 6). Each alias serves the same
+        // handler with the same checks as its /v1 path; none is a separate or weaker route.
+        .route("/approvals", post(register_approval))
+        .route("/approvals/{approval_id}", get(get_approval))
+        .route("/authorizations", post(issue_authorization))
+        .route("/approval-revocations", post(revoke_approval))
+        .route("/evidence-records/{run_id}", get(get_evidence_records))
 }
 
 #[cfg(test)]
@@ -707,5 +737,34 @@ mod refusal_code_tests {
         assert_eq!(approval_refusal_code("approval: tenant_mismatch"), "APPROVAL_INVALID");
         assert_eq!(approval_refusal_code("approval: ed25519_invalid"), "APPROVAL_INVALID");
         assert_eq!(approval_refusal_code("approval: payload_digest_mismatch"), "APPROVAL_INVALID");
+    }
+}
+
+#[cfg(test)]
+mod run_binding_tests {
+    use super::{granted_run, run_binding_refusal};
+    use serde_json::json;
+
+    #[test]
+    fn an_approval_is_granted_for_the_run_its_promotion_names() {
+        let p = json!({"model_version_id": "mv-1", "run_id": "run-a"});
+        assert_eq!(granted_run(&p), Some("run-a"));
+        assert_eq!(run_binding_refusal(&p, "run-a"), None);
+    }
+
+    #[test]
+    fn an_authorization_for_another_run_is_refused() {
+        let p = json!({"model_version_id": "mv-1", "run_id": "run-a"});
+        assert!(run_binding_refusal(&p, "run-b").is_some());
+    }
+
+    #[test]
+    fn a_promotion_without_a_run_grants_nothing() {
+        let none = json!({"model_version_id": "mv-1"});
+        let empty = json!({"model_version_id": "mv-1", "run_id": ""});
+        assert_eq!(granted_run(&none), None);
+        assert_eq!(granted_run(&empty), None);
+        assert!(run_binding_refusal(&none, "run-a").is_some());
+        assert!(run_binding_refusal(&empty, "run-a").is_some());
     }
 }

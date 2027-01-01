@@ -47,4 +47,16 @@ async fn approval_endpoints_refuse_with_authority_unavailable_when_no_authority_
     let (status, body) = call(&app, "GET", "/v1/approvals/approval-x", None).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(body["error"]["code"], json!("APPROVAL_AUTHORITY_UNAVAILABLE"), "{body}");
+
+    // The contract's unversioned paths are aliases of the same handlers: the same refusal, with nothing weaker behind them.
+    let (status, body) = call(&app, "POST", "/approvals", Some(&json!({"promotion_payload": {}, "approval": {}}))).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert_eq!(body["error"]["code"], json!("APPROVAL_AUTHORITY_UNAVAILABLE"), "{body}");
+    let (status, body) = call(&app, "GET", "/approvals/approval-x", None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert_eq!(body["error"]["code"], json!("APPROVAL_AUTHORITY_UNAVAILABLE"), "{body}");
+    let (status, body) = call(&app, "POST", "/authorizations", Some(&json!({}))).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    let (status, body) = call(&app, "POST", "/approval-revocations", Some(&json!({}))).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
 }
