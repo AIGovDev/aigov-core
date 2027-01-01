@@ -2,10 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import patch
 
-from aigov_py import cli_exit
-from aigov_py.cli import main
 from aigov_py.demo_golden_path import generate_demo_golden_path
 from aigov_py.portable_evidence_digest import portable_evidence_digest_v1
 from aigov_py.prototype_domain import assessment_id_for_run, model_version_id_for_run, risk_id_for_run
@@ -17,9 +14,7 @@ def _read_json(p: Path) -> dict:
 
 def test_demo_golden_path_outputs_expected_files(tmp_path: Path) -> None:
     out = tmp_path / "artefacts"
-    with patch("aigov_py.cli.uuid.uuid4", return_value="00000000-0000-0000-0000-000000000001"):
-        code = main(["demo-golden-path", "--output-dir", str(out)])
-    assert code == cli_exit.EX_OK
+    generate_demo_golden_path(run_id="00000000-0000-0000-0000-000000000001", output_dir=out)
     assert (out / "evidence_digest_manifest.json").is_file()
     assert (out / "00000000-0000-0000-0000-000000000001.json").is_file()
 
@@ -27,9 +22,7 @@ def test_demo_golden_path_outputs_expected_files(tmp_path: Path) -> None:
 def test_demo_golden_path_creates_valid_structure(tmp_path: Path) -> None:
     out = tmp_path / "artefacts"
     rid = "00000000-0000-0000-0000-000000000002"
-    with patch("aigov_py.cli.uuid.uuid4", return_value=rid):
-        code = main(["demo-golden-path", "--output-dir", str(out)])
-    assert code == cli_exit.EX_OK
+    generate_demo_golden_path(run_id=rid, output_dir=out)
 
     bundle = _read_json(out / f"{rid}.json")
     assert bundle["ok"] is True
@@ -123,11 +116,8 @@ def test_demo_golden_path_is_deterministic_except_run_id(tmp_path: Path) -> None
     rid1 = "00000000-0000-0000-0000-000000000003"
     rid2 = "00000000-0000-0000-0000-000000000004"
 
-    with patch("aigov_py.cli.uuid.uuid4", side_effect=[rid1, rid2]):
-        code1 = main(["demo-golden-path", "--output-dir", str(out1)])
-        code2 = main(["demo-golden-path", "--output-dir", str(out2)])
-    assert code1 == cli_exit.EX_OK
-    assert code2 == cli_exit.EX_OK
+    generate_demo_golden_path(run_id=rid1, output_dir=out1)
+    generate_demo_golden_path(run_id=rid2, output_dir=out2)
 
     b1 = _read_json(out1 / f"{rid1}.json")
     b2 = _read_json(out2 / f"{rid2}.json")

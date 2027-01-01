@@ -128,7 +128,18 @@ def risk_reviewed(run_id: str) -> dict[str, Any]:
     )
 
 
+RETIRED_APPROVAL = (
+    "RETIRED (not migrated): a generic human_approved event is no longer accepted as approval (Decision B). "
+    "Supported replacement: examples/model-promotion-quickstart."
+)
+
+
 def human_approved(run_id: str) -> dict[str, Any]:
+    """Retired. The generic approval event is refused by Core, so this builds nothing that can authorize. Kept for history."""
+    raise RuntimeError(RETIRED_APPROVAL)
+
+
+def _human_approved_legacy(run_id: str) -> dict[str, Any]:
     return _base(
         run_id,
         f"{run_id}-human",
