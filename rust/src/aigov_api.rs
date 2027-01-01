@@ -313,13 +313,6 @@ pub async fn build_app_state() -> Result<AppState, String> {
         ));
     }
     crate::oidc::init_from_env(deployment_env)?;
-    crate::execution_authorization::init_from_env()?;
-    if crate::execution_authorization::enabled() && !crate::principals::principals_configured() {
-        return Err(
-            "Invalid configuration: execution authorization requires AIGOV_PRINCIPALS_JSON (separate agent, approver, and executor keys)"
-                .to_string(),
-        );
-    }
     let pool = pool_from_env().await?;
     if ledger_backend == LedgerBackend::Postgres
         && crate::db::postgres_url_configured_nonempty().is_err()
@@ -693,7 +686,6 @@ async fn get_execution_authorization_status(
     let approval_event_id = field("approval_event_id");
     // File mode: the expiry stamped on the event, judged by this host's clock (as before). Database mode: the expiry the
     // transaction stored from the database clock, judged by the database clock.
-    let mut key_revoked = false;
     let mut status_epoch_stale = false;
     let (expires_at, now, expired) = match st.ledger_backend {
         LedgerBackend::Filesystem => {
@@ -766,48 +758,6 @@ async fn get_execution_authorization_status(
             }
             let expired = expires.is_none_or(|e| now >= e);
             let expires_at = expires.map(|e| e.to_rfc3339()).unwrap_or_default();
-            // The signing key's state in the registry, as of this check. A key revoked after the authorization was issued (at its
-            // compromise time, or at its revocation time when no compromise time is recorded) makes the authorization invalid.
-            if let Some(json) = &authorization_json {
-                let signed: Value = serde_json::from_str(json).unwrap_or(Value::Null);
-                let kid = signed["payload"]["signing_key_id"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
-                let issued_at = signed["payload"]["issued_at_utc"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
-                if !kid.is_empty() {
-                    match crate::execution_authorization::registry_key_record(&kid).await {
-                        Ok(Some(rec)) if rec.status == "revoked" => {
-                            let effective = rec
-                                .compromised_from_utc
-                                .clone()
-                                .or(rec.revoked_at_utc.clone())
-                                .unwrap_or_default();
-                            let issued_t = chrono::DateTime::parse_from_rfc3339(&issued_at).ok();
-                            let effective_t = chrono::DateTime::parse_from_rfc3339(&effective).ok();
-                            if let (Some(i), Some(e)) = (issued_t, effective_t) {
-                                if i >= e {
-                                    key_revoked = true;
-                                }
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(e) => {
-                            return api_error(
-                                StatusCode::SERVICE_UNAVAILABLE,
-                                "KEY_REGISTRY_UNAVAILABLE",
-                                &e,
-                                "The key registry could not be verified. Retry when it is current on this host.",
-                                None,
-                            )
-                            .into_response();
-                        }
-                    }
-                }
-            }
             (expires_at, now, expired)
         }
     };
@@ -828,8 +778,6 @@ async fn get_execution_authorization_status(
         "receipt_recorded"
     } else if status_epoch_stale {
         "epoch_stale"
-    } else if key_revoked {
-        "key_revoked"
     } else if revoked {
         "revoked"
     } else if expired {
