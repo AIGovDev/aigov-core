@@ -1,21 +1,27 @@
 # Architectural separation: closure report
 
-Status: **NOT CLOSED, for one remaining condition.** Every mandatory condition that can be executed here is satisfied:
-- Row 19 is closed on its consumer side (supported consumers migrated, historical consumers explicitly retired).
-- W4 is complete: every contract refusal code is emitted under its contract name or an amended name, each is pinned, and the mapping is
-  documented (`docs/architecture/approval-authority-refusal-codes.md`).
-- The legacy Ed25519 execution-authorization signer is retired (`docs/architecture/legacy-signer-retirement.md`).
-- The approval-v2 dependency is resolved: the engine's ten blocked tests now pass.
-- The engine regression passes 726 tests against the final Core. Four tests are not executed: the Stripe test-mode tests need
-  `STRIPE_TEST_SECRET_KEY`, which this environment does not have. They are an environmental blocker, not a pass.
+## Verdict: ARCHITECTURAL CLOSURE DECLARED
 
-The remaining condition is those four unexecuted engine tests. The authoritative closure requirement is a complete engine regression, so
-`CORE_REF` is not moved and Phase 4 does not start. A decision is needed: run the Stripe test-mode suite with a test key, or amend the
-closure requirement to exclude the billing tests. See "Open items".
+Declared at Core `7addbb67` (Rust tree identical to `e449e1c7`, the pinned revision; later commits change documentation, formal artifacts
+and Python harnesses only), with the Compliance Engine at `b3f03cd3` (`CORE_REF = e449e1c7416cdd18b74b4b14e81125112412d204`).
 
-Validated code: Core `9d7e0ada` and later documentation commits (the Core tree; `9d7e0ada` is the final code commit, with `5ea0bf9b`
-as the previous pushed tip); Compliance Engine `ac789d29` on `feat/ce-core-manifest-harness`. The logs and exit codes are in
-`docs/architecture/validation-2027-01-01/README.md`.
+The closure conditions are satisfied:
+- W1 to W8 are complete (`## W1–W8` below). W4 is complete with the owner-approved terminology amendments. W7 is complete: `CORE_REF` is moved
+  to the validated revision. W8 is complete on the owner-approved scope amendment.
+- Security matrix rows 1 to 19 pass. Row 19 is closed on its consumer side: supported consumers are migrated, historical consumers are
+  retired (not migrated). Production gateway integration is not claimed.
+- The engine regression passes 726 tests against the pinned Core. Four Stripe test-mode tests are excluded from the gate by the owner's
+  scope amendment (`stripe-scope-amendment.md`, verified there), recorded as `NOT RUN — OUTSIDE SEPARATION CLOSURE SCOPE`.
+- The owner-approved W4 terminology amendments are verified for semantic equivalence (`approval-authority-refusal-codes.md`).
+- The pinned revision builds from a clean clone with `--locked` (binary SHA-256 recorded in `validation-2027-01-01/README.md`).
+
+Scope of the declaration, stated so that it is not over-read:
+- The declaration covers the separation's matrix rows and W1 to W8. It is not a production-readiness statement. Production billing release
+  still requires a successful Stripe test-mode run.
+- Four open security gaps are carried past closure, in `phase4-execution-record.md`, and are not claimed as covered: the operator flow, the
+  cross-organisation trust exchange, the policy-revision binding, and the unknown-outcome reconciliation.
+- Phase 4 is not complete (`phase4-execution-record.md`).
+
 
 ## W1–W8: the authoritative definitions
 
