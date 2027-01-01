@@ -10,12 +10,20 @@ Reference code: [pinned revision](https://github.com/AIGovDev/aigov-core/tree/71
 git clone https://github.com/AIGovDev/aigov-core.git
 cd aigov-core
 git checkout --detach 716b4be211631842e0e269fe78f4458953f6f0b4
+# Stamp the checked-out revision into the image so /health does not report
+# build_revision="unknown". The compose file forwards this build arg; without
+# the export it defaults to "unknown". This is self-reported build metadata,
+# not a provenance attestation — the detached checkout remains the trust anchor.
+export AIGOV_BUILD_REVISION="$(git rev-parse HEAD)"
 docker compose up --build -d
 for i in $(seq 1 60); do
   curl -fsS http://127.0.0.1:8088/health >/dev/null && break
   sleep 2
 done
 curl -fsS http://127.0.0.1:8088/health
+# Expected: "build_revision":"716b4be211631842e0e269fe78f4458953f6f0b4".
+# If it stays "unknown", the build arg was not forwarded (for example an older
+# compose file); record that honestly rather than treating /health as revision proof.
 AIGOV_AUDIT_BASE_URL=http://127.0.0.1:8088 \
 AIGOV_API_KEY=test-key \
 AIGOV_RUN_ID="replication-$(date +%s)" \
