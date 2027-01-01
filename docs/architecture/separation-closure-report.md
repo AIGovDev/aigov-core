@@ -1,13 +1,13 @@
 # Architectural separation: closure report
 
-> **Contract incorporation review (1 January 2027).** The original [approval authority HTTP contract](approval-authority-http-contract.md) from PR #740 is now preserved verbatim in this branch. See [the reconciliation and retained requirements](approval-authority-http-contract-reconciliation.md) for the current review, including unresolved original-contract equivalence questions. The earlier scoped declaration below is preserved as the programme's historical decision; the reconciliation does not authorize an unconditional closure, merge or deployment. PR #742 remains draft until the required dispositions and Phase 4 conditions are satisfied. Current candidate pin and latest recorded evidence take precedence over earlier stage tables.
+> **Contract incorporation review (1 January 2027).** The original [approval authority HTTP contract](approval-authority-http-contract.md) from PR #740 is now preserved verbatim in this branch. See [the reconciliation and retained requirements](approval-authority-http-contract-reconciliation.md) for the current review, including unresolved original-contract equivalence questions. The earlier scoped declaration below is preserved as the programme's historical decision; the reconciliation does not authorize an unconditional closure, merge or deployment. **Owner directive (1 January 2027): all preceding mandatory contract requirements must be fulfilled and verified; no further waiver or narrowing is permitted.** PR #742 remains draft until these blockers and the Phase 4 conditions are satisfied. Current candidate pin and latest recorded evidence take precedence over earlier stage tables.
 
 ## Earlier scoped verdict: ARCHITECTURAL CLOSURE DECLARED
 
 Declared at Core `7addbb67` (Rust tree identical to `e449e1c7`, the pinned revision; later commits change documentation, formal artifacts
 and Python harnesses only), with the Compliance Engine at `b3f03cd3` (`CORE_REF = e449e1c7416cdd18b74b4b14e81125112412d204`).
 
-The closure conditions are satisfied:
+The earlier scoped declaration recorded the following conditions as satisfied; it is not the current unconditional closure verdict:
 - W1 to W8 are complete (`## W1–W8` below). W4 is complete with the owner-approved terminology amendments. W7 is complete: `CORE_REF` is moved
   to the validated revision. W8 is complete on the owner-approved scope amendment.
 - Security matrix rows 1 to 19 pass. Row 19 is closed on its consumer side: supported consumers are migrated, historical consumers are
