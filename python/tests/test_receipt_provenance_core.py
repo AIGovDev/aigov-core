@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from _fresh_pg import fresh_database
 from _hybrid_core_env import write_material
 
 from test_crash_consistency_core import (
@@ -40,7 +41,8 @@ EXEC = "executor-key-rp"
 
 
 class Node:
-    def __init__(self, ledger: Path, principals: bool) -> None:
+    def __init__(self, ledger: Path, principals: bool, database: str | None = None) -> None:
+        # With principals, the trust manifest is anchored in ``database``: a fresh one, migrated by this first start.
         self.url = f"http://127.0.0.1:{free_port()}"
         port = self.url.rsplit(":", 1)[1]
         env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "AIGOV_DATABASE_URL")}
@@ -53,7 +55,9 @@ class Node:
         })
         if principals:
             # Execution authorization requires principals, so only the principal-configured node issues authorizations.
-            env.update(write_material(ledger / "hybrid", [TENANT]))
+            assert database, "a principal-configured Core needs a database to anchor its trust manifest"
+            env.update(write_material(ledger / "hybrid", [TENANT], database))
+            env["AIGOV_AUTO_MIGRATE"] = "true"
         env.pop("AIGOV_TEST_FAULT_INJECTION", None)
         env.pop("AIGOV_TEST_CRASH_AT", None)
         if principals:
@@ -110,6 +114,12 @@ def ledger():
         yield p
 
 
+@pytest.fixture
+def database():
+    with fresh_database("rp") as url:
+        yield url
+
+
 def test_forged_receipt_without_principals_is_refused(ledger):
     node = Node(ledger, principals=False)
     try:
@@ -120,8 +130,8 @@ def test_forged_receipt_without_principals_is_refused(ledger):
     assert _records(ledger) == []
 
 
-def test_receipt_for_an_authorization_never_issued_is_refused(ledger):
-    node = Node(ledger, principals=True)
+def test_receipt_for_an_authorization_never_issued_is_refused(ledger, database):
+    node = Node(ledger, principals=True, database=database)
     try:
         status, body = node.post(EXEC, _receipt(f"rc-{uuid.uuid4().hex}", "auth_never_issued"))
     finally:
@@ -130,8 +140,8 @@ def test_receipt_for_an_authorization_never_issued_is_refused(ledger):
     assert _records(ledger) == []
 
 
-def test_agent_cannot_post_a_receipt(ledger):
-    node = Node(ledger, principals=True)
+def test_agent_cannot_post_a_receipt(ledger, database):
+    node = Node(ledger, principals=True, database=database)
     try:
         status, body = node.post(AGENT, _receipt(f"rc-{uuid.uuid4().hex}", "auth_never_issued"))
     finally:
@@ -142,12 +152,12 @@ def test_agent_cannot_post_a_receipt(ledger):
 @pytest.mark.skip(reason="retired: this test posts a consequential_tool_call with an agent key. The hybrid contract admits consequential events "
                   "from the executor only, with a hybrid authorization. Receipts for hybrid authorizations are covered by "
                   "test_executor_lifecycle.py (stand-in) and by the Core-backed test_trusted_core_e2e.py; no Core-backed receipt test exists yet")
-def test_receipt_for_an_authorization_issued_in_the_run_is_accepted(ledger):
+def test_receipt_for_an_authorization_issued_in_the_run_is_accepted(ledger, database):
     approval_id = f"human_approved-{uuid.uuid4().hex}"
     tool_call_id = f"call-{uuid.uuid4().hex[:8]}"
     _append_injected(ledger, _approval(approval_id, tool_call_id))
     _drop_sidecars(ledger)
-    node = Node(ledger, principals=True)
+    node = Node(ledger, principals=True, database=database)
     try:
         call_id = f"call-{uuid.uuid4().hex}"
         status, body = node.post(AGENT, _consequential(call_id, tool_call_id, approval_id))

@@ -111,7 +111,10 @@ class Core:
     """One Core process. backend "postgres" shares the database; "filesystem" uses only its ledger directory."""
 
     def __init__(self, root: Path, name: str, *, db_url: str | None = None, ttl: int = 60, skew: int | None = None,
-                 migrate: bool = False, crash_at: str | None = None, extra_env: dict | None = None) -> None:
+                 migrate: bool = False, crash_at: str | None = None, extra_env: dict | None = None,
+                 anchor_url: str | None = None) -> None:
+        # ``anchor_url`` is the database that anchors the trust manifest. It is separate from the ledger backend: a host with the
+        # filesystem ledger still anchors its trust in the deployment database.
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.ledger = root / name
@@ -131,7 +134,7 @@ class Core:
             "AIGOV_API_KEYS": ",".join(keys),
             "AIGOV_API_KEYS_JSON": json.dumps(keys),
             "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
-            **write_material(self.ledger.parent / "hybrid", [TENANT, OTHER_TENANT]),
+            **write_material(self.ledger.parent / "hybrid", [TENANT, OTHER_TENANT], db_url or anchor_url),
             "AIGOV_AUTHORIZATION_TTL_SECONDS": str(ttl),
             "AIGOV_BIND": "127.0.0.1:0",
             # Standalone test databases have no synchronous standby. The durability guard is tested separately with
@@ -580,7 +583,7 @@ def test_file_and_database_modes_agree_on_authorization_and_read_endpoints(tmp_p
     file_ledger.mkdir()
     _append_injected(file_ledger, _approval(approval, call))
     _drop_sidecars(file_ledger)
-    file_core = Core(tmp_path, "file-host")
+    file_core = Core(tmp_path, "file-host", anchor_url=database)
     try:
         f_status, f_body = file_core.post(event)
         p_status, p_body = pg_core.post(event)

@@ -24,6 +24,7 @@ import json
 import os
 import secrets
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ from nacl.signing import SigningKey
 
 from ..crypto_trust import public_keys
 from .policy import generate_signing_keys, trust_store_json, write_signed_policy
+from .trust_manifest import build_manifest, write_manifest_files
 
 AUTH_PURPOSES = ("execution_authorization", "authorization_revocation", "approval_revocation")
 GATEWAY_ISSUER = "identity-gateway"
@@ -139,9 +141,19 @@ def provision(
         bindings.append({"issuer": GATEWAY_ISSUER, "subject": identity, "tenant": tenant, "principal": principal,
                          "signer_issuer_id": issuer})
 
+    # The authorization trust is installed only by a signed manifest, under a per-run trust root whose seed the operator holds. Core
+    # anchors the manifest in the deployment database at startup; the root's seed is returned in ``secrets`` for the operator only.
     trust_doc = {"schema": "aigov.crypto_trust.v3", "issuers": issuers}
-    trust_file = auth_dir / "authorization-trust.json"
-    trust_file.write_text(json.dumps(trust_doc, sort_keys=True), encoding="utf-8")
+    root_ed, root_ml = _seed(), _seed()
+    manifest = build_manifest(
+        trust_doc=trust_doc,
+        version=1,
+        previous_digest=None,
+        root_ed25519_seed=root_ed,
+        root_ml_dsa_65_seed=root_ml,
+        issued_at=datetime.now(timezone.utc),
+    )
+    manifest_env = write_manifest_files(auth_dir, manifest)
 
     # The identity gateway: its key is trusted by Core; its seed is returned in secrets only.
     gateway_seed = _seed()
@@ -169,7 +181,7 @@ def provision(
         "AIGOV_API_KEYS_JSON": json.dumps({k: tenant for k in keys.values()}),
         "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
         "AIGOV_AUTHORIZATION_SEED_FILE": str(seed_file),
-        "AIGOV_AUTHORIZATION_TRUST_FILE": str(trust_file),
+        **manifest_env,
         "AIGOV_IDENTITY_GATEWAY_TRUST_FILE": str(identity_file),
         "AIGOV_HUMAN_BINDINGS_JSON": json.dumps(bindings),
         "AIGOV_EXECUTOR_AUDIENCE": audience,
@@ -197,6 +209,9 @@ def provision(
     secret_material = {
         "approvers": approver_secrets,
         "gateway_ed25519_seed_hex": gateway_seed.hex(),
+        # The operator's trust-root seed: it signs trust manifests, and Core never holds it.
+        "trust_root_ed25519_seed_hex": root_ed.hex(),
+        "trust_root_ml_dsa_65_seed_hex": root_ml.hex(),
     }
     return {"env": env, "state": state, "secrets": secret_material}
 

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from aigov_py.canonical_json import canonical_bytes
+from aigov_py.crypto_trust import payload_digest
 from aigov_py.trusted import (
     ExecutionStore,
     Executor,
@@ -220,12 +221,19 @@ def test_provisioning_gives_each_principal_its_own_key_and_role():
         seed_file = Path(built["env"]["AIGOV_AUTHORIZATION_SEED_FILE"])
         assert seed_file.stat().st_mode & 0o777 == 0o600
         assert len(seed_file.read_text(encoding="utf-8").split()) == 6
-        trust = json.loads(Path(built["env"]["AIGOV_AUTHORIZATION_TRUST_FILE"]).read_text(encoding="utf-8"))
+        # The authorization trust reaches Core only as a signed manifest, anchored at startup. The retired direct trust file is not set.
+        assert "AIGOV_AUTHORIZATION_TRUST_FILE" not in built["env"]
+        manifest = json.loads(Path(built["env"]["AIGOV_TRUST_MANIFEST_FILE"]).read_text(encoding="utf-8"))
+        assert built["env"]["AIGOV_TRUST_BOOTSTRAP_VERSION"] == "1"
+        assert built["env"]["AIGOV_TRUST_BOOTSTRAP_DIGEST"] == payload_digest(manifest["payload"])
+        trust = manifest["payload"]["trust"]
         purposes = sorted(i["keys"][0]["purposes"][0] for i in trust["issuers"] if i["issuer_id"].startswith("core-authorization/"))
         assert purposes == ["approval_revocation", "authorization_revocation", "execution_authorization"]
         state_text = json.dumps(built["state"])
         for seed in seed_file.read_text(encoding="utf-8").split():
             assert seed not in state_text
+        for root_seed in (built["secrets"]["trust_root_ed25519_seed_hex"], built["secrets"]["trust_root_ml_dsa_65_seed_hex"]):
+            assert root_seed not in state_text and root_seed not in json.dumps(built["env"])
         assert "ed25519_seed_hex" not in state_text
         assert "gateway_ed25519_seed_hex" not in state_text
         assert "authorization_public_key" not in built["state"]
