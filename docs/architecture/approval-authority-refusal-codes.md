@@ -16,12 +16,12 @@ closure report).
 | Contract code | Emitted | Status | Pinned by |
 |---|---|---|---|
 | IDENTITY_INVALID | `IDENTITY_INVALID` (401): identity assertion refused | Emitted | engine `w4_refusal_codes_pg` |
-| APPROVER_NOT_REGISTERED | `HUMAN_NOT_REGISTERED` (403): the verified human is not registered in the tenant | Amended: the name `HUMAN_NOT_REGISTERED` is kept because it states the check (the human, not the approver role) | engine `w4_refusal_codes_pg` |
+| APPROVER_NOT_REGISTERED | `HUMAN_NOT_REGISTERED` (403): the verified human is not registered in the tenant | Amended, approved by the owner: `HUMAN_NOT_REGISTERED`. Semantically equivalent (the verified human is not registered in the tenant); the same refusal, the same status | engine `w4_refusal_codes_pg` |
 | APPROVAL_INVALID | `APPROVAL_INVALID` (422): the approval does not verify | Emitted | engine `w4_refusal_codes_pg` |
 | APPROVAL_EXPIRED | `APPROVAL_EXPIRED` | Emitted | engine `approval_lifecycle_http` |
 | APPROVAL_ID_CONFLICT | `APPROVAL_ID_CONFLICT` (409): a different approval under the same id | Emitted | engine `approval_identity_http` |
 | DOWNGRADE_REFUSED | `DOWNGRADE_REFUSED` (422): a single-algorithm envelope, or a profile other than `hybrid-v1` | **Implemented in W4**. Unit-tested by `approval_api::refusal_code_tests`; the verifier's reasons `profile_not_allowed`, `unknown_profile` and `signature_missing` map to it | Core unit tests |
-| CORE_TRUST_UNAVAILABLE | `APPROVAL_AUTHORITY_UNAVAILABLE` (503): no approval authority is configured. The trust is loaded at startup and a missing trust refuses startup (fail closed), so the runtime refusal is the authority's absence | Amended | Core `approval_authority_unavailable_http` |
+| CORE_TRUST_UNAVAILABLE | `APPROVAL_AUTHORITY_UNAVAILABLE` (503): no approval authority is configured. A trust that is configured but invalid refuses startup (fail closed), so the runtime refusal is the authority's absence. Same meaning; no security distinction lost | Amended, approved by the owner | Core `approval_authority_unavailable_http` |
 | (PRINCIPAL_MISMATCH) | `PRINCIPAL_MISMATCH` (403): the approval does not name the verified human's principal | Not in the contract; kept. It is the binding of section 3.1 step 3 | engine `w4_refusal_codes_pg` |
 
 ## Endpoint 3.2 POST /authorizations (`/v1/authorizations`)
@@ -49,7 +49,7 @@ closure report).
 | Contract code | Emitted | Status | Pinned by |
 |---|---|---|---|
 | IDENTITY_INVALID | `IDENTITY_INVALID` | Emitted | engine `w4_refusal_codes_pg` |
-| APPROVER_NOT_RECORDED | `PRINCIPAL_MISMATCH` (the revoker is not the principal that recorded the approval) and `APPROVAL_NOT_FOUND` (no such approval in the tenant) | Amended: the two emitted codes state the two checks separately | engine `w4_refusal_codes_pg` |
+| APPROVER_NOT_RECORDED | Split, as the owner approved (`APPROVAL_NOT_FOUND`), with one distinction kept on purpose. `APPROVAL_NOT_FOUND`: no such approval in the tenant. `PRINCIPAL_MISMATCH`: the revoker is not the principal that recorded the approval. A single `APPROVAL_NOT_FOUND` for both would merge an unauthorized revoker with a missing approval, which is a security distinction, so that case keeps `PRINCIPAL_MISMATCH` | Amended, approved by the owner, narrowed after verification | engine `w4_refusal_codes_pg` |
 | APPROVAL_CONSUMED (409) | `APPROVAL_CONSUMED`: a consumed approval is not revocable | Emitted | engine `approval_identity_http` |
 | APPROVAL_NOT_FOUND | `APPROVAL_NOT_FOUND` | Emitted | engine `w4_refusal_codes_pg` |
 
@@ -71,7 +71,9 @@ closure report).
 - Every stable contract code is emitted under its contract name or an amended name listed above. No contract code is left without an
   emitting path.
 - New in this stage: `DOWNGRADE_REFUSED` (verifier profile and signature downgrades) and the unavailable-authority refusal tests.
-- Amendments (owner review): `APPROVER_NOT_REGISTERED` to `HUMAN_NOT_REGISTERED`; `APPROVER_NOT_RECORDED` to `PRINCIPAL_MISMATCH` and
-  `APPROVAL_NOT_FOUND`; `CORE_TRUST_UNAVAILABLE` to `APPROVAL_AUTHORITY_UNAVAILABLE`.
+- Amendments, approved by the owner, subject to semantic equivalence and consumer compatibility (verified): `APPROVER_NOT_REGISTERED` to
+  `HUMAN_NOT_REGISTERED`; `APPROVER_NOT_RECORDED` to `APPROVAL_NOT_FOUND`, with the revoker mismatch kept as `PRINCIPAL_MISMATCH`; and
+  `CORE_TRUST_UNAVAILABLE` to `APPROVAL_AUTHORITY_UNAVAILABLE`. Consumer compatibility: the engine's Core-backed suites and the SDK
+  (which forwards the server code) use the emitted names; no consumer depends on the draft names.
 - Consistency: the Python SDK forwards the server's code unchanged (`LifecycleRefused(code)`), so it needs no separate mapping. The SDK
   refuses the retired Ed25519-only format with `DOWNGRADE_REFUSED` (`python/aigov_py/trusted/hybrid.py`).

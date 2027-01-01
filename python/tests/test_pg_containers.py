@@ -180,6 +180,7 @@ def _consequential(event_id: str, call: str, approval: str) -> dict:
     }
 
 
+@pytest.mark.skip(reason="RETIRED: asserts the legacy execution-authorization issuance (execution_authorization in the evidence response), which Core refuses with LEGACY_AUTHORIZATION_RETIRED. Exactly-once consumption under the hybrid contract is covered by the Core PostgreSQL suite (authorization_pg) and the Compliance Engine concurrency tests.")
 def test_independent_containers_share_only_the_database_and_agree(topology):
     cores, ports = topology["cores"], topology["ports"]
 
@@ -215,6 +216,7 @@ def test_independent_containers_share_only_the_database_and_agree(topology):
         assert _http(p, "POST", "/evidence", _consequential("x", call, approval), key="wrong")[0] == 401
 
 
+@pytest.mark.skip(reason="RETIRED: asserts the legacy execution-authorization issuance (execution_authorization in the evidence response), which Core refuses with LEGACY_AUTHORIZATION_RETIRED. Exactly-once consumption under the hybrid contract is covered by the Core PostgreSQL suite (authorization_pg) and the Compliance Engine concurrency tests.")
 def test_a_killed_container_is_survived_by_the_others_and_rejoins_with_the_same_state(topology):
     cores, ports = topology["cores"], topology["ports"]
     approval = f"human_approved-{uuid.uuid4().hex}"
