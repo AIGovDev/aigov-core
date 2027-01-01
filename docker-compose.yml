@@ -17,6 +17,15 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # The Dockerfile compiles this into the binary and /health reports it as
+        # build_revision. Compose cannot shell out to git, so export the SHA before
+        # building, for example:
+        #   AIGOV_BUILD_REVISION="$(git rev-parse HEAD)" docker compose up --build -d
+        # Unset keeps the Dockerfile default ("unknown"), identical to old behavior.
+        # This is self-reported build metadata, not a provenance attestation; the
+        # CI keyless-attestation path remains the source-bound trust path.
+        AIGOV_BUILD_REVISION: ${AIGOV_BUILD_REVISION:-unknown}
     depends_on:
       db:
         condition: service_healthy

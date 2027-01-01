@@ -7,6 +7,7 @@ creates the directory on disk does not fail it.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,3 +27,22 @@ def test_python_build_directory_is_not_tracked() -> None:
         check=True,
     ).stdout
     assert out.strip() == "", "python/build is generated output and must not be tracked"
+
+
+def test_local_compose_forwards_build_revision_arg() -> None:
+    """The local smoke compose must forward AIGOV_BUILD_REVISION.
+
+    Without the build arg the Dockerfile default (``unknown``) is compiled into
+    the binary and ``GET /health`` reports ``build_revision: "unknown"`` even on
+    a pinned detached checkout. Two independent #598 replications hit that.
+    """
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert re.search(
+        r"AIGOV_BUILD_REVISION:\s*\$\{AIGOV_BUILD_REVISION:-unknown\}",
+        compose,
+    ), "docker-compose.yml must forward the AIGOV_BUILD_REVISION build arg"
+
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(
+        r"^ARG\s+AIGOV_BUILD_REVISION(?:=|\s|$)", dockerfile, re.MULTILINE
+    ), "Dockerfile must declare the AIGOV_BUILD_REVISION ARG"
