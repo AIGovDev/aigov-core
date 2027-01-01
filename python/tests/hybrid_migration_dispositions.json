@@ -1,450 +1,438 @@
 {
- "schema": "aigov.hybrid_migration_dispositions.v1",
- "note": "Each entry is a test that fails on the hybrid contract and whose disposition is recorded here. 'skip' keeps the test visible with its reason. 'xfail' is strict: it fails the run if the test starts passing. Nothing here is counted as passing.",
- "entries": [
-  {
-   "nodeid": "tests/test_adversarial_http_dpv.py::test_an_executor_key_cannot_issue_a_consequential_authorization",
-   "category": "xfail-none",
-   "kind": "skip",
-   "reason": "Retired-role case: an executor key issuing a consequential authorization. Hybrid authorizations are issued by the agent role only (POST /v1/authorizations); the role separation is covered by core_principal_roles_http.rs in the Compliance Engine suite."
-  },
-  {
-   "nodeid": "tests/test_approval_single_use_two_instances.py::test_one_approval_authorizes_at_most_once_across_two_processes[5]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Single use of an approval across two OS processes against a real Core. The single-process form is test_trusted_core_e2e.py::test_an_approval_authorizes_one_operation_only."
-  },
-  {
-   "nodeid": "tests/test_failover_scenarios_dpv.py::test_repeated_failover_cycles_keep_one_writable_authority_each_time",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_failover_scenarios_dpv.py::test_interrupted_promotion_resumes_without_a_second_authority",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_fencing_isolation_dpv.py::test_two_complete_etcd_suites_run_concurrently_and_both_pass",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_pg_refinement_map.py::test_unmodified_inputs_pass",
-   "category": "xfail",
-   "kind": "xfail",
-   "reason": "Known drift, Phase 4 revocation race: pg_ledger.rs reads authorization_revocations before the append (commit 1e569b73) and the formal refinement map does not model that read. Expected to fail until the source and the map are reconciled."
-  },
-  {
-   "nodeid": "tests/test_pg_refinement_map.py::test_policy_check_moved_after_stamping_is_rejected",
-   "category": "xfail",
-   "kind": "xfail",
-   "reason": "Known drift, Phase 4 revocation race: pg_ledger.rs reads authorization_revocations before the append (commit 1e569b73) and the formal refinement map does not model that read. Expected to fail until the source and the map are reconciled."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[authority_transfer_and_stale_refusal]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[duplicate_authorization_is_applied_once]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[former_primary_recovers_as_standby]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[interrupted_promotion_resumes_without_two_writers]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[promotion_without_record_is_refused]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[stale_mutation_refused_at_the_target]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[stale_primary_refused_after_revocation_without_fencing]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[takeover_before_the_lease_fence_is_refused]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m1-stale_mutation_refused_at_the_target]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m2-takeover_before_the_lease_fence_is_refused]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m3-promotion_without_record_is_refused]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_wal_dpv.py::test_faithful_wal_trace_is_reproduced_step_by_step[acknowledged_after_standby_flush]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_wal_dpv.py::test_faithful_wal_trace_is_reproduced_step_by_step[refused_while_the_standby_is_frozen]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_shared_traces_wal_dpv.py::test_faithful_wal_trace_is_reproduced_step_by_step[held_until_the_standby_resumes]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_an_approval_recorded_on_one_host_authorizes_once_across_hosts",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_concurrent_consumption_across_hosts_authorizes_exactly_one",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_file_and_database_modes_agree_on_authorization_and_read_endpoints",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_formal_shared_scenario_matches_postgres_http_behavior",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-  },
-  {
-   "nodeid": "tests/test_asymmetric_partition_dpv.py::test_a_reply_blackhole_makes_the_core_fail_closed_and_recovery_is_confirmed",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition. Fail-closed behaviour under partition is a Phase 4 item."
-  },
-  {
-   "nodeid": "tests/test_asymmetric_partition_dpv.py::test_a_minority_of_cut_links_does_not_stop_a_core_that_still_reaches_the_quorum",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition."
-  },
-  {
-   "nodeid": "tests/test_asymmetric_partition_dpv.py::test_an_upstream_blackhole_on_every_link_refuses_and_the_executor_cannot_verify",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition."
-  },
-  {
-   "nodeid": "tests/test_failover_cycle_dpv.py::test_full_failover_fence_promote_reconnect_and_rejoin",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Failover through the retired consequential event from an agent key."
-  },
-  {
-   "nodeid": "tests/test_fenced_target_dpv.py::test_end_to_end_a_core_signed_authorization_is_refused_by_the_target_after_a_transfer",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Core-signed authorization after an authority transfer: the retired consequential path is used to obtain it."
-  },
-  {
-   "nodeid": "tests/test_fencing_core_dpv.py::test_issued_authorization_carries_the_current_epoch_and_the_executor_accepts_it",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Epoch-carrying authorization: the epoch is a retired-registry concept, and the path uses the retired consequential event."
-  },
-  {
-   "nodeid": "tests/test_fencing_core_dpv.py::test_authority_transfer_makes_the_old_epoch_stale_and_replays_are_refused",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Stale-epoch refusal: the epoch is a retired concept. Re-express single use over the hybrid lifecycle."
-  },
-  {
-   "nodeid": "tests/test_fencing_core_dpv.py::test_a_former_holder_cannot_issue_after_the_transfer",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Former holder refused after transfer: uses the retired consequential event from an agent key."
-  },
-  {
-   "nodeid": "tests/test_fencing_core_dpv.py::test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Quorum loss stops issuance: uses the retired consequential event from an agent key."
-  },
-  {
-   "nodeid": "tests/test_fencing_core_dpv.py::test_one_coordinator_member_down_keeps_authority_and_epoch",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Coordinator member loss: uses the retired consequential event from an agent key."
-  },
-  {
-   "nodeid": "tests/test_fencing_core_dpv.py::test_the_status_endpoint_reports_a_stale_epoch_after_a_transfer",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Status of a stale epoch: the epoch is a retired concept, and the path uses the retired consequential event."
-  },
-  {
-   "nodeid": "tests/test_oidc_distributed_dpv.py::test_valid_tokens_authorize_once_across_two_distributed_cores",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event with OIDC tokens across two Cores."
-  },
-  {
-   "nodeid": "tests/test_oidc_distributed_dpv.py::test_a_key_rotated_in_is_refused_until_the_jwks_publishes_it_then_accepted",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). OIDC key rotation through the retired consequential event. The rotation refusal itself is not yet covered over the hybrid path."
-  },
-  {
-   "nodeid": "tests/test_oidc_distributed_dpv.py::test_human_approval_is_authenticated_and_role_checked",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Posts the retired generic human approval event. Core now refuses it with APPROVAL_LIFECYCLE_REQUIRED; the lifecycle path is covered by the Compliance Engine's approval suites."
-  },
-  {
-   "nodeid": "tests/test_pg_restore.py::test_a_pg_dump_restores_the_same_chain_and_the_same_consumption_state",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Restore of consumption state through the retired consequential event. Restore of the hybrid consumption state is a Phase 4 item."
-  },
-  {
-   "nodeid": "tests/test_golden_path_e2e.py::test_golden_path_e2e_valid_verdict",
-   "category": "pending-ws4",
-   "kind": "skip",
-   "reason": "Pending migration (consumer and CLI, WS4). The demo golden-path pack writes the retired generic human_approved event (aigov_py/demo_golden_path.py), which Core refuses under Decision B. The submission step fails for that reason."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_supported_sync_configuration_issues_and_records_the_authorization",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_empty_synchronous_standby_names_refuses_and_records_nothing",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_asynchronous_primary_refuses_issuance_so_no_unsafe_acknowledgement_exists",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_synchronous_commit_off_refuses",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_explicit_single_node_mode_is_the_only_way_to_issue_without_a_standby",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_unknown_durability_mode_fails_closed",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_durability_dpv.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_authorization",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_failover_dpv.py::test_synchronous_failover_under_load_keeps_every_acknowledged_authorization",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_failover_dpv.py::test_standby_partition_blocks_commit_and_retry_is_exactly_once",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED). Expected by the test: a commit waiting for the standby must time out, but Core answers 403 at once."
-  },
-  {
-   "nodeid": "tests/test_pg_failover_dpv.py::test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_failover_dpv.py::test_stale_primary_must_not_authorize_after_promotion",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_pg_migration.py::test_a_filesystem_ledger_migrates_and_the_database_serves_it",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
-  },
-  {
-   "nodeid": "tests/test_crash_consistency_core.py::test_crash_before_append_leaves_nothing_and_a_retry_is_authorized_once",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_crash_consistency_core.py::test_crash_after_the_record_is_committed_never_delivers_an_authorization_and_never_reuses_the_approval[after_append_before_sign]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_crash_consistency_core.py::test_crash_after_the_record_is_committed_never_delivers_an_authorization_and_never_reuses_the_approval[after_sign_before_response]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_multi_host_negative_controls.py::test_nc1_an_approval_on_host_a_is_refused_on_host_b",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). Negative control on the retired generic approval model: an approval copied or replayed across hosts. The hybrid lifecycle's single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs and test_trusted_core_e2e.py."
-  },
-  {
-   "nodeid": "tests/test_multi_host_negative_controls.py::test_nc2_a_ledger_copied_to_another_host_lets_one_approval_authorize_twice",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). Negative control on the retired generic approval model: an approval copied or replayed across hosts. The hybrid lifecycle's single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs and test_trusted_core_e2e.py."
-  },
-  {
-   "nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable[pg_after_lock]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable[pg_before_commit]",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_pg_failure_matrix.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_pg_failure_matrix.py::test_a_network_interruption_refuses_and_reconnection_recovers",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_pg_failure_matrix.py::test_another_tenant_cannot_see_or_use_this_tenants_approvals_authorizations_or_evidence",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_pg_failure_matrix.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_clock_skew_on_a_host_does_not_change_the_authorization_times",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED). Gap to close in Phase 4: that a host's clock skew does not change the authorization times on the hybrid path is not yet tested against Core."
-  },
-  {
-   "nodeid": "tests/test_pg_multihost_http.py::test_expiry_is_judged_by_the_database_clock_under_opposite_skews",
-   "category": "pending-phase4",
-   "kind": "skip",
-   "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED). Gap to close in Phase 4: hybrid authorization expiry is judged by the database clock (approval_api db_now), and no Core test under opposite host skews covers that yet."
-  }
- ],
- "module_exclusions": [
-  {
-   "module": "tests/test_agent_reference_core.py",
-   "reason": "Pending migration (consumer, WS4): imports the retired approver actor and the v1 authorization domain from the examples package. Not counted as passing."
-  },
-  {
-   "module": "tests/test_customer_pilot.py",
-   "reason": "Pending migration (consumer, WS4): imports the retired approver actor. Not counted as passing."
-  },
-  {
-   "module": "tests/test_customer_integration.py",
-   "reason": "Pending migration (consumer, WS4): configures a write tool (pay_vendor) that Core does not authorize; IntegrationConfig now refuses it. Migrate to model_promoted or assert the refusal. Not counted as passing."
-  },
-  {
-   "module": "tests/test_agent_reference_integration.py",
-   "reason": "Pending migration (consumer, WS4): imports the agent-reference example package, which is explicitly unavailable under the hybrid contract (examples/HYBRID_CONTRACT_STATUS.md). Not counted as passing."
-  }
- ]
+  "schema": "aigov.hybrid_migration_dispositions.v1",
+  "note": "Each entry is a test that fails on the hybrid contract and whose disposition is recorded here. 'skip' keeps the test visible with its reason. 'xfail' is strict: it fails the run if the test starts passing. Nothing here is counted as passing.",
+  "entries": [
+    {
+      "nodeid": "tests/test_adversarial_http_dpv.py::test_an_executor_key_cannot_issue_a_consequential_authorization",
+      "category": "xfail-none",
+      "kind": "skip",
+      "reason": "Retired-role case: an executor key issuing a consequential authorization. Hybrid authorizations are issued by the agent role only (POST /v1/authorizations); the role separation is covered by core_principal_roles_http.rs in the Compliance Engine suite."
+    },
+    {
+      "nodeid": "tests/test_approval_single_use_two_instances.py::test_one_approval_authorizes_at_most_once_across_two_processes[5]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Single use of an approval across two OS processes against a real Core. The single-process form is test_trusted_core_e2e.py::test_an_approval_authorizes_one_operation_only."
+    },
+    {
+      "nodeid": "tests/test_failover_scenarios_dpv.py::test_repeated_failover_cycles_keep_one_writable_authority_each_time",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_failover_scenarios_dpv.py::test_interrupted_promotion_resumes_without_a_second_authority",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_fencing_isolation_dpv.py::test_two_complete_etcd_suites_run_concurrently_and_both_pass",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[authority_transfer_and_stale_refusal]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[duplicate_authorization_is_applied_once]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[former_primary_recovers_as_standby]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[interrupted_promotion_resumes_without_two_writers]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[promotion_without_record_is_refused]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[stale_mutation_refused_at_the_target]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[stale_primary_refused_after_revocation_without_fencing]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_faithful_trace_is_reproduced_step_by_step[takeover_before_the_lease_fence_is_refused]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m1-stale_mutation_refused_at_the_target]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m2-takeover_before_the_lease_fence_is_refused]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_fencing_dpv.py::test_a_mutant_is_detected_at_exactly_the_step_the_faithful_model_refuses[m3-promotion_without_record_is_refused]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_wal_dpv.py::test_faithful_wal_trace_is_reproduced_step_by_step[acknowledged_after_standby_flush]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_wal_dpv.py::test_faithful_wal_trace_is_reproduced_step_by_step[refused_while_the_standby_is_frozen]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_shared_traces_wal_dpv.py::test_faithful_wal_trace_is_reproduced_step_by_step[held_until_the_standby_resumes]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_an_approval_recorded_on_one_host_authorizes_once_across_hosts",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_concurrent_consumption_across_hosts_authorizes_exactly_one",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_file_and_database_modes_agree_on_authorization_and_read_endpoints",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_formal_shared_scenario_matches_postgres_http_behavior",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
+    },
+    {
+      "nodeid": "tests/test_asymmetric_partition_dpv.py::test_a_reply_blackhole_makes_the_core_fail_closed_and_recovery_is_confirmed",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition. Fail-closed behaviour under partition is a Phase 4 item."
+    },
+    {
+      "nodeid": "tests/test_asymmetric_partition_dpv.py::test_a_minority_of_cut_links_does_not_stop_a_core_that_still_reaches_the_quorum",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition."
+    },
+    {
+      "nodeid": "tests/test_asymmetric_partition_dpv.py::test_an_upstream_blackhole_on_every_link_refuses_and_the_executor_cannot_verify",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition."
+    },
+    {
+      "nodeid": "tests/test_failover_cycle_dpv.py::test_full_failover_fence_promote_reconnect_and_rejoin",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Failover through the retired consequential event from an agent key."
+    },
+    {
+      "nodeid": "tests/test_fenced_target_dpv.py::test_end_to_end_a_core_signed_authorization_is_refused_by_the_target_after_a_transfer",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Core-signed authorization after an authority transfer: the retired consequential path is used to obtain it."
+    },
+    {
+      "nodeid": "tests/test_fencing_core_dpv.py::test_issued_authorization_carries_the_current_epoch_and_the_executor_accepts_it",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Epoch-carrying authorization: the epoch is a retired-registry concept, and the path uses the retired consequential event."
+    },
+    {
+      "nodeid": "tests/test_fencing_core_dpv.py::test_authority_transfer_makes_the_old_epoch_stale_and_replays_are_refused",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Stale-epoch refusal: the epoch is a retired concept. Re-express single use over the hybrid lifecycle."
+    },
+    {
+      "nodeid": "tests/test_fencing_core_dpv.py::test_a_former_holder_cannot_issue_after_the_transfer",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Former holder refused after transfer: uses the retired consequential event from an agent key."
+    },
+    {
+      "nodeid": "tests/test_fencing_core_dpv.py::test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Quorum loss stops issuance: uses the retired consequential event from an agent key."
+    },
+    {
+      "nodeid": "tests/test_fencing_core_dpv.py::test_one_coordinator_member_down_keeps_authority_and_epoch",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Coordinator member loss: uses the retired consequential event from an agent key."
+    },
+    {
+      "nodeid": "tests/test_fencing_core_dpv.py::test_the_status_endpoint_reports_a_stale_epoch_after_a_transfer",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Status of a stale epoch: the epoch is a retired concept, and the path uses the retired consequential event."
+    },
+    {
+      "nodeid": "tests/test_oidc_distributed_dpv.py::test_valid_tokens_authorize_once_across_two_distributed_cores",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event with OIDC tokens across two Cores."
+    },
+    {
+      "nodeid": "tests/test_oidc_distributed_dpv.py::test_a_key_rotated_in_is_refused_until_the_jwks_publishes_it_then_accepted",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). OIDC key rotation through the retired consequential event. The rotation refusal itself is not yet covered over the hybrid path."
+    },
+    {
+      "nodeid": "tests/test_oidc_distributed_dpv.py::test_human_approval_is_authenticated_and_role_checked",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Posts the retired generic human approval event. Core now refuses it with APPROVAL_LIFECYCLE_REQUIRED; the lifecycle path is covered by the Compliance Engine's approval suites."
+    },
+    {
+      "nodeid": "tests/test_pg_restore.py::test_a_pg_dump_restores_the_same_chain_and_the_same_consumption_state",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Restore of consumption state through the retired consequential event. Restore of the hybrid consumption state is a Phase 4 item."
+    },
+    {
+      "nodeid": "tests/test_golden_path_e2e.py::test_golden_path_e2e_valid_verdict",
+      "category": "pending-ws4",
+      "kind": "skip",
+      "reason": "Pending migration (consumer and CLI, WS4). The demo golden-path pack writes the retired generic human_approved event (aigov_py/demo_golden_path.py), which Core refuses under Decision B. The submission step fails for that reason."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_supported_sync_configuration_issues_and_records_the_authorization",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_empty_synchronous_standby_names_refuses_and_records_nothing",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_asynchronous_primary_refuses_issuance_so_no_unsafe_acknowledgement_exists",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_synchronous_commit_off_refuses",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_explicit_single_node_mode_is_the_only_way_to_issue_without_a_standby",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_unknown_durability_mode_fails_closed",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_durability_dpv.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_authorization",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_failover_dpv.py::test_synchronous_failover_under_load_keeps_every_acknowledged_authorization",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_failover_dpv.py::test_standby_partition_blocks_commit_and_retry_is_exactly_once",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED). Expected by the test: a commit waiting for the standby must time out, but Core answers 403 at once."
+    },
+    {
+      "nodeid": "tests/test_pg_failover_dpv.py::test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_failover_dpv.py::test_stale_primary_must_not_authorize_after_promotion",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_pg_migration.py::test_a_filesystem_ledger_migrates_and_the_database_serves_it",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED)."
+    },
+    {
+      "nodeid": "tests/test_crash_consistency_core.py::test_crash_before_append_leaves_nothing_and_a_retry_is_authorized_once",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_crash_consistency_core.py::test_crash_after_the_record_is_committed_never_delivers_an_authorization_and_never_reuses_the_approval[after_append_before_sign]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_crash_consistency_core.py::test_crash_after_the_record_is_committed_never_delivers_an_authorization_and_never_reuses_the_approval[after_sign_before_response]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_multi_host_negative_controls.py::test_nc1_an_approval_on_host_a_is_refused_on_host_b",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). Negative control on the retired generic approval model: an approval copied or replayed across hosts. The hybrid lifecycle's single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs and test_trusted_core_e2e.py."
+    },
+    {
+      "nodeid": "tests/test_multi_host_negative_controls.py::test_nc2_a_ledger_copied_to_another_host_lets_one_approval_authorize_twice",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). Negative control on the retired generic approval model: an approval copied or replayed across hosts. The hybrid lifecycle's single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs and test_trusted_core_e2e.py."
+    },
+    {
+      "nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable[pg_after_lock]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable[pg_before_commit]",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_pg_failure_matrix.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_pg_failure_matrix.py::test_a_network_interruption_refuses_and_reconnection_recovers",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_pg_failure_matrix.py::test_another_tenant_cannot_see_or_use_this_tenants_approvals_authorizations_or_evidence",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_pg_failure_matrix.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_clock_skew_on_a_host_does_not_change_the_authorization_times",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED). Gap to close in Phase 4: that a host's clock skew does not change the authorization times on the hybrid path is not yet tested against Core."
+    },
+    {
+      "nodeid": "tests/test_pg_multihost_http.py::test_expiry_is_judged_by_the_database_clock_under_opposite_skews",
+      "category": "pending-phase4",
+      "kind": "skip",
+      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED). Gap to close in Phase 4: hybrid authorization expiry is judged by the database clock (approval_api db_now), and no Core test under opposite host skews covers that yet."
+    }
+  ],
+  "module_exclusions": [
+    {
+      "module": "tests/test_agent_reference_core.py",
+      "reason": "Pending migration (consumer, WS4): imports the retired approver actor and the v1 authorization domain from the examples package. Not counted as passing."
+    },
+    {
+      "module": "tests/test_customer_pilot.py",
+      "reason": "Pending migration (consumer, WS4): imports the retired approver actor. Not counted as passing."
+    },
+    {
+      "module": "tests/test_customer_integration.py",
+      "reason": "Pending migration (consumer, WS4): configures a write tool (pay_vendor) that Core does not authorize; IntegrationConfig now refuses it. Migrate to model_promoted or assert the refusal. Not counted as passing."
+    },
+    {
+      "module": "tests/test_agent_reference_integration.py",
+      "reason": "Pending migration (consumer, WS4): imports the agent-reference example package, which is explicitly unavailable under the hybrid contract (examples/HYBRID_CONTRACT_STATUS.md). Not counted as passing."
+    }
+  ]
 }

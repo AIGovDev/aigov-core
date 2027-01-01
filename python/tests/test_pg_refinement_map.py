@@ -67,7 +67,15 @@ def test_approval_reservation_removed_is_rejected():
 
 def test_policy_check_moved_after_stamping_is_rejected():
     """The policy check is an operation in its own right; moving it after the event is stamped changes the sequence."""
-    check_call = "    check(&run_events).map_err(AppendError::PolicyRejected)?;\n"
+    check_call = (
+        "    check(&CheckInput {\n"
+        "        events: &run_events,\n"
+        "        now,\n"
+        "        authorization_revocations: &authorization_revocations,\n"
+        "        approval_revocations: &approval_revocations,\n"
+        "    })\n"
+        "    .map_err(AppendError::PolicyRejected)?;\n"
+    )
     stamp_line = "    let event_json = stamp(now).map_err(AppendError::Store)?;\n"
     assert BODY.count(check_call) == 1 and BODY.count(stamp_line) == 1
     mutant = BODY.replace(check_call, "").replace(stamp_line, stamp_line + check_call)
