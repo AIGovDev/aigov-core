@@ -1,8 +1,6 @@
 # Approval authority: Core HTTP contract and linearization (draft, 2026-12-29)
 
-Status: IMPLEMENTED in Core and validated (see `separation-closure-report.md`). This file is the contract of record, reconciled with the
-approved decisions in the "Reconciliation (2027-01-01)" section at the end. Where the text below and that section differ, the section governs.
-The draft text is kept for history; both historical commits (d7a54b1c, 37df62f1) remain reachable.
+Status: DRAFT. A specification, not an implementation. Nothing below is deployed or verified by a running Core.
 Scope: the authoritative approval and authorization interfaces that the Compliance Engine (CE) calls. Companion to
 `core-compliance-boundary.md`. Owner decision: CE must not authorize, consume or revoke approvals, and must not hold Core
 signing keys. Core implements the interfaces below with its existing primitives.
@@ -55,7 +53,7 @@ Required property: a revocation and an authorization for the same approval are o
 first and the append observes it, or the append commits first and the revocation is recorded after an authorization that was valid at
 its linearization point. The second case is the documented behaviour (a consumed approval cannot be revoked; see 4.3).
 
-## 3. Interface contract (the paths are the `/v1` paths of the reconciliation; see section 6)
+## 3. Interface contract (unversioned paths required for CE compatibility)
 
 Common to all endpoints:
 - Service authentication: a tenant credential from the existing `AIGOV_API_KEYS_JSON` gate (`audit_api_key.rs`). The tenant is taken
@@ -77,8 +75,8 @@ Verification, in order, each refusal writes nothing:
 4. `record_approval` appends the `human_approved` event (event id = approval id). A duplicate of the same approval id is a duplicate
    event (idempotent replay returns the recorded hash, 200); a different approval under the same id is 409 `APPROVAL_ID_CONFLICT`.
 Response 200: `{ "approval_id": "...", "record_hash": "...", "recorded": true|false }`.
-Stable codes: `IDENTITY_INVALID`, `HUMAN_NOT_REGISTERED` (was `APPROVER_NOT_REGISTERED`), `APPROVAL_INVALID`, `APPROVAL_EXPIRED`,
-`APPROVAL_ID_CONFLICT`, `DOWNGRADE_REFUSED`, `APPROVAL_AUTHORITY_UNAVAILABLE` (was `CORE_TRUST_UNAVAILABLE`), and `PRINCIPAL_MISMATCH`.
+Stable codes: `IDENTITY_INVALID`, `APPROVER_NOT_REGISTERED`, `APPROVAL_INVALID`, `APPROVAL_EXPIRED`, `APPROVAL_ID_CONFLICT`,
+`DOWNGRADE_REFUSED`, `CORE_TRUST_UNAVAILABLE`.
 
 ### 3.2 POST /authorizations (issues a hybrid authorization for a recorded approval)
 Request: `{ "promotion_payload": {...}, "approval_id": "...", "run_id": "..." }`. Tenant from the credential only.
@@ -112,8 +110,7 @@ consumed approval is not revocable: 409 `APPROVAL_CONSUMED`); a revocation for t
 repeat returns `revoked: true` without a second write).
 Storage: `record_revocation` builds a `aigov.authorization_revocation.v1` artifact signed by a Core key, stored append-only.
 Response 200: `{ "revoked": true, "approval_id": "...", "recorded": true|false }`.
-Stable codes: `IDENTITY_INVALID`, `APPROVAL_NOT_FOUND` (was `APPROVER_NOT_RECORDED` for a missing approval), `PRINCIPAL_MISMATCH` (for a
-revoker who is not the recorded approver, a distinct refusal kept on purpose), `APPROVAL_CONSUMED`.
+Stable codes: `IDENTITY_INVALID`, `APPROVER_NOT_RECORDED`, `APPROVAL_CONSUMED`, `APPROVAL_NOT_FOUND`.
 
 ### 3.5 GET /approvals/{approval_id}
 Returns the approval's state as Core knows it: `{ "approval_id": "...", "tenant": "...", "recorded": true, "revoked": <bool>,
@@ -158,17 +155,11 @@ for key validity (existing `Times`).
 - If `/approvals` is lost after commit, a retry returns the recorded hash (idempotent replay).
 
 ## 6. Versioning
+The unversioned paths in section 3 are the compatibility contract because they are the paths currently called by CE. This work does
+not introduce `/v1` paths or require a CE migration. Any future versioned API must preserve these paths as compatible aliases until CE
+has migrated and its pinned Core revision has been validated.
 
-The interface is served under the `/v1` prefix (`approval_api.rs`: `/v1/approvals`, `/v1/approvals/{approval_id}`, `/v1/authorizations`,
-`/v1/approval-revocations`, `/v1/evidence-records/{run_id}`). The Compliance Engine's production callers use the same `/v1` paths at its
-pinned revision (`rust/src/hybrid_promotion_http.rs`, `rust/src/approval_requests.rs`).
-
-The draft of this section required unversioned compatibility aliases until CE had migrated and its pinned revision was validated. Both
-conditions now hold. The unversioned aliases are withdrawn: Core serves no unversioned approval route, and no unversioned caller remains at
-either pinned revision. This is recorded as an amendment in the reconciliation section. A future change of version keeps the `/v1` paths
-until a validated migration of CE replaces them.
-
-## 7. Work required, in order (historical: all items are complete; see the closure report, W1 to W8)
+## 7. Work required, in order (none started)
 W1. Identity-assertion verifier and shared canonical vectors (G2). Tests from the vectors, both directions with CE's canonicalisation.
 W2. Authorization signing key configuration and fail-closed startup (4.4).
 W3. Revocation under the ledger lock (4.3), with the concurrent test.
@@ -185,21 +176,3 @@ W8. Validation: Core unit and PostgreSQL tests; the CE Core-backed suites agains
 A Core build with its test binaries at debug information off needs about 1.2 GiB of build output, and a PostgreSQL test cluster about
 0.2 GiB. The CE test build needs about 1.2 GiB. Shared free space must stay above the 8 GiB reserve throughout, so about 2.5 GiB of free
 space above the reserve is needed before W1 begins. On 2026-12-29 free space was 7.5 to 9.4 GiB and falling because of other processes.
-
-## Reconciliation (2027-01-01)
-
-This section governs over the draft text above.
-
-1. **Status.** The contract is implemented in Core. W1 to W8 are complete (`separation-closure-report.md`). The draft's "none started" in
-   section 7 is historical.
-2. **Paths (section 6).** The served paths are the `/v1` paths. The unversioned aliases are withdrawn, with the evidence in section 6.
-3. **Refusal codes (approved by the owner, subject to semantic equivalence).** `APPROVER_NOT_REGISTERED` is `HUMAN_NOT_REGISTERED`.
-   `CORE_TRUST_UNAVAILABLE` is `APPROVAL_AUTHORITY_UNAVAILABLE`. `APPROVER_NOT_RECORDED` is `APPROVAL_NOT_FOUND`, with the revoker mismatch kept
-   as `PRINCIPAL_MISMATCH`. The full mapping and its pins are in `approval-authority-refusal-codes.md`.
-4. **Fail closed (section 3, common).** A missing or unreadable trust, signing seed or identity-gateway key is refused at startup, before any
-   request is served. A configured authority that cannot answer returns 503 `APPROVAL_AUTHORITY_UNAVAILABLE` or `SIGNING_UNAVAILABLE` and writes
-   nothing. A trust file is a signed trust manifest, verified and anchored (ADR `adr-trust-manifest.md`), not a bare file.
-5. **Human decisions and revocations** use their dedicated endpoints and never `/evidence` (section 7, W4). Generic `human_approved` evidence is
-   refused in every tenant (`APPROVAL_LIFECYCLE_REQUIRED`, Decision B).
-6. **Stripe.** This contract does not cover billing. The Stripe test-mode suite is outside the separation gate (`stripe-scope-amendment.md`).
-

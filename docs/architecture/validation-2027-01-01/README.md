@@ -36,3 +36,13 @@ last line of the file where the command wrote one.
 | ce-signing-fault-final.log | engine `signing_unavailable_http` with the fault-injection Core 9d7e0ada | exit 0; 1 passed |
 | ce-ignored-nonstripe.log | the three non-Stripe ignored engine tests: `bench_state_reconstruction` (library binary), `since_performance_small_and_large_traces` (`ai_decision_events_since_http`), `concurrent_first_requests_create_a_single_team` (`tenant_provisioning_audit_http`) | each passes with its own binary; the four Stripe test-mode tests (`stripe_real_test_mode`) need STRIPE_TEST_SECRET_KEY and were not run |
 
+
+## Subsequent evidence at 7addbb67 and the candidate pin
+
+| File | Recorded result |
+|---|---|
+| [final-py-7addbb67.log](final-py-7addbb67.log) | exit 0; 2100 passed, 95 skipped; 61 warnings. Supersedes the previous 2098 + 2 strict xfails count. |
+| [clean-build-e449e1c7.log](clean-build-e449e1c7.log) | locked release build exit 0; binary SHA-256 `b9cdb9532c8eb370390d35d9b8a38cc33bb8159c7d56bb5b81e167fb368ed9b2`. |
+| [policy-revision-final.log](policy-revision-final.log) | 1 passed; does not by itself establish the policy-revision-binding gap as closed. |
+
+Remote readback confirms identical Rust subtrees for the CE candidate pin `e449e1c7` and Core review head `8bd422a2`; no new runtime tests were run in the documentation consolidation. The [scope amendment](../stripe-scope-amendment.md) governs the four unexecuted Stripe tests; [contract reconciliation](../approval-authority-http-contract-reconciliation.md) and [Phase 4 record](../phase4-execution-record.md) identify remaining obligations.

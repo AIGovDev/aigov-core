@@ -1,5 +1,7 @@
 # Approval authority: implementation status (2026-12-29)
 
+> Historical implementation snapshot, retained as written on 29 December. For the later scoped declaration, open contract-equivalence questions and current evidence see [contract reconciliation](approval-authority-http-contract-reconciliation.md), [separation closure report](separation-closure-report.md) and [Phase 4 record](phase4-execution-record.md). Do not use the historical table as a current test result.
+
 Branch: feat/approval-authority-http. Specification: docs/architecture/approval-authority-http-contract.md (PR #740).
 Read this file before relying on any item below. The classes are cumulative and each is reached only if the previous one holds:
 Implemented (source written) > Compiled (`cargo check` passes) > Unit-tested > Integration-tested (real PostgreSQL, real Core) > Security-validated.
