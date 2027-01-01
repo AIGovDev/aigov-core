@@ -1,0 +1,15 @@
+sssssssssss...s                                                          [100%]
+=========================== short test summary info ============================
+SKIPPED [1] python/tests/test_pg_migration.py: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_migration.py:130: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_migration.py:141: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_migration.py:157: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_migration.py:167: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_migration.py:182: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_migration.py:200: needs the fault-injection build of the migration tool
+SKIPPED [1] python/tests/test_pg_migration.py:219: needs AIGOV_TEST_PG_ADMIN_URL and release binaries
+SKIPPED [1] python/tests/test_pg_rollback.py:50: needs AIGOV_TEST_PG_ADMIN_URL and the migration tool
+SKIPPED [1] python/tests/test_pg_rollback.py:87: needs AIGOV_TEST_PG_ADMIN_URL and the migration tool
+SKIPPED [1] python/tests/test_pg_rollback.py:110: needs AIGOV_TEST_PG_ADMIN_URL and the migration tool
+SKIPPED [1] python/tests/test_policy_revision_across_processes.py:135: set AIGOV_TEST_POLICY_PG_URL to a disposable PostgreSQL database
+3 passed, 12 skipped in 7.32s

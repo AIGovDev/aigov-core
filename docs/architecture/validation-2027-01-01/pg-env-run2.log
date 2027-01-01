@@ -1,0 +1,73 @@
+................................ss.................................sssss [ 60%]
+ssssssssssssssssssssssssssssssssssss............                         [100%]
+=============================== warnings summary ===============================
+tests/test_postgres_integration.py::TestPgFailClosed::test_gateway_treats_nonce_store_error_as_indeterminate
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:484: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestPgGatewayEndToEnd::test_authorized_request_executes_and_logs
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:814: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestPgGatewayEndToEnd::test_replay_blocked_by_pg_registry
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:861: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestPgGatewayEndToEnd::test_all_39_scenarios_pg_backends_far_zero
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:911: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestDistributedConsistency::test_revocation_before_nonce_consume_prevents_execution
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:992: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestDistributedConsistency::test_revocation_window_documented
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:1044: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] python/tests/test_f1_e2e_workflow.py:536: BLOCKED: Full OAuth callback requires a live Supabase/Google/GitHub identity provider.  Production credentials are not available in this isolated environment. The portable F1 state machine is fully tested above.  To unblock: set SUPABASE_URL + SUPABASE_JWT_AUD + DATABASE_URL in the CI environment.
+SKIPPED [1] python/tests/test_f1_e2e_workflow.py:549: BLOCKED: Tenant provisioning into a live Supabase database requires DATABASE_URL with the enterprise schema (teams, team_members, compliance_workflow).  See ENTERPRISE_LAYER.md for the provisioning requirements.
+SKIPPED [1] python/tests/test_runs_tenant_pg.py:65: NOT RUN: set AIGOV_TEST_PG_RUNS=1 and AIGOV_DATABASE_URL to a disposable test database
+SKIPPED [1] python/tests/test_runs_tenant_pg.py:76: NOT RUN: set AIGOV_TEST_PG_RUNS=1 and AIGOV_DATABASE_URL to a disposable test database
+SKIPPED [1] python/tests/test_runs_tenant_pg.py:83: NOT RUN: set AIGOV_TEST_PG_RUNS=1 and AIGOV_DATABASE_URL to a disposable test database
+SKIPPED [1] python/tests/test_security_isolation.py:213: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:221: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:230: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:239: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:244: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:252: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:257: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:277: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:301: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:314: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:341: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:359: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:372: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:398: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:446: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:473: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:500: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:517: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:542: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_security_isolation.py:562: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:188: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:195: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:202: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:214: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:220: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:226: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:278: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:286: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:302: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:319: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:347: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:372: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:382: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:396: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:422: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:443: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:466: Staging binary did not become ready within 12 s
+SKIPPED [1] python/tests/test_staging_e2e.py:477: Staging binary did not become ready within 12 s
+77 passed, 43 skipped, 6 warnings in 54.68s

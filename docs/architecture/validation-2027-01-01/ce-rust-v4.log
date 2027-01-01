@@ -1,0 +1,2081 @@
+warning: unused variable: `tok`
+   --> tests/approval_support/mod.rs:628:55
+    |
+628 | pub async fn approved_request(h: &Harness, key: &str, tok: &str, run: &str, mv: &str) -> String {
+    |                                                       ^^^ help: if this is intentional, prefix it with an underscore: `_tok`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `ledger_dir` is never read
+  --> tests/approval_support/mod.rs:38:9
+   |
+35 | pub struct Harness {
+   |            ------- field in this struct
+...
+38 |     pub ledger_dir: tempfile::TempDir,
+   |         ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `ledger_file` is never used
+   --> tests/approval_support/mod.rs:157:8
+    |
+157 | pub fn ledger_file(tenant_id: &str) -> String {
+    |        ^^^^^^^^^^^
+
+warning: function `events` is never used
+   --> tests/approval_support/mod.rs:161:8
+    |
+161 | pub fn events(path: &str) -> Vec<Value> {
+    |        ^^^^^^
+
+warning: function `count_type` is never used
+   --> tests/approval_support/mod.rs:170:8
+    |
+170 | pub fn count_type(path: &str, event_type: &str) -> usize {
+    |        ^^^^^^^^^^
+
+warning: function `decide` is never used
+   --> tests/approval_support/mod.rs:233:14
+    |
+233 | pub async fn decide(app: &Router, user_token: &str, request_id: &str, decision: &str) -> (StatusCode, Value) {
+    |              ^^^^^^
+
+warning: function `approver_evidence` is never used
+   --> tests/approval_support/mod.rs:253:10
+    |
+253 | async fn approver_evidence(user_token: &str, request_id: &str) -> Value {
+    |          ^^^^^^^^^^^^^^^^^
+
+warning: function `tenant_of` is never used
+   --> tests/approval_support/mod.rs:259:10
+    |
+259 | async fn tenant_of(pool: &sqlx::PgPool, rid: Uuid) -> String {
+    |          ^^^^^^^^^
+
+warning: function `promotion` is never used
+   --> tests/approval_support/mod.rs:328:8
+    |
+328 | pub fn promotion(run: &str, event_id: &str, mv: &str, approval_id: &str) -> Value {
+    |        ^^^^^^^^^
+
+warning: constant `HYBRID_APPROVER_SEEDS` is never used
+   --> tests/approval_support/mod.rs:344:11
+    |
+344 | pub const HYBRID_APPROVER_SEEDS: (u8, u8) = (0xc1, 0xc2);
+    |           ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `HYBRID_CORE_SEEDS` is never used
+   --> tests/approval_support/mod.rs:345:11
+    |
+345 | pub const HYBRID_CORE_SEEDS: (u8, u8) = (0xc3, 0xc4);
+    |           ^^^^^^^^^^^^^^^^^
+
+warning: function `hybrid_approval_artifact` is never used
+   --> tests/approval_support/mod.rs:579:8
+    |
+579 | pub fn hybrid_approval_artifact(tid: &str, subject: &str, request_id: &str, payload: &Value, window: (i64, i64)) -> Value {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `stub_events` is never used
+  --> tests/test_support.rs:30:8
+   |
+30 | pub fn stub_events() -> Vec<serde_json::Value> {
+   |        ^^^^^^^^^^^
+
+warning: function `stub_revoke_key` is never used
+  --> tests/test_support.rs:35:8
+   |
+35 | pub fn stub_revoke_key(key: &str) {
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `stub_core_for` is never used
+  --> tests/test_support.rs:99:8
+   |
+99 | pub fn stub_core_for(tenant: &str) -> CoreClient {
+   |        ^^^^^^^^^^^^^
+
+warning: function `stub_core_with_key` is never used
+   --> tests/test_support.rs:104:8
+    |
+104 | pub fn stub_core_with_key(key: &str) -> CoreClient {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `approval_evidence` is never used
+   --> tests/test_support.rs:110:14
+    |
+110 | pub async fn approval_evidence(pool: &sqlx::PgPool, request_id: uuid::Uuid, approver_subject: &str, tenant: &str) -> serde_json::Va...
+    |              ^^^^^^^^^^^^^^^^^
+
+warning: function `approver_seed` is never used
+   --> tests/test_support.rs:159:8
+    |
+159 | pub fn approver_seed(subject: &str) -> [u8; 32] {
+    |        ^^^^^^^^^^^^^
+
+warning: function `stub_core_for_tenants` is never used
+   --> tests/test_support.rs:167:8
+    |
+167 | pub fn stub_core_for_tenants(extra: &[&str]) {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `STUB_CORE_URL` is never used
+  --> tests/test_support.rs:23:8
+   |
+23 | static STUB_CORE_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+   |        ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: static `STUB_SEEN` is never used
+  --> tests/test_support.rs:24:8
+   |
+24 | static STUB_SEEN: std::sync::OnceLock<Mutex<HashSet<String>>> = std::sync::OnceLock::new();
+   |        ^^^^^^^^^
+
+warning: static `STUB_REVOKED` is never used
+  --> tests/test_support.rs:25:8
+   |
+25 | static STUB_REVOKED: std::sync::OnceLock<Mutex<HashSet<String>>> = std::sync::OnceLock::new();
+   |        ^^^^^^^^^^^^
+
+warning: static `STUB_EVENTS` is never used
+  --> tests/test_support.rs:26:8
+   |
+26 | static STUB_EVENTS: std::sync::OnceLock<Mutex<Vec<serde_json::Value>>> = std::sync::OnceLock::new();
+   |        ^^^^^^^^^^^
+
+warning: function `refuse` is never used
+  --> tests/test_support.rs:39:4
+   |
+39 | fn refuse(status: axum::http::StatusCode, message: &str) -> (axum::http::StatusCode, axum::Json<serde_json::Value>) {
+   |    ^^^^^^
+
+warning: function `stub_evidence` is never used
+  --> tests/test_support.rs:43:10
+   |
+43 | async fn stub_evidence(
+   |          ^^^^^^^^^^^^^
+
+warning: function `stub_core_url` is never used
+  --> tests/test_support.rs:80:8
+   |
+80 | pub fn stub_core_url() -> String {
+   |        ^^^^^^^^^^^^^
+
+warning: function `skipped` is never used
+   --> tests/test_support.rs:183:8
+    |
+183 | pub fn skipped(what: &str) {
+    |        ^^^^^^^
+
+warning: constant `ISSUER` is never used
+  --> tests/approval_support/mod.rs:20:11
+   |
+20 | pub const ISSUER: &str = "aigov-dashboard";
+   |           ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `ledger_dir` is never read
+  --> tests/approval_support/mod.rs:38:9
+   |
+35 | pub struct Harness {
+   |            ------- field in this struct
+...
+38 |     pub ledger_dir: tempfile::TempDir,
+   |         ^^^^^^^^^^
+
+warning: function `mint` is never used
+  --> tests/approval_support/mod.rs:92:8
+   |
+92 | pub fn mint(sub: &str, iss: &str, aud: Option<&str>, exp_offset_secs: i64, secret: &str) -> String {
+   |        ^^^^
+
+warning: function `token` is never used
+   --> tests/approval_support/mod.rs:101:8
+    |
+101 | pub fn token(subject: Uuid) -> String {
+    |        ^^^^^
+
+warning: static `PERSON_INDEX` is never used
+   --> tests/approval_support/mod.rs:126:8
+    |
+126 | static PERSON_INDEX: std::sync::Mutex<Vec<(Uuid, usize)>> = std::sync::Mutex::new(Vec::new());
+    |        ^^^^^^^^^^^^
+
+warning: function `next_person_index` is never used
+   --> tests/approval_support/mod.rs:128:4
+    |
+128 | fn next_person_index(team: Uuid) -> usize {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `person` is never used
+   --> tests/approval_support/mod.rs:143:14
+    |
+143 | pub async fn person(pool: &sqlx::PgPool, team: Uuid, role: &str) -> (Uuid, String) {
+    |              ^^^^^^
+
+warning: function `core_events` is never used
+   --> tests/approval_support/mod.rs:175:14
+    |
+175 | pub async fn core_events(core_url: &str, tenant: &str, run: &str) -> Vec<Value> {
+    |              ^^^^^^^^^^^
+
+warning: function `core_chain_verifies` is never used
+   --> tests/approval_support/mod.rs:180:14
+    |
+180 | pub async fn core_chain_verifies(core_url: &str, tenant: &str, run: &str) {
+    |              ^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_count` is never used
+   --> tests/approval_support/mod.rs:185:14
+    |
+185 | pub async fn core_count(core_url: &str, tenant: &str, run: &str, event_type: &str) -> usize {
+    |              ^^^^^^^^^^
+
+warning: function `ev` is never used
+   --> tests/approval_support/mod.rs:189:8
+    |
+189 | pub fn ev(event_id: &str, event_type: &str, run: &str, payload: Value) -> Value {
+    |        ^^
+
+warning: function `approval_scope` is never used
+   --> tests/approval_support/mod.rs:202:8
+    |
+202 | pub fn approval_scope(run: &str, mv: &str) -> Value {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `machine_request` is never used
+   --> tests/approval_support/mod.rs:217:14
+    |
+217 | pub async fn machine_request(app: &Router, key: &str, run: &str, mv: &str, extra: Value) -> (StatusCode, Value) {
+    |              ^^^^^^^^^^^^^^^
+
+warning: function `token_subject` is never used
+   --> tests/approval_support/mod.rs:243:4
+    |
+243 | fn token_subject(token: &str) -> String {
+    |    ^^^^^^^^^^^^^
+
+warning: function `approval_id_for` is never used
+   --> tests/approval_support/mod.rs:270:8
+    |
+270 | pub fn approval_id_for(request_id: &str) -> String {
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `record_prerequisites` is never used
+   --> tests/approval_support/mod.rs:275:14
+    |
+275 | pub async fn record_prerequisites(app: &Router, key: &str, run: &str, mv: &str) {
+    |              ^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `AUTH_SEEDS` is never used
+   --> tests/approval_support/mod.rs:347:11
+    |
+347 | pub const AUTH_SEEDS: [(u8, u8); 3] = [(0xd1, 0xd2), (0xd3, 0xd4), (0xd5, 0xd6)];
+    |           ^^^^^^^^^^
+
+warning: constant `HYBRID_GATEWAY_SEED` is never used
+   --> tests/approval_support/mod.rs:348:11
+    |
+348 | pub const HYBRID_GATEWAY_SEED: u8 = 0xc5;
+    |           ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `HYBRID_AUDIENCE` is never used
+   --> tests/approval_support/mod.rs:349:11
+    |
+349 | pub const HYBRID_AUDIENCE: &str = "model-promotion";
+    |           ^^^^^^^^^^^^^^^
+
+warning: function `hybrid_hex` is never used
+   --> tests/approval_support/mod.rs:351:4
+    |
+351 | fn hybrid_hex(b: u8) -> String {
+    |    ^^^^^^^^^^
+
+warning: function `approver_principal` is never used
+   --> tests/approval_support/mod.rs:357:8
+    |
+357 | pub fn approver_principal(tid: &str, subject: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `approver_issuer` is never used
+   --> tests/approval_support/mod.rs:362:4
+    |
+362 | fn approver_issuer(tid: &str, subject: &str) -> String {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `approver_seeds` is never used
+   --> tests/approval_support/mod.rs:367:4
+    |
+367 | fn approver_seeds(subject: &str) -> (String, String) {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `hybrid_signer` is never used
+   --> tests/approval_support/mod.rs:374:4
+    |
+374 | fn hybrid_signer(args: &[String]) -> Value {
+    |    ^^^^^^^^^^^^^
+
+warning: function `write_private_file` is never used
+   --> tests/approval_support/mod.rs:381:4
+    |
+381 | fn write_private_file(path: &std::path::Path, text: &str) {
+    |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `all_approver_principals` is never used
+   --> tests/approval_support/mod.rs:393:8
+    |
+393 | pub fn all_approver_principals(tenants: &[(&str, Uuid)]) -> Vec<String> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_teams` is never used
+   --> tests/approval_support/mod.rs:404:8
+    |
+404 | pub fn core_for_tenant_teams(tenants: &[(&str, Uuid)]) -> crate::core_process_support::CoreProcess {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_teams_allowing` is never used
+   --> tests/approval_support/mod.rs:410:8
+    |
+410 | pub fn core_for_tenant_teams_allowing(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_teams_with_env` is never used
+   --> tests/approval_support/mod.rs:420:8
+    |
+420 | pub fn core_for_tenant_teams_with_env(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `MANIFEST_ROOT_ED` is never used
+   --> tests/approval_support/mod.rs:506:7
+    |
+506 | const MANIFEST_ROOT_ED: u8 = 0x51;
+    |       ^^^^^^^^^^^^^^^^
+
+warning: constant `MANIFEST_ROOT_ML` is never used
+   --> tests/approval_support/mod.rs:507:7
+    |
+507 | const MANIFEST_ROOT_ML: u8 = 0x52;
+    |       ^^^^^^^^^^^^^^^^
+
+warning: function `signed_trust_manifest` is never used
+   --> tests/approval_support/mod.rs:511:4
+    |
+511 | fn signed_trust_manifest(trust: &std::path::Path, identity: &std::path::Path) -> Value {
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_team` is never used
+   --> tests/approval_support/mod.rs:532:8
+    |
+532 | pub fn core_for_tenant_team(tid: &str, team: Uuid) -> crate::core_process_support::CoreProcess {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `promotion_args` is never used
+   --> tests/approval_support/mod.rs:537:8
+    |
+537 | pub fn promotion_args(run: &str, mv: &str) -> Value {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `hybrid_args_hash` is never used
+   --> tests/approval_support/mod.rs:548:4
+    |
+548 | fn hybrid_args_hash(payload: &Value) -> String {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `hybrid_approve` is never used
+   --> tests/approval_support/mod.rs:558:14
+    |
+558 | pub async fn hybrid_approve(app: &Router, token: &str, request_id: &str, tid: &str, payload: &Value, window: (i64, i64)) -> (Status...
+    |              ^^^^^^^^^^^^^^
+
+warning: function `hybrid_authorize` is never used
+   --> tests/approval_support/mod.rs:596:14
+    |
+596 | pub async fn hybrid_authorize(app: &Router, key: &str, token: &str, request_id: &str, run: &str, mv: &str, tid: &str, window: (i64,...
+    |              ^^^^^^^^^^^^^^^^
+
+warning: function `promotion_carrying` is never used
+   --> tests/approval_support/mod.rs:615:8
+    |
+615 | pub fn promotion_carrying(run: &str, event_id: &str, carried: &Value) -> Value {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `submit_promotion` is never used
+   --> tests/approval_support/mod.rs:620:14
+    |
+620 | pub async fn submit_promotion(app: &Router, key: &str, event: Value) -> (StatusCode, Value) {
+    |              ^^^^^^^^^^^^^^^^
+
+warning: constant `DAY_WINDOW` is never used
+   --> tests/approval_support/mod.rs:625:11
+    |
+625 | pub const DAY_WINDOW: (i64, i64) = (3600, 7200);
+    |           ^^^^^^^^^^
+
+warning: function `approved_request` is never used
+   --> tests/approval_support/mod.rs:628:14
+    |
+628 | pub async fn approved_request(h: &Harness, key: &str, tok: &str, run: &str, mv: &str) -> String {
+    |              ^^^^^^^^^^^^^^^^
+
+warning: unused import: `aigov_compliance::project`
+  --> tests/hosted_self_service_http.rs:18:5
+   |
+18 | use aigov_compliance::project;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `TENANT_SCOPED_NOT_FOUND_HINT` is never used
+    --> src/aigov_api.rs:5587:11
+     |
+5587 |     const TENANT_SCOPED_NOT_FOUND_HINT: &str =
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aigov_compliance` (test "approval_lifecycle_http") generated 19 warnings (run `cargo fix --test "approval_lifecycle_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "tenant_isolation_enterprise_http") generated 15 warnings (7 duplicates)
+warning: `aigov_compliance` (test "ledger_export_http") generated 58 warnings (17 duplicates)
+warning: `aigov_compliance` (test "approval_allowlist_pg") generated 27 warnings (27 duplicates)
+warning: `aigov_compliance` (test "stripe_usage_reconciliation") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "hosted_self_service_http") generated 16 warnings (15 duplicates) (run `cargo fix --test "hosted_self_service_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (lib test) generated 1 warning
+warning: `aigov_compliance` (test "core_delegation_evidence_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "billing_internal_tenants_http") generated 15 warnings (15 duplicates)
+warning: unused variable: `core_proc`
+   --> tests/approval_identity_http.rs:123:9
+    |
+123 |     let core_proc = core_for_tenant_team(&_tid, team);
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_core_proc`
+
+warning: unused variable: `admin`
+   --> tests/approval_identity_http.rs:404:10
+    |
+404 |     let (admin, tok_admin) = person(&h.pool, team, "admin").await;
+    |          ^^^^^ help: if this is intentional, prefix it with an underscore: `_admin`
+
+warning: unused variable: `core_proc`
+   --> tests/approval_identity_http.rs:440:9
+    |
+440 |     let core_proc = core_for_tenant_team(&_tid, team);
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_core_proc`
+
+warning: `aigov_compliance` (test "stripe_billing_product") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "usage_ops_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "ready_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "onboarding_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "billing_contract_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "approval_identity_http") generated 17 warnings (14 duplicates) (run `cargo fix --test "approval_identity_http" -p aigov_compliance` to apply 3 suggestions)
+warning: `aigov_compliance` (test "tenant_console_snapshot_http") generated 15 warnings (15 duplicates)
+warning: unused import: `aigov_compliance::project`
+  --> tests/evidence_to_graph_e2e_http.rs:37:5
+   |
+37 | use aigov_compliance::project;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `env_lock` is never used
+ --> tests/test_support.rs:5:14
+  |
+5 | pub async fn env_lock() -> tokio::sync::MutexGuard<'static, ()> {
+  |              ^^^^^^^^
+
+warning: `aigov_compliance` (test "api_contract_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "stripe_real_test_mode") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "full_record_bounds_http") generated 14 warnings (14 duplicates)
+warning: `aigov_compliance` (test "evidence_to_graph_e2e_http") generated 16 warnings (15 duplicates) (run `cargo fix --test "evidence_to_graph_e2e_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "compliance_summary_core_http") generated 60 warnings (59 duplicates)
+warning: `aigov_compliance` (test "billing_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "runtime_promotion_hybrid_pg") generated 19 warnings (19 duplicates)
+warning: `aigov_compliance` (test "usage_http") generated 15 warnings (15 duplicates)
+warning: unused import: `aigov_compliance::project`
+  --> tests/bias_findings_http.rs:20:5
+   |
+20 | use aigov_compliance::project;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `aigov_compliance::project`
+  --> tests/tenant_isolation_provenance_http.rs:20:5
+   |
+20 | use aigov_compliance::project;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+  --> tests/tenant_isolation_provenance_http.rs:65:12
+   |
+65 | struct Dir(tempfile::TempDir);
+   |        --- ^^^^^^^^^^^^^^^^^
+   |        |
+   |        field in this struct
+   |
+   = help: consider removing this field
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: static `STUB_CORE_URL` is never used
+  --> tests/test_support.rs:23:8
+   |
+23 | static STUB_CORE_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+   |        ^^^^^^^^^^^^^
+
+warning: unused variable: `core_proc`
+   --> tests/approval_identity_db.rs:466:9
+    |
+466 |     let core_proc = core_process_support::core_for_tenants(&[&tenant]);
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_core_proc`
+
+warning: unused variable: `core_proc`
+   --> tests/approval_identity_db.rs:571:9
+    |
+571 |     let core_proc = core_process_support::core_for_tenants(&[&tenant]);
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_core_proc`
+
+warning: unused variable: `auth`
+   --> tests/approval_identity_db.rs:578:9
+    |
+578 |     let auth = authority(&pool, a, req.request_id).await.unwrap();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_auth`
+
+warning: unused variable: `core_proc`
+   --> tests/approval_identity_db.rs:597:9
+    |
+597 |     let core_proc = core_process_support::core_for_tenants(&[&tenant]);
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_core_proc`
+
+warning: unused variable: `auth`
+   --> tests/approval_identity_db.rs:604:9
+    |
+604 |     let auth = authority(&pool, a, req1.request_id).await.unwrap();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_auth`
+
+warning: function `ledger_events` is never used
+   --> tests/approval_identity_db.rs:179:4
+    |
+179 | fn ledger_events(log: &str) -> Vec<Value> {
+    |    ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `count_events` is never used
+   --> tests/approval_identity_db.rs:193:4
+    |
+193 | fn count_events(log: &str, event_type: &str) -> usize {
+    |    ^^^^^^^^^^^^
+
+warning: function `promotion` is never used
+   --> tests/approval_identity_db.rs:197:4
+    |
+197 | fn promotion(run: &str, event_id: &str, mv: &str, approval_id: &str) -> EvidenceEvent {
+    |    ^^^^^^^^^
+
+warning: function `approval_row` is never used
+   --> tests/approval_identity_db.rs:215:10
+    |
+215 | async fn approval_row(pool: &sqlx::PgPool, tenant: &str, approval: &str) -> Option<(String, Option<String>)> {
+    |          ^^^^^^^^^^^^
+
+warning: function `approve_with` is never used
+   --> tests/approval_identity_db.rs:497:10
+    |
+497 | async fn approve_with(
+    |          ^^^^^^^^^^^^
+
+warning: constant `SECRET` is never used
+  --> tests/approval_support/mod.rs:19:11
+   |
+19 | pub const SECRET: &str = "approval-test-dashboard-secret-0123456789";
+   |           ^^^^^^
+
+warning: function `database_url` is never used
+  --> tests/approval_support/mod.rs:22:8
+   |
+22 | pub fn database_url() -> Option<String> {
+   |        ^^^^^^^^^^^^
+
+warning: function `pool_for` is never used
+  --> tests/approval_support/mod.rs:26:14
+   |
+26 | pub async fn pool_for(url: &str) -> sqlx::PgPool {
+   |              ^^^^^^^^
+
+warning: static `CURRENT_POOL` is never used
+  --> tests/approval_support/mod.rs:33:8
+   |
+33 | static CURRENT_POOL: std::sync::Mutex<Option<sqlx::PgPool>> = std::sync::Mutex::new(None);
+   |        ^^^^^^^^^^^^
+
+warning: struct `Harness` is never constructed
+  --> tests/approval_support/mod.rs:35:12
+   |
+35 | pub struct Harness {
+   |            ^^^^^^^
+
+warning: function `harness` is never used
+  --> tests/approval_support/mod.rs:42:14
+   |
+42 | pub async fn harness(url: &str) -> Harness {
+   |              ^^^^^^^
+
+warning: function `send` is never used
+  --> tests/approval_support/mod.rs:73:14
+   |
+73 | pub async fn send(app: &Router, method: &str, uri: &str, bearer: Option<&str>, body: Option<Value>) -> (StatusCode, Value) {
+   |              ^^^^
+
+warning: function `tenant` is never used
+   --> tests/approval_support/mod.rs:106:14
+    |
+106 | pub async fn tenant(pool: &sqlx::PgPool, prefix: &str) -> (String, String, Uuid) {
+    |              ^^^^^^
+
+warning: `aigov_compliance` (test "tenant_status_transitions") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "bias_findings_http") generated 16 warnings (15 duplicates) (run `cargo fix --test "bias_findings_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "legal_acceptance_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "tenant_isolation_provenance_http") generated 16 warnings (13 duplicates) (run `cargo fix --test "tenant_isolation_provenance_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "approval_identity_db") generated 59 warnings (41 duplicates) (run `cargo fix --test "approval_identity_db" -p aigov_compliance` to apply 5 suggestions)
+warning: `aigov_compliance` (test "jwt_security_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "ai_decision_events_since_http") generated 14 warnings (14 duplicates)
+warning: `aigov_compliance` (test "demo_workspace_http") generated 15 warnings (15 duplicates)
+warning: unused import: `Value`
+  --> tests/w8_scenarios_pg.rs:15:24
+   |
+15 | use serde_json::{json, Value};
+   |                        ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `aigov_compliance::project`
+  --> tests/runtime_evaluate_http.rs:17:5
+   |
+17 | use aigov_compliance::project;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Value`
+  --> tests/trace_metrics_http.rs:13:24
+   |
+13 | use serde_json::{json, Value};
+   |                        ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `env_lock` is never used
+ --> tests/test_support.rs:5:14
+  |
+5 | pub async fn env_lock() -> tokio::sync::MutexGuard<'static, ()> {
+  |              ^^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `audit_store`
+ --> tests/audit_export.rs:9:24
+  |
+9 | use aigov_compliance::{audit_store, schema::EvidenceEvent};
+  |                        ^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `raw_a`
+   --> tests/tenant_isolation_http.rs:251:9
+    |
+251 |     let raw_a = std::fs::read_to_string(&lp_a).unwrap_or_default();
+    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_raw_a`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `raw_b`
+   --> tests/tenant_isolation_http.rs:252:9
+    |
+252 |     let raw_b = std::fs::read_to_string(&lp_b).unwrap_or_default();
+    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_raw_b`
+
+warning: `aigov_compliance` (test "w8_scenarios_pg") generated 24 warnings (23 duplicates) (run `cargo fix --test "w8_scenarios_pg" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "runtime_evaluate_http") generated 16 warnings (15 duplicates) (run `cargo fix --test "runtime_evaluate_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "trace_metrics_http") generated 16 warnings (15 duplicates) (run `cargo fix --test "trace_metrics_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "production_auth_matrix_http") generated 14 warnings (14 duplicates)
+warning: `aigov_compliance` (test "billing_gate_commercial_plan_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "tenant_registry_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "migration_lifecycle_db") generated 15 warnings (14 duplicates)
+warning: `aigov_compliance` (test "audit_export") generated 16 warnings (15 duplicates) (run `cargo fix --test "audit_export" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "tenant_isolation_http") generated 17 warnings (15 duplicates) (run `cargo fix --test "tenant_isolation_http" -p aigov_compliance` to apply 2 suggestions)
+warning: fields `app` and `ledger_dir` are never read
+  --> tests/approval_support/mod.rs:36:9
+   |
+35 | pub struct Harness {
+   |            ------- fields in this struct
+36 |     pub app: Router,
+   |         ^^^
+37 |     pub pool: sqlx::PgPool,
+38 |     pub ledger_dir: tempfile::TempDir,
+   |         ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `stub_events` is never used
+  --> tests/test_support.rs:30:8
+   |
+30 | pub fn stub_events() -> Vec<serde_json::Value> {
+   |        ^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aigov_compliance` (test "legacy_retired_pg") generated 39 warnings (38 duplicates)
+warning: `aigov_compliance` (test "approval_consistency_pg") generated 25 warnings (25 duplicates)
+warning: `aigov_compliance` (test "hybrid_promotion_e2e_pg") generated 19 warnings (19 duplicates)
+warning: `aigov_compliance` (test "ai_decision_audit_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "stripe_usage_reporting") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "export_http") generated 7 warnings (6 duplicates)
+warning: `aigov_compliance` (test "core_promotion_gate_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "core_delegation_verify_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "billing_operator_http") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "signing_unavailable_http") generated 22 warnings (22 duplicates)
+warning: unused import: `aigov_compliance::project`
+  --> tests/run_verdict_http.rs:20:5
+   |
+20 | use aigov_compliance::project;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aigov_compliance` (test "w4_refusal_codes_pg") generated 20 warnings (20 duplicates)
+warning: `aigov_compliance` (test "run_verdict_http") generated 16 warnings (15 duplicates) (run `cargo fix --test "run_verdict_http" -p aigov_compliance` to apply 1 suggestion)
+warning: `aigov_compliance` (test "trace_graph_view_http") generated 14 warnings (14 duplicates)
+warning: `aigov_compliance` (test "billing_contract_pricing") generated 15 warnings (15 duplicates)
+warning: `aigov_compliance` (test "tenant_provisioning_security_http") generated 7 warnings (7 duplicates)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running unittests src/lib.rs (target/debug/build/aigov_compliance/fa9004b9657d0aca/out/aigov_compliance-fa9004b9657d0aca)
+
+running 328 tests
+test ai_decision_audit::event_page_tests::cursor_never_goes_negative ... ok
+test ai_decision_audit::event_page_tests::page_size_is_bounded ... ok
+test ai_decision_http::full_record_limit_tests::limit_settings_fall_back_to_defaults_when_invalid ... ok
+test ai_decision_audit::tests::validate_append_functions_v2_event_types ... ok
+test ai_decision_integrity::tests::derive_verdict_rules ... ok
+test ai_decision_http::full_record_limit_tests::permits_are_bounded_and_released_on_drop ... ok
+test ai_decision_audit::graph_view_tests::keeps_every_field_the_graph_reads_and_every_evidence_reference ... ok
+test ai_decision_audit::graph_view_tests::view_keeps_order_and_sequence_and_drops_hashes ... ok
+test aigov_api::capability_shadow_advisory_tests::capability_declared_emits_pass ... ok
+test aigov_api::capability_shadow_advisory_tests::delegation_without_capabilities_emits_undeclared_warn ... ok
+test aigov_api::capability_shadow_advisory_tests::delegation_mismatch_emits_warn ... ok
+test ai_decision_integrity::tests::delegation_cycle ... ok
+test ai_decision_audit::tests::aggregate_single_agent_blocked ... ok
+test ai_decision_audit::tests::aggregate_delegation_chain ... ok
+test aigov_api::discovery_enforcement_tests::single_explicit_failed_evaluation_is_invalid ... ok
+test aigov_api::discovery_enforcement_tests::later_failed_evaluation_overrides_pass_and_invalidates ... ok
+test aigov_api::discovery_enforcement_tests::openai_discovery_with_required_evidence_can_pass ... ok
+test aigov_api::discovery_enforcement_tests::ai_discovery_reported_with_no_findings_adds_no_extra_requirements ... ok
+test aigov_api::discovery_enforcement_tests::no_ai_discovery_reported_blocks_with_missing_ai_discovery_completed ... ok
+test aigov_api::discovery_enforcement_tests::model_artifact_discovery_without_documentation_blocks ... ok
+test aigov_api::runtime_governance_enforcement_tests::parses_enforcement_missing_and_invalid_as_off ... ok
+test aigov_api::discovery_enforcement_tests::openai_discovery_without_evidence_blocks ... ok
+test aigov_api::discovery_enforcement_tests::discovery_only_run_never_returns_blocked_without_reasons ... ok
+test aigov_api::runtime_governance_enforcement_tests::parses_shadow_and_enforced ... ok
+test aigov_env::tests::blank_values_count_as_unset_except_for_get_raw ... ok
+test aigov_env::tests::retired_variables_are_detected_with_their_replacement_and_values_are_not_reported ... ok
+test aigov_environment::security_config_tests::a_valid_key_configuration_passes ... ok
+test aigov_environment::security_config_tests::development_is_never_checked ... ok
+test aigov_environment::security_config_tests::error_messages_never_contain_the_token_or_keys ... ok
+test aigov_environment::security_config_tests::a_short_metrics_token_is_refused_without_echoing_it ... ok
+test aigov_environment::security_config_tests::an_invalid_identity_url_is_refused_at_startup_rules ... ok
+test aigov_environment::env_os_tests::resolve_skips_whitespace_only_for_next_key ... ok
+test aigov_environment::env_os_tests::resolve_invalid_var_fails ... ok
+test aigov_api::runtime_governance_enforcement_tests::unmapped_reason_adds_blocked_unknown_summary_when_enforced ... ok
+test aigov_environment::env_os_tests::resolve_precedence_first_non_empty ... ok
+test aigov_environment::security_config_tests::hosted_self_service_is_a_valid_mechanism_without_static_keys ... ok
+test aigov_environment::security_config_tests::no_authentication_mechanism_is_refused ... ok
+test aigov_environment::security_config_tests::staging_and_prod_require_a_metrics_token ... ok
+test aigov_environment::startup_policy_tests::explicit_dev_on_a_network_address_needs_the_opt_in ... ok
+test aigov_environment::startup_policy_tests::invalid_values_are_refused ... ok
+test aigov_environment::startup_policy_tests::unset_on_a_network_address_is_refused ... ok
+test aigov_environment::startup_policy_tests::explicit_staging_and_prod_are_accepted_on_any_bind ... ok
+test aigov_environment::startup_policy_tests::unset_on_loopback_is_a_local_dev_run ... ok
+test aigov_environment::startup_policy_tests::unset_with_production_configuration_is_refused_even_on_loopback ... ok
+test ai_decision_integrity::tests::canonical_digest_stable_key_order ... ok
+test aigov_environment::tests::parse_empty_is_dev ... ok
+test aigov_environment::tests::ledger_consensus_none_for_legacy ... ok
+test aigov_environment::tests::parse_aliases ... ok
+test aigov_environment::tests::ledger_consensus_conflict ... ok
+test aigov_environment::tests::parse_invalid_non_empty_fails ... ok
+test aigov_environment::tests::stamp_allows_legacy_existing_then_stamps ... ok
+test aigov_environment::security_config_tests::identity_url_must_be_an_https_origin ... ok
+test aigov_environment::security_config_tests::externally_managed_identity_is_a_valid_mechanism_without_static_keys ... ok
+test ai_decision_integrity::tests::hash_chain_roundtrip ... ok
+test aigov_environment::tests::stamp_rejects_client_mismatch ... ok
+test aigov_environment::tests::stamp_rejects_mixed_run ... ok
+test api_error::tests::dropped_raw_returns_null_and_nothing_to_send ... ok
+test aigov_functions_v2::tests::scorecard_bounds_and_manifest_shape ... ok
+test api_usage::tests::key_fingerprint_stable ... ok
+test aigov_api::team_header_tests::team_and_tenant_headers_are_read_trimmed_and_validated ... ok
+test api_error::tests::client_error_details_are_unchanged ... ok
+test api_error::tests::client_error_keeps_a_details_string ... ok
+test api_error::tests::server_error_drops_a_bare_string_details ... ok
+test api_error::tests::server_error_with_only_raw_has_no_details_key ... ok
+test api_error::tests::server_error_drops_raw_and_keeps_other_details ... ok
+test api_error::tests::server_error_drops_nested_raw ... ok
+test api_error::tests::server_error_drops_a_raw_error_string_passed_as_details ... ok
+test approval_lifecycle::tests::a_use_is_refused_for_each_state_that_forbids_it ... ok
+test approval_lifecycle::tests::a_malformed_approval_is_refused_with_its_reason ... ok
+test approval_lifecycle::tests::an_approval_without_a_kind_is_legacy_single_use_without_expiry ... ok
+test approval_lifecycle::tests::a_single_operation_approval_expires_seven_days_after_issue_unless_it_says_otherwise ... ok
+test approval_lifecycle::tests::revocation_is_allowed_only_while_the_approval_is_still_open ... ok
+test assurance::tests::bench_state_reconstruction ... ignored
+test approval_lifecycle::tests::status_follows_the_uses ... ok
+test assurance::tests::unreadable_ledger_fails_closed_for_protected_ops_and_reviews ... ok
+test approval_lifecycle::tests::a_scoped_approval_needs_explicit_actions_resources_uses_and_expiry ... ok
+test assurance_principal::tests::registry_rejects_bad_kinds_and_stores_fingerprints_only ... ok
+test approval_lifecycle::tests::every_error_has_a_stable_distinct_code_and_no_secret_in_its_message ... ok
+test assurance_principal::tests::client_supplied_stamp_is_stripped_and_replaced ... ok
+test assurance::tests::effective_state_is_independent_of_unrelated_events_and_deterministic ... ok
+test audit_api_key::tests::default_ledger_flag_never_enables_fallback_outside_dev ... ok
+test assurance_principal::tests::unknown_or_missing_credential_is_refused_for_assurance_events_only ... ok
+test audit_api_key::tests::parse_api_key_tenant_map_from_env_value_handles_empty_and_malformed ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_dev_warns_but_returns_ok ... ok
+test assurance::tests::conformance_state_cases ... ok
+test audit_api_key::tests::parse_api_keys_allowlist_strips_per_key_limits ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_prod_fails_when_orphan_present ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_prod_passes_when_consistent ... ok
+test assurance::tests::conformance_gate_cases ... ok
+test assurance::tests::conformance_validation_cases ... ok
+test api_error::tests::no_handler_builds_a_500_body_with_a_raw_error_string ... ok
+test audit_api_key::tests::missing_api_key_returns_standard_error ... ok
+test aigov_api::api_error_response_tests::compliance_summary_malformed_run_id_is_400_with_standard_error_shape ... ok
+test aigov_api::api_error_response_tests::compliance_summary_without_core_is_refused_and_never_reads_the_local_ledger ... ok
+test audit_api_key::tests::invalid_api_key_returns_standard_error ... ok
+test audit_store::tests::concurrent_duplicate_event_id_is_rejected_deterministically ... ok
+test audit_store::tests::duplicate_event_id_rejected_via_run_index_without_scanning ... ok
+test audit_store::tests::append_creates_missing_parent_dir_before_canonicalization_and_open ... ok
+test auth::tests::a_key_must_be_rsa_for_rs256_and_a_signature_key ... ok
+test auth::tests::an_unparseable_environment_fails_closed ... ok
+test audit_store::tests::append_uses_state_without_full_scan_when_present ... ok
+test auth::tests::dashboard_hs256_jwt_is_accepted_with_matching_secret ... ok
+test auth::tests::dashboard_hs256_jwt_rejects_when_secret_env_unset ... ok
+test auth::tests::dashboard_hs256_jwt_rejects_wrong_secret ... ok
+test auth::tests::dashboard_issuer_unset_accepts_both_historic_defaults_but_not_others ... ok
+test auth::tests::development_mode_is_explicit ... ok
+test auth::tests::hs256_is_refused_in_production_even_with_the_secret_set ... ok
+test auth::tests::hs256_needs_an_explicit_dev_environment ... ok
+test auth::tests::the_jwks_location_must_be_https_or_loopback ... ok
+test audit_store::tests::non_tail_corruption_still_fails ... ok
+test audit_store::tests::repair_errors_on_non_tail_corruption ... ok
+test autonomous_runtime::tests::emergency_stop_blocks_when_level_ge_3 ... ok
+test audit_store::tests::checkpoint_digest_deterministic_and_tamper_detected ... ok
+test audit_store::tests::duplicate_event_id_still_rejected_after_tail_repair ... ok
+test autonomous_runtime::tests::extract_payload_reads_nested_governance ... ok
+test autonomous_runtime::tests::level_five_requires_dual_and_override_on_policy ... ok
+test autonomous_runtime::tests::level_zero_blocks ... ok
+test bias_findings::tests::absolute_difference_operator_flags_on_gap_not_ratio ... ok
+test bias_findings::tests::bias_category_is_distinct_from_generic_risk_class_strings ... ok
+test bias_findings::tests::bias_category_round_trips_every_variant ... ok
+test bias_findings::tests::configurable_threshold_changes_result ... ok
+test bias_findings::tests::exact_threshold_boundary_is_not_flagged_for_strict_less_than ... ok
+test audit_store::tests::trailing_partial_line_is_detected_by_scan ... ok
+test bias_findings::tests::invalid_counts_affected_total_zero ... ok
+test bias_findings::tests::invalid_status_transitions_rejected ... ok
+test bias_findings::tests::invalid_counts_reference_total_zero ... ok
+test bias_findings::tests::mitigation_planned_cannot_reach_mitigated_via_any_path_other_than_verification ... ok
+test audit_store::tests::missing_state_rebuilds_by_scanning_once ... ok
+test bias_findings::tests::non_finite_threshold_rejected ... ok
+test bias_findings::tests::ratio_and_difference_calculation_matches_hand_computation ... ok
+test bias_findings::tests::ratio_greater_than_operator ... ok
+test bias_findings::tests::sample_sufficiency_boundary_exactly_at_minimum_is_sufficient ... ok
+test bias_findings::tests::sample_sufficiency_one_below_minimum_is_insufficient ... ok
+test bias_findings::tests::selected_greater_than_total_affected_rejected ... ok
+test bias_findings::tests::selected_greater_than_total_reference_rejected ... ok
+test bias_findings::tests::severity_and_evidence_strength_are_separate_scales ... ok
+test bias_findings::tests::small_sample_is_marked_insufficient_regardless_of_disparity_size ... ok
+test bias_findings::tests::status_round_trips_every_variant ... ok
+test bias_findings::tests::stable_serialization_no_nan_or_infinity_ever ... ok
+test bias_findings::tests::valid_selection_rate_calculation ... ok
+test audit_store::tests::tail_repair_forces_state_rebuild ... ok
+test bias_findings::tests::valid_status_transitions ... ok
+test bias_findings::tests::zero_denominator_reference_selected_produces_defined_none_ratio_not_nan_or_infinite ... ok
+test bias_projection::tests::derives_single_finding_from_recorded_event_only ... ok
+test bias_projection::tests::lifecycle_validation_rejects_illegal_transition ... ok
+test bias_projection::tests::lifecycle_events_update_projected_status_in_order ... ok
+test bias_projection::tests::inconclusive_finding_never_shown_as_no_bias_via_is_open_and_status ... ok
+test bias_projection::tests::lifecycle_validation_requires_review_deadline_for_accepted_with_justification ... ok
+test bias_projection::tests::lifecycle_validation_requires_reviewer_and_justification_for_dismissal ... ok
+test bias_projection::tests::mitigation_verification_requires_prior_plan_event ... ok
+test bias_projection::tests::mitigation_verification_succeeds_when_plan_exists ... ok
+test bias_projection::tests::mitigation_verified_creates_new_evaluation_without_discarding_the_original ... ok
+test bias_projection::tests::summary_never_collapses_inconclusive_into_open_count_incorrectly_and_counts_categories ... ok
+test bias_projection::tests::overdue_remediation_detected_from_review_deadline_on_open_finding ... ok
+test billing_reconciler::tests::backoff_doubles_and_is_capped ... ok
+test billing_reconciler::tests::every_unresolved_status_has_an_action_and_final_ones_need_none ... ok
+test bundle::portable_digest_tests::portable_digest_deterministic_repeated_calls ... ok
+test bundle::portable_digest_tests::portable_digest_ignores_environment_stamp ... ok
+test commercial_state::tests::accepted_legal_unpaid_stays_checkout_not_active ... ok
+test commercial_state::tests::accepted_legal_with_billing_off_activates_exempt_plan ... ok
+test commercial_state::tests::billing_requirement_blocks_inactive_statuses_even_on_exempt_plans ... ok
+test commercial_state::tests::billing_requirement_exempts_only_active_registered_tenants_on_exempt_plans ... ok
+test commercial_state::tests::billing_requirement_needs_a_subscription_for_paid_plans_and_unregistered_tenants ... ok
+test commercial_state::tests::incomplete_maps_to_payment_processing ... ok
+test commercial_state::tests::legal_off_does_not_skip_billing_in_derivation ... ok
+test audit_store::tests::trailing_partial_line_is_repaired_and_append_succeeds ... ok
+test dashboard_cors::tests::non_browser_requests_keep_existing_authorization ... ok
+test dashboard_cors::tests::errors_are_readable_without_bypassing_authorization ... ok
+test db::migration_count_tests::migration_0032_follows_0014_checksum_repair ... ok
+test db::migration_count_tests::expected_sqlx_migration_count_matches_migrations_directory ... ok
+test contracts::tests::contracts_deserialize_strictly_and_roundtrip_minimal_policy ... ok
+test dashboard_cors::tests::dashboard_preflight_allows_bearer_and_scope_headers ... ok
+test db::migration_count_tests::migration_0031_follows_0006_checksum_repair ... ok
+test dashboard_cors::tests::untrusted_origin_or_header_is_not_allowed ... ok
+test db::migration_count_tests::migration_0030_follows_0004_checksum_repair ... ok
+test db::migration_count_tests::migration_0034_follows_0016_checksum_repair ... ok
+test db::migration_count_tests::migration_0033_follows_0015_checksum_repair ... ok
+test db::migration_count_tests::migration_0035_follows_0021_checksum_repair ... ok
+test db::migration_count_tests::migration_0036_follows_0029_checksum_repair ... ok
+test db::migration_count_tests::migration_0040_publish_privacy_policy ... ok
+test db::migration_count_tests::migration_0037_legal_document_registry ... ok
+test db::migration_count_tests::all_applied_sqlx_migration_checksums_match_production_history ... ok
+test audit_store::tests::precondition_runs_inside_the_lock_so_check_and_append_are_atomic ... ok
+test db::migration_count_tests::migration_0042_publishes_current_privacy_without_rewriting_acceptances ... ok
+test db::migration_count_tests::migration_0041_publishes_dpa_without_rewriting_acceptances ... ok
+test demo_scenarios::tests::catalog_lists_five_scenarios_with_default ... ok
+test demo_scenarios::tests::unknown_id_not_in_catalog ... ok
+test demo_workspace::tests::unknown_scenario_rejected ... ok
+test db::migration_count_tests::migration_0047_adds_a_nullable_restriction_reason_without_touching_rows ... ok
+test demo_workspace::tests::tenant_cannot_read_other_team_run ... ok
+test demo_workspace::tests::legal_scenario_blocks ... ok
+test demo_workspace::tests::run_scenario_produces_valid_hr_trace ... ok
+test db::migration_count_tests::migration_0046_scopes_confirmed_systems_to_an_owner ... ok
+test db::migration_count_tests::migration_0048_is_applied_history_and_never_touches_acceptances ... ok
+test db::migration_count_tests::migration_0049_registers_the_privacy_text_with_an_explicit_effective_date ... ok
+test db::migration_count_tests::migration_0052_registers_the_cookie_name_privacy_text_without_touching_acceptances ... ok
+test db::migration_count_tests::migration_0044_registers_current_privacy_text_under_a_new_version ... ok
+test db::migration_count_tests::migration_0045_registers_amended_terms_under_a_new_version ... ok
+test governance_aggregates_http::tests::truncation_flag_is_reported_at_the_cap ... ok
+test governance_aggregates_http::tests::window_defaults_and_clamps ... ok
+test http_observability::tests::correlation_id_is_validated_not_echoed_blindly ... ok
+test http_observability::tests::absent_configuration_preserves_local_scraping ... ok
+test http_observability::metrics_gate_tests::the_correct_credential_is_served ... ok
+test http_observability::metrics_gate_tests::a_missing_or_wrong_credential_is_401_in_staging_and_prod ... ok
+test http_observability::metrics_gate_tests::a_token_in_another_header_or_a_query_is_not_a_credential ... ok
+test http_observability::metrics_gate_tests::reverse_proxy_and_client_address_headers_do_not_authenticate ... ok
+test http_observability::metrics_gate_tests::staging_and_prod_without_a_configured_token_are_503_and_serve_nothing ... ok
+test http_observability::metrics_gate_tests::development_keeps_the_documented_local_behaviour ... ok
+test http_observability::tests::dedicated_scrape_token_allows_metrics_without_a_tenant_key ... ok
+test http_observability::tests::protected_metrics_reject_missing_wrong_and_empty_credentials ... ok
+test http_observability::tests::traceparent_parsing_accepts_valid_and_rejects_malformed ... ok
+test http_observability::trace_route_label_tests::trace_routes_use_bounded_labels_without_run_or_sequence ... ok
+test immutable_store::tests::anchor_key_is_deterministic ... ok
+test immutable_store::tests::immutable_config_validation_rejects_missing_bucket_when_enabled ... ok
+test immutable_store::tests::immutable_disabled_validates_without_aws ... ok
+test hybrid_promotion_http::canonical_vector_tests::matches_the_shared_canonical_vectors ... ok
+test immutable_store::tests::s3_backend_fails_closed_without_enterprise_adapter ... ok
+test ledger_storage::tests::dev_allows_missing_dir_but_warns ... ok
+test legal_acceptance::tests::commercial_state_maps_to_gate_state ... ok
+test legal_acceptance::tests::legal_enforcement_missing_fail_closed_outside_dev ... ok
+test legal_acceptance::tests::legal_enforcement_off_only_in_dev ... ok
+test legal_documents::tests::dpa_version_is_finalized_and_archive_keeps_placeholder_hash ... ok
+test legal_documents::tests::privacy_archive_keeps_the_superseded_2026_10_15_1_identity ... ok
+test legal_documents::tests::privacy_version_is_not_placeholder_era ... ok
+test legal_documents::tests::privacy_and_dpa_sha_match_seeded_registry_values ... ok
+test legal_documents::tests::privacy_archive_keeps_the_superseded_2026_11_05_identity ... ok
+test legal_documents::tests::privacy_archive_keeps_the_superseded_2026_11_10_identity ... ok
+test ledger_storage::tests::prod_rejects_non_writable_dir ... ok
+test metering::tests::parse_api_key_billing_teams_json_empty_is_ok ... ok
+test legal_documents::tests::terms_version_is_not_placeholder_era ... ok
+test metering::tests::parse_api_key_billing_teams_json_rejects_invalid_key_hash ... ok
+test metering::tests::parse_api_key_billing_teams_json_accepts_valid_entries ... ok
+test legal_documents::tests::terms_sha_matches_seeded_registry_value ... ok
+test legal_documents::tests::terms_archive_keeps_the_superseded_2026_07_23_identity ... ok
+test metering::tests::parse_api_key_billing_teams_json_rejects_invalid_team_uuid ... ok
+test metering::tests::precheck_allows_enterprise ... ok
+test metering::tests::parse_api_key_billing_teams_json_rejects_malformed_json ... ok
+test metering::tests::precheck_blocks_per_run ... ok
+test metering::tests::precheck_unlimited_monthly_keeps_per_run_cap ... ok
+test metering::tests::precheck_unlimited_monthly_allows_free_plan_over_monthly_caps ... ok
+test ops_log::tests::redact_strips_bearer_prefix_region ... ok
+test policy::allowlist_tests::human_approver_allowlist_env_overrides_config ... ok
+test policy::allowlist_tests::human_approver_ok_when_allowlist_disabled ... ok
+test policy::allowlist_tests::human_approver_respects_configured_allowlist ... ok
+test policy::allowlist_tests::human_approver_rejected_when_allowlist_enforced ... ok
+test policy::gate_tests::human_approved_skips_risk_review_when_flag_off ... ok
+test policy::gate_tests::default_policy_blocks_model_promoted_without_evaluation ... ok
+test policy::gate_tests::model_promoted_rejected_when_artifact_digest_missing ... ok
+test ledger_storage::tests::staging_accepts_and_creates_writable_dir ... ok
+test policy::gate_tests::human_approved_requires_prior_risk_review_by_default ... ok
+test ledger_storage::tests::staging_requires_env_var ... ok
+test policy::gate_tests::model_trained_requires_data_registered_when_evidence_gating_on ... ok
+test policy::gate_tests::model_trained_skips_data_registered_when_evidence_gating_off ... ok
+test policy_config::tests::effective_allowlist_env_override ... ok
+test policy::gate_tests::model_promoted_skips_risk_gate_when_off_after_passed_evaluation_in_log ... ok
+test policy::gate_tests::model_promoted_succeeds_without_chain_when_promotion_gates_off ... ok
+test policy_config::tests::empty_object_json_uses_all_defaults_including_allowlist ... ok
+test policy_config::tests::dev_without_policy_file_uses_defaults_when_fallback_allowed ... ok
+test policy::gate_tests::model_promoted_skips_evaluation_gate_when_flag_off ... ok
+test policy_config::tests::aigov_policy_file_override_in_search_dir ... ok
+test policy_config::tests::custom_allowlist_normalized ... ok
+test policy_config::tests::falls_back_to_policy_json ... ok
+test policy_config::tests::invalid_json_uses_defaults_only_with_dev_fallback ... ok
+test policy_config::tests::invalid_staging_json_errors_when_no_fallback ... ok
+test policy_config::tests::env_specific_file_takes_precedence_over_policy_json ... ok
+test policy_engine::identity_gate_tests::human_approval_must_match_model_artifact_digest ... ok
+test policy_config::tests::invalid_policy_empty_allowlist_dev_fallback_still_defaults ... ok
+test policy_config::tests::prod_without_policy_file_errors_when_no_fallback ... ok
+test policy_config::tests::partial_policy_json_defaults_new_enforcement_flags ... ok
+test policy_config::tests::invalid_policy_empty_allowlist_with_enforce_errors_without_fallback ... ok
+test policy_config::tests::loads_policy_dev_json_when_env_is_dev ... ok
+test policy_config::tests::load_for_deployment_strict_env_rejects_missing_file_even_on_dev ... ok
+test policy_engine::identity_gate_tests::passed_evaluation_must_match_dataset ... ok
+test policy_engine::identity_gate_tests::risk_review_must_match_model_artifact_digest ... ok
+test policy_engine::identity_gate_tests::passed_evaluation_must_match_model_version ... ok
+test policy_store::tests::a_signed_bundle_style_policy_without_rules_cannot_switch_the_gate_off ... ok
+test policy_config::tests::load_for_deployment_honors_aigov_policy_dir ... ok
+test policy_store::tests::block_denies_approval_across_runs_but_not_unrelated_models ... ok
+test policy_store::tests::generic_approval_and_unrelated_risk_review_cannot_bypass_a_block ... ok
+test policy_store::tests::legacy_approval_without_findings_is_unchanged ... ok
+test policy_store::tests::legacy_policy_rejects_unknown_event_types_in_prod ... ok
+test policy_store::tests::identity_bypass_attempts_are_refused ... ok
+test policy_store::tests::mitigation_then_reevaluation_clears_a_block ... ok
+test policy_store::tests::required_findings_fail_closed_only_when_configured ... ok
+test policy_store::tests::prod_policy_accepts_assurance_evidence_types ... ok
+test policy_store::tests::unauthorized_evaluator_cannot_clear_a_block ... ok
+test policy_store::tests::review_lifecycle_enforces_authorization_and_separation_of_duties ... ok
+test project::tests::billing_tenant_default_without_header_or_bearer ... ok
+test policy_studio_http::tests::decision_enum_gate_keeps_allowed_values ... ok
+test policy_studio_http::tests::approver_allowlist_is_reported_as_count_only ... ok
+test pricing::tests::legacy_team_alias_maps_to_enterprise_limits ... ok
+test policy_studio_http::tests::event_gate_names_the_event_it_depends_on ... ok
+test pricing::tests::pro_list_price_is_authoritative ... ok
+test project::tests::billing_tenant_falls_back_to_key_fingerprint ... ok
+test project::tests::billing_tenant_prefers_x_aigov_project ... ok
+test project::tests::ledger_path_is_always_tenant_scoped ... ok
+test project::tests::project_header_resolution_table ... ok
+test project::tests::require_tenant_id_for_ledger_missing_rejected_in_prod ... ok
+test project::tests::require_tenant_id_for_ledger_uses_api_key_tenant_mapping ... ok
+test rbac::tests::only_admin_and_owner_can_manage_api_keys ... ok
+test retired_identifiers::tests::the_retired_team_header_is_the_pre_rename_spelling ... ok
+test project::tests::require_tenant_id_for_ledger_does_not_trust_x_aigov_project_header ... ok
+test stripe_webhook::tests::stripe_signature_matches_known_fixture_from_algorithm_spec ... ok
+test project::tests::the_project_header_never_changes_the_ledger_tenant ... ok
+test tenant_console_contract::tests::product_positioning_semantics ... ok
+test stripe_webhook::tests::stripe_signature_round_trip ... ok
+test tenant_console_contract::tests::validator_accepts_minimal_synthetic_snapshot_v3 ... ok
+test tenant_http::error_redaction_tests::client_errors_are_unchanged ... ok
+test stripe_webhook::tests::stripe_signature_rejects_tamper ... ok
+test tenant_console_contract::tests::validator_rejects_postgres_recent_trace_missing_rollups ... ok
+test tenant_http::self_serve_plan_tests::clients_cannot_claim_operator_assigned_or_paid_plans ... ok
+test tenant_http::self_serve_plan_tests::clients_may_pick_only_entry_plans ... ok
+test tenant_http::error_redaction_tests::server_errors_with_only_raw_have_no_details ... ok
+test tenant_http::error_redaction_tests::server_errors_drop_raw_and_keep_other_details ... ok
+test tenant_http::self_serve_plan_tests::every_exempt_plan_a_client_can_pick_is_an_entry_plan ... ok
+test tenant_registry::tests::sanitize_slug_normalizes ... ok
+test tenant_registry::tests::ledger_tenant_id_is_stable ... ok
+test tests::dev_allows_loopback_bind ... ok
+test tests::bind_addr_defaults_when_no_env_or_invalid_port ... ok
+test tests::bind_addr_empty_or_whitespace_aigov_bind_allows_port_fallback ... ok
+test tests::bind_addr_errors_when_aigov_bind_nonempty_invalid ... ok
+test tests::bind_addr_uses_aigov_bind_when_valid ... ok
+test tests::bind_addr_falls_back_to_port_when_aigov_bind_missing ... ok
+test tests::staging_rejects_loopback_bind ... ok
+test tenant_registry::tests::delete_ledger_files_for_tenant_removes_only_matching_prefix ... ok
+test audit_store::tests::concurrent_distinct_events_preserve_hash_chain ... ok
+test evidence_usage::tests::check_fails_at_free_tier_limit ... ok
+test evidence_usage::tests::increment_increments_counter_by_one ... ok
+
+test result: ok. 327 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running unittests src/main.rs (target/debug/build/aigov_compliance/d55da4f2d26559b3/out/aigov_audit-d55da4f2d26559b3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/notify_subprocessor_change.rs (target/debug/build/aigov_compliance/8c83d9613c27fbe3/out/notify_subprocessor_change-8c83d9613c27fbe3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/portable_evidence_digest_once.rs (target/debug/build/aigov_compliance/226fa3878c581de5/out/portable_evidence_digest_once-226fa3878c581de5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ai_decision_audit_http.rs (target/debug/build/aigov_compliance/b55fe6c277c506d9/out/ai_decision_audit_http-b55fe6c277c506d9)
+
+running 4 tests
+test functions_v2_flight_pack_ok ... ok
+test ai_decision_trace_viewer_cannot_write ... ok
+test ai_decision_trace_append_requires_started ... ok
+test ai_decision_trace_end_to_end_and_snapshot ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.26s
+
+     Running tests/ai_decision_events_since_http.rs (target/debug/build/aigov_compliance/c2f9fb103889a329/out/ai_decision_events_since_http-c2f9fb103889a329)
+
+running 9 tests
+test since_performance_small_and_large_traces ... ignored, performance measurement; run explicitly with --ignored --nocapture
+test since_concurrent_appends_keep_sequence_contiguous ... ok
+test since_is_team_isolated ... ok
+test since_refuses_unbound_team ... ok
+test since_enforces_trace_read_permission ... ok
+test since_rejects_invalid_run_ids_and_returns_empty_for_unknown_runs ... ok
+test since_limits_and_cursor_edges_are_bounded ... ok
+test since_pages_are_ordered_complete_and_deduplicated ... ok
+test since_requires_authentication ... ok
+
+test result: ok. 8 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 31.02s
+
+     Running tests/api_contract_http.rs (target/debug/build/aigov_compliance/45203cb78f695065/out/api_contract_http-45203cb78f695065)
+
+running 2 tests
+test bundle_hash_requires_auth_and_uses_http_errors ... ok
+test verify_log_requires_auth_when_api_keys_configured ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/approval_allowlist_pg.rs (target/debug/build/aigov_compliance/224cd65a6ac6a411/out/approval_allowlist_pg-224cd65a6ac6a411)
+
+running 1 test
+test the_lifecycle_admits_only_the_policys_allowlisted_approver ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+     Running tests/approval_consistency_pg.rs (target/debug/build/aigov_compliance/5e7a38a09ed59c45/out/approval_consistency_pg-5e7a38a09ed59c45)
+
+running 2 tests
+test core_unreachable_changes_nothing_and_a_retry_decides_once ... ok
+test core_recorded_the_approval_but_the_engine_write_failed_and_a_retry_converges ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+     Running tests/approval_identity_db.rs (target/debug/build/aigov_compliance/2f838d2279cc9784/out/approval_identity_db-2f838d2279cc9784)
+
+running 13 tests
+test only_the_requester_can_cancel_and_a_cancelled_request_cannot_be_decided ... FAILED
+test a_request_cannot_name_its_own_decision_or_approver ... ok
+test evidence_naming_another_tenant_is_refused_before_core_is_called ... ok
+test a_tenant_decides_through_its_own_credential_and_no_other ... ok
+test an_expired_request_is_expired_with_evidence_and_cannot_be_decided ... FAILED
+test a_revoked_credential_refuses_at_the_client_and_at_core ... ok
+test a_tenant_without_a_core_credential_is_refused ... ok
+test an_expired_request_is_listed_as_expired_not_as_awaiting_a_decision ... ok
+test concurrent_decisions_by_different_people_produce_exactly_one_outcome ... ok
+test separation_of_duties_refuses_the_requester_deciding_their_own_request ... FAILED
+test creation_is_idempotent_per_key_and_refuses_a_different_scope_under_the_same_key ... ok
+test a_database_failure_during_a_decision_changes_nothing ... ok
+test the_database_refuses_changes_to_a_decided_request_and_its_scope ... ok
+
+failures:
+
+---- only_the_requester_can_cancel_and_a_cancelled_request_cannot_be_decided stdout ----
+
+thread 'only_the_requester_can_cancel_and_a_cancelled_request_cannot_be_decided' (2145341) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- an_expired_request_is_expired_with_evidence_and_cannot_be_decided stdout ----
+
+thread 'an_expired_request_is_expired_with_evidence_and_cannot_be_decided' (2145336) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+---- separation_of_duties_refuses_the_requester_deciding_their_own_request stdout ----
+
+thread 'separation_of_duties_refuses_the_requester_deciding_their_own_request' (2145342) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+
+failures:
+    an_expired_request_is_expired_with_evidence_and_cannot_be_decided
+    only_the_requester_can_cancel_and_a_cancelled_request_cannot_be_decided
+    separation_of_duties_refuses_the_requester_deciding_their_own_request
+
+test result: FAILED. 10 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.61s
+
+error: test failed, to rerun pass `--test approval_identity_db`
+     Running tests/approval_identity_http.rs (target/debug/build/aigov_compliance/218bb30e4a909ac4/out/approval_identity_http-218bb30e4a909ac4)
+
+running 21 tests
+test a_machine_key_cannot_decide_a_request ... ok
+test a_requester_cannot_decide_their_own_request_but_another_authorized_person_can ... ok
+test a_verified_human_approval_authorizes_one_promotion_and_records_the_decider ... ok
+test a_role_without_the_decision_permission_cannot_decide_but_can_read ... FAILED
+test a_request_without_credentials_is_refused_and_changes_nothing ... ok
+test a_legacy_break_glass_approval_is_recorded_unverified_and_cannot_satisfy_a_verified_requirement ... ok
+test a_token_signed_with_another_secret_is_refused ... FAILED
+test a_machine_can_withdraw_its_own_undecided_request ... FAILED
+test a_conflicting_decision_is_refused_and_a_repeat_of_the_same_one_is_a_replay ... ok
+test a_client_supplied_identity_is_stripped_from_ordinary_events_and_they_are_still_accepted ... ok
+test a_machine_credential_cannot_record_a_human_approval_or_a_forged_approver ... ok
+test a_token_from_another_issuer_is_refused ... FAILED
+test an_approval_is_not_reusable_after_it_has_authorized_an_operation ... ok
+test an_audience_is_required_when_configured ... ok
+test an_expired_token_is_refused ... FAILED
+test an_unreachable_identity_provider_fails_closed ... FAILED
+test another_tenants_member_cannot_see_or_decide_a_request ... FAILED
+test concurrent_decisions_over_http_produce_one_outcome ... ok
+test revocation_after_consumption_is_refused_as_not_revocable ... ok
+test revocation_requires_the_permission_and_is_refused_after_use ... ok
+test the_ledger_chain_verifies_after_the_whole_workflow ... ok
+
+failures:
+
+---- a_role_without_the_decision_permission_cannot_decide_but_can_read stdout ----
+
+thread 'a_role_without_the_decision_permission_cannot_decide_but_can_read' (2145919) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_token_signed_with_another_secret_is_refused stdout ----
+
+thread 'a_token_signed_with_another_secret_is_refused' (2145921) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+---- a_machine_can_withdraw_its_own_undecided_request stdout ----
+
+thread 'a_machine_can_withdraw_its_own_undecided_request' (2145914) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+---- a_token_from_another_issuer_is_refused stdout ----
+
+thread 'a_token_from_another_issuer_is_refused' (2145920) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+---- an_expired_token_is_refused stdout ----
+
+thread 'an_expired_token_is_refused' (2146127) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+---- an_unreachable_identity_provider_fails_closed stdout ----
+
+thread 'an_unreachable_identity_provider_fails_closed' (2146184) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+---- another_tenants_member_cannot_see_or_decide_a_request stdout ----
+
+thread 'another_tenants_member_cannot_see_or_decide_a_request' (2146232) panicked at tests/test_support.rs:154:5:
+test signer: aigov_test_signer: unknown command approval-v2
+
+
+
+failures:
+    a_machine_can_withdraw_its_own_undecided_request
+    a_role_without_the_decision_permission_cannot_decide_but_can_read
+    a_token_from_another_issuer_is_refused
+    a_token_signed_with_another_secret_is_refused
+    an_expired_token_is_refused
+    an_unreachable_identity_provider_fails_closed
+    another_tenants_member_cannot_see_or_decide_a_request
+
+test result: FAILED. 14 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.61s
+
+error: test failed, to rerun pass `--test approval_identity_http`
+     Running tests/approval_lifecycle_http.rs (target/debug/build/aigov_compliance/f1375e6f2e80f308/out/approval_lifecycle_http-f1375e6f2e80f308)
+
+running 5 tests
+test another_tenants_approval_cannot_be_revoked_or_used ... ok
+test a_revoked_approval_authorizes_nothing_and_revoking_is_idempotent ... ok
+test a_single_use_approval_authorizes_one_promotion_over_http_and_a_replay_is_refused ... ok
+test an_expired_approval_fails_closed_over_http ... ok
+test concurrent_promotions_over_http_consume_the_approval_once ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.84s
+
+     Running tests/audit_export.rs (target/debug/build/aigov_compliance/a89ba73dbac7345c/out/audit_export-a89ba73dbac7345c)
+
+running 4 tests
+test export_respects_tenant_isolation ... ok
+test export_contains_decision_and_evidence_requirements ... ok
+test export_includes_discovery_generated_requirements ... ok
+test export_includes_discovery_findings_with_deterministic_ordering ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+     Running tests/bias_findings_http.rs (target/debug/build/aigov_compliance/e260c571f8fd874b/out/bias_findings_http-e260c571f8fd874b)
+
+running 8 tests
+test missing_api_key_is_unauthorized ... ok
+test tenant_isolation_tenant_b_cannot_see_or_mutate_tenant_a_findings ... ok
+test cross_run_isolation_within_same_tenant_finding_never_leaks_to_other_run ... ok
+test validation_rejects_identical_cohorts_selected_over_total_and_bad_category ... ok
+test create_list_and_detail_round_trip_with_authoritative_calculation ... ok
+test insufficient_sample_is_recorded_as_inconclusive_not_observed ... ok
+test client_cannot_override_the_server_computed_disparity_or_status ... ok
+test full_lifecycle_review_confirm_mitigation_plan_and_verify ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/billing_contract_http.rs (target/debug/build/aigov_compliance/d0af0700c151417c/out/billing_contract_http-d0af0700c151417c)
+
+running 1 test
+test contract_allowance_overage_amendment_and_isolation_over_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/billing_contract_pricing.rs (target/debug/build/aigov_compliance/6d0a22e9dfcea0dd/out/billing_contract_pricing-6d0a22e9dfcea0dd)
+
+running 8 tests
+test entitlement_rules::usage_is_billed_only_beyond_the_allowance_and_only_when_the_contract_says_so ... ok
+test entitlement_rules::the_allowance_is_a_hard_limit_unless_the_contract_enables_capped_overage ... ok
+test entitlement_rules::invalid_contracts_are_refused ... ok
+test contract_terms_read_the_tier_interval_and_price_from_the_customers_price ... ok
+test checkout_may_use_only_active_licensed_prices_stamped_with_the_callers_tenant ... ok
+test contract_terms_ignore_metered_unknown_and_unmarked_prices_and_prefer_enterprise ... ok
+test negotiated_prices_map_to_tiers_per_tenant_and_amendments_append_history ... ok
+test usage_is_not_billed_unless_the_contract_registered_a_usage_item ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/billing_gate_commercial_plan_http.rs (target/debug/build/aigov_compliance/daca49a36c828f3b/out/billing_gate_commercial_plan_http-daca49a36c828f3b)
+
+running 3 tests
+test exempt_plan_tenants_are_still_held_to_usage_limits ... ok
+test billing_gate_follows_commercial_plan_and_tenant_status ... ok
+test registry_keys_from_tenant_creation_are_not_runtime_keys ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/billing_http.rs (target/debug/build/aigov_compliance/6d79588db3014e71/out/billing_http-6d79588db3014e71)
+
+running 31 tests
+test allowed_ingest_emits_policy_decision_record ... ok
+test billing_enforcement_allows_evidence_when_subscription_active ... ok
+test billing_fixture_reset_removes_state_left_by_an_earlier_test ... ok
+test aigov_api_key_billing_teams_json_rejects_malformed_team_uuid ... ok
+test billing_report_usage_http_contract_for_every_outcome ... ok
+test append_failure_does_not_increment_billing_counter ... ok
+test commercial_plan_from_status_unit_cases ... ok
+test billing_enforcement_blocks_evidence_when_subscription_inactive ... ok
+test aigov_api_key_billing_teams_json_provisioning_upserts_and_updates ... ok
+test aigov_api_key_billing_teams_json_rejects_malformed_key_hash ... ok
+test billing_checkout_session_defaults_pro_price_when_omitted ... ok
+test billing_checkout_session_missing_stripe_secret_returns_503 ... ok
+test billing_checkout_session_requires_api_key_when_keys_configured ... ok
+test billing_report_usage_is_idempotent_without_stripe_item ... ok
+test billing_status_includes_commercial_plan_and_entitlements ... ok
+test billing_status_past_due_keeps_pro_commercial_plan_label ... ok
+test billing_status_returns_none_before_checkout ... ok
+test canonical_evidence_billing_http ... ok
+test compliance_summary_polling_is_billing_attribution_idempotent ... ok
+test environment_staging_e2e_stamp_mismatch_compliance_summary ... ok
+test evidence_post_returns_401_when_key_missing_from_aigov_api_keys_allowlist ... ok
+test ingest_policy_violation_includes_code_and_message ... ok
+test ingested_run_is_listed_for_its_team_without_backfill ... ok
+test metering_on_monthly_new_runs_limit_429_includes_scope ... ok
+test stripe_webhook_invoice_payment_succeeded_updates_invoice_status ... ok
+test stripe_webhook_rejects_forgeries_and_reprocesses_a_failed_delivery ... ok
+test stripe_webhook_secret_missing_returns_503 ... ok
+test stripe_webhook_signed_idempotent_and_billing_usage_summary ... ok
+test stripe_webhook_subscription_updated_upserts_tenant_billing_account ... ok
+test unlimited_metering_applies_after_billing_teams_json_provisioning ... ok
+test x_aigov_project_spoofing_does_not_change_billing_team ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.96s
+
+     Running tests/billing_internal_tenants_http.rs (target/debug/build/aigov_compliance/2e171b3b5282a32c/out/billing_internal_tenants_http-2e171b3b5282a32c)
+
+running 1 test
+test internal_tenants_customers_and_unauthorized_tenants_are_kept_apart ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/billing_operator_http.rs (target/debug/build/aigov_compliance/58438f7500a99eba/out/billing_operator_http-58438f7500a99eba)
+
+running 6 tests
+test the_routes_fail_closed_without_a_configured_token_and_reject_a_wrong_one ... ok
+test a_report_shows_its_full_event_trail_and_unknown_ids_are_404 ... ok
+test the_reconcile_endpoint_runs_one_pass_and_settles_what_is_waiting ... ok
+test unresolved_reports_of_every_period_are_listed_with_filters_and_a_recommended_action ... ok
+test manual_resolution_needs_a_reason_is_recorded_and_cannot_touch_final_reports ... ok
+test rerun_reconciles_a_needs_review_report_and_maps_stripe_outcomes_to_status_codes ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/billing_usage_window.rs (target/debug/build/aigov_compliance/26c23d249026bc8c/out/billing_usage_window-26c23d249026bc8c)
+
+running 2 tests
+test usage_written_just_before_a_read_is_counted_in_the_open_window ... ok
+test closed_periods_keep_their_boundaries_and_do_not_double_count ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/compliance_summary_core_http.rs (target/debug/build/aigov_compliance/fbc27810c32a2cf7/out/compliance_summary_core_http-fbc27810c32a2cf7)
+
+running 1 test
+test the_summary_is_read_from_core_and_is_tenant_isolated ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/core_delegation_evidence_http.rs (target/debug/build/aigov_compliance/e0fb595c58a89ae8/out/core_delegation_evidence_http-e0fb595c58a89ae8)
+
+running 4 tests
+test a_crash_after_core_recorded_the_event_is_completed_without_a_second_write_or_charge ... ok
+test tenants_keep_their_own_records_and_meters ... ok
+test evidence_is_recorded_by_core_with_the_public_response_and_is_metered_once ... ok
+test core_unavailable_leaves_the_event_pending_and_a_retry_completes_it_exactly_once ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.92s
+
+     Running tests/core_delegation_verify_http.rs (target/debug/build/aigov_compliance/2178a9153ce11f3c/out/core_delegation_verify_http-2178a9153ce11f3c)
+
+running 5 tests
+test core_refusal_is_returned_in_the_public_envelope_and_no_verdict_is_invented ... ok
+test core_unavailable_refuses_every_verification_endpoint ... ok
+test tenants_see_only_their_own_verdicts_through_their_own_credentials ... ok
+test a_tenant_without_a_core_credential_gets_no_verdict ... ok
+test verification_is_delegated_to_core_and_keeps_the_public_contract ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.81s
+
+     Running tests/core_policy_authority.rs (target/debug/build/aigov_compliance/f89dde0e528e88f1/out/core_policy_authority-f89dde0e528e88f1)
+
+running 1 test
+test core_boundary_fails_closed_in_every_case ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+
+     Running tests/core_principal_roles_http.rs (target/debug/build/aigov_compliance/c11b5b77a277c059/out/core_principal_roles_http-c11b5b77a277c059)
+
+running 1 test
+test role_separated_credentials_hold_against_a_real_core ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/core_process_support.rs (target/debug/build/aigov_compliance/a36ba0c8a1744086/out/core_process_support-a36ba0c8a1744086)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/core_promotion_gate_http.rs (target/debug/build/aigov_compliance/e206e28a946c7fba/out/core_promotion_gate_http-e206e28a946c7fba)
+
+running 2 tests
+test promotions_without_or_with_a_forged_approval_are_refused_and_write_nothing ... ok
+test break_glass_approval_is_unverified_in_core_and_cannot_authorize_a_promotion ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests/demo_workspace_http.rs (target/debug/build/aigov_compliance/c1a3e8e821f7f00f/out/demo_workspace_http-c1a3e8e821f7f00f)
+
+running 1 test
+test demo_workspace_lists_scenarios_runs_and_enforces_tenant_scope ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.91s
+
+     Running tests/evidence_to_graph_e2e_http.rs (target/debug/build/aigov_compliance/2ffda1cd9ddaa681/out/evidence_to_graph_e2e_http-2ffda1cd9ddaa681)
+
+running 1 test
+test evidence_to_graph_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.58s
+
+     Running tests/evidence_verification_http.rs (target/debug/build/aigov_compliance/d2b73281866d9509/out/evidence_verification_http-d2b73281866d9509)
+
+running 11 tests
+test untampered_run_verifies_and_states_its_scope ... ok
+test owner_admin_and_member_may_read_artifacts_an_outsider_may_not ... ok
+test other_tenants_run_is_not_found_and_reveals_nothing ... ok
+test session_compliance_summary_reads_the_tenant_ledger_without_an_api_key ... ok
+test downloaded_bundle_can_be_checked_independently_of_the_server ... ok
+test tenant_without_evidence_is_unavailable_not_verified ... ok
+test session_summary_and_bundle_never_cross_tenants_or_succeed_without_evidence ... ok
+test malformed_input_and_missing_auth_are_rejected ... ok
+test session_bundle_is_the_ledger_document_served_as_a_download ... ok
+test tampered_ledger_fails_without_leaking_paths_or_raw_errors ... ok
+test matching_digest_verifies_and_a_wrong_digest_fails ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.97s
+
+     Running tests/export_http.rs (target/debug/build/aigov_compliance/dd2185d1a0ec21c3/out/export_http-dd2185d1a0ec21c3)
+
+running 1 test
+test export_run_includes_decision_and_hashes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/fake_stripe.rs (target/debug/build/aigov_compliance/03bf0e9ee97f3d46/out/fake_stripe-03bf0e9ee97f3d46)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/full_record_bounds_http.rs (target/debug/build/aigov_compliance/c107be2fe2d090d3/out/full_record_bounds_http-c107be2fe2d090d3)
+
+running 8 tests
+test full_reads_return_the_complete_run_at_the_limit ... ok
+test over_limit_runs_stay_completely_reachable_through_paged_and_detail_reads ... ok
+test full_reads_and_detail_keep_team_isolation_and_authentication ... ok
+test concurrent_full_reads_return_complete_runs_or_a_busy_error_never_a_partial_record ... ok
+test full_reads_refuse_one_event_over_the_limit_and_never_truncate ... ok
+test an_over_limit_run_is_refused_before_any_event_is_loaded ... ok
+test malformed_cursors_and_limits_get_structured_errors ... ok
+test a_burst_of_small_reads_is_never_refused_by_the_heavy_read_limit ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.67s
+
+     Running tests/hosted_self_service_http.rs (target/debug/build/aigov_compliance/d9ca62aa63ff6e98/out/hosted_self_service_http-d9ca62aa63ff6e98)
+
+running 1 test
+test hosted_provisioned_key_scopes_ledger_and_rejects_unknown_key ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/hybrid_promotion_e2e_pg.rs (target/debug/build/aigov_compliance/bcf19c7b367e8701/out/hybrid_promotion_e2e_pg-bcf19c7b367e8701)
+
+running 1 test
+test a_human_approval_authorization_and_promotion_run_end_to_end_on_a_real_core ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/jwt_security_http.rs (target/debug/build/aigov_compliance/ef291e9ae10b33fe/out/jwt_security_http-ef291e9ae10b33fe)
+
+running 16 tests
+test a_subject_that_is_not_a_uuid_is_refused ... ok
+test an_unknown_key_refetch_is_throttled_per_location ... ok
+test an_insecure_remote_jwks_location_is_refused_in_production ... ok
+test a_valid_rs256_token_from_the_trusted_jwks_is_accepted ... ok
+test a_token_with_a_key_that_is_not_in_the_jwks_is_refused ... ok
+test an_hs256_token_is_refused_in_production_even_when_the_secret_is_present ... ok
+test an_expired_token_is_refused ... ok
+test a_wrong_issuer_or_audience_is_refused ... ok
+test a_rotated_key_is_accepted_and_a_revoked_key_is_refused_after_the_cache_expires ... ok
+test a_token_used_before_its_not_before_time_is_refused ... ok
+test a_malformed_jwks_document_fails_closed ... ok
+test an_unreachable_identity_service_fails_closed ... ok
+test an_unsigned_none_token_is_refused ... ok
+test concurrent_first_requests_on_a_cold_cache_all_verify ... ok
+test development_accepts_hs256_only_when_it_is_explicitly_enabled ... ok
+test production_refuses_to_verify_without_a_configured_audience ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+
+     Running tests/ledger_cross_process.rs (target/debug/build/aigov_compliance/a44a4b0d9bfb9825/out/ledger_cross_process-a44a4b0d9bfb9825)
+
+running 1 test
+
+running 1 test
+test appends_from_several_processes_form_one_verifiable_chain ... 
+running 1 test
+test appends_from_several_processes_form_one_verifiable_chain ... 
+running 1 test
+test appends_from_several_processes_form_one_verifiable_chain ... 
+running 1 test
+test appends_from_several_processes_form_one_verifiable_chain ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.03s
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.05s
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.09s
+
+test appends_from_several_processes_form_one_verifiable_chain ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.10s
+
+     Running tests/ledger_export_http.rs (target/debug/build/aigov_compliance/33c41623e453e22a/out/ledger_export_http-33c41623e453e22a)
+
+running 4 tests
+test the_chain_fields_recompute_independently ... ok
+test the_export_is_bounded_and_pages_through_every_record_once ... ok
+test the_export_is_isolated_to_the_callers_tenant ... ok
+test the_export_refuses_missing_and_unknown_keys ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.80s
+
+     Running tests/legacy_retired_pg.rs (target/debug/build/aigov_compliance/77aae1e9346433d2/out/legacy_retired_pg-77aae1e9346433d2)
+
+running 1 test
+test a_legacy_approval_reference_is_retired_on_postgres_and_writes_nothing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+     Running tests/legal_acceptance_http.rs (target/debug/build/aigov_compliance/d00841259e54e87b/out/legal_acceptance_http-d00841259e54e87b)
+
+running 1 test
+test legal_acceptance_activates_pending_tenant_and_runtime_key_lookup ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.06s
+
+     Running tests/migration_0053_legacy_usage_reports.rs (target/debug/build/aigov_compliance/ce512619cc68e850/out/migration_0053_legacy_usage_reports-ce512619cc68e850)
+
+running 1 test
+test legacy_usage_reports_become_safe_states ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/migration_0054_usage_report_revisions.rs (target/debug/build/aigov_compliance/cd57748dbd25d011/out/migration_0054_usage_report_revisions-cd57748dbd25d011)
+
+running 1 test
+test existing_reports_keep_their_meaning_and_the_new_states_are_enforced ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/migration_lifecycle_db.rs (target/debug/build/aigov_compliance/4e82e46f4bc690be/out/migration_lifecycle_db-4e82e46f4bc690be)
+
+running 5 tests
+test rollback_of_an_earlier_migration_is_refused_while_a_later_one_is_applied ... ok
+test a_clean_install_applies_every_migration ... ok
+test rollback_is_refused_while_dependent_request_records_exist ... ok
+test an_upgrade_from_the_previous_schema_keeps_existing_approvals_as_legacy ... ok
+test rollback_succeeds_on_an_empty_compatible_schema_and_the_migration_can_be_applied_again ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/migration_rollback_chain.rs (target/debug/build/aigov_compliance/f8df787c3fac3bde/out/migration_rollback_chain-f8df787c3fac3bde)
+
+running 6 tests
+test a_rollback_out_of_order_is_refused_and_changes_nothing ... ok
+test existing_usage_reports_survive_a_rollback_and_a_second_roll_forward ... ok
+test partial_migration_states_are_handled_safely ... ok
+test full_chain_rolls_back_and_forward_again_to_the_identical_schema ... ok
+test contract_evidence_blocks_the_0056_and_0055_rollbacks ... ok
+test usage_evidence_blocks_the_0054_and_0053_rollbacks ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s
+
+     Running tests/onboarding_http.rs (target/debug/build/aigov_compliance/ad2331e240c6396e/out/onboarding_http-ad2331e240c6396e)
+
+running 5 tests
+test stripe_checkout_session_binds_tenant_id ... ok
+test onboarding_progress_advances ... ok
+test http_provision_and_issue_key ... ok
+test provision_creates_tenant_billing_and_onboarding_progress ... ok
+test api_key_plaintext_never_persisted ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
+
+     Running tests/pricing_http.rs (target/debug/build/aigov_compliance/9da5be3c20320658/out/pricing_http-9da5be3c20320658)
+
+running 1 test
+test pricing_endpoint_returns_plans_and_units ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/production_auth_matrix_http.rs (target/debug/build/aigov_compliance/c7b702574f9c56c3/out/production_auth_matrix_http-c7b702574f9c56c3)
+
+running 2 tests
+test staging_accepts_a_registered_machine_key_past_authentication ... ok
+test identity_only_staging_refuses_machine_ingestion_without_a_credential ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/prometheus_metrics_http.rs (target/debug/build/aigov_compliance/78f3f70564eec579/out/prometheus_metrics_http-78f3f70564eec579)
+
+running 1 test
+test metrics_endpoint_returns_prometheus_text ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ready_http.rs (target/debug/build/aigov_compliance/eb60dcfe9f108e1d/out/ready_http-eb60dcfe9f108e1d)
+
+running 3 tests
+test ready_refuses_when_core_is_not_configured_or_not_reachable ... ok
+test ready_ok_when_db_migrated_and_ledger_writable ... ok
+test ready_not_ready_when_tenant_ledger_probe_path_cannot_be_created ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+     Running tests/run_verdict_http.rs (target/debug/build/aigov_compliance/8ee57dd943b3a925/out/run_verdict_http-8ee57dd943b3a925)
+
+running 3 tests
+test compliance_summary_persists_verdict_to_runs_table ... ok
+test compliance_summary_verdict_is_tenant_isolated ... ok
+test compliance_summary_verdict_is_idempotent ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+     Running tests/runtime_evaluate_http.rs (target/debug/build/aigov_compliance/e38fe5ce8571cdd5/out/runtime_evaluate_http-e38fe5ce8571cdd5)
+
+running 42 tests
+test phase4_m1_agent_context_omitted_is_null_http_summary_and_ledger ... ok
+test governance_enforcement_override_ref_does_not_bypass_missing_lineage ... ok
+test governance_enforcement_enforced_allowlisted_high_missing_lineage_blocks ... ok
+test phase4_m1_agent_context_echoes_normalized_http_and_ledger ... ok
+test phase4_m2_delegation_context_does_not_change_enforced_allowlisted_lineage_block ... ok
+test phase4_m1_agent_context_shadow_and_disabled_modes_unchanged_vs_baseline ... ok
+test governance_enforcement_enforced_not_allowlisted_does_not_block ... ok
+test phase4_m1_agent_context_null_and_empty_object_normalize_to_null ... ok
+test phase4_m1_agent_context_nonempty_field_empty_after_trim_is_400 ... ok
+test phase4_m1_agent_context_does_not_change_enforced_allowlisted_lineage_block ... ok
+test governance_enforcement_enforced_allowlisted_high_with_lineage_not_blocked_dataset_rule ... ok
+test governance_enforcement_shadow_high_lineage_warn_does_not_change_runtime_verdict ... ok
+test phase4_m2_delegation_context_echoes_normalized_http_and_ledger ... ok
+test phase4_m2_delegation_context_missing_or_empty_delegation_id_is_400 ... ok
+test phase4_m2_delegation_context_nonempty_optional_empty_after_trim_is_400 ... ok
+test phase4_m2_delegation_context_omitted_and_null_are_echoed_null_http_summary_and_ledger ... ok
+test phase4_m2_delegation_context_shadow_and_disabled_modes_unchanged_vs_baseline ... ok
+test phase4_m2_delegation_context_with_m1_agent_context_both_echo ... ok
+test phase4_m3_advisory_does_not_change_verdict_off_shadow_enforced_modes ... ok
+test phase4_m3_capability_declared_pass_advisory_finding ... ok
+test phase4_m3_delegation_mismatch_warn_advisory ... ok
+test phase4_m3_delegation_without_capability_undeclared_warn ... ok
+test phase4_m3_ledger_mirrors_advisory_control_evaluations ... ok
+test runtime_evaluate_digest_format_validation_accepts_sha256_and_rejects_bad_inputs ... ok
+test runtime_evaluate_fail_closed_default_and_appends_runtime_decision_event ... ok
+test runtime_evaluate_lineage_validation_empty_dataset_id_is_400 ... ok
+test runtime_evaluate_lineage_validation_invalid_digest_is_400 ... ok
+test runtime_evaluate_m7_4_disabled_mode_verdict_unchanged_with_override ... ok
+test runtime_evaluate_m7_4_explicit_null_override_ref_returns_null ... ok
+test runtime_evaluate_m7_4_omitted_override_ref_returns_null ... ok
+test runtime_evaluate_m7_4_override_empty_override_id_is_400 ... ok
+test runtime_evaluate_m7_4_override_empty_target_decision_id_is_400 ... ok
+test runtime_evaluate_m7_4_override_mismatched_target_decision_id_is_400 ... ok
+test runtime_evaluate_m7_4_shadow_mode_lineage_and_controls_unchanged_with_override ... ok
+test runtime_evaluate_m7_4_valid_override_ref_echoes_http_and_ledger ... ok
+test runtime_evaluate_null_dataset_lineage_refs_treated_as_empty ... ok
+test runtime_evaluate_optional_dataset_lineage_echoes_normalized_http_and_ledger ... ok
+test runtime_evaluate_requires_auth_when_api_keys_configured ... ok
+test runtime_evaluate_shadow_mode_returns_valid_verdict_in_dev ... ok
+test runtime_evaluate_shadow_mode_with_lineage_verdict_and_controls_unchanged ... ok
+test runtime_evaluate_tenant_isolation_prevents_cross_tenant_reads ... ok
+test runtime_evaluate_validation_missing_correlation_or_digest_is_4xx ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+     Running tests/runtime_promotion_hybrid_pg.rs (target/debug/build/aigov_compliance/056dd8f89d85a201/out/runtime_promotion_hybrid_pg-056dd8f89d85a201)
+
+running 1 test
+test the_hybrid_promotion_lifecycle_runs_on_a_real_core ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/self_service_api_keys_http.rs (target/debug/build/aigov_compliance/f6a9179adf2c1fb6/out/self_service_api_keys_http-f6a9179adf2c1fb6)
+
+running 24 tests
+test concurrently_returns_results_in_submission_order_when_tasks_finish_out_of_order ... ok
+test concurrent_uses_of_one_key_write_exactly_once ... ok
+test first_requests_and_first_tenant_of_a_new_user_share_one_team ... ok
+test expired_and_revoked_keys_are_refused_and_expired_keys_do_not_count_against_the_bound ... ok
+test daily_creation_bound_counts_revoked_keys_too ... ok
+test key_creation_needs_accepted_terms_and_an_unaccepted_tenants_keys_do_not_work ... ok
+test concurrent_key_creation_cannot_exceed_the_active_bound ... ok
+test active_key_bound_is_enforced_audited_and_rotation_still_works_at_the_limit ... ok
+test gate_records_use_after_authentication_only_and_only_for_the_keys_own_row ... ok
+test concurrent_renames_leave_one_consistent_name_and_do_not_disturb_api_key_names ... ok
+test issued_keys_follow_the_tenant_status ... ok
+test database_failures_return_5xx_without_internals_and_client_errors_keep_their_diagnostics ... ok
+test key_names_are_optional_trimmed_returned_everywhere_and_never_an_auth_input ... ok
+test only_an_owner_or_admin_of_the_tenant_can_rename_it ... ok
+test owner_renames_the_organization_and_only_the_name_changes ... ok
+test plaintext_is_never_stored_logged_listed_or_echoed ... ok
+test product_key_ingests_under_production_settings_and_bootstrap_key_does_not ... ok
+test product_keys_cannot_cross_tenants ... ok
+test rename_rejects_unusable_names_and_changes_nothing ... ok
+test rotation_keeps_the_name_and_unnamed_keys_stay_unnamed ... ok
+test tenant_creation_rate_counts_deleted_tenants ... ok
+test tenants_per_owner_are_bounded_and_concurrent_creation_cannot_exceed_it ... ok
+test touch_writes_once_an_hour_and_only_for_an_active_key ... ok
+test unusable_key_names_are_refused_before_a_key_is_made ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.34s
+
+     Running tests/signing_unavailable_http.rs (target/debug/build/aigov_compliance/d8e9c69c2e870b56/out/signing_unavailable_http-d8e9c69c2e870b56)
+
+running 1 test
+test a_failed_signature_issues_nothing_and_the_same_approval_authorizes_on_retry ... FAILED
+
+failures:
+
+---- a_failed_signature_issues_nothing_and_the_same_approval_authorizes_on_retry stdout ----
+
+thread 'a_failed_signature_issues_nothing_and_the_same_approval_authorizes_on_retry' (2160899) panicked at tests/core_process_support.rs:194:13:
+AIGov Core exited during startup with exit status: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_failed_signature_issues_nothing_and_the_same_approval_authorizes_on_retry
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+error: test failed, to rerun pass `--test signing_unavailable_http`
+     Running tests/startup_environment.rs (target/debug/build/aigov_compliance/11c58c355c2ada90/out/startup_environment-11c58c355c2ada90)
+
+running 11 tests
+test prod_refuses_to_start_with_no_authentication_mechanism ... ok
+test staging_with_externally_managed_identity_passes_without_static_keys ... ok
+test development_startup_is_not_subject_to_the_staging_prod_checks ... ok
+test staging_with_static_keys_passes_the_security_step ... ok
+test an_unset_environment_on_a_network_address_refuses_to_start ... ok
+test prod_with_hosted_self_service_passes_without_static_keys ... ok
+test staging_refuses_to_start_without_a_metrics_token ... ok
+test staging_refuses_an_insecure_identity_url ... ok
+test prod_refuses_a_short_metrics_token_without_echoing_it ... ok
+test production_configuration_without_an_environment_refuses_to_start_even_on_loopback ... ok
+test an_explicit_dev_environment_on_a_network_address_needs_the_opt_in ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/status_http.rs (target/debug/build/aigov_compliance/f548462d15acc1a0/out/status_http-f548462d15acc1a0)
+
+running 3 tests
+test root_includes_product_positioning ... ok
+test status_includes_environment_and_policy_version ... ok
+test status_defaults_shape_for_dev ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stripe_billing_product.rs (target/debug/build/aigov_compliance/f03fbcbf59b92e76/out/stripe_billing_product-f03fbcbf59b92e76)
+
+running 1 test
+test stripe_billing_product_suite ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/stripe_fault_proxy.rs (target/debug/build/aigov_compliance/682aea68c8abb269/out/stripe_fault_proxy-682aea68c8abb269)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stripe_real_test_mode.rs (target/debug/build/aigov_compliance/8006e3c48ddde98f/out/stripe_real_test_mode-8006e3c48ddde98f)
+
+running 4 tests
+test contract_lifecycle_with_test_clock_against_real_stripe ... ignored, needs STRIPE_TEST_SECRET_KEY (Stripe test mode) and DATABASE_URL
+test contract_priced_subscriptions_against_real_stripe ... ignored, needs STRIPE_TEST_SECRET_KEY (Stripe test mode) and DATABASE_URL
+test stripe_semantics_the_design_relies_on ... ignored, needs STRIPE_TEST_SECRET_KEY (Stripe test mode)
+test this_code_against_real_stripe_through_the_fault_proxy ... ignored, needs STRIPE_TEST_SECRET_KEY (Stripe test mode) and DATABASE_URL
+
+test result: ok. 0 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stripe_usage_reconciliation.rs (target/debug/build/aigov_compliance/bcf19c3ad7e7a83a/out/stripe_usage_reconciliation-bcf19c3ad7e7a83a)
+
+running 16 tests
+test a_pass_is_bounded_and_safe_to_run_twice_at_once ... ok
+test a_lower_count_never_lowers_what_was_reported ... ok
+test several_reports_in_one_period_bill_exactly_the_cumulative_usage ... ok
+test expired_idempotency_keys_do_not_double_count_a_revision ... ok
+test concurrent_reporting_with_growing_usage_bills_everything_exactly_once ... ok
+test ambiguous_outcomes_are_never_marked_reported_without_stripe_confirming_and_end_with_an_operator ... ok
+test more_usage_after_the_first_report_is_billed_as_the_next_revision ... ok
+test a_cancelled_pass_does_not_leave_the_lock_behind ... ok
+test stripe_failures_on_a_later_revision_never_lose_or_double_count ... ok
+test recovery_after_an_application_restart_settles_an_unfinished_attempt_without_resending ... ok
+test period_rollover_closes_out_the_old_period_and_starts_the_new_one ... ok
+test a_period_that_stripe_has_closed_escalates_after_bounded_attempts_and_stays_visible ... ok
+test unresolved_reports_of_previous_periods_are_found_and_settled_by_the_worker ... ok
+test usage_arriving_while_a_revision_is_in_flight_is_not_lost ... ok
+test verification_restores_what_stripe_lost_and_escalates_what_stripe_holds_extra ... ok
+test without_a_stripe_key_a_pass_does_nothing_and_says_so ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.88s
+
+     Running tests/stripe_usage_reporting.rs (target/debug/build/aigov_compliance/ae16d93daa766efb/out/stripe_usage_reporting-ae16d93daa766efb)
+
+running 21 tests
+test more_usage_at_stripe_than_recorded_stops_automatic_reporting ... ok
+test an_unpinned_or_newer_api_version_is_refused_by_stripe_and_never_counted_as_applied ... ok
+test responses_are_classified_by_what_they_say_about_whether_usage_was_applied ... ok
+test a_set_at_the_frozen_timestamp_overwrites_even_without_idempotency_or_reconciliation ... ok
+test a_worker_that_died_mid_attempt_is_recovered_by_reconciliation ... ok
+test a_timeout_after_the_usage_was_applied_is_not_billed_twice ... ok
+test the_subscription_period_is_read_from_either_api_shape ... ok
+test a_basil_shaped_subscription_event_still_gives_the_tenant_a_billing_period ... ok
+test a_refusal_is_recorded_and_the_resend_is_the_same_request ... ok
+test a_stored_500_replayed_by_stripe_never_double_counts_and_resolves_when_the_key_expires ... ok
+test a_response_lost_after_the_usage_was_applied_is_not_billed_twice ... ok
+test a_period_not_aligned_with_a_subscription_is_recorded_but_never_sent ... ok
+test a_500_that_applied_nothing_is_reconciled_then_replayed_with_the_same_key ... ok
+test concurrent_workers_send_exactly_once ... ok
+test repeated_submissions_after_success_are_idempotent ... ok
+test success_sends_the_frozen_request_once ... ok
+test tenants_are_isolated_in_reports_items_reconciliation_and_events ... ok
+test the_event_trail_is_append_only ... ok
+test the_summary_check_pins_the_same_api_version ... ok
+test through_the_fault_proxy_a_lost_answer_and_a_hang_are_reconciled_not_resent ... ok
+test without_a_configured_key_nothing_is_attempted ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+
+     Running tests/tenant_api_key_rbac_http.rs (target/debug/build/aigov_compliance/d445b1f5088458a6/out/tenant_api_key_rbac_http-d445b1f5088458a6)
+
+running 15 tests
+test outsider_and_cross_tenant_requests_are_refused ... ok
+test key_revoked_elsewhere_is_refused_although_this_replica_still_remembers_it ... ok
+test dashboard_key_ingests_under_the_production_key_allowlist ... ok
+test owner_can_create_a_key_and_it_is_audited ... ok
+test revoking_the_last_active_key_needs_confirmation ... ok
+test dashboard_keys_authenticate_from_the_database_after_a_restart ... ok
+test plain_member_cannot_create_rotate_or_revoke ... ok
+test onboarding_payload_tells_the_ui_whether_keys_are_manageable ... ok
+test revoked_key_stops_authenticating_in_memory_too ... ok
+test no_request_succeeds_after_a_revocation_commits ... ok
+test rotation_and_revocation_are_consistent_across_two_routers ... ok
+test concurrent_unconfirmed_revokes_cannot_remove_the_last_key ... ok
+test rotation_does_not_revoke_when_the_replacement_cannot_be_issued ... ok
+test rotation_issues_a_working_key_then_revokes_the_old_one ... ok
+test team_admin_can_manage_keys ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 47.86s
+
+     Running tests/tenant_console_snapshot_http.rs (target/debug/build/aigov_compliance/9ffadf8e542619b0/out/tenant_console_snapshot_http-9ffadf8e542619b0)
+
+running 2 tests
+test tenant_console_snapshot_forbidden_without_tenant_console_read ... ok
+test tenant_console_snapshot_contract_unbound_and_bound ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.06s
+
+     Running tests/tenant_isolation_enterprise_http.rs (target/debug/build/aigov_compliance/f661914485d8db44/out/tenant_isolation_enterprise_http-f661914485d8db44)
+
+running 1 test
+test enterprise_team_isolation_assessments_and_compliance_workflow ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s
+
+     Running tests/tenant_isolation_http.rs (target/debug/build/aigov_compliance/ca14ad91d6828d40/out/tenant_isolation_http-ca14ad91d6828d40)
+
+running 6 tests
+test ingest_writes_only_to_tenant_ledger_and_reads_are_isolated ... ok
+test dev_defaults_to_default_tenant_ledger_without_headers ... ok
+test first_evidence_event_creates_tenant_ledger_from_api_key_mapping ... ok
+test spoofing_x_aigov_project_has_no_effect_on_ledger_tenant ... ok
+test missing_tenant_context_is_rejected_in_prod ... ok
+test verify_log_missing_tenant_context_is_rejected_in_prod ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/tenant_isolation_provenance_http.rs (target/debug/build/aigov_compliance/91b9fe1b56ce9a24/out/tenant_isolation_provenance_http-91b9fe1b56ce9a24)
+
+running 4 tests
+test the_documented_development_opt_in_restores_the_old_fallback ... ok
+test each_key_writes_only_to_its_own_ledger_and_the_header_is_ignored ... ok
+test an_unmapped_key_is_refused_and_writes_nothing_to_the_default_ledger ... ok
+test a_wrong_key_is_refused_before_any_write ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.26s
+
+     Running tests/tenant_provisioning_audit_http.rs (target/debug/build/aigov_compliance/2d930192464f9799/out/tenant_provisioning_audit_http-2d930192464f9799)
+
+running 6 tests
+test concurrent_first_requests_create_a_single_team ... ignored, not in the default run: passes with --ignored since the JWKS single-flight fix; team uniqueness is unproven (no lock or constraint in bootstrap_team_for_user)
+test fresh_user_onboarding_resolves_the_created_tenant ... ok
+test sequential_hosted_provision_twice_is_refused ... ok
+test wizard_organization_endpoints_are_not_mounted ... ok
+test concurrent_hosted_provision_mints_at_most_one_active_key ... ok
+test concurrent_tenant_creation_with_one_idempotency_key_yields_one_tenant ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 15.50s
+
+     Running tests/tenant_provisioning_security_http.rs (target/debug/build/aigov_compliance/8a1b8f37e70983b0/out/tenant_provisioning_security_http-8a1b8f37e70983b0)
+
+running 10 tests
+test owner_binds_only_own_or_allow_listed_ledger_tenants_and_never_moves_a_binding ... ok
+test owner_provisioning_binds_an_unbound_team_to_its_own_ledger_tenant ... ok
+test plain_member_cannot_issue_a_hosted_key_or_rewrite_the_binding ... ok
+test founding_admin_of_an_ownerless_team_is_the_owner_but_a_second_admin_is_not ... ok
+test non_owner_admin_cannot_rebind_the_team_ledger_tenant ... ok
+test owner_cannot_bind_a_ledger_tenant_registered_to_another_team ... ok
+test binding_allow_list_is_scoped_to_the_named_team_and_does_not_open_cross_tenant_access ... ok
+test owner_provisioning_refuses_to_overwrite_a_different_binding_and_issues_no_key ... ok
+test ledger_tenant_without_a_registry_row_does_not_bypass_the_legal_gate ... ok
+test operator_allow_list_is_the_only_way_for_an_unregistered_tenant_to_pass ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.82s
+
+     Running tests/tenant_registry_http.rs (target/debug/build/aigov_compliance/69734486320bbe46/out/tenant_registry_http-69734486320bbe46)
+
+running 1 test
+test tenant_provision_onboarding_and_api_key_lifecycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.27s
+
+     Running tests/tenant_status_transitions.rs (target/debug/build/aigov_compliance/ca1f220922b82ea9/out/tenant_status_transitions-ca1f220922b82ea9)
+
+running 9 tests
+test a_restriction_reason_never_outlives_the_restriction ... ok
+test restriction_reason_is_constrained_and_existing_rows_stay_unknown ... ok
+test a_billing_restriction_recovers_through_a_signed_webhook_only_after_acceptance ... ok
+test stripe_webhooks_and_terms_acceptance_cannot_reactivate_a_blocked_tenant ... ok
+test suspended_and_deleted_are_never_changed_by_synchronization ... ok
+test legitimate_activation_paths_are_unchanged ... ok
+test legal_acceptance_and_billing_events_never_clear_a_non_billing_restriction ... ok
+test an_administratively_restricted_paying_tenant_is_not_cleared_by_a_payment ... ok
+test a_billing_restriction_is_recorded_and_recovers_when_payment_returns ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/test_support.rs (target/debug/build/aigov_compliance/cbf0256140bdaf51/out/test_support-cbf0256140bdaf51)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/trace_graph_view_http.rs (target/debug/build/aigov_compliance/345a9b181e847562/out/trace_graph_view_http-345a9b181e847562)
+
+running 4 tests
+test graph_view_rejects_unknown_views_and_oversized_runs ... ok
+test event_detail_returns_the_full_record_with_the_same_authorisation ... ok
+test graph_view_is_compact_and_keeps_what_the_graph_reads ... ok
+test graph_view_enforces_the_same_authorisation_as_the_trace_read ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.02s
+
+     Running tests/trace_metrics_http.rs (target/debug/build/aigov_compliance/17003b68f9a1e500/out/trace_metrics_http-17003b68f9a1e500)
+
+running 1 test
+test trace_reads_are_measured_without_identifying_data ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running tests/usage_http.rs (target/debug/build/aigov_compliance/eb75c84045d544e2/out/usage_http-eb75c84045d544e2)
+
+running 2 tests
+test usage_metering_off_includes_normalized_plan_limits_remaining ... ok
+test usage_metering_on_includes_normalized_and_legacy_metering_limits ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/usage_ops_http.rs (target/debug/build/aigov_compliance/406a641705ddc259/out/usage_ops_http-406a641705ddc259)
+
+running 1 test
+test usage_increments_on_evidence_and_check_and_is_tenant_scoped ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/w4_refusal_codes_pg.rs (target/debug/build/aigov_compliance/d86eae67c19c6165/out/w4_refusal_codes_pg-d86eae67c19c6165)
+
+running 3 tests
+test w4_principal_mismatch_human_not_registered_approval_route_retired_and_tenant_mismatch ... ok
+test w4_identity_invalid_and_approval_not_found_and_not_recorded ... ok
+test w4_approval_already_consumed_binding_mismatch_and_approval_invalid ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s
+
+     Running tests/w8_scenarios_pg.rs (target/debug/build/aigov_compliance/4c9dd47383bba52c/out/w8_scenarios_pg-4c9dd47383bba52c)
+
+running 2 tests
+test a_lost_authorization_response_is_retried_without_a_second_consumption ... ok
+test a_conflicting_idempotency_key_is_refused_and_the_identical_request_is_a_replay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+   Doc-tests aigov_compliance
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 3 targets failed:
+    `--test approval_identity_db`
+    `--test approval_identity_http`
+    `--test signing_unavailable_http`

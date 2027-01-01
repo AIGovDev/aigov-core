@@ -1,0 +1,149 @@
+warning: unused variable: `tok`
+   --> tests/approval_support/mod.rs:628:55
+    |
+628 | pub async fn approved_request(h: &Harness, key: &str, tok: &str, run: &str, mv: &str) -> String {
+    |                                                       ^^^ help: if this is intentional, prefix it with an underscore: `_tok`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `ledger_dir` is never read
+  --> tests/approval_support/mod.rs:38:9
+   |
+35 | pub struct Harness {
+   |            ------- field in this struct
+...
+38 |     pub ledger_dir: tempfile::TempDir,
+   |         ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `ledger_file` is never used
+   --> tests/approval_support/mod.rs:157:8
+    |
+157 | pub fn ledger_file(tenant_id: &str) -> String {
+    |        ^^^^^^^^^^^
+
+warning: function `events` is never used
+   --> tests/approval_support/mod.rs:161:8
+    |
+161 | pub fn events(path: &str) -> Vec<Value> {
+    |        ^^^^^^
+
+warning: function `count_type` is never used
+   --> tests/approval_support/mod.rs:170:8
+    |
+170 | pub fn count_type(path: &str, event_type: &str) -> usize {
+    |        ^^^^^^^^^^
+
+warning: function `decide` is never used
+   --> tests/approval_support/mod.rs:233:14
+    |
+233 | pub async fn decide(app: &Router, user_token: &str, request_id: &str, decision: &str) -> (StatusCode, Value) {
+    |              ^^^^^^
+
+warning: function `approver_evidence` is never used
+   --> tests/approval_support/mod.rs:253:10
+    |
+253 | async fn approver_evidence(user_token: &str, request_id: &str) -> Value {
+    |          ^^^^^^^^^^^^^^^^^
+
+warning: function `tenant_of` is never used
+   --> tests/approval_support/mod.rs:259:10
+    |
+259 | async fn tenant_of(pool: &sqlx::PgPool, rid: Uuid) -> String {
+    |          ^^^^^^^^^
+
+warning: function `promotion` is never used
+   --> tests/approval_support/mod.rs:328:8
+    |
+328 | pub fn promotion(run: &str, event_id: &str, mv: &str, approval_id: &str) -> Value {
+    |        ^^^^^^^^^
+
+warning: constant `HYBRID_APPROVER_SEEDS` is never used
+   --> tests/approval_support/mod.rs:344:11
+    |
+344 | pub const HYBRID_APPROVER_SEEDS: (u8, u8) = (0xc1, 0xc2);
+    |           ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `HYBRID_CORE_SEEDS` is never used
+   --> tests/approval_support/mod.rs:345:11
+    |
+345 | pub const HYBRID_CORE_SEEDS: (u8, u8) = (0xc3, 0xc4);
+    |           ^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_teams` is never used
+   --> tests/approval_support/mod.rs:404:8
+    |
+404 | pub fn core_for_tenant_teams(tenants: &[(&str, Uuid)]) -> crate::core_process_support::CoreProcess {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_teams_allowing` is never used
+   --> tests/approval_support/mod.rs:410:8
+    |
+410 | pub fn core_for_tenant_teams_allowing(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `core_for_tenant_team` is never used
+   --> tests/approval_support/mod.rs:532:8
+    |
+532 | pub fn core_for_tenant_team(tid: &str, team: Uuid) -> crate::core_process_support::CoreProcess {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `hybrid_approval_artifact` is never used
+   --> tests/approval_support/mod.rs:579:8
+    |
+579 | pub fn hybrid_approval_artifact(tid: &str, subject: &str, request_id: &str, payload: &Value, window: (i64, i64)) -> Value {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `stub_events` is never used
+  --> tests/test_support.rs:30:8
+   |
+30 | pub fn stub_events() -> Vec<serde_json::Value> {
+   |        ^^^^^^^^^^^
+
+warning: function `stub_revoke_key` is never used
+  --> tests/test_support.rs:35:8
+   |
+35 | pub fn stub_revoke_key(key: &str) {
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `stub_core_for` is never used
+  --> tests/test_support.rs:99:8
+   |
+99 | pub fn stub_core_for(tenant: &str) -> CoreClient {
+   |        ^^^^^^^^^^^^^
+
+warning: function `stub_core_with_key` is never used
+   --> tests/test_support.rs:104:8
+    |
+104 | pub fn stub_core_with_key(key: &str) -> CoreClient {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `approval_evidence` is never used
+   --> tests/test_support.rs:110:14
+    |
+110 | pub async fn approval_evidence(pool: &sqlx::PgPool, request_id: uuid::Uuid, approver_subject: &str, tenant: &str) -> serde_json::Va...
+    |              ^^^^^^^^^^^^^^^^^
+
+warning: function `approver_seed` is never used
+   --> tests/test_support.rs:159:8
+    |
+159 | pub fn approver_seed(subject: &str) -> [u8; 32] {
+    |        ^^^^^^^^^^^^^
+
+warning: function `stub_core_for_tenants` is never used
+   --> tests/test_support.rs:167:8
+    |
+167 | pub fn stub_core_for_tenants(extra: &[&str]) {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: `aigov_compliance` (test "signing_unavailable_http") generated 22 warnings (run `cargo fix --test "signing_unavailable_http" -p aigov_compliance` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running tests/signing_unavailable_http.rs (target/debug/build/aigov_compliance/d8e9c69c2e870b56/out/signing_unavailable_http-d8e9c69c2e870b56)
+
+running 1 test
+test a_failed_signature_issues_nothing_and_the_same_approval_authorizes_on_retry ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
+
+EXIT=0

@@ -160,3 +160,19 @@ Choices made by this review:
   refused as `MANIFEST_MALFORMED`).
 - **Not implemented:** reset (`trust_reset`), runtime re-checking of manifest expiry, and root rotation (ADR sections 2, 5, 6).
 
+### Review of choice 8 against the approved architecture
+
+- **Decision A (key boundary).** The identity document is public: it holds gateway public keys, tenants and validity windows. The gateway
+  seed stays with the gateway route and never enters the manifest, Core's configuration or the SDK. The trust root is operator-held and
+  pinned, as in section 2. Consistent.
+- **Decision B (generic evidence never approves).** A manifest installs trust; it records no approval and no authorization. Approvals
+  still go through the approval lifecycle. Consistent.
+- **Single anchor (section 4).** One row covers both documents, so a rollback cannot move one document without the other. This is the
+  behaviour section 4 asks for, and it avoids a second freshness row that the ADR does not provide for. Consistent.
+- **Format (section 3).** Section 3 names the issuers as the manifest's content. The identity document is not an issuers list, so it is
+  a separate required field, not merged into `trust`. This is the one extension, recorded here. No other trust document is installed by
+  the manifest.
+- **Not claimed.** The identity-gateway path is validated against demonstration and test gateways only. It is not evidence of a production
+  gateway integration.
+
+

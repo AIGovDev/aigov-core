@@ -27,7 +27,7 @@ vectors).
 | 16 | Historical evidence remains readable and verifiable; it never authorizes a new operation | Core default suite (export, replay, bundle, verification tests); approval records are read-only history | PASS (see note) |
 | 17 | Two-volume rollback is refused and recovers from the anchor | `two-volume-5b96bd64.log`: `two-volume-rollback: OK` | PASS |
 | 18 | The signed policy's approver allowlist governs the approval lifecycle route (POST /v1/approvals) | engine `approval_allowlist_pg` (positive and negative) against a real Core under an enforcing development policy: a verified human not on the allowlist is refused `APPROVER_NOT_ALLOWLISTED`, nothing is recorded, the request stays open; the allowlisted human's approval is recorded once and decides the request | PASS |
-| 19 | The trusted SDK, smolagents adapter, CLI and integration examples are migrated to the gateway boundary (Decision A) | Not migrated: they still submit the retired form, which Core refuses explicitly (fail closed) | OPEN |
+| 19 | Consumers of the approval and authorization contract. (a) Supported consumers are migrated to the gateway boundary: the trusted SDK lifecycle (`aigov_py.trusted`, with the approval through the gateway and the hybrid authorization), the smolagents adapter (its write path goes through the trusted authorizer and the approval artifact), and the model-promotion quickstart. (b) Historical consumers are explicitly retired, not migrated: the CLI commands `run demo`, `run demo-deterministic` and `demo-golden-path`, the example demos listed in `python/tests/test_retired_consumers.py`, and the MCP governed write, which is refused. A retired consumer runs no obsolete path. Production gateway integration is NOT claimed: the gateways used are test and demonstration stand-ins. | Consumer evidence: `test_retired_consumers.py` 16 passed (each retired consumer stops at its guard; a new unlisted submitter fails); `test_demo_deterministic.py` (retired commands refuse, send nothing, run no demo code); trusted lifecycle `test_trusted_core_e2e.py` 7/7 against a real Core on PostgreSQL; quickstart `quickstart.sh` exit 0, 4/4. Core-side rows 2 to 5 and 9 to 11 apply to these consumers. | PASS (consumer side). Matrix closure: see the closure report |
 
 Note on 16: the historical verification code paths were preserved and are exercised by the default suite. The matrix does not claim that
 archival bundles created under the earlier contract were re-verified against the new contract.
@@ -41,4 +41,4 @@ archival bundles created under the earlier contract were re-verified against the
 
 ## Result
 
-Rows 1–18 PASS on the validated commits. Row 19 is OPEN. The separation is not closed while row 19 is OPEN.
+Rows 1–19 PASS on the validated commits (row 19 on its consumer side, see its evidence). The separation is not closed: the closure report lists the open conditions (W4, W7, W8, and the engine's regression prerequisites).

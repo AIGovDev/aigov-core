@@ -94,3 +94,22 @@ Counts: 1 migratable candidate, 13 unsupported functionality, and the remaining 
 judgement from the source, so a file in group B or C that has a real promotion flow would move to group A on review. No disabled example
 is a successful migration.
 
+## Retired consumers (explicit retirement, not migration)
+
+Retirement is a valid disposition for historical consumers that depend on the obsolete approval and authorization paths. A retired
+consumer does not run that path. Its guard stops it before any import or network call, and the supported replacement is named.
+The list is enforced by `python/tests/test_retired_consumers.py`.
+
+| Consumer | Disposition | Supported replacement |
+|---|---|---|
+| `aigov run demo`, `aigov run demo-deterministic`, `aigov demo-golden-path` (CLI) | Retired: refuse with EX_USAGE and send nothing | `examples/model-promotion-quickstart` |
+| `examples/demo_aigov.py`, `examples/openai-runtime-audit/`, `examples/human-approval-runtime/`, `examples/reconstructible-agent-demo/`, `examples/talk-demo/02-approve-and-promote.sh` | Retired: guard before any import or submission | `examples/model-promotion-quickstart` |
+| `examples/reference-runtime-common/lifecycle.py` `human_approved` | Retired: raises. The discovery and evaluation helpers used by supported integrations are unchanged | `examples/model-promotion-quickstart` |
+| `examples/authorization-quickstart/` | Retired (historical artifact; `run.py` refuses) | `examples/model-promotion-quickstart` |
+| Examples under `examples/integrations/`, `examples/agent-reference/` (negative controls, trusted benchmark and scenarios), `examples/customer-pilot/` | Retired earlier: "UNAVAILABLE under the hybrid authorization contract" guards | the trusted SDK lifecycle (`aigov_py.trusted`) |
+| MCP governed write | Refused: the server answers with a refusal and invites no approval | the trusted SDK lifecycle |
+
+Supported and validated: the trusted SDK lifecycle (`test_trusted_core_e2e.py`, 7/7 against a real Core on PostgreSQL), the smolagents
+adapter (its write path goes through the trusted authorizer and the approval artifact), and the model-promotion quickstart.
+
+Not claimed: a production identity gateway. The gateways in these validations are test and demonstration stand-ins.

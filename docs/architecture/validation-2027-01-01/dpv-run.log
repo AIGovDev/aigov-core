@@ -1,0 +1,7 @@
+...sss.ssssssssss                                                        [100%]
+=========================== short test summary info ============================
+SKIPPED [2] python/tests/test_pg_failover_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+SKIPPED [1] python/tests/test_pg_failover_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED). Expected by the test: a commit waiting for the standby must time out, but Core answers 403 at once.
+SKIPPED [1] python/tests/test_pg_failover_dpv.py:471: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+SKIPPED [9] python/tests/test_pg_durability_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+4 passed, 13 skipped in 14.04s
