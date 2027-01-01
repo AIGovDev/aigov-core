@@ -127,6 +127,17 @@ fn refuse(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(json!({"ok": false, "error": {"code": code, "message": message}}))).into_response()
 }
 
+/// The stable code for an approval the verifier refused. A single-algorithm envelope, or a profile other than the hybrid profile, is a
+/// downgrade and is refused as `DOWNGRADE_REFUSED` (contract section 3.1). Every other refusal is `APPROVAL_INVALID`.
+pub fn approval_refusal_code(message: &str) -> &'static str {
+    const DOWNGRADE_REASONS: [&str; 3] = ["profile_not_allowed", "unknown_profile", "signature_missing"];
+    if DOWNGRADE_REASONS.iter().any(|r| message.contains(r)) {
+        "DOWNGRADE_REFUSED"
+    } else {
+        "APPROVAL_INVALID"
+    }
+}
+
 fn unavailable() -> Response {
     refuse(StatusCode::SERVICE_UNAVAILABLE, "APPROVAL_AUTHORITY_UNAVAILABLE", "The approval authority is not configured on this AIGov Core.")
 }
@@ -285,7 +296,7 @@ async fn register_approval(State(st): State<AppState>, headers: HeaderMap, exten
             }
         }
         Err(msg) if msg.contains("Store(") => refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The approval was not recorded. Retry."),
-        Err(msg) => refuse(StatusCode::UNPROCESSABLE_ENTITY, "APPROVAL_INVALID", &msg),
+        Err(msg) => refuse(StatusCode::UNPROCESSABLE_ENTITY, approval_refusal_code(&msg), &msg),
     }
 }
 
@@ -676,5 +687,24 @@ mod argument_binding_vector_tests {
                 other => panic!("unknown expectation {other}"),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod refusal_code_tests {
+    use super::approval_refusal_code;
+
+    #[test]
+    fn a_profile_or_signature_downgrade_is_refused_as_downgrade() {
+        assert_eq!(approval_refusal_code("approval: profile_not_allowed"), "DOWNGRADE_REFUSED");
+        assert_eq!(approval_refusal_code("approval: unknown_profile"), "DOWNGRADE_REFUSED");
+        assert_eq!(approval_refusal_code("approval: signature_missing"), "DOWNGRADE_REFUSED");
+    }
+
+    #[test]
+    fn other_refusals_stay_approval_invalid() {
+        assert_eq!(approval_refusal_code("approval: tenant_mismatch"), "APPROVAL_INVALID");
+        assert_eq!(approval_refusal_code("approval: ed25519_invalid"), "APPROVAL_INVALID");
+        assert_eq!(approval_refusal_code("approval: payload_digest_mismatch"), "APPROVAL_INVALID");
     }
 }

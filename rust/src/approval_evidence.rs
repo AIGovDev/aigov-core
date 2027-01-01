@@ -55,7 +55,8 @@ pub struct ApprovalContext<'a> {
     pub max_lifetime_seconds: i64,
 }
 
-fn kid_for(public_key: &[u8]) -> String {
+/// The key identifier of an approver's public key (the registry's kid).
+pub fn kid_for(public_key: &[u8]) -> String {
     hex::encode(Sha256::digest(public_key))
 }
 
