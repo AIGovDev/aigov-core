@@ -170,3 +170,32 @@ The previous stage's open item "the trust file is not anchored" is closed: the a
 installed only from a trust manifest, verified under the pinned root and accepted against the PostgreSQL anchor at startup (ADR sections 11 and
 12). The retired direct trust files are refused at startup. The residual limit is unchanged: a coordinated rollback of the database and the
 manifest file together is not detected (ADR section 7).
+
+## Status update (2027-01-01): blockers to unconditional closure
+
+The architectural closure declared above stands within its approved scope. Unconditional closure is not declared. This update records what
+is verified, and what still blocks it. The owner's directive (`approval-authority-http-contract-reconciliation.md`) requires each mandatory
+requirement of the HTTP contract to be satisfied and verified.
+
+Pins and validation at Core `15380f0c` (Rust tree `2992f3ec`) and Engine `18db78c0` (CORE_REF `15380f0c`): see
+`phase4-execution-record.md` for the exact suite results.
+
+Verified in this update, with the fixes made here:
+- Contract sections 3.4, 3.5, 3.6, 4.6, 4.7 and 4.10: evidence matrix in `approval-authority-contract-evidence.md`.
+- Repeat revocation was not idempotent (a second row was written). Fixed at Core `15380f0c`.
+- Historical approvals failed through verification, not an explicit refusal. Fixed at Core `15380f0c` (`APPROVAL_LEGACY_REFUSED`).
+
+Blockers, in order of consequence:
+1. **Fencing is not bound to the hybrid authorization.** The epoch is neither written nor checked on the hybrid path (`fencing.rs` has
+   no caller for issuance or executor acceptance). This is an owner decision on the authorization contract. Not started.
+2. **Section 4.6 deviation (revocation body).** A repeat revocation with a different reason returns `recorded: false`, where the contract's
+   literal text asks for 409. The owner must either amend 4.6 or require the reason to be stored.
+3. **Section 3.5 cross-tenant 404** and **section 4.10 HTTP evidence** are not yet tested at Core. They need the configured-authority
+   PostgreSQL harness.
+4. **Phase 4 item 1 (68 "Pending migration" items)** and **item 3 (mutation sweep beyond the refinement map)** are not done.
+5. **W7**: the merge of the Core pin through PR #742 is not performed and verified. Merge is out of scope for this work.
+
+Stripe: the four `stripe_real_test_mode` tests remain `NOT RUN — OUTSIDE SEPARATION CLOSURE SCOPE`. Production billing release still
+requires them.
+
+Verdict: architectural closure within scope, stands. Unconditional closure: **blocked** by items 1 to 5 above.
