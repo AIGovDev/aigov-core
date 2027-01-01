@@ -20,6 +20,8 @@ jobs:
       - name: Enforce AIGov branch workflow
         env:
           MG_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
 
@@ -35,8 +37,8 @@ jobs:
             exit 0
           fi
 
-          BASE="${{ github.base_ref }}"
-          HEAD="${{ github.head_ref }}"
+          BASE="${PR_BASE_REF}"
+          HEAD="${PR_HEAD_REF}"
 
           echo "Base branch: ${BASE}"
           echo "Head branch: ${HEAD}"
