@@ -29,7 +29,9 @@ HISTORICAL_FILES = (
 
 
 def declared_pin() -> str:
-    data = tomllib.loads((ROOT / "python" / "pyproject.toml").read_text(encoding="utf-8"))
+    data = tomllib.loads(
+        (ROOT / "python" / "pyproject.toml").read_text(encoding="utf-8")
+    )
     extra = data["project"]["optional-dependencies"]["agent-reference"]
     pins = [PIN_RE.search(item).group(1) for item in extra if PIN_RE.search(item)]
     assert len(pins) == 1, extra
@@ -50,7 +52,11 @@ def test_every_operational_pin_matches_the_agent_reference_extra():
     found = {path: pins_in(path) for path in OPERATIONAL_FILES}
     missing = [path for path, pins in found.items() if not pins]
     assert not missing, f"expected a smolagents pin in each operational file: {missing}"
-    wrong = {path: pins for path, pins in found.items() if any(pin != canonical for pin in pins)}
+    wrong = {
+        path: pins
+        for path, pins in found.items()
+        if any(pin != canonical for pin in pins)
+    }
     assert not wrong, f"canonical pin is {canonical}; mismatched pins: {wrong}"
 
 
@@ -68,6 +74,10 @@ def test_historical_reports_keep_the_version_they_observed():
 
 def test_a_mismatched_pin_is_detected():
     canonical = declared_pin()
-    assert mismatches(f'python -m pip install "smolagents=={canonical}"', canonical) == []
+    assert (
+        mismatches(f'python -m pip install "smolagents=={canonical}"', canonical) == []
+    )
     other = "1.26.1" if canonical != "1.26.1" else "1.26.0"
-    assert mismatches(f"python -m pip install smolagents=={other}", canonical) == [other]
+    assert mismatches(f"python -m pip install smolagents=={other}", canonical) == [
+        other
+    ]

@@ -84,6 +84,13 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # GitHub does not expose the OIDC token (ACTIONS_ID_TOKEN_REQUEST_URL) to
+    # pull_request runs originating from forks, so keyless attestation cannot
+    # run there by platform design. Keep it mandatory for same-repository PRs
+    # and workflow_dispatch; fork PRs skip attest (and the dependent verify
+    # job) instead of failing on an unavailable token. This mirrors the fork
+    # guard already used by expansion-argocd-live.yml and expansion-flux-live.yml.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       id-token: write
