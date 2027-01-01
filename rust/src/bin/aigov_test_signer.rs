@@ -30,7 +30,7 @@ fn run(args: &[String]) -> Result<String, String> {
     if std::env::var("AIGOV_TEST_SIGNER").as_deref() != Ok("1") {
         return Err("aigov_test_signer refuses to run without AIGOV_TEST_SIGNER=1 (test fixtures only)".into());
     }
-    let cmd = args.get(1).ok_or("a command is required: public | approval | manifest")?;
+    let cmd = args.get(1).ok_or("a command is required: public | approval | manifest | policy-bundle")?;
     match cmd.as_str() {
         "public" => {
             let (e, m) = public_keys_for_seeds(&seed(args, "--ed25519-seed")?, &seed(args, "--ml-dsa-seed")?)
@@ -131,6 +131,45 @@ fn run(args: &[String]) -> Result<String, String> {
             .map_err(|e| e.reason.as_str().to_string())?;
             let digest = aigov_audit::crypto_trust::payload_digest(&payload).map_err(|e| e.reason.as_str().to_string())?;
             Ok(json!({"envelope": envelope, "payload": payload, "digest": digest, "root": root_doc}).to_string())
+        }
+        "policy-bundle" => {
+            // A minimal signed aigov.policy.v1 bundle, signed by the test seed. Written to --out; prints its path.
+            use aigov_audit::contracts::AIGovPolicyV1;
+            use aigov_audit::policy_signing::{policy_payload_digest_sha256, policy_signature_digest_v2};
+            use ed25519_dalek::{Signer, SigningKey};
+            let ed = seed(args, "--ed25519-seed")?;
+            let issuer = arg(args, "--issuer-id")?;
+            let out = arg(args, "--out")?;
+            let created = "2026-01-01T00:00:00Z";
+            let mut doc = json!({
+                "schema": "aigov.policy.v1",
+                "policy_id": "test-staging-policy",
+                "version": "1",
+                "created_at_utc": created,
+                "issuer": { "issuer_id": issuer, "display_name": "test signer" },
+                "selectors": { "tenants": ["*"], "environments": ["*"] },
+                "inherits": [],
+                "ingest_rules": { "unknown_event_types": { "behavior": "allow" }, "event_types": {} },
+                "verdict_rules": { "required_evidence_codes": [], "invalid_conditions": [] },
+                "signatures": []
+            });
+            let policy: AIGovPolicyV1 = serde_json::from_value(doc.clone()).map_err(|e| e.to_string())?;
+            let digest = policy_payload_digest_sha256(&policy);
+            let v2 = policy_signature_digest_v2(&digest, &issuer, "test-signer", created, None);
+            let sig = SigningKey::from_bytes(&ed).sign(v2.as_bytes());
+            doc["signatures"] = json!([{
+                "kind": "ed25519",
+                "payload_version": 2,
+                "signer": "test-signer",
+                "created_at_utc": created,
+                "expires_at_utc": null,
+                "payload_digest_sha256": v2,
+                "signature": { "encoding": "base64", "value": STANDARD.encode(sig.to_bytes()) },
+                "sigstore": null,
+            }]);
+            std::fs::write(&out, serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?)
+                .map_err(|e| format!("{out}: {e}"))?;
+            Ok(json!({"bundle": out}).to_string())
         }
         other => Err(format!("unknown command {other}")),
     }
