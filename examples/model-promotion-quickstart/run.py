@@ -36,6 +36,7 @@ from aigov_py.trusted.integration import Integration, IntegrationConfig  # noqa:
 from aigov_py.trusted.launch import start_binary, stop  # noqa: E402
 from aigov_py.trusted.store_admin import migrate  # noqa: E402
 
+RUN_ID = "run-quickstart"
 TENANT = "tenant-quickstart"
 AGENT = "agent:quickstart"
 EXECUTOR = "executor:quickstart"
@@ -64,6 +65,8 @@ def _free_port() -> int:
 
 def _promotion(tag: str) -> dict:
     return {
+        # The approval is granted for one run: the promotion names the run the integration authorizes (contract 3.2).
+        "run_id": RUN_ID,
         "artifact_path": f"registry://quickstart/{tag}",
         "artifact_sha256": "11" * 32,
         "promotion_reason": "approved_by_human",
@@ -138,7 +141,7 @@ def main() -> int:
             out = Path(tmp) / "executor"
             out.mkdir()
             migrate(out / "executor.sqlite", backup_dir=None)
-            integ = Integration(config, running.core_url, state, out, perform)
+            integ = Integration(config, running.core_url, state, out, perform, run_id=RUN_ID)
 
             auth = integ.authorize(tool="model_promoted", approval_id=approval["payload"]["approval_id"], promotion_payload=promo)
             outcome = integ.execute("model_promoted", promo, authorization=auth, approval=approval)

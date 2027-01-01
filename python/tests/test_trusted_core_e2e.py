@@ -60,6 +60,8 @@ def _free_port() -> int:
 
 def _promotion(tag: str) -> dict:
     return {
+        # The approval is granted for one run (contract 3.2): the promotion names the run the integration authorizes.
+        "run_id": f"run-{tag}",
         "artifact_path": f"registry://e2e/{tag}",
         "artifact_sha256": "11" * 32,
         "promotion_reason": "approved_by_human",
@@ -157,7 +159,7 @@ def test_an_approved_operation_is_authorized_executed_once_and_verifies(world):
     promo = _promotion("happy")
     before = len(_PERFORMED)
     approval = _channel(world).approve(approval_id=f"ha-{uuid.uuid4().hex[:8]}", promotion_payload=promo, tool="model_promoted")
-    integ = _integration(world)
+    integ = _integration(world, run_id=promo["run_id"])
     auth = integ.authorize(tool="model_promoted", approval_id=approval["payload"]["approval_id"], promotion_payload=promo)
     outcome = integ.execute("model_promoted", promo, authorization=auth, approval=approval)
     assert outcome.executed, outcome.reason
@@ -169,7 +171,7 @@ def test_an_approved_operation_is_authorized_executed_once_and_verifies(world):
 def test_the_same_authorization_cannot_run_twice(world):
     promo = _promotion("twice")
     approval = _channel(world).approve(approval_id=f"ha-{uuid.uuid4().hex[:8]}", promotion_payload=promo, tool="model_promoted")
-    integ = _integration(world)
+    integ = _integration(world, run_id=promo["run_id"])
     auth = integ.authorize(tool="model_promoted", approval_id=approval["payload"]["approval_id"], promotion_payload=promo)
     assert integ.execute("model_promoted", promo, authorization=auth, approval=approval).executed
     before = len(_PERFORMED)
@@ -184,8 +186,8 @@ def test_an_approval_authorizes_one_operation_only(world):
     promo = _promotion("consumed")
     approval_id = f"ha-{uuid.uuid4().hex[:8]}"
     approval = _channel(world).approve(approval_id=approval_id, promotion_payload=promo, tool="model_promoted")
-    first = _integration(world)
-    second = _integration(world)
+    first = _integration(world, run_id=promo["run_id"])
+    second = _integration(world, run_id=promo["run_id"])
     auth_one = first.authorize(tool="model_promoted", approval_id=approval_id, promotion_payload=promo)
     auth_two = second.authorize(tool="model_promoted", approval_id=approval_id, promotion_payload=promo)
     assert first.execute("model_promoted", promo, authorization=auth_one, approval=approval).executed
@@ -202,7 +204,7 @@ def test_an_authorization_is_bound_to_the_approved_arguments(world):
     approval_id = f"ha-{uuid.uuid4().hex[:8]}"
     _channel(world).approve(approval_id=approval_id, promotion_payload=approved, tool="model_promoted")
     with pytest.raises(LifecycleRefused) as exc:
-        _integration(world).authorize(tool="model_promoted", approval_id=approval_id, promotion_payload=other)
+        _integration(world, run_id=approved["run_id"]).authorize(tool="model_promoted", approval_id=approval_id, promotion_payload=other)
     assert exc.value.code in ("BINDING_MISMATCH", "APPROVAL_INVALID"), exc.value.code
 
 
@@ -218,7 +220,7 @@ def test_a_human_the_gateway_cannot_map_to_an_approver_is_refused(world):
 def test_an_unreachable_core_performs_nothing(world):
     promo = _promotion("down")
     approval = _channel(world).approve(approval_id=f"ha-{uuid.uuid4().hex[:8]}", promotion_payload=promo, tool="model_promoted")
-    integ = _integration(world)
+    integ = _integration(world, run_id=promo["run_id"])
     auth = integ.authorize(tool="model_promoted", approval_id=approval["payload"]["approval_id"], promotion_payload=promo)
     before = len(_PERFORMED)
     down = integ.unreachable_view().execute("model_promoted", promo, authorization=auth, approval=approval)
@@ -230,7 +232,7 @@ def test_an_unreachable_core_performs_nothing(world):
 def test_a_forged_authorization_is_refused_before_core_or_the_performer(world):
     promo = _promotion("forged")
     approval = _channel(world).approve(approval_id=f"ha-{uuid.uuid4().hex[:8]}", promotion_payload=promo, tool="model_promoted")
-    integ = _integration(world)
+    integ = _integration(world, run_id=promo["run_id"])
     auth = integ.authorize(tool="model_promoted", approval_id=approval["payload"]["approval_id"], promotion_payload=promo)
     forged = dict(auth, payload=dict(auth["payload"], tool_name="other_tool"))
     before = len(_PERFORMED)
