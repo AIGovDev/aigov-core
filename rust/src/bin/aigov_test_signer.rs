@@ -12,7 +12,7 @@ use aigov_audit::crypto_trust::public_keys_for_seeds;
 use aigov_audit::ledger_checkpoint::CheckpointSigner;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::Utc;
-use serde_json::json;
+use serde_json::{json, Value};
 
 fn arg(args: &[String], name: &str) -> Result<String, String> {
     args.iter()
@@ -30,7 +30,7 @@ fn run(args: &[String]) -> Result<String, String> {
     if std::env::var("AIGOV_TEST_SIGNER").as_deref() != Ok("1") {
         return Err("aigov_test_signer refuses to run without AIGOV_TEST_SIGNER=1 (test fixtures only)".into());
     }
-    let cmd = args.get(1).ok_or("a command is required: public | approval")?;
+    let cmd = args.get(1).ok_or("a command is required: public | approval | manifest")?;
     match cmd.as_str() {
         "public" => {
             let (e, m) = public_keys_for_seeds(&seed(args, "--ed25519-seed")?, &seed(args, "--ml-dsa-seed")?)
@@ -74,6 +74,63 @@ fn run(args: &[String]) -> Result<String, String> {
             };
             let signed = sign_approval(&payload, &signer)?;
             Ok(json!({"envelope": signed.envelope, "payload": signed.payload}).to_string())
+        }
+        "manifest" => {
+            // A trust manifest for the trust root given by --root-ed-seed/--root-ml-seed, installing the authorization trust (--trust) and the
+            // identity-gateway trust (--identity), as version --version after --previous-digest (omitted for version 1). Prints
+            // {envelope, payload, digest, root}: the manifest file, its anchored digest, and the public root document for the root file.
+            let ed = seed(args, "--root-ed-seed")?;
+            let ml = seed(args, "--root-ml-seed")?;
+            let (e, m) = public_keys_for_seeds(&ed, &ml).map_err(|e| e.reason.as_str().to_string())?;
+            let root_doc = json!({"schema": "aigov.crypto_trust.v3", "issuers": [{"issuer_id": "trust-root", "keys": [{
+                "profile": "hybrid-v1",
+                "ed25519_public_key_base64": STANDARD.encode(e),
+                "ml_dsa_65_public_key_base64": STANDARD.encode(m),
+                "purposes": ["trust_manifest"],
+                "tenants": ["trust"],
+                "active_from_utc": "2020-01-01T00:00:00Z",
+                "active_until_utc": null,
+                "revoked_at_utc": null
+            }]}]});
+            let root = aigov_audit::crypto_trust::load_trust(&root_doc).map_err(|e| e.reason.as_str().to_string())?;
+            let read = |name: &str| -> Result<Value, String> {
+                let path = arg(args, name)?;
+                let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+                serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+            };
+            let trust = read("--trust")?;
+            let identity = read("--identity")?;
+            let version: u64 = arg(args, "--version")?.parse().map_err(|_| "--version must be an integer".to_string())?;
+            let previous = args.iter().position(|a| a == "--previous-digest").and_then(|i| args.get(i + 1).cloned());
+            let issued = arg(args, "--issued-at")?;
+            let expires = arg(args, "--expires-at")?;
+            let now = chrono::DateTime::parse_from_rfc3339(&issued).map_err(|_| "--issued-at must be RFC 3339".to_string())?.with_timezone(&Utc);
+            let payload = json!({
+                "schema": "aigov.trust_manifest.v1",
+                "version": version,
+                "previous_digest": previous,
+                "issued_at_utc": issued,
+                "expires_at_utc": expires,
+                "trust": trust,
+                "identity_gateway": identity,
+            });
+            let envelope = aigov_audit::crypto_trust::sign_envelope(&aigov_audit::crypto_trust::SignRequest {
+                purpose: "trust_manifest",
+                issuer_id: "trust-root",
+                signer: "trust-root-operator",
+                created_at_utc: &issued,
+                expires_at_utc: Some(&expires),
+                payload: &payload,
+                ed25519_seed: &ed,
+                ml_dsa_65_seed: &ml,
+                trust: &root,
+                now,
+                profile: "hybrid-v1",
+                policy_bundle_digest: None,
+            })
+            .map_err(|e| e.reason.as_str().to_string())?;
+            let digest = aigov_audit::crypto_trust::payload_digest(&payload).map_err(|e| e.reason.as_str().to_string())?;
+            Ok(json!({"envelope": envelope, "payload": payload, "digest": digest, "root": root_doc}).to_string())
         }
         other => Err(format!("unknown command {other}")),
     }
