@@ -9,6 +9,7 @@
 //! together is not detected here, and the ADR records that limit.
 
 use crate::crypto_trust::{load_trust, payload_digest, verify_envelope, Reason, TrustStore};
+use crate::identity_assertion::GatewayTrust;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
@@ -57,6 +58,8 @@ pub struct Accepted {
     pub expires_at: DateTime<Utc>,
     /// The authorization trust document this manifest installs, parsed.
     pub trust: TrustStore,
+    /// The identity-gateway trust document this manifest installs, parsed. One manifest installs both, under one version.
+    pub identity: GatewayTrust,
 }
 
 /// The last accepted version and its digest: the freshness anchor's content.
@@ -128,8 +131,10 @@ pub fn verify(envelope: &Value, payload: &Value, root: &TrustStore, now: DateTim
     }
     let trust_document = obj.get("trust").ok_or(Refusal::Malformed("trust"))?;
     let trust = load_trust(trust_document).map_err(|_| Refusal::Malformed("installed trust document"))?;
+    let identity_document = obj.get("identity_gateway").ok_or(Refusal::Malformed("identity_gateway"))?;
+    let identity = GatewayTrust::load(identity_document).map_err(|_| Refusal::Malformed("installed identity gateway trust"))?;
     let digest = payload_digest(payload).map_err(|_| Refusal::Malformed("payload digest"))?;
-    Ok(Accepted { version, digest, previous_digest, expires_at: expires, trust })
+    Ok(Accepted { version, digest, previous_digest, expires_at: expires, trust, identity })
 }
 
 /// Apply an accepted manifest to the anchor. With no anchor, the manifest must be the operator's configured bootstrap exactly. With an
@@ -200,6 +205,16 @@ mod tests {
         load_trust(&root_document(ed, ml)).unwrap()
     }
 
+    /// The identity-gateway trust document this manifest installs: one gateway key for the test tenant.
+    fn installed_identity() -> Value {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let pk = [0x81u8; 32];
+        let ed_pub = ed25519_dalek::SigningKey::from_bytes(&pk).verifying_key().to_bytes();
+        json!({"schema": "aigov.identity_gateway_trust.v1", "keys": [{
+            "key_id": "gw-1", "issuer": "identity-gateway", "ed25519_public_key_base64": STANDARD.encode(ed_pub),
+            "tenants": ["tenant-a"], "active_from_utc": "2020-01-01T00:00:00Z", "active_until_utc": null, "revoked_at_utc": null}]})
+    }
+
     fn installed_trust() -> Value {
         // The authorization trust document this manifest installs: one execution key, valid for the test tenant.
         let (ed, ml) = ([0x71u8; 32], [0x72u8; 32]);
@@ -233,6 +248,7 @@ mod tests {
             "issued_at_utc": iso(issued),
             "expires_at_utc": iso(expires),
             "trust": installed_trust(),
+            "identity_gateway": installed_identity(),
         });
         let envelope = sign_envelope(&SignRequest {
             purpose: PURPOSE,

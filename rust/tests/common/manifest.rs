@@ -77,6 +77,14 @@ pub struct Signed {
 
 /// Sign a manifest with `signer` as the trust root. The signing store holds only `signer`, so a key the deployment does not trust
 /// (for example `ROGUE_*`) produces a manifest that verifies under no pinned root.
+/// The identity-gateway trust a manifest installs: one gateway key for the test tenant.
+pub fn identity_document() -> Value {
+    let ed_pub = ed25519_dalek::SigningKey::from_bytes(&[0x81u8; 32]).verifying_key().to_bytes();
+    json!({"schema": "aigov.identity_gateway_trust.v1", "keys": [{
+        "key_id": "gw-1", "issuer": "identity-gateway", "ed25519_public_key_base64": STANDARD.encode(ed_pub),
+        "tenants": [TENANT], "active_from_utc": "2020-01-01T00:00:00Z", "active_until_utc": null, "revoked_at_utc": null}]})
+}
+
 pub fn sign_manifest(version: u64, previous: Option<&str>, trust: &Value, signer: (&[u8; 32], &[u8; 32]), now: DateTime<Utc>) -> Signed {
     let expires = now + Duration::days(30);
     let payload = json!({
@@ -86,7 +94,14 @@ pub fn sign_manifest(version: u64, previous: Option<&str>, trust: &Value, signer
         "issued_at_utc": iso(now),
         "expires_at_utc": iso(expires),
         "trust": trust,
+        "identity_gateway": identity_document(),
     });
+    sign_payload(payload, signer, now)
+}
+
+/// Sign an arbitrary payload under the given root seeds. Used to build manifests that are malformed on purpose.
+pub fn sign_payload(payload: Value, signer: (&[u8; 32], &[u8; 32]), now: DateTime<Utc>) -> Signed {
+    let expires = now + Duration::days(30);
     let root = root_store(signer.0, signer.1);
     let envelope = sign_envelope(&SignRequest {
         purpose: "trust_manifest",
@@ -138,9 +153,6 @@ pub fn write_seed_file(path: &Path) {
     }
 }
 
-pub fn write_gateway_file(path: &Path) {
-    write_json(path, &json!({"schema": "aigov.identity_gateway_trust.v1", "keys": []}));
-}
 
 pub fn root_file(dir: &Path) -> PathBuf {
     let p = dir.join("trust-root.json");

@@ -50,6 +50,8 @@ def write_material(directory: Path, tenants: list[str], database_url: str | None
         handle.write("\n".join(seed_lines) + "\n")
     manifest = build_manifest(
         trust_doc={"schema": "aigov.crypto_trust.v3", "issuers": issuers},
+        # No gateway key is trusted here: these tests do not approve through a gateway, so no assertion can verify.
+        identity_doc={"schema": "aigov.identity_gateway_trust.v1", "keys": []},
         version=1,
         previous_digest=None,
         root_ed25519_seed=_ROOT_ED,
@@ -57,15 +59,10 @@ def write_material(directory: Path, tenants: list[str], database_url: str | None
         issued_at=fixed_issue_time(),
     )
     manifest_env = write_manifest_files(directory, manifest)
-    # The identity gateway trust is required once the approval authority is configured. No gateway key is trusted here: these tests
-    # do not approve through a gateway, so no assertion can verify.
-    gateway_file = directory / "identity-gateway-trust.json"
-    gateway_file.write_text(json.dumps({"schema": "aigov.identity_gateway_trust.v1", "keys": []}), encoding="utf-8")
     return {
         **manifest_env,
         **({"AIGOV_DATABASE_URL": database_url} if database_url is not None else {}),
         "AIGOV_AUTHORIZATION_SEED_FILE": str(seed_file),
-        "AIGOV_IDENTITY_GATEWAY_TRUST_FILE": str(gateway_file),
         # No human is bound to a principal: no gateway-attested approval can be registered through this Core.
         "AIGOV_HUMAN_BINDINGS_JSON": "[]",
         "AIGOV_AUTHORIZATION_TTL_SECONDS": "60",

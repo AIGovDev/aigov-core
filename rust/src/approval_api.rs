@@ -39,7 +39,6 @@ use sha2::{Digest, Sha256};
 pub const TOOL: &str = "model_promoted";
 /// The tool named in an approval-revocation identity assertion. Must equal the Compliance Engine's `REVOCATION_TOOL`.
 pub const REVOCATION_TOOL: &str = "approval_revocation";
-const IDENTITY_ENV: &str = "AIGOV_IDENTITY_GATEWAY_TRUST_FILE";
 const TTL_ENV: &str = "AIGOV_AUTHORIZATION_TTL_SECONDS";
 const DEFAULT_TTL_SECONDS: i64 = 300;
 
@@ -106,15 +105,15 @@ fn checkpoint_seeds() -> Vec<[u8; 32]> {
 }
 
 impl ApprovalAuthority {
-    /// `Ok(None)` when no authorization key is configured (the endpoints then refuse). Set but inconsistent is an error. `trust` is the
-    /// trust installed by the anchored manifest at startup, if one was configured.
-    pub fn from_env(now: DateTime<Utc>, trust: Option<crate::crypto_trust::TrustStore>) -> Result<Option<Self>, String> {
+    /// `Ok(None)` when no authorization key is configured (the endpoints then refuse). Set but inconsistent is an error. `installed` is
+    /// the authorization and identity-gateway trust that the anchored manifest installed at startup, if one was configured.
+    pub fn from_env(now: DateTime<Utc>, installed: Option<(crate::crypto_trust::TrustStore, GatewayTrust)>) -> Result<Option<Self>, String> {
+        let (trust, gateway) = match installed {
+            Some((t, g)) => (Some(t), g),
+            None => (None, GatewayTrust::default()),
+        };
         let Some(keys) = AuthorizationKeys::from_env(now, &checkpoint_seeds(), trust)? else { return Ok(None) };
-        let path = env_nonempty(IDENTITY_ENV).ok_or_else(|| format!("the approval authority needs {IDENTITY_ENV}"))?;
-        crate::authorization_keys::refuse_group_or_other_writable(&path)?;
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-        let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
-        let gateway = GatewayTrust::load(&doc)?;
+        // The identity-gateway trust comes only from the manifest. Its file is retired, and startup refuses it.
         let ttl_seconds = match env_nonempty(TTL_ENV) {
             None => DEFAULT_TTL_SECONDS,
             Some(v) => v.parse::<i64>().ok().filter(|t| (1..=ia::MAX_TTL_SECONDS).contains(t)).ok_or_else(|| format!("{TTL_ENV} must be 1 to {}", ia::MAX_TTL_SECONDS))?,

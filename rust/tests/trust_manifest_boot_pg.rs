@@ -11,8 +11,8 @@ use aigov_audit::trust_manifest::Anchor;
 use aigov_audit::trust_manifest_startup::{install, Settings, MANIFEST_FILE_ENV, RETIRED_TRUST_FILE_ENV};
 use chrono::Utc;
 use common::manifest::{
-    altered_authorization_trust, authorization_trust, good, root_file, sign_manifest, write_gateway_file, write_manifest,
-    write_seed_file, ROGUE_ED, ROGUE_ML,
+    altered_authorization_trust, authorization_trust, good, root_file, sign_manifest, write_manifest, write_seed_file, ROGUE_ED,
+    ROGUE_ML,
 };
 use common::{base_policy, created_at, prod_env, sign_v1, write_bundle};
 use sqlx::postgres::PgPoolOptions;
@@ -41,8 +41,6 @@ fn set_base_env(dir: &Path, database_url: &str, root: &Path, manifest: &Path, di
     prod_env(&dir.join("ledger"), Some(&bundle));
     let seeds = dir.join("core.seeds");
     write_seed_file(&seeds);
-    let gateway = dir.join("identity-gateway-trust.json");
-    write_gateway_file(&gateway);
     std::env::set_var("AIGOV_DATABASE_URL", database_url);
     std::env::set_var("AIGOV_AUTO_MIGRATE", "true");
     std::env::set_var("AIGOV_LEDGER_BACKEND", "postgres");
@@ -50,7 +48,6 @@ fn set_base_env(dir: &Path, database_url: &str, root: &Path, manifest: &Path, di
     std::env::set_var("AIGOV_HUMAN_BINDINGS_JSON", "[]");
     std::env::set_var("AIGOV_AUTHORIZATION_TTL_SECONDS", "60");
     std::env::set_var("AIGOV_AUTHORIZATION_SEED_FILE", &seeds);
-    std::env::set_var("AIGOV_IDENTITY_GATEWAY_TRUST_FILE", &gateway);
     std::env::set_var("AIGOV_TRUST_ROOT_FILE", root);
     std::env::set_var(MANIFEST_FILE_ENV, manifest);
     std::env::set_var("AIGOV_TRUST_BOOTSTRAP_VERSION", "1");
@@ -104,6 +101,12 @@ async fn startup_enforces_the_manifest_and_refuses_every_bypass() {
     std::fs::write(&retired, "{}").unwrap();
     let outcome = boot(dir.path(), "retired", &[(RETIRED_TRUST_FILE_ENV, Some(retired))]);
     assert!(outcome.starts_with("ERR") && outcome.contains("retired"), "{outcome}");
+
+    // 2b. The retired direct identity-gateway file refuses startup too: the identity trust comes only from the manifest.
+    let retired_identity = dir.path().join("identity-gateway-trust.json");
+    std::fs::write(&retired_identity, "{}").unwrap();
+    let outcome = boot(dir.path(), "retired-identity", &[("AIGOV_IDENTITY_GATEWAY_TRUST_FILE", Some(retired_identity))]);
+    assert!(outcome.starts_with("ERR") && outcome.contains("AIGOV_IDENTITY_GATEWAY_TRUST_FILE"), "{outcome}");
 
     // 3. Authorization is configured but the manifest path is missing: startup is refused, not run without trust.
     let outcome = boot(dir.path(), "missing-manifest", &[(MANIFEST_FILE_ENV, None)]);

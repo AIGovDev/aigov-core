@@ -141,20 +141,6 @@ def provision(
         bindings.append({"issuer": GATEWAY_ISSUER, "subject": identity, "tenant": tenant, "principal": principal,
                          "signer_issuer_id": issuer})
 
-    # The authorization trust is installed only by a signed manifest, under a per-run trust root whose seed the operator holds. Core
-    # anchors the manifest in the deployment database at startup; the root's seed is returned in ``secrets`` for the operator only.
-    trust_doc = {"schema": "aigov.crypto_trust.v3", "issuers": issuers}
-    root_ed, root_ml = _seed(), _seed()
-    manifest = build_manifest(
-        trust_doc=trust_doc,
-        version=1,
-        previous_digest=None,
-        root_ed25519_seed=root_ed,
-        root_ml_dsa_65_seed=root_ml,
-        issued_at=datetime.now(timezone.utc),
-    )
-    manifest_env = write_manifest_files(auth_dir, manifest)
-
     # The identity gateway: its key is trusted by Core; its seed is returned in secrets only.
     gateway_seed = _seed()
     gateway_pub = base64.b64encode(bytes(SigningKey(gateway_seed).verify_key)).decode("ascii")
@@ -162,8 +148,21 @@ def provision(
         "key_id": GATEWAY_KEY_ID, "issuer": GATEWAY_ISSUER, "ed25519_public_key_base64": gateway_pub,
         "tenants": [tenant], "active_from_utc": active_from_utc, "active_until_utc": None, "revoked_at_utc": None,
     }]}
-    identity_file = auth_dir / "identity-gateway-trust.json"
-    identity_file.write_text(json.dumps(identity_doc, sort_keys=True), encoding="utf-8")
+
+    # The authorization trust is installed only by a signed manifest, under a per-run trust root whose seed the operator holds. Core
+    # anchors the manifest in the deployment database at startup; the root's seed is returned in ``secrets`` for the operator only.
+    trust_doc = {"schema": "aigov.crypto_trust.v3", "issuers": issuers}
+    root_ed, root_ml = _seed(), _seed()
+    manifest = build_manifest(
+        trust_doc=trust_doc,
+        identity_doc=identity_doc,
+        version=1,
+        previous_digest=None,
+        root_ed25519_seed=root_ed,
+        root_ml_dsa_65_seed=root_ml,
+        issued_at=datetime.now(timezone.utc),
+    )
+    manifest_env = write_manifest_files(auth_dir, manifest)
 
     principals: dict[str, Any] = {
         keys["agent"]: {"principal": agent_identity, "identity": agent_identity, "role": "agent", "tenant": tenant},
@@ -182,7 +181,6 @@ def provision(
         "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
         "AIGOV_AUTHORIZATION_SEED_FILE": str(seed_file),
         **manifest_env,
-        "AIGOV_IDENTITY_GATEWAY_TRUST_FILE": str(identity_file),
         "AIGOV_HUMAN_BINDINGS_JSON": json.dumps(bindings),
         "AIGOV_EXECUTOR_AUDIENCE": audience,
         "AIGOV_AUTHORIZATION_TTL_SECONDS": str(auth_ttl_seconds),

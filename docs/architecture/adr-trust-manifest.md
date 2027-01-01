@@ -137,6 +137,11 @@ Choices made by this review:
 6. **Verification units.** The pure verifier and the version rule (`rust/src/trust_manifest.rs`, 18 unit tests) are the first unit. The
    PostgreSQL anchor and transition record are the second. Switching startup to require a manifest, and migrating every harness that
    writes a trust file, is the third. Each unit is validated and committed on its own.
+8. **Identity-gateway trust is carried in the same manifest (Unit 3).** The payload gains a required field `identity_gateway`: the
+   `aigov.identity_gateway_trust.v1` document. One manifest installs both trust documents under one version, one digest and one anchor
+   row, so a rollback cannot move one document without the other. The identity document is not an issuers list, so it is kept as its
+   own field, not merged into `trust`. `AIGOV_IDENTITY_GATEWAY_TRUST_FILE` is retired: Core refuses to start while it is set.
+   This is a format extension of the accepted payload (section 3 names the issuers only), recorded here for review.
 7. **Limits carried forward.** Coordinated rollback of the database and the manifest file together is not detected. A compromised trust
    root is not detected. Protection beyond the deployment needs an external witness, which is excluded at this stage.
 
@@ -150,7 +155,8 @@ Choices made by this review:
   refusals that write nothing) and `rust/tests/trust_manifest_boot_pg.rs` (full startup, one child process per start).
   Harnesses that start Core with authorization now write a signed manifest and need a fresh database (Python:
   `python/aigov_py/trusted/trust_manifest.py`).
-- **Not yet under a manifest:** the identity-gateway trust file (`AIGOV_IDENTITY_GATEWAY_TRUST_FILE`), which the ADR's scope names. It
-  is still read directly. Its migration is a separate unit.
+- **Identity-gateway trust (choice 8):** carried in the same manifest as the `identity_gateway` field. The retired
+  `AIGOV_IDENTITY_GATEWAY_TRUST_FILE` is refused at startup. Validated in the PostgreSQL startup tests (a payload without the field is
+  refused as `MANIFEST_MALFORMED`).
 - **Not implemented:** reset (`trust_reset`), runtime re-checking of manifest expiry, and root rotation (ADR sections 2, 5, 6).
 

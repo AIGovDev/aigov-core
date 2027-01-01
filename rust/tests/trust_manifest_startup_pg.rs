@@ -8,6 +8,7 @@ use aigov_audit::trust_manifest::{Anchor, Transition};
 use aigov_audit::trust_manifest_startup::{install, Settings};
 use chrono::Utc;
 use common::manifest::*;
+use common::manifest::sign_payload;
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 
@@ -121,6 +122,30 @@ async fn a_bootstrap_mismatch_or_an_unsigned_manifest_writes_nothing() {
     write_manifest(&forged_path, &forged);
     let err = install(&pool, &settings(&root, &forged_path, 1, &forged.digest), now).await.unwrap_err();
     assert!(err.contains("MANIFEST_SIGNATURE_INVALID"), "{err}");
+    assert_eq!(read_anchor(&pool).await.unwrap(), None);
+    assert!(transitions(&pool).await.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_manifest_without_the_identity_gateway_trust_is_refused_and_writes_nothing() {
+    let Some(url) = common::fresh_database_url().await else { panic!("requires AIGOV_TEST_PG_ADMIN_URL") };
+    let pool = pool_for(&url).await;
+    let dir = tempfile::tempdir().unwrap();
+    let root = root_file(dir.path());
+    let now = Utc::now();
+    // A correctly signed version 1 that omits the identity document: one manifest must install both trusts, so this is refused.
+    let payload = serde_json::json!({
+        "schema": "aigov.trust_manifest.v1", "version": 1, "previous_digest": null,
+        "issued_at_utc": iso(now),
+        "expires_at_utc": iso(now + chrono::Duration::days(30)),
+        "trust": authorization_trust(),
+    });
+    let signed = sign_payload(payload, (&ROOT_ED, &ROOT_ML), now);
+    let path = dir.path().join("no-identity.json");
+    write_manifest(&path, &signed);
+    let err = install(&pool, &settings(&root, &path, 1, &signed.digest), now).await.unwrap_err();
+    assert!(err.contains("MANIFEST_MALFORMED"), "{err}");
     assert_eq!(read_anchor(&pool).await.unwrap(), None);
     assert!(transitions(&pool).await.is_empty());
 }

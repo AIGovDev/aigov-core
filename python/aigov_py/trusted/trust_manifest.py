@@ -54,6 +54,7 @@ def root_document(ed25519_seed: bytes, ml_dsa_65_seed: bytes) -> dict[str, Any]:
 def build_manifest(
     *,
     trust_doc: dict[str, Any],
+    identity_doc: dict[str, Any],
     version: int,
     previous_digest: str | None,
     root_ed25519_seed: bytes,
@@ -61,7 +62,7 @@ def build_manifest(
     issued_at: datetime,
     expires_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """A manifest that installs ``trust_doc`` as version ``version``, signed under the root seeds. Returns ``envelope``, ``payload``,
+    """A manifest that installs ``trust_doc`` (authorization) and ``identity_doc`` (identity gateway) as version ``version``, signed under the root seeds. Returns ``envelope``, ``payload``,
     ``digest`` (the anchored digest) and ``root`` (the public root document, to write to the root file).
 
     The signing trust holds only the given root, so a manifest signed under another root fails verification at Core.
@@ -74,6 +75,7 @@ def build_manifest(
         "issued_at_utc": _iso(issued_at),
         "expires_at_utc": _iso(expires),
         "trust": trust_doc,
+        "identity_gateway": identity_doc,
     }
     root = root_document(root_ed25519_seed, root_ml_dsa_65_seed)
     envelope = sign_envelope(

@@ -348,7 +348,7 @@ pub async fn build_app_state() -> Result<AppState, String> {
         crate::trust_manifest_startup::install_from_env(&pool, chrono::Utc::now()).await?;
     let approval_authority = crate::approval_api::ApprovalAuthority::from_env(
         chrono::Utc::now(),
-        installed_trust.map(|i| i.trust),
+        installed_trust.map(|i| (i.trust, i.identity)),
     )?
     .map(std::sync::Arc::new);
     // Outbox reconciliation at startup: approval revocations committed before a restart whose evidence was not yet written are recorded now.

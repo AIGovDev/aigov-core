@@ -19,6 +19,7 @@
 
 use crate::authorization_keys::{refuse_group_or_other_writable, SEED_FILE_ENV};
 use crate::crypto_trust::{load_trust, TrustStore};
+use crate::identity_assertion::GatewayTrust;
 use crate::trust_anchor;
 use crate::trust_manifest::{self, Anchor, Transition};
 use chrono::{DateTime, Utc};
@@ -32,6 +33,8 @@ pub const BOOTSTRAP_VERSION_ENV: &str = "AIGOV_TRUST_BOOTSTRAP_VERSION";
 pub const BOOTSTRAP_DIGEST_ENV: &str = "AIGOV_TRUST_BOOTSTRAP_DIGEST";
 /// Retired: a direct authorization trust file. Core refuses to start while it is set.
 pub const RETIRED_TRUST_FILE_ENV: &str = "AIGOV_AUTHORIZATION_TRUST_FILE";
+/// Retired: a direct identity-gateway trust file. Core refuses to start while it is set; the manifest carries that trust now.
+pub const RETIRED_IDENTITY_FILE_ENV: &str = "AIGOV_IDENTITY_GATEWAY_TRUST_FILE";
 
 const ACTOR: &str = "core-startup";
 const REASON: &str = "startup";
@@ -48,6 +51,7 @@ pub struct Settings {
 #[derive(Debug)]
 pub struct Installed {
     pub trust: TrustStore,
+    pub identity: GatewayTrust,
     pub transition: Transition,
     pub version: u64,
     pub digest: String,
@@ -61,11 +65,13 @@ fn is_digest(text: &str) -> bool {
 /// configuration, a malformed bootstrap, or the retired trust file is an error.
 pub fn settings_from(lookup: impl Fn(&str) -> Option<String>) -> Result<Option<Settings>, String> {
     let get = |name: &str| lookup(name).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-    if get(RETIRED_TRUST_FILE_ENV).is_some() {
-        return Err(format!(
-            "refusing to start: {RETIRED_TRUST_FILE_ENV} is retired. The authorization trust is installed by a signed manifest: \
-             set {MANIFEST_FILE_ENV}, {ROOT_FILE_ENV}, {BOOTSTRAP_VERSION_ENV} and {BOOTSTRAP_DIGEST_ENV}."
-        ));
+    for retired in [RETIRED_TRUST_FILE_ENV, RETIRED_IDENTITY_FILE_ENV] {
+        if get(retired).is_some() {
+            return Err(format!(
+                "refusing to start: {retired} is retired. The trust is installed by a signed manifest: \
+                 set {MANIFEST_FILE_ENV}, {ROOT_FILE_ENV}, {BOOTSTRAP_VERSION_ENV} and {BOOTSTRAP_DIGEST_ENV}."
+            ));
+        }
     }
     let required = [ROOT_FILE_ENV, MANIFEST_FILE_ENV, BOOTSTRAP_VERSION_ENV, BOOTSTRAP_DIGEST_ENV];
     let any_set = std::iter::once(SEED_FILE_ENV).chain(required).any(|name| get(name).is_some());
@@ -113,7 +119,7 @@ pub async fn install(pool: &PgPool, settings: &Settings, now: DateTime<Utc>) -> 
     let transition = trust_anchor::accept(pool, &settings.bootstrap, &accepted, ACTOR, REASON)
         .await
         .map_err(|e| format!("trust anchor refused: {}", e.code()))?;
-    Ok(Installed { trust: accepted.trust, transition, version: accepted.version, digest: accepted.digest })
+    Ok(Installed { trust: accepted.trust, identity: accepted.identity, transition, version: accepted.version, digest: accepted.digest })
 }
 
 /// Startup entry point: parse the configuration, then install. `Ok(None)` when no manifest is configured or required.
@@ -189,6 +195,13 @@ mod tests {
         let owned = full(&[(RETIRED_TRUST_FILE_ENV, "/etc/aigov/authorization-trust.json")]);
         let err = settings_from(lookup(&as_refs(&owned))).unwrap_err();
         assert!(err.contains("retired") && err.contains(RETIRED_TRUST_FILE_ENV), "{err}");
+    }
+
+    #[test]
+    fn the_retired_identity_file_refuses_even_with_a_manifest() {
+        let owned = full(&[(RETIRED_IDENTITY_FILE_ENV, "/etc/aigov/identity-gateway-trust.json")]);
+        let err = settings_from(lookup(&as_refs(&owned))).unwrap_err();
+        assert!(err.contains("retired") && err.contains(RETIRED_IDENTITY_FILE_ENV), "{err}");
     }
 
     #[test]

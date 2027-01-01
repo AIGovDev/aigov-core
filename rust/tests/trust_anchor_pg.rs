@@ -35,6 +35,7 @@ fn accepted(version: u64, digest_text: &str, previous: Option<&str>) -> Accepted
         previous_digest: previous.map(str::to_string),
         expires_at: Utc::now() + Duration::days(30),
         trust: load_trust(&installed_trust()).unwrap(),
+        identity: aigov_audit::identity_assertion::GatewayTrust::default(),
     }
 }
 
