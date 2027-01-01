@@ -7,7 +7,8 @@
 //! Configuration (both optional; set together, or not at all):
 //! - `AIGOV_AUTHORIZATION_SEED_FILE`: six hex lines, owner-only (mode 0600): the Ed25519 and ML-DSA-65 seeds of the three purposes,
 //!   in the order of [`PURPOSES`], each pair on consecutive lines (ed25519, ml-dsa).
-//! - `AIGOV_AUTHORIZATION_TRUST_FILE`: the public trust document (`aigov.crypto_trust.v3`). It must list, for each purpose, an issuer
+//! - The public trust these keys are checked against is not read from a file here. It is installed only by a verified, anchored trust
+//!   manifest (`crate::trust_manifest_startup`), and the caller passes it in. It must list, for each purpose, an issuer
 //!   [`issuer_for`] whose key record is for that purpose only.
 //!
 //! Fail closed: a set-but-inconsistent configuration refuses startup. A seed that equals a checkpoint seed is refused, so the two
@@ -16,13 +17,12 @@
 //! `revoked_at`. Historical artifacts keep verifying under the key that was valid at their own time (verifier-supplied key time).
 
 use crate::authorization_hybrid::Signed;
-use crate::crypto_trust::{load_trust, sign_envelope, verify_envelope, Reason, SignRequest, TrustStore};
+use crate::crypto_trust::{sign_envelope, verify_envelope, Reason, SignRequest, TrustStore};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use std::fs;
 
 pub const SEED_FILE_ENV: &str = "AIGOV_AUTHORIZATION_SEED_FILE";
-pub const TRUST_FILE_ENV: &str = "AIGOV_AUTHORIZATION_TRUST_FILE";
 pub const PURPOSES: [&str; 3] = ["execution_authorization", "authorization_revocation", "approval_revocation"];
 const SIGNER: &str = "core-authorization";
 const PROFILE: &str = "hybrid-v1";
@@ -93,20 +93,16 @@ fn read_seed_file(path: &str) -> Result<Vec<PurposeKey>, String> {
 }
 
 impl AuthorizationKeys {
-    /// The configured keys, or `None` when no authorization key is configured. Set but inconsistent is an error (fail closed).
-    /// `checkpoint_seeds` are the checkpoint seeds, if any: an authorization seed must differ from every one of them.
-    pub fn from_env(now: DateTime<Utc>, checkpoint_seeds: &[[u8; 32]]) -> Result<Option<Self>, String> {
-        let seed_path = match (env_nonempty(SEED_FILE_ENV), env_nonempty(TRUST_FILE_ENV)) {
-            (None, None) => return Ok(None),
-            (Some(s), Some(t)) => (s, t),
-            _ => return Err(format!("{SEED_FILE_ENV} and {TRUST_FILE_ENV} must be set together")),
-        };
-        let (seeds_path, trust_path) = seed_path;
+    /// The configured keys, or `None` when no seed file is configured. `trust` is the trust installed by the verified, anchored
+    /// manifest (`crate::trust_manifest_startup::install`); it is required whenever a seed is configured, and absent trust with a seed
+    /// is an error (fail closed). Set but inconsistent is an error. `checkpoint_seeds` are the checkpoint seeds, if any: an
+    /// authorization seed must differ from every one of them.
+    pub fn from_env(now: DateTime<Utc>, checkpoint_seeds: &[[u8; 32]], trust: Option<TrustStore>) -> Result<Option<Self>, String> {
+        let Some(seeds_path) = env_nonempty(SEED_FILE_ENV) else { return Ok(None) };
+        let trust = trust.ok_or_else(|| {
+            format!("{SEED_FILE_ENV} needs the trust manifest: the authorization trust is installed only by a verified, anchored manifest")
+        })?;
         let keys = read_seed_file(&seeds_path)?;
-        refuse_group_or_other_writable(&trust_path)?;
-        let text = fs::read_to_string(&trust_path).map_err(|e| format!("{trust_path}: {e}"))?;
-        let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{trust_path}: {e}"))?;
-        let trust = load_trust(&doc).map_err(|e| format!("{trust_path}: {}", e.reason.as_str()))?;
         let me = AuthorizationKeys { keys, trust };
         me.refuse_shared_seeds(checkpoint_seeds)?;
         me.self_check(now)?;

@@ -282,7 +282,7 @@ pub fn refuse_retired_signing_configuration(lookup: impl Fn(&str) -> Option<Stri
     }
     Err(format!(
         "refusing to start: retired execution-authorization signing is configured ({}). Core signs hybrid authorizations with \
-         AIGOV_AUTHORIZATION_SEED_FILE and AIGOV_AUTHORIZATION_TRUST_FILE. Remove the retired variables.",
+         AIGOV_AUTHORIZATION_SEED_FILE and a trust manifest (AIGOV_TRUST_MANIFEST_FILE). Remove the retired variables.",
         set.join(", ")
     ))
 }

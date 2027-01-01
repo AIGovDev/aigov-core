@@ -7,11 +7,13 @@ and the available alternatives for the owner to decide. Facts are from the Core 
 
 | Property | Verified fact |
 |---|---|
-| What the trust files are | `aigov.crypto_trust.v3` documents: the authorization trust file (`AIGOV_AUTHORIZATION_TRUST_FILE`) and the identity-gateway trust file (`AIGOV_IDENTITY_GATEWAY_TRUST_FILE`). |
+| What the trust files are | The authorization trust is no longer a file Core reads directly. It is installed by a signed trust manifest (`AIGOV_TRUST_MANIFEST_FILE`, `aigov.trust_manifest.v1`), verified under the operator's pinned trust root (`AIGOV_TRUST_ROOT_FILE`) and accepted against the freshness anchor in PostgreSQL (ADR: `docs/architecture/adr-trust-manifest.md`). `AIGOV_AUTHORIZATION_TRUST_FILE` is retired: Core refuses to start while it is set. The identity-gateway trust file (`AIGOV_IDENTITY_GATEWAY_TRUST_FILE`, a `aigov.identity_gateway_trust.v1` document) is still read directly and is not yet under a manifest. |
 | What the authorization trust file names | Issuers with their hybrid keys, purposes, tenants, validity windows and revocation time. It covers the execution keys **and** the human-approval issuers. |
 | Top-level fields | Exactly `schema` and `issuers` (`crypto_trust.rs`, `TRUST_FILE_FIELDS`). No version, sequence number, issue time or digest. |
-| When it is read | Once, at startup (`authorization_keys.rs` `from_env`; `approval_api.rs` `from_env`). No reload, no file watch, no signal handler. |
-| Permission check | The **seed** file must be owner-only (mode check, `read_seed_file`). The **trust** file is read with no permission check. |
+| When it is read | Once, at startup. The manifest is verified and accepted against the anchor before any authorization key is loaded (`trust_manifest_startup.rs` `install_from_env`, called from `aigov_api.rs` `build_app_state`). Any refusal stops startup. No reload, no file watch, no signal handler. |
+| Mandatory | Once the authorization seed file or any manifest variable is set, all of the root, the manifest, and the bootstrap version and digest are required. A missing part refuses startup. |
+| Permission check | The **seed** file must be owner-only (mode check, `read_seed_file`). The **root** and **manifest** files must not be writable by group or others (`refuse_group_or_other_writable`). |
+| Known limits | A coordinated rollback of the database and the manifest file together is not detected (ADR section 7). A compromised trust root is not detected. Expiry is checked at startup only. |
 | Revocation | A key's `revoked_at_utc` in the file. It takes effect at the next startup, and at verification time when the file says so. |
 | Executor side | The executor receives the trust document as its configuration (`load_trust`). It has no file of its own to check. |
 

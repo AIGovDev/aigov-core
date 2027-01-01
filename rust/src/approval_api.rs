@@ -106,9 +106,10 @@ fn checkpoint_seeds() -> Vec<[u8; 32]> {
 }
 
 impl ApprovalAuthority {
-    /// `Ok(None)` when no authorization key is configured (the endpoints then refuse). Set but inconsistent is an error.
-    pub fn from_env(now: DateTime<Utc>) -> Result<Option<Self>, String> {
-        let Some(keys) = AuthorizationKeys::from_env(now, &checkpoint_seeds())? else { return Ok(None) };
+    /// `Ok(None)` when no authorization key is configured (the endpoints then refuse). Set but inconsistent is an error. `trust` is the
+    /// trust installed by the anchored manifest at startup, if one was configured.
+    pub fn from_env(now: DateTime<Utc>, trust: Option<crate::crypto_trust::TrustStore>) -> Result<Option<Self>, String> {
+        let Some(keys) = AuthorizationKeys::from_env(now, &checkpoint_seeds(), trust)? else { return Ok(None) };
         let path = env_nonempty(IDENTITY_ENV).ok_or_else(|| format!("the approval authority needs {IDENTITY_ENV}"))?;
         crate::authorization_keys::refuse_group_or_other_writable(&path)?;
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;

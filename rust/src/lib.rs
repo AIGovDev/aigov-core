@@ -15,6 +15,7 @@ pub mod checkpoint_runtime;
 pub mod crypto_trust;
 pub mod trust_manifest;
 pub mod trust_anchor;
+pub mod trust_manifest_startup;
 pub mod decision_trace;
 pub mod evidence_manifest;
 pub mod execution_authorization;

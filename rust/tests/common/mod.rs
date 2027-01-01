@@ -10,6 +10,8 @@
 //! `signatures`). v1 records sign the document digest directly.
 #![allow(dead_code)]
 
+pub mod manifest;
+
 use aigov_audit::canonical_json::{canonical_json_bytes, sha256_hex_bytes};
 use aigov_audit::contracts::AIGovPolicyV1;
 use aigov_audit::policy_signing::policy_payload_digest_sha256;

@@ -262,6 +262,8 @@ pub fn enforce_policy_file_trust(
 pub async fn build_app_state() -> Result<AppState, String> {
     // First: a retired signing configuration refuses startup before any other setting is read.
     crate::execution_authorization::refuse_retired_signing_configuration(|k| std::env::var(k).ok())?;
+    // The trust manifest's configuration is checked here, before any connection. Its verification and anchoring run once the pool exists.
+    crate::trust_manifest_startup::settings_from(|k| std::env::var(k).ok())?;
     let deployment_env = aigov_environment::resolve_from_env()?;
     refuse_fault_injection_outside_test(deployment_env)?;
     // Fail closed: a limit that cannot be read stops startup, before any other configuration is used.
@@ -340,7 +342,15 @@ pub async fn build_app_state() -> Result<AppState, String> {
     // Fail closed: an inconsistent checkpoint or witness configuration stops startup.
     let checkpoint_runtime =
         crate::checkpoint_runtime::CheckpointRuntime::from_env()?.map(std::sync::Arc::new);
-    let approval_authority = crate::approval_api::ApprovalAuthority::from_env(chrono::Utc::now())?.map(std::sync::Arc::new);
+    // The authorization trust comes only from a verified manifest accepted against the PostgreSQL freshness anchor. A refusal stops
+    // startup before any authorization key is loaded. A refused manifest writes nothing.
+    let installed_trust =
+        crate::trust_manifest_startup::install_from_env(&pool, chrono::Utc::now()).await?;
+    let approval_authority = crate::approval_api::ApprovalAuthority::from_env(
+        chrono::Utc::now(),
+        installed_trust.map(|i| i.trust),
+    )?
+    .map(std::sync::Arc::new);
     // Outbox reconciliation at startup: approval revocations committed before a restart whose evidence was not yet written are recorded now.
     // A failure is logged, not fatal: the revocations themselves are in force, and the next reconciliation retries.
     if let Err(e) = crate::pg_authorization::reconcile_approval_revocation_evidence(&pool).await {

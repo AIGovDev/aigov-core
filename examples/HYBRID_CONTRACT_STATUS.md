@@ -22,7 +22,7 @@ approval recorded through the approval lifecycle, with a hybrid authorization. S
 | `agent-reference/aigov_agent_reference/trusted_benchmark.py` | benchmark over the retired path | re-run against the hybrid path |
 | `agent-reference/aigov_agent_reference/trusted_scenarios.py` | scenarios with the v1 domain | hybrid bundles (`tests/hybrid_fixtures.py`) |
 | `agent-reference/negative_controls.py` | negative controls for the retired path | hybrid negative controls (see `test_trusted_executor_hybrid.py`) |
-| `agent-reference/service/trust_setup.py` | sets up the retired key registry | operator trust file (`AIGOV_AUTHORIZATION_TRUST_FILE`) |
+| `agent-reference/service/trust_setup.py` | sets up the retired key registry | signed trust manifest (`AIGOV_TRUST_MANIFEST_FILE`, anchored at startup; replaces the retired `AIGOV_AUTHORIZATION_TRUST_FILE`) |
 | `authorization-quickstart/run.py` | pinned to an older Core build and the retired flow | a new Core validation pin and the lifecycle flow |
 | `customer-integration/quickstart.py`, `acme/app.py`, `acme/validate.py` | retired approve and submit | lifecycle flow; write tools must be `model_promoted` |
 | `customer-pilot/pilot_config.py`, `pilot_launch.py`, `pilot_report.py`, `pilot_workflow.py` | retired approver actor | lifecycle flow with the gateway port |

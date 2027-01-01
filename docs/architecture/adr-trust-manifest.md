@@ -140,3 +140,17 @@ Choices made by this review:
 7. **Limits carried forward.** Coordinated rollback of the database and the manifest file together is not detected. A compromised trust
    root is not detected. Protection beyond the deployment needs an external witness, which is excluded at this stage.
 
+## 12. Implementation status
+
+- **Unit 1** (verifier and version rule, `rust/src/trust_manifest.rs`) and **Unit 2** (PostgreSQL anchor and transition record,
+  `rust/src/trust_anchor.rs`, migration 0016): implemented and validated.
+- **Unit 3** (startup enforcement, `rust/src/trust_manifest_startup.rs`): the authorization trust is installed only by a verified,
+  anchored manifest. Core refuses to start when the manifest is required and missing or refused, and refuses the retired
+  `AIGOV_AUTHORIZATION_TRUST_FILE`. Validated against PostgreSQL: `rust/tests/trust_manifest_startup_pg.rs` (the lifecycle and the
+  refusals that write nothing) and `rust/tests/trust_manifest_boot_pg.rs` (full startup, one child process per start).
+  Harnesses that start Core with authorization now write a signed manifest and need a fresh database (Python:
+  `python/aigov_py/trusted/trust_manifest.py`).
+- **Not yet under a manifest:** the identity-gateway trust file (`AIGOV_IDENTITY_GATEWAY_TRUST_FILE`), which the ADR's scope names. It
+  is still read directly. Its migration is a separate unit.
+- **Not implemented:** reset (`trust_reset`), runtime re-checking of manifest expiry, and root rotation (ADR sections 2, 5, 6).
+
