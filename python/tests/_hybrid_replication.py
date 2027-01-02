@@ -50,9 +50,9 @@ def promotion(run: str, tag: str) -> dict[str, Any]:
 class HybridReplication:
     """A replicated primary and standby, one database, one deployment. ``sync=False`` gives an asynchronous primary."""
 
-    def __init__(self, root: Path, *, sync: bool = True) -> None:
+    def __init__(self, root: Path, *, sync: bool = True, hints: bool = False) -> None:
         self.root = Path(root)
-        self.cluster = Cluster(self.root / "pg", sync=sync)
+        self.cluster = Cluster(self.root / "pg", sync=sync, hints=hints)
         self.database = self.cluster.url(self.cluster.p_port, self.cluster.create_db(f"repl{uuid.uuid4().hex[:6]}"))
         self.standby_database = self.cluster.url(self.cluster.s_port, self.database.rsplit("/", 1)[1])
         self.deployment = Deployment(self.root, self.database, replication_config())

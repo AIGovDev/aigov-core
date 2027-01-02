@@ -170,9 +170,10 @@ class Deployment:
         material = self.secrets["approvers"][approver]
         return ApproverKey(bytes.fromhex(material["ed25519_seed_hex"]), bytes.fromhex(material["ml_dsa_65_seed_hex"]), material["signer_issuer_id"])
 
-    def integration(self, core: RunningCore, name: str, performer: Callable[..., Any], run_id: str) -> Integration:
-        """An executor-side integration bound to one Core. Each has its own executor store."""
+    def integration(self, core: RunningCore, name: str, performer: Callable[..., Any], run_id: str, *, fencing: Any | None = None) -> Integration:
+        """An executor-side integration bound to one Core. Each has its own executor store. ``fencing`` is the quorum's authority: an
+        executor without it refuses an authorization that carries a fencing epoch (it cannot confirm the epoch)."""
         out = self.root / f"executor-{name}"
         out.mkdir(parents=True, exist_ok=True)
         migrate(out / "executor.sqlite", backup_dir=None)
-        return Integration(self.config, core.url, self.state, out, performer, run_id=run_id)
+        return Integration(self.config, core.url, self.state, out, performer, run_id=run_id, fencing=fencing)

@@ -106,6 +106,41 @@
       "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_authorization",
       "status": "migrated",
       "replaced_by": "tests/test_pg_durability_hybrid.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_consumption"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_synchronous_failover_under_load_keeps_every_acknowledged_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_synchronous_failover_under_load_keeps_every_acknowledged_authorization"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_standby_partition_blocks_commit_and_retry_is_exactly_once",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_standby_partition_blocks_commit_and_retry_is_exactly_once"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_stale_primary_must_not_authorize_after_promotion",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_stale_primary_must_not_authorize_after_promotion"
+    },
+    {
+      "legacy_nodeid": "tests/test_failover_scenarios_dpv.py::test_repeated_failover_cycles_keep_one_writable_authority_each_time",
+      "status": "migrated",
+      "replaced_by": "tests/test_failover_cycle_hybrid.py::test_repeated_failover_cycles_keep_one_writable_authority_each_time"
+    },
+    {
+      "legacy_nodeid": "tests/test_failover_scenarios_dpv.py::test_interrupted_promotion_resumes_without_a_second_authority",
+      "status": "migrated",
+      "replaced_by": "tests/test_failover_cycle_hybrid.py::test_interrupted_promotion_resumes_without_a_second_authority"
+    },
+    {
+      "legacy_nodeid": "tests/test_failover_cycle_dpv.py::test_full_failover_fence_promote_reconnect_and_rejoin",
+      "status": "migrated",
+      "replaced_by": "tests/test_failover_cycle_hybrid.py::test_full_failover_fence_promote_reconnect_and_rejoin"
     }
   ]
 }
