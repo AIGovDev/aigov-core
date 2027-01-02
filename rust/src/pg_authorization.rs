@@ -303,25 +303,6 @@ pub async fn reconcile_approval_revocation_evidence(pool: &DbPool) -> Result<usi
     Ok(written)
 }
 
-/// The authorization ids revoked for a tenant as of the verifier's times. Each stored revocation is verified again before it counts.
-pub async fn load_revoked(
-    pool: &DbPool,
-    tenant: &str,
-    trust: &TrustStore,
-    times: Times,
-) -> Result<HashSet<String>, String> {
-    let rows: Vec<(String,)> = sqlx::query_as("SELECT revocation_json FROM authorization_revocations WHERE tenant_id = $1 ORDER BY revocation_id")
-        .bind(tenant)
-        .fetch_all(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    let mut out = HashSet::new();
-    for (json,) in rows {
-        out.extend(revoked_ids(&signed_from_row(&json)?, trust, times.now, times.key_time, tenant)?);
-    }
-    Ok(out)
-}
-
 /// The event to append and the call it is for, with the trust root and the verifier's key time. The authorization is judged at the
 /// database time read under the head lock, not at a time the caller supplies (`times.now` is not used for the linearization check).
 pub struct Commit<'a> {
