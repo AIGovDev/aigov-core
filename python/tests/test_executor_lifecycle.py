@@ -310,7 +310,8 @@ def test_a_normal_execution_leaves_an_ordered_hashed_history():
         )
         store = ExecutionStore(db)
         events = [e["event"] for e in store.events(out.authorization_id)]
-        assert events == ["reserved", "started", "finished", "receipt_recorded"]
+        # commit_recorded: this executor's own new commit is in its history before the side effect (resume needs it).
+        assert events == ["reserved", "commit_recorded", "started", "finished", "receipt_recorded"]
         ok, _detail = store.verify_history()
         assert ok
         assert len(core.receipts_for(out.authorization_id)) == 1

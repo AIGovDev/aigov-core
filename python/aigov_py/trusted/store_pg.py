@@ -387,6 +387,27 @@ class PostgresExecutionStore:
                 },
             )
 
+    def record_commit(self, *, authorization_id: str, now: str, actor: str, event: str = "commit_recorded") -> None:
+        """Appends to this store's history that a commit of the authorization was seen, without a state change. ``commit_recorded``: this
+        executor's own NEW commit (recovery may then resume its side effect). ``duplicate_commit``: an earlier attempt's commit, which is
+        never a reason to perform. The reservation state is unchanged."""
+        if event not in ("commit_recorded", "duplicate_commit"):
+            raise ValueError(event)
+        with self._txn() as cur:
+            state, _fence, _ = self._state_of(cur, authorization_id, lock=True)
+            if state != State.RESERVED.value:
+                raise ValueError(f"commit recorded in state {state}")
+            self._append(cur, authorization_id=authorization_id, event=event, from_state=state, to_state=state,
+                         actor=actor, ts_utc=now, detail={"by": actor})
+
+    def commit_recorded_here(self, authorization_id: str) -> bool:
+        with self._txn() as cur:
+            cur.execute(
+                "SELECT 1 FROM execution_events WHERE authorization_id = %s AND event = 'commit_recorded' LIMIT 1",
+                (authorization_id,),
+            )
+            return cur.fetchone() is not None
+
     def mark_outcome_unknown(
         self,
         *,

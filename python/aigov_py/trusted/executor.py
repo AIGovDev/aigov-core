@@ -43,7 +43,7 @@ from . import receipts
 from . import hybrid as _hybrid
 from .authorization import CLOCK_SKEW_SECONDS, Refused
 from ..fencing_authority import AuthorityUnavailable
-from .core import CoreClient, new_event
+from .core import CommitKind, CoreClient, new_event
 from .lifecycle import State
 from .store import ExecutionStore, ExecutionStoreError
 from .store_pg import StaleWorker, StoreUnavailable
@@ -236,6 +236,27 @@ class Executor:
         if current[0] != epoch:
             raise Refused("fencing_epoch_stale")
 
+    def _record_new_commit(self, auth_id: str) -> None:
+        """Records, in this executor's own history, that Core recorded the commit now. Must succeed before the side effect: a commit this
+        store cannot record is not performed here (recovery settles it as unknown)."""
+        try:
+            self._store.record_commit(authorization_id=auth_id, now=_now_iso(self._clock), actor=self._worker)
+        except Exception as exc:  # noqa: BLE001 - any failure to record means nothing may be performed
+            raise Refused("store_unavailable") from exc
+
+    def _settle_duplicate(self, *, run_id: str, tool: str, auth_id: str) -> None:
+        """Core answered DUPLICATE_EVENT_ID: an earlier attempt committed this authorization. That answer grants nothing. The commit is
+        confirmed by reading the record back (contract 3.6); the reservation is not changed. The side effect is never run here on this
+        answer: an execution this executor did not itself commit is never performed again (at most once)."""
+        recorded = self._core.committed_record(run_id, auth_id, tool)
+        if recorded is not True:
+            raise Refused("commit_unconfirmed")
+        try:
+            self._store.record_commit(authorization_id=auth_id, now=_now_iso(self._clock), actor=self._worker, event="duplicate_commit")
+        except Exception:  # noqa: BLE001 - recording the duplicate is evidence, not a precondition for refusing
+            pass
+        raise Refused("already_committed")
+
     def _commit(
         self,
         *,
@@ -244,7 +265,7 @@ class Executor:
         arguments: dict[str, Any],
         signed: dict[str, Any],
         auth_id: str,
-    ) -> None:
+    ) -> CommitKind:
         """Commit the operation at Core before the side effect. Core consumes the approval in the same transaction as the append.
 
         The commit is under the authorized tool's own event type (Core's contract: ``model_promoted``), and its payload is the operation's
@@ -263,9 +284,10 @@ class Executor:
             actor=self._core.actor,
             system=self._core.system,
         )
-        ok, reason = self._core.commit(event)
-        if not ok:
+        kind, reason = self._core.commit_outcome(event)
+        if kind is CommitKind.REFUSED or kind is CommitKind.UNAVAILABLE:
             raise Refused(reason)
+        return kind
 
     # --- the execution path ----------------------------------------------------------------------------------------
 
@@ -316,7 +338,7 @@ class Executor:
             # Core unreachable leaves the reservation for recovery, which re-commits the same event; nothing is performed either way.
             t = time.perf_counter()
             try:
-                self._commit(run_id=run_id, tool=tool, arguments=arguments, signed=signed, auth_id=auth_id)
+                kind = self._commit(run_id=run_id, tool=tool, arguments=arguments, signed=signed, auth_id=auth_id)
             except Refused as r:
                 if r.reason != "core_unavailable":
                     self._store.fail_before_start(
@@ -329,6 +351,10 @@ class Executor:
                     self._deliver_receipt(run_id, auth_id)
                 raise
             timings["status_ms"] = (time.perf_counter() - t) * 1000.0
+            if kind is CommitKind.ALREADY:
+                # An earlier attempt committed this authorization. Its side effect is not run again here (see _settle_duplicate).
+                self._settle_duplicate(run_id=run_id, tool=tool, auth_id=auth_id)
+            self._record_new_commit(auth_id)
 
             outcome = self._perform(
                 run_id=run_id,
@@ -598,7 +624,16 @@ class Executor:
         except Refused as r:
             return self._refuse_reserved(row, r.reason)
         try:
-            self._commit(run_id=run_id, tool=row["tool_name"], arguments=arguments, signed=signed, auth_id=auth_id)
+            kind = self._commit(run_id=run_id, tool=row["tool_name"], arguments=arguments, signed=signed, auth_id=auth_id)
+            if kind is CommitKind.ALREADY:
+                # Resume only this executor's own earlier commit (recorded here, and confirmed by Core's record). Any other duplicate is
+                # settled as unknown and never performed here.
+                if not self._store.commit_recorded_here(auth_id):
+                    self._settle_duplicate(run_id=run_id, tool=row["tool_name"], auth_id=auth_id)
+                if self._core.committed_record(run_id, auth_id, row["tool_name"]) is not True:
+                    raise Refused("commit_unconfirmed")
+            else:
+                self._record_new_commit(auth_id)
         except Refused as r:
             if r.reason == "core_unavailable":
                 return RecoveryAction(
@@ -608,6 +643,11 @@ class Executor:
                     "deferred",
                     "core_unavailable: nothing performed",
                 )
+            if r.reason in ("already_committed", "commit_unconfirmed"):
+                return RecoveryAction(auth_id, run_id, row["state"], "not_resumed", r.reason)
+            if r.reason == "store_unavailable":
+                # Core committed; this store could not record it. Nothing performed; the reservation stays for recovery.
+                return RecoveryAction(auth_id, run_id, row["state"], "deferred", "store_unavailable: nothing performed")
             return self._refuse_reserved(row, r.reason)
         self._point("recovery_before_resume")
         try:

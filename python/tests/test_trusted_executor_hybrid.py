@@ -45,9 +45,27 @@ class _Core:
     actor = "test"
     system = "test"
 
-    def __init__(self, answer=(True, "committed")):
+    def __init__(self, answer=(True, "committed"), recorded=None):
         self.answer = answer
         self.commits: list = []
+        # What Core's record read-back (contract 3.6) would show for this authorization: True, False, or None (unreachable).
+        self.recorded = recorded
+
+    def commit_outcome(self, event):
+        from aigov_py.trusted.core import CommitKind
+
+        self.commits.append(event)
+        ok, reason = self.answer
+        if ok:
+            return CommitKind.NEW, reason
+        if reason == "core_unavailable":
+            return CommitKind.UNAVAILABLE, reason
+        if reason == "duplicate_event_id":
+            return CommitKind.ALREADY, reason
+        return CommitKind.REFUSED, reason
+
+    def committed_record(self, run_id, authorization_id, tool):
+        return self.recorded
 
     def commit(self, event):
         self.commits.append(event)

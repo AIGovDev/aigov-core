@@ -38,6 +38,15 @@ class _Core:
     def __init__(self):
         self.commits: list = []
 
+    def commit_outcome(self, event):
+        from aigov_py.trusted.core import CommitKind
+
+        self.commits.append(event)
+        return CommitKind.NEW, "committed"
+
+    def committed_record(self, run_id, authorization_id, tool):
+        return False
+
     def commit(self, event):
         self.commits.append(event)
         return True, "committed"

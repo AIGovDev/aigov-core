@@ -132,25 +132,27 @@ class FileCore:
         if data["down"]:
             raise ConnectionError("core is down (test)")
 
-    def commit(self, event) -> tuple[bool, str]:  # type: ignore[no-untyped-def]
-        """The consequential commit, answered as Core answers it: (recorded, reason).
+    def commit_outcome(self, event):  # type: ignore[no-untyped-def]
+        """The consequential commit, answered as Core answers it, classified as the SDK does (CommitKind).
 
-        A revoked authorization is refused; a second authorization for a consumed approval is refused (approval_consumed); an event id
-        already recorded is the same commit by an earlier attempt, reported as committed (Core's DUPLICATE_EVENT_ID).
+        A revoked authorization is refused; a second authorization for a consumed approval is refused (approval_consumed). An event id
+        already recorded is an earlier commit of the same authorization: ALREADY (Core's DUPLICATE_EVENT_ID), which grants nothing.
         """
+        from aigov_py.trusted.core import CommitKind
+
         with self._mutate() as d:
             if d["down"]:
-                return False, "core_unavailable"
+                return CommitKind.UNAVAILABLE, "core_unavailable"
             d["submits"] += 1
             auth_id = event.payload["authorization"]["payload"]["authorization_id"]
             approval_id = event.payload["approval"]["payload"]["approval_id"]
             if auth_id in d["revoked"]:
-                return False, "authorization_revoked"
+                return CommitKind.REFUSED, "authorization_revoked"
             if any(e["event_id"] == event.event_id for e in d["events"]):
-                return True, "committed"
+                return CommitKind.ALREADY, "duplicate_event_id"
             consumed = d.setdefault("consumed_approvals", [])
             if approval_id in consumed:
-                return False, "approval_consumed"
+                return CommitKind.REFUSED, "approval_consumed"
             consumed.append(approval_id)
             d["events"].append(
                 {
@@ -160,7 +162,25 @@ class FileCore:
                     "payload": event.payload,
                 }
             )
-        return True, "committed"
+        return CommitKind.NEW, "committed"
+
+    def commit(self, event) -> tuple[bool, str]:  # type: ignore[no-untyped-def]
+        from aigov_py.trusted.core import CommitKind
+
+        kind, reason = self.commit_outcome(event)
+        return (kind is CommitKind.NEW, "committed" if kind is CommitKind.NEW else reason)
+
+    def committed_record(self, run_id, authorization_id, tool):  # type: ignore[no-untyped-def]
+        """Core's record read-back (contract 3.6), from the committed events of this Core."""
+        with self._mutate() as d:
+            if d["down"]:
+                return None
+            return any(
+                e["event_type"] == tool
+                and e["run_id"] == run_id
+                and ((e["payload"].get("authorization") or {}).get("payload") or {}).get("authorization_id") == authorization_id
+                for e in d["events"]
+            )
 
     def submit(self, event) -> CoreDecision:  # type: ignore[no-untyped-def]
         with self._mutate() as d:
@@ -354,6 +374,9 @@ def run_child(job: dict[str, Any], workdir: Path) -> tuple[int, str]:
         cwd=str(workdir),
         env=env,
     )
+    if proc.returncode not in (0, 137) or (proc.returncode == 0 and not proc.stdout.strip()):
+        # A step that exits without its outcome is a failure: surface the child's own error, never an empty result.
+        raise AssertionError(f"child step exited {proc.returncode} with no outcome: {proc.stderr[-1500:]}")
     return proc.returncode, proc.stdout
 
 
