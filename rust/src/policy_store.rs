@@ -248,6 +248,18 @@ impl PolicyStore {
         enforce_ingest(&p.runtime, event, ledger)
     }
 
+    /// The approver allowlist that the active policy enforces on human approvals: `Some(list)` (lowercased) when the human-approval rule
+    /// gates on an allowlist, `None` when it does not. Refused when no policy covers the tenant (fail closed).
+    pub fn approver_allowlist(&self, tenant_id: &str) -> Result<Option<Vec<String>>, PolicyViolation> {
+        let p = self.resolve_for_request_checked(tenant_id)?;
+        Ok(p.runtime.event_rules.get("human_approved").and_then(|rule| {
+            rule.gates.iter().find_map(|g| match g {
+                crate::policy_engine::Gate::RequiresApproverAllowlist { allowlist, .. } => Some(allowlist.clone()),
+                _ => None,
+            })
+        }))
+    }
+
     /// True when the active policy gates this event type on an unconsumed approval.
     pub fn event_type_requires_unconsumed_approval(
         &self,

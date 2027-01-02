@@ -89,6 +89,7 @@ fn main() {
             approval_id: "appr-1",
             issued_at_utc: "2029-12-31T12:00:00Z",
             expires_at_utc: expires,
+            fencing_epoch: None,
         };
     let auth = sign_authorization(
         &build_authorization(&fields("auth-1", "t1", "2030-01-02T00:00:00Z")),

@@ -23,6 +23,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import quote
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -89,6 +90,18 @@ def _reason_from_refusal(message: str, code: str) -> str:
     return "policy_violation"
 
 
+_NOTHING_RECORDED_503 = frozenset({"DURABILITY_UNVERIFIED", "AUTHORITY_UNCONFIRMED"})
+
+
+class CommitKind(str, enum.Enum):
+    """What Core's answer to a commit means for the side effect (see ``CoreClient.commit_outcome``)."""
+
+    NEW = "new"
+    ALREADY = "already_committed"
+    REFUSED = "refused"
+    UNAVAILABLE = "unavailable"
+
+
 class CoreClient:
     """One principal's view of Core. Use one client per API key.
 
@@ -125,6 +138,62 @@ class CoreClient:
         decision = self._submit(event)
         self.samples.append((event.event_type, decision.latency_ms))
         return decision
+
+    def commit_outcome(self, event: EvidenceEvent) -> tuple["CommitKind", str]:
+        """Commit a consequential operation at Core (``POST /evidence``) and classify Core's answer.
+
+        ``NEW``: Core recorded this commit now (200, ok and authorized). Only this outcome may lead to the side effect.
+        ``ALREADY``: Core already holds a commit with this event id (DUPLICATE_EVENT_ID). It is evidence that an earlier attempt committed;
+        it grants nothing, and the caller must verify the record (``committed_record``) before settling the outcome.
+        ``REFUSED``: Core refused the commit, with its stable code. ``UNAVAILABLE``: no definitive answer; the caller may retry.
+        """
+        try:
+            status, body = self.post("/evidence", event.to_wire_dict())
+        except OSError:
+            return CommitKind.UNAVAILABLE, "core_unavailable"
+        if status == 200 and isinstance(body, dict) and body.get("ok") is True and body.get("authorized") is True:
+            return CommitKind.NEW, "committed"
+        code, _message = _error(body)
+        if status == 409 and code == "DUPLICATE_EVENT_ID":
+            return CommitKind.ALREADY, "duplicate_event_id"
+        if status in (400, 401, 403, 404, 409, 422):
+            return CommitKind.REFUSED, (code or f"http_{status}").lower()
+        # These two 503 codes are refusals made before anything is written ("Nothing was recorded"): a definitive refusal. Every other
+        # 503 is not definitive. DURABILITY_NOT_CONFIRMED in particular means the commit may already be recorded and only lacks its
+        # standby acknowledgement, so it stays unknown.
+        if status == 503 and code in _NOTHING_RECORDED_503:
+            return CommitKind.REFUSED, code.lower()
+        return CommitKind.UNAVAILABLE, "core_unavailable"
+
+    def commit(self, event: EvidenceEvent) -> tuple[bool, str]:
+        """Compatibility form: True only for a commit this call recorded. A duplicate is not a recorded commit: it is False."""
+        kind, reason = self.commit_outcome(event)
+        return (kind is CommitKind.NEW, "committed" if kind is CommitKind.NEW else reason)
+
+    def committed_record(self, run_id: str, authorization_id: str, tool: str) -> bool | None:
+        """Reads the run's records back from Core (contract 3.6). True when a commit of this authorization is recorded, False when none
+        is, None when Core cannot answer. A duplicate is settled only on a True answer."""
+        try:
+            status, body = self._get(f"/v1/evidence-records/{quote(run_id, safe='')}")
+        except OSError:
+            return None
+        if status == 404:
+            return False
+        if status != 200 or not isinstance(body, dict):
+            return None
+        for record in body.get("records") or []:
+            event = record.get("event")
+            if isinstance(event, str):
+                try:
+                    event = json.loads(event)
+                except ValueError:
+                    continue
+            if not isinstance(event, dict):
+                continue
+            auth = ((event.get("payload") or {}).get("authorization") or {}).get("payload") or {}
+            if event.get("event_type") == tool and auth.get("authorization_id") == authorization_id:
+                return True
+        return False
 
     def _submit(self, event: EvidenceEvent) -> CoreDecision:
         started = time.perf_counter()
@@ -200,6 +269,28 @@ class CoreClient:
             except json.JSONDecodeError:
                 body = None
             return exc.code, body
+
+    def post(self, path: str, body: Any) -> tuple[int, Any]:
+        """A JSON POST to a Core lifecycle endpoint. Returns (status, body). Raises OSError if no answer (Core unreachable)."""
+        req = urllib.request.Request(
+            self._base + path,
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self._api_key}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with self._opener.open(req, timeout=self._timeout) as resp:
+                return resp.status, json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as exc:
+            try:
+                parsed = json.loads(exc.read() or b"null")
+            except json.JSONDecodeError:
+                parsed = None
+            return exc.code, parsed
 
     def status(self, run_id: str, authorization_id: str) -> tuple[int, Any]:
         """Executor status check (``GET /execution-authorizations/{run}/{id}/status``). Raises OSError if no answer."""

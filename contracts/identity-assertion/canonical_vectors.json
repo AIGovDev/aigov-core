@@ -1,0 +1,56 @@
+{
+  "schema": "aigov.canonical_json_vectors.v1",
+  "cases": [
+    {
+      "input": {
+        "b": 1,
+        "a": {
+          "d": "x",
+          "c": [
+            3,
+            {
+              "z": 1,
+              "y": 2
+            }
+          ]
+        }
+      },
+      "canonical": "{\"a\":{\"c\":[3,{\"y\":2,\"z\":1}],\"d\":\"x\"},\"b\":1}"
+    },
+    {
+      "input": {
+        "s": "quote\" backslash\\ slash/ tab\t newline\n"
+      },
+      "canonical": "{\"s\":\"quote\\\" backslash\\\\ slash/ tab\\t newline\\n\"}"
+    },
+    {
+      "input": {
+        "u": "Zoë ünïcode"
+      },
+      "canonical": "{\"u\":\"Zoë ünïcode\"}"
+    },
+    {
+      "input": {
+        "ctl": "\u0001"
+      },
+      "canonical": "{\"ctl\":\"\\u0001\"}"
+    },
+    {
+      "input": {
+        "n": [
+          true,
+          false,
+          null,
+          0,
+          -7,
+          9007199254740993
+        ]
+      },
+      "canonical": "{\"n\":[true,false,null,0,-7,9007199254740993]}"
+    },
+    {
+      "input": {},
+      "canonical": "{}"
+    }
+  ]
+}

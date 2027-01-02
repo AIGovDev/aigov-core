@@ -10,6 +10,10 @@ authorization. The workflow itself does not decide anything.
 
 from __future__ import annotations
 
+# UNAVAILABLE under the hybrid authorization contract. This example uses the retired approval, authorization or key path.
+# It stops before doing anything. Status and the migration plan: examples/HYBRID_CONTRACT_STATUS.md.
+raise ImportError("unavailable under the hybrid authorization contract: see examples/HYBRID_CONTRACT_STATUS.md")
+
 import hashlib
 import json
 import time

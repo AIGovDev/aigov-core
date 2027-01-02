@@ -63,6 +63,8 @@ EXPECTED_CLASSIFICATION = [
     ("ROLLBACK_BY_DROP", "modeled", "RetryIssued", None),
     ("BARRIER", "modeled", "Disclose", None),
     ("SQL", "modeled", "CheckPolicyAndApproval", None),
+    ("SQL", "modeled", "CheckPolicyAndApproval", None),  # authorization revocations, read under the head lock
+    ("SQL", "modeled", "CheckPolicyAndApproval", None),  # approval revocations, read under the head lock
     ("POLICY_CHECK", "modeled", "CheckPolicyAndApproval", None),
     ("STAMP", "unmodeled", None, "A-CLOCK"),
     ("SQL", "modeled", "CheckPolicyAndApproval", None),

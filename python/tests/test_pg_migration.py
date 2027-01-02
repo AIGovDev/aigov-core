@@ -224,8 +224,9 @@ def test_rollback_keeps_the_filesystem_ledger_authoritative_and_unchanged(tmp_pa
     before = hashlib.sha256(source.read_bytes()).hexdigest()
     assert _run_migrate(database, source, tmp_path / "m.json").returncode == 0
 
-    # The file-mode Core on the same directory (no database URL): the rollback target.
-    rolled_back = Core(source.parent.parent, source.parent.name)
+    # The file-mode Core on the same directory: the rollback target. It still anchors its trust manifest in the deployment database
+    # (ADR section 8: the anchor is mandatory once authorization is configured), so it is given that database; the ledger is the file.
+    rolled_back = Core(source.parent.parent, source.parent.name, anchor_url=database)
     try:
         status, verify = rolled_back.request("GET", "/verify")
         assert status == 200 and verify.get("ok") is True, verify

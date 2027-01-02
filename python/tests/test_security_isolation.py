@@ -175,6 +175,8 @@ def two_tenant_server() -> Generator[tuple[str, str, str], None, None]:
         "AIGOV_ENVIRONMENT": "staging",
         "AIGOV_POLICY_BUNDLE_FILE": str(bundle),
         "AIGOV_DATABASE_URL": database_url,
+        # A fresh database has no schema: the staging start migrates it (the test database is disposable).
+        "AIGOV_AUTO_MIGRATE": "true",
         "AIGOV_POLICY_TRUST_ED25519_JSON": issuer.trust_env(),
         "AIGOV_BIND": f"127.0.0.1:{port}",
         "AIGOV_POLICY_STRICT": "false",

@@ -66,7 +66,17 @@ const PROTECTED_EVENT_TYPES: &[(&str, Role)] = &[
     ("human_approval_revoked", Role::Approver),
     ("risk_reviewed", Role::Approver),
     ("execution_receipt", Role::Executor),
+    // A consequential operation is performed by the executor, under a hybrid authorization. An agent requests the authorization; it
+    // never performs the operation, so it may not post the event.
+    ("model_promoted", Role::Executor),
+    ("consequential_tool_call", Role::Executor),
 ];
+
+/// Approval lifecycle event types. A human approval, and its revocation, is authoritative only when it is recorded by the approval
+/// lifecycle (`POST /v1/approvals`, `POST /v1/approval-revocations`). Generic evidence never establishes one, in any mode.
+pub fn is_approval_lifecycle_type(event_type: &str) -> bool {
+    matches!(event_type, "human_approved" | "human_approval_revoked")
+}
 
 /// True when `role` may post `event_type` to `POST /evidence`.
 ///
@@ -255,13 +265,15 @@ mod tests {
 
     #[test]
     fn roles_allow_only_their_own_event_types() {
-        assert!(role_may_post(Role::Agent, "consequential_tool_call"));
+        // A consequential operation belongs to the executor (executor-only rule), so an agent may not post it.
+        assert!(!role_may_post(Role::Agent, "consequential_tool_call"));
         assert!(!role_may_post(Role::Agent, "human_approved"));
         assert!(!role_may_post(Role::Agent, "risk_reviewed"));
         assert!(!role_may_post(Role::Agent, "execution_receipt"));
         assert!(role_may_post(Role::Approver, "human_approved"));
         assert!(role_may_post(Role::Approver, "risk_reviewed"));
         assert!(!role_may_post(Role::Approver, "consequential_tool_call"));
+        assert!(role_may_post(Role::Executor, "consequential_tool_call"));
         assert!(role_may_post(Role::Executor, "execution_receipt"));
         assert!(!role_may_post(Role::Executor, "human_approved"));
         // Unowned types are pipeline or agent evidence. Other roles may not post them.
@@ -286,5 +298,30 @@ mod tests {
                 "executor must not record {t}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod executor_role_tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_cannot_post_a_promotion_or_a_consequential_event() {
+        assert!(!role_may_post(Role::Agent, "model_promoted"));
+        assert!(!role_may_post(Role::Agent, "consequential_tool_call"));
+    }
+
+    #[test]
+    fn an_executor_posts_consequential_events_and_no_approval_or_revocation() {
+        assert!(role_may_post(Role::Executor, "model_promoted"));
+        assert!(role_may_post(Role::Executor, "consequential_tool_call"));
+        assert!(!role_may_post(Role::Executor, "human_approved"));
+        assert!(!role_may_post(Role::Executor, "human_approval_revoked"));
+    }
+
+    #[test]
+    fn an_approver_cannot_post_a_promotion() {
+        assert!(!role_may_post(Role::Approver, "model_promoted"));
+        assert!(role_may_post(Role::Approver, "human_approved"));
     }
 }

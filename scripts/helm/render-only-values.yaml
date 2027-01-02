@@ -3,4 +3,3 @@
 secrets:
   AIGOV_API_KEYS_JSON: '{"render-only-key":"render-tenant"}'
   AIGOV_PRINCIPALS_JSON: '{"render-only-key":{"principal":"agent:render","identity":"agent:render","role":"agent","tenant":"render-tenant"}}'
-  AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX: "0000000000000000000000000000000000000000000000000000000000000001"

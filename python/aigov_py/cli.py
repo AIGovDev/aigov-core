@@ -906,6 +906,24 @@ def _compliance_verdict_or_err(client: AIGovClient, run_id: str, *, timeout: flo
     return cli_exit.EX_OK, summary
 
 
+# Retired commands and the reason each no longer runs. Retirement is not migration: a retired command does not run, sends nothing to
+# Core, and writes nothing. Its code is kept for history; the supported replacement is named in the message.
+RETIRED_COMMANDS: dict[str, str] = {
+    "run demo": "it records a generic human_approved event as approval, which Core no longer accepts (Decision B)",
+    "run demo-deterministic": "it records a generic human_approved event as approval, which Core no longer accepts (Decision B)",
+    "demo-golden-path": "it writes generic human_approved and model_promoted events as a pack, outside the hybrid authorization contract",
+}
+RETIRED_REPLACEMENT = "examples/model-promotion-quickstart (the supported model_promoted authorization lifecycle)"
+
+
+def _refuse_retired(command: str) -> int:
+    """Refuse a retired command with a stable message. Returns a usage exit status; performs no I/O beyond stderr."""
+    print(f"error: '{command}' is retired: {RETIRED_COMMANDS[command]}.", file=sys.stderr)
+    print(f"  supported replacement: {RETIRED_REPLACEMENT}", file=sys.stderr)
+    print("  This is a retirement, not a migration: the command does not run and sends nothing to Core.", file=sys.stderr)
+    return cli_exit.EX_USAGE
+
+
 def run_demo_deterministic(*, timeout_sec: float) -> int:
     """
     ``aigov run demo-deterministic``: deterministic, hosted-friendly demo flow.
@@ -1469,15 +1487,15 @@ def build_parser() -> AIGovArgumentParser:
 
     s_run = sub.add_parser("run", help="Run scripted flows against the audit service.")
     s_run_sub = s_run.add_subparsers(dest="run_cmd", required=True)
-    s_run_sub.add_parser("demo", help="Full evidence sequence for one run; prints VALID or BLOCKED.")
+    s_run_sub.add_parser("demo", help="RETIRED: refuses to run (obsolete approval contract). See examples/model-promotion-quickstart.")
     s_run_sub.add_parser(
         "demo-deterministic",
-        help="Deterministic demo: BLOCKED → missing evidence → VALID → export audit JSON (requires AIGOV_* env vars).",
+        help="RETIRED: refuses to run (obsolete approval contract). See examples/model-promotion-quickstart.",
     )
 
     s_demo_gp = sub.add_parser(
         "demo-golden-path",
-        help="Generate deterministic CI-ready evidence artifacts (artefacts/<run_id>.json + artefacts/evidence_digest_manifest.json).",
+        help="RETIRED: refuses to run (obsolete approval contract). See examples/model-promotion-quickstart.",
     )
     s_demo_gp.add_argument(
         "--output-dir",
@@ -2382,75 +2400,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_json(out, compact=args.compact_json)
         return cli_exit.EX_OK
 
+    # Retired (not migrated): these demonstrations depend on the obsolete approval contract. See _refuse_retired.
     if args.cmd == "run" and getattr(args, "run_cmd", None) == "demo":
-        audit_url = _audit_url(args)
-        api_key = _api_key(args)
-        return run_demo(audit_url, api_key)
+        return _refuse_retired("run demo")
 
     if args.cmd == "run" and getattr(args, "run_cmd", None) == "demo-deterministic":
-        return run_demo_deterministic(timeout_sec=float(getattr(args, "timeout", 30.0)))
+        return _refuse_retired("run demo-deterministic")
 
     if args.cmd == "demo-golden-path":
-        run_id = str(uuid.uuid4())
-        out_dir = Path(getattr(args, "demo_output_dir"))
-        res = generate_demo_golden_path(run_id=run_id, output_dir=out_dir)
-
-        audit_url = _audit_url(args)
-        api_key = _api_key(args)
-
-        if bool(getattr(args, "print_run_id", False)):
-            print(res.run_id)
-            stream = sys.stderr
-        else:
-            stream = sys.stdout
-
-        # Proactive local operator hint: if localhost and /ready is unreachable.
-        if audit_url and _is_localhost_url(audit_url):
-            try:
-                client = AIGovClient(audit_url.rstrip("/"), api_key=api_key, default_project=os.environ.get("AIGOV_PROJECT"))
-                _ = client.request_json("GET", "/ready", timeout=2.0, raise_on_body_ok_false=False)
-            except Exception:
-                print(
-                    "Operator audit runtime not reachable at AIGOV_AUDIT_BASE_URL. "
-                    "Start AIGov Platform / self-host stack, or use offline portable targets.",
-                    file=stream,
-                )
-                print("", file=stream)
-
-        print(f"run_id: {res.run_id}", file=stream)
-        print(f"artefacts_path: {res.artefacts_path}", file=stream)
-        print("", file=stream)
-        print("next steps (run in order — submit before verify/check):", file=stream)
-        print("", file=stream)
-        prefix: list[str] = ["aigov"]
-        project = _resolve_project(args)
-        if project:
-            prefix += ["--project", project]
-        if audit_url:
-            prefix += ["--audit-base-url", audit_url]
-        # Never leak key by default; always prefer env var placeholder for copy/paste onboarding.
-        if api_key and bool(getattr(args, "show_api_key", False)):
-            prefix += ["--api-key", api_key]
-        else:
-            prefix += ["--api-key", "$AIGOV_API_KEY"]
-        artefacts = str(res.artefacts_path)
-        submit_cmd = prefix + ["submit-evidence-pack", "--path", artefacts, "--run-id", res.run_id]
-        verify_cmd = prefix + ["verify-evidence-pack", "--path", artefacts, "--run-id", res.run_id]
-        check_cmd = prefix + ["check", "--run-id", res.run_id]
-
-        print(_shell_argv_join(submit_cmd), file=stream)
-        print(_shell_argv_join(verify_cmd), file=stream)
-        print(_shell_argv_join(check_cmd), file=stream)
-
-        if not api_key:
-            print("", file=stream)
-            print("missing AIGOV_API_KEY. Set it, e.g.:", file=stream)
-            print('export AIGOV_API_KEY="YOUR_LOCAL_KEY"', file=stream)
-        if not audit_url:
-            print("", file=stream)
-            print("missing AIGOV_AUDIT_BASE_URL. Set it, e.g.:", file=stream)
-            print('export AIGOV_AUDIT_BASE_URL="http://127.0.0.1:8088"', file=stream)
-        return cli_exit.EX_OK
+        return _refuse_retired("demo-golden-path")
 
     if args.cmd == "evidence-pack" and getattr(args, "evidence_pack_cmd", None) == "init":
         raw_run_id = getattr(args, "run_id", None)

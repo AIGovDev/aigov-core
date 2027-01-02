@@ -1,5 +1,9 @@
 """Run against release Core and PostgreSQL; no model API or remote code."""
 
+# UNAVAILABLE under the hybrid authorization contract. This example uses the retired approval, authorization or key path.
+# It stops before doing anything. Status and the migration plan: examples/HYBRID_CONTRACT_STATUS.md.
+raise ImportError("unavailable under the hybrid authorization contract: see examples/HYBRID_CONTRACT_STATUS.md")
+
 import argparse
 import json
 import shutil

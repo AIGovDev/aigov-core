@@ -1,0 +1,224 @@
+{
+  "schema": "aigov.argument_binding_vectors.v1",
+  "excluded_keys": [
+    "authorization",
+    "approval",
+    "authenticated_principal",
+    "authenticated_identity",
+    "authenticated_role"
+  ],
+  "cases": [
+    {
+      "name": "simple_arguments",
+      "note": "",
+      "payload": {
+        "path": "/tmp/report.txt",
+        "mode": "write"
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"mode\":\"write\",\"path\":\"/tmp/report.txt\"}",
+        "sha256": "d229f70708f3ea2ed0df0b61dd367201cebd3c83096ab6b2a213118a857c4a9e"
+      }
+    },
+    {
+      "name": "key_order_does_not_change_the_binding",
+      "note": "",
+      "payload": {
+        "b": 1,
+        "a": 2
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"a\":2,\"b\":1}",
+        "sha256": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+      }
+    },
+    {
+      "name": "key_order_reversed",
+      "note": "",
+      "payload": {
+        "a": 2,
+        "b": 1
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"a\":2,\"b\":1}",
+        "sha256": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+      }
+    },
+    {
+      "name": "nested_objects_sorted_at_every_level",
+      "note": "",
+      "payload": {
+        "z": {
+          "y": [
+            3,
+            {
+              "b": 1,
+              "a": 2
+            }
+          ]
+        },
+        "a": null
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"a\":null,\"z\":{\"y\":[3,{\"a\":2,\"b\":1}]}}",
+        "sha256": "f8a96f5e5b9a4630932a7976716c829110ba29b3e096f75f5caa936a8db3c0dd"
+      }
+    },
+    {
+      "name": "unicode_is_utf8_not_escaped",
+      "note": "",
+      "payload": {
+        "name": "Zoë"
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"name\":\"Zoë\"}",
+        "sha256": "6bd0ee7972d372ec1f8a3cc44302e5449751305d73c2b69b5a79c62f88a4ca77"
+      }
+    },
+    {
+      "name": "unicode_is_not_normalised",
+      "note": "NFD input; it must not equal the NFC binding below",
+      "payload": {
+        "name": "Zoë"
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"name\":\"Zoë\"}",
+        "sha256": "9fb3189e040f5e12ee47144344bfe1f0ec301e5e6f1ae43238a8b5d2d5a733b4"
+      }
+    },
+    {
+      "name": "unicode_nfc_differs_from_nfd",
+      "note": "",
+      "payload": {
+        "name": "Zoë"
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"name\":\"Zoë\"}",
+        "sha256": "6bd0ee7972d372ec1f8a3cc44302e5449751305d73c2b69b5a79c62f88a4ca77"
+      }
+    },
+    {
+      "name": "escapes",
+      "note": "",
+      "payload": {
+        "s": "q\"b\\t\t\n"
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"s\":\"q\\\"b\\\\t\\t\\n\"}",
+        "sha256": "1b826109f9225e9ccddb62f98b507470e890b1259acbd4febf409f6b031e178b"
+      }
+    },
+    {
+      "name": "integer_bounds_accepted",
+      "note": "",
+      "payload": {
+        "lo": -9223372036854775808,
+        "hi": 18446744073709551615
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"hi\":18446744073709551615,\"lo\":-9223372036854775808}",
+        "sha256": "1d52f755e4452563f1ae5bcd88fa50ea5d6a5bd4064d3a247476bc9145bc62cf"
+      }
+    },
+    {
+      "name": "boolean_and_null",
+      "note": "",
+      "payload": {
+        "t": true,
+        "f": false,
+        "n": null
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"f\":false,\"n\":null,\"t\":true}",
+        "sha256": "22e00dc2f7b01420f940fbdbfbdf34fa0667cc6500186495023ba37722cbd05e"
+      }
+    },
+    {
+      "name": "excluded_keys_do_not_change_the_binding",
+      "note": "",
+      "payload": {
+        "path": "/tmp/report.txt",
+        "mode": "write",
+        "authorization": {
+          "x": 1
+        },
+        "approval": {
+          "y": 2
+        },
+        "authenticated_principal": "p",
+        "authenticated_identity": "i",
+        "authenticated_role": "executor"
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"mode\":\"write\",\"path\":\"/tmp/report.txt\"}",
+        "sha256": "d229f70708f3ea2ed0df0b61dd367201cebd3c83096ab6b2a213118a857c4a9e"
+      }
+    },
+    {
+      "name": "a_non_reserved_extra_key_changes_the_binding",
+      "note": "",
+      "payload": {
+        "path": "/tmp/report.txt",
+        "mode": "write",
+        "extra": 1
+      },
+      "expect": {
+        "result": "binding",
+        "canonical": "{\"extra\":1,\"mode\":\"write\",\"path\":\"/tmp/report.txt\"}",
+        "sha256": "2ff5026722095597efbf8467d912fc9788165ec65d9962405e491d295f25456a"
+      }
+    },
+    {
+      "name": "float_is_refused",
+      "payload": {
+        "x": 1.5
+      },
+      "expect": {
+        "result": "refused"
+      }
+    },
+    {
+      "name": "nested_float_is_refused",
+      "payload": {
+        "x": {
+          "y": [
+            1,
+            2.0
+          ]
+        }
+      },
+      "expect": {
+        "result": "refused"
+      }
+    },
+    {
+      "name": "integer_above_u64_is_refused",
+      "payload": {
+        "x": 18446744073709551616
+      },
+      "expect": {
+        "result": "refused"
+      }
+    },
+    {
+      "name": "integer_below_i64_is_refused",
+      "payload": {
+        "x": -9223372036854775809
+      },
+      "expect": {
+        "result": "refused"
+      }
+    }
+  ]
+}

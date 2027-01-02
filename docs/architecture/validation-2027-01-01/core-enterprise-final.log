@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running tests/enterprise_api_http.rs (target/debug/build/aigov_audit/756eb6dcecae646b/out/enterprise_api_http-756eb6dcecae646b)
+
+running 1 test
+test enterprise_team_api_membership_rbac_and_workflow ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+

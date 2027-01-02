@@ -519,15 +519,6 @@ pub async fn epoch_for_issuance() -> Result<Option<u64>, String> {
     }
 }
 
-/// The executor's rule, as the Core exposes it for tests and for co-located executors: an authorization is accepted for execution only
-/// when its epoch is the current epoch. Fails closed when the quorum cannot answer.
-pub async fn executor_accepts_epoch(
-    authority: &Authority,
-    authorization_epoch: u64,
-) -> Result<bool, String> {
-    Ok(matches!(authority.current().await?, Some((epoch, _)) if epoch == authorization_epoch))
-}
-
 /// Whether `epoch` is the current authority epoch, as read from the quorum. `Err` when fencing is not configured on this node (a stored
 /// fenced authorization cannot be confirmed here) or when the quorum cannot answer. Fails closed.
 pub async fn epoch_is_current(epoch: u64) -> Result<bool, String> {
@@ -536,4 +527,17 @@ pub async fn epoch_is_current(epoch: u64) -> Result<bool, String> {
         return Err("fencing is not configured on this node; the stored authorization's epoch cannot be confirmed".to_string());
     };
     Ok(matches!(authority.current().await?, Some((current, _)) if current == epoch))
+}
+
+/// The fencing epoch a commit must match, read from the quorum: `None` when fencing is not configured on this node (nothing to check),
+/// the current epoch otherwise. Fails closed: a configured node whose quorum cannot answer, or that finds no authority, refuses.
+pub async fn current_epoch_for_commit() -> Result<Option<u64>, String> {
+    let snapshot = held_slot().lock().unwrap().clone();
+    let Some((authority, _)) = snapshot else {
+        return Ok(None);
+    };
+    match authority.current().await? {
+        Some((epoch, _)) => Ok(Some(epoch)),
+        None => Err("fencing: no authority is held; refusing to commit".to_string()),
+    }
 }

@@ -1,13 +1,9 @@
-"""The agent and the human approver, each with its own credential.
+"""The agent's evidence records: a request, a read, a blocked call.
 
-- ``AgentActor`` requests approvals and submits calls. Its key cannot approve, revoke, sign, or write receipts, and Core
-  refuses each of those by role.
-- ``ApproverActor`` decides approvals and revocations in one identity, which must match the identity Core
-  authenticated for its key.
-
-Neither actor performs a side effect. Calls that Core allows are performed by the executor (``executor.py``).
+``AgentActor`` records what the agent asked for and what happened to it. It cannot approve, sign, or write a consequential event: an
+approval is made by an approver through the gateway (``approval_flow.ApprovalChannel``), and an authorization is requested through
+``approval_flow.Authorizer``. Calls that Core allows are performed by the executor (``executor.py``).
 """
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -60,22 +56,6 @@ class AgentActor:
             )
         )
 
-    def submit_write(
-        self, tool: str, args: dict[str, Any], tool_call_id: str, approval_event_id: str
-    ) -> CoreDecision:
-        spec = _spec(self.tools, tool)
-        return self.core.submit(
-            self._event(
-                "consequential_tool_call",
-                {
-                    "tool_name": tool,
-                    "tool_call_id": tool_call_id,
-                    "approval_event_id": approval_event_id,
-                    "args_binding_hash": args_binding_hash(spec, args),
-                },
-            )
-        )
-
     def read(self, tool: str, args: dict[str, Any], tool_call_id: str) -> CoreDecision:
         spec = _spec(self.tools, tool)
         return self.core.submit(
@@ -98,60 +78,4 @@ class AgentActor:
         )
 
 
-class ApproverActor:
-    """A human approver's own identity. ``identity`` must match the identity Core authenticated for this key."""
-
-    def __init__(
-        self, core: CoreClient, identity: str, tools: Mapping[str, ToolSpec]
-    ) -> None:
-        self.core = core
-        self.identity = identity
-        self.tools = dict(tools)
-
-    def decide(
-        self,
-        *,
-        run_id: str,
-        request: CoreDecision,
-        tool: str,
-        args: dict[str, Any],
-        tool_call_id: str,
-        approve: bool,
-        claimed_approver: str | None = None,
-        ts_utc: str | None = None,
-    ) -> CoreDecision:
-        spec = _spec(self.tools, tool)
-        return self.core.submit(
-            new_event(
-                "human_approved",
-                run_id,
-                {
-                    "approver": claimed_approver
-                    if claimed_approver is not None
-                    else self.identity,
-                    "decision": "approve" if approve else "reject",
-                    "scope": "tool_execution",
-                    "tool_name": tool,
-                    "tool_call_id": tool_call_id,
-                    "args_binding_hash": args_binding_hash(spec, args),
-                    "policy_revision": request.policy_revision or "",
-                    "request_event_id": request.event_id or "",
-                },
-                ts_utc=ts_utc,
-                actor=self.core.actor,
-                system=self.core.system,
-            )
-        )
-
-    def revoke(
-        self, *, run_id: str, approval_event_id: str, reason: str
-    ) -> CoreDecision:
-        return self.core.submit(
-            new_event(
-                "human_approval_revoked",
-                run_id,
-                {"approval_event_id": approval_event_id, "reason": reason},
-                actor=self.core.actor,
-                system=self.core.system,
-            )
-        )
+# Approvals are not made here. An approver signs an approval and submits it through the gateway: see lifecycle.ApprovalChannel.

@@ -11,17 +11,12 @@
 use aigov_audit::{build_app_state, build_router};
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
-use ed25519_dalek::SigningKey;
 use http_body_util::BodyExt;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::path::Path;
 use tower::ServiceExt;
 
-const KID: &str = "exe-approval-test";
 /// A throwaway 32-byte seed for the single-key issuance mode. Nothing in the repository depends on it.
-const SEED_HEX: &str = "2929292929292929292929292929292929292929292929292929292929292929";
 
 async fn post(app: &axum::Router, key: &str, body: &Value) -> (StatusCode, Value) {
     let req = Request::builder()
@@ -64,12 +59,6 @@ fn code_of(body: &Value) -> String {
         .to_string()
 }
 
-fn message_of(body: &Value) -> String {
-    body.pointer("/error/message")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
-}
 
 fn ledger_records(ledger: &Path) -> usize {
     std::fs::read_to_string(ledger.join("audit_log__t1.jsonl"))
@@ -83,7 +72,8 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     let ledger = dir.path().join("ledger");
     std::fs::create_dir_all(&ledger).unwrap();
 
-    // Issuance on (single-key mode). The built-in dev policy is in force: no policy file.
+    // Core holds no legacy signer: a consequential call needs a recorded hybrid approval, and none is issued without one.
+    // The built-in dev policy is in force: no policy file.
     for k in [
         "AIGOV_POLICY_FILE",
         "AIGOV_POLICY_DIR",
@@ -97,13 +87,11 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
     }
     std::env::set_var("AIGOV_ENV", "dev");
     std::env::set_var("AIGOV_LEDGER_DIR", &ledger);
-    std::env::set_var("AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX", SEED_HEX);
-    std::env::set_var("AIGOV_EXECUTION_AUTH_KEY_ID", KID);
-    std::env::set_var("AIGOV_API_KEYS", "agent-k");
-    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"agent-k":"t1"}"#);
+    std::env::set_var("AIGOV_API_KEYS", "agent-k,exec-k");
+    std::env::set_var("AIGOV_API_KEYS_JSON", r#"{"agent-k":"t1","exec-k":"t1"}"#);
     std::env::set_var(
         "AIGOV_PRINCIPALS_JSON",
-        r#"{"agent-k":{"principal":"agent:approval-test","identity":"agent:approval-test","role":"agent","tenant":"t1"}}"#,
+        r#"{"agent-k":{"principal":"agent:approval-test","identity":"agent:approval-test","role":"agent","tenant":"t1"},"exec-k":{"principal":"executor:approval-test","identity":"executor:approval-test","role":"executor","tenant":"t1"}}"#,
     );
 
     let state = build_app_state().await.expect("core state");
@@ -116,13 +104,13 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
         &call("call-made-up", "human_approved-does-not-exist"),
     )
     .await;
+    // An agent may not post a consequential operation at all (executor-only rule), so it is refused before any approval check.
     assert_eq!(
         status,
-        StatusCode::BAD_REQUEST,
+        StatusCode::FORBIDDEN,
         "unapproved call was accepted: {body}"
     );
-    assert_eq!(code_of(&body), "policy_violation", "{body}");
-    assert!(message_of(&body).contains("approval_not_found"), "{body}");
+    assert_eq!(code_of(&body), "ROLE_NOT_PERMITTED", "{body}");
     assert!(
         body.get("execution_authorization").is_none(),
         "authorization issued without approval: {body}"
@@ -135,8 +123,16 @@ async fn consequential_calls_without_a_real_approval_get_no_authorization() {
 
     // 2. An empty approval id is refused for the same reason class.
     let (status, body) = post(&app, "agent-k", &call("call-empty", "")).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(message_of(&body).contains("approval_missing"), "{body}");
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(code_of(&body), "ROLE_NOT_PERMITTED", "{body}");
     assert!(body.get("execution_authorization").is_none(), "{body}");
     assert_eq!(ledger_records(&ledger), 0);
+
+    // 3. The retired legacy path: the executor, with the right role, names a legacy approval and carries no hybrid authorization.
+    // On the filesystem backend Core refuses it explicitly (the consequential operation requires the PostgreSQL ledger), and nothing
+    // is appended. The LEGACY_AUTHORIZATION_RETIRED refusal of the PostgreSQL path is a separate, still unpinned, assertion.
+    let (status, body) = post(&app, "exec-k", &call("call-legacy", "human_approved-legacy")).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(code_of(&body), "HYBRID_REQUIRES_POSTGRES", "{body}");
+    assert_eq!(ledger_records(&ledger), 0, "the retired path writes nothing");
 }

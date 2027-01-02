@@ -48,45 +48,58 @@ def test_unknown_tool_refused():
     executor.execute.assert_not_called()
 
 
-def test_allow_without_signed_authorization_is_fail_closed():
+def test_a_read_is_evidence_only_and_is_never_executed():
+    """Core issues no authorization for a read, so a read is recorded and not performed through the executor."""
     agent, executor = setup()
     agent.read.return_value = CoreDecision(Decision.ALLOW, "ok", "event", None, 200, 0)
     result = invoke_registered_tool(agent, executor, "tool", {})
-    assert result["decision"] == "INDETERMINATE"
+    assert result["executed"] is False
+    assert result["reason"] == "read_not_authorizable"
     executor.execute.assert_not_called()
 
 
-def test_signed_authorization_is_forwarded_to_executor():
-    agent, executor = setup()
-    signed = {"payload": {"args_binding_hash": "digest"}, "signature": "fixture"}
-    agent.read.return_value = CoreDecision(
-        Decision.ALLOW, "ok", "event", None, 200, 0, authorization=signed
+def _approved_write(agent_kind="write"):
+    agent, executor = setup(agent_kind)
+    executor.audience = "executor:ref"
+    approval = {"envelope": {"purpose": "human_approval"}, "payload": {"approval_id": "ha-1"}}
+    authorization = {"envelope": {"purpose": "execution_authorization"}, "payload": {"authorization_id": "auth-1"}}
+    authorizer = Mock()
+    authorizer.authorize.return_value = authorization
+    return agent, executor, approval, authorizer, authorization
+
+
+def test_an_approved_write_is_authorized_by_core_and_forwarded_to_the_executor():
+    agent, executor, approval, authorizer, authorization = _approved_write()
+    executor.execute.return_value = Mock(executed=True, reason="ok", receipt_recorded=True)
+    result = invoke_registered_tool(
+        agent, executor, "tool", {"x": 1}, call_id="c1", approval=approval, authorizer=authorizer
     )
-    executor.execute.return_value = Mock(
-        executed=True, reason="ok", receipt_recorded=True
+    assert result["executed"]
+    authorizer.authorize.assert_called_once_with(
+        approval_id="ha-1", promotion_payload={"x": 1}, executor_audience="executor:ref"
     )
-    assert invoke_registered_tool(agent, executor, "tool", {"x": 1})["executed"]
     executor.execute.assert_called_once_with(
-        run_id="run", tool="tool", arguments={"x": 1}, signed=signed
+        run_id="run",
+        tool="tool",
+        arguments={"x": 1},
+        signed={"envelope": authorization["envelope"], "payload": authorization["payload"], "approval": approval},
     )
 
 
 def test_executor_refusal_is_not_bypassed():
-    agent, executor = setup()
-    agent.read.return_value = CoreDecision(
-        Decision.ALLOW, "ok", "event", None, 200, 0, authorization={"fixture": True}
-    )
+    agent, executor, approval, authorizer, _ = _approved_write()
     executor.execute.side_effect = Refused("authorization_arguments_mismatch")
     with pytest.raises(Refused, match="authorization_arguments_mismatch"):
-        invoke_registered_tool(agent, executor, "tool", {"x": 2})
+        invoke_registered_tool(
+            agent, executor, "tool", {"x": 2}, call_id="c2", approval=approval, authorizer=authorizer
+        )
 
 
 def test_approval_requires_original_call_id():
-    agent, executor = setup("write")
+    agent, executor, approval, authorizer, _ = _approved_write()
     with pytest.raises(Refused, match="approval_call_id_required"):
-        invoke_registered_tool(
-            agent, executor, "tool", {}, approval_event_id="approval"
-        )
+        invoke_registered_tool(agent, executor, "tool", {}, approval=approval, authorizer=authorizer)
+    authorizer.authorize.assert_not_called()
     executor.execute.assert_not_called()
 
 
@@ -146,6 +159,7 @@ def test_smolagents_tool_hides_approval_reference_from_model_and_host_consumes_o
 
 
 def test_missing_request_event_fails_closed_without_creating_pending_handle():
+    pytest.importorskip("smolagents")  # needs the pinned smolagents extra (pyproject: smolagents)
     agent, executor = setup("write")
     agent.request_approval.return_value = CoreDecision(
         Decision.ALLOW, "ok", None, None, 200, 0
@@ -336,7 +350,7 @@ def test_smolagents_tool_rejects_host_approval_fields_in_model_schema():
             "tool",
             description="Governed write",
             inputs={
-                "approval_event_id": {
+                "approval": {
                     "type": "string",
                     "description": "Must stay host-only",
                 }

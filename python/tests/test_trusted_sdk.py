@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from aigov_py.canonical_json import canonical_bytes
+from aigov_py.crypto_trust import payload_digest
 from aigov_py.trusted import (
     ExecutionStore,
     Executor,
@@ -28,9 +29,7 @@ from aigov_py.trusted import (
     migrate,
     provision,
     tool_registry,
-    verify_authorization_signature,
 )
-from aigov_py.trusted.authorization import AUTH_DOMAIN, AUTH_SCHEMA
 from aigov_py.trusted.launch import prepare_state_dir
 from nacl.signing import SigningKey
 
@@ -156,186 +155,15 @@ def test_policy_allowlists_and_approval_gates_are_built_from_the_arguments():
     approved = {g["type"]: g for g in events["human_approved"]["gates"]}
     assert approved["requires_approver_allowlist"]["allowlist"] == ["a@example.test"]
     assert approved["requires_principal_relation"]["relation"] == "distinct"
-    consequential = {g["type"]: g for g in events["consequential_tool_call"]["gates"]}
-    assert consequential["requires_decision_enum"]["allowed"] == ["w1"]
-    assert consequential["requires_unconsumed_approval"]["max_age_seconds"] == 45
+    # A consequential operation is committed under its tool's name with its own authorization and approval (Core verifies both and
+    # consumes the approval under its lock). The policy names the model version; it no longer carries the legacy approval linkage.
+    assert events["model_promoted"]["schema"]["required_nonempty_strings"] == ["model_version_id"]
+    assert "consequential_tool_call" not in events
     assert events["tool_call"]["gates"][0]["allowed"] == ["r1"]
     assert doc["ingest_rules"]["unknown_event_types"] == {"behavior": "reject"}
 
 
-def _signed(payload: dict, seed: SigningKey, domain: bytes = AUTH_DOMAIN) -> dict:
-    sig = seed.sign(domain + canonical_bytes(payload)).signature
-    return {"payload": payload, "signature": base64.b64encode(sig).decode("ascii")}
-
-
-def _payload(**overrides) -> dict:
-    base = {
-        "schema": AUTH_SCHEMA,
-        "authorization_id": "auth_1",
-        "run_id": "run-1",
-        "tool_name": "create_file",
-        "args_binding_hash": "0" * 64,
-        "policy_revision": "1",
-        "executor_audience": "executor:ref",
-        "approval_event_id": "human_approved-1",
-        "consequential_record_hash": "f" * 64,
-        "issued_at_utc": "2026-01-01T00:00:00+00:00",
-        "expires_at_utc": "2999-01-01T00:00:00+00:00",
-    }
-    base.update(overrides)
-    return base
-
-
-def test_a_correctly_signed_authorization_verifies():
-    key = SigningKey.generate()
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    verify_authorization_signature(_signed(_payload(), key), pub)
-
-
-def test_a_signature_without_the_domain_prefix_is_refused():
-    key = SigningKey.generate()
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    with pytest.raises(Refused) as exc:
-        verify_authorization_signature(_signed(_payload(), key, domain=b""), pub)
-    assert exc.value.reason == "authorization_signature_invalid"
-
-
-def test_a_signature_from_another_key_is_refused():
-    key, other = SigningKey.generate(), SigningKey.generate()
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    with pytest.raises(Refused) as exc:
-        verify_authorization_signature(_signed(_payload(), other), pub)
-    assert exc.value.reason == "authorization_signature_invalid"
-
-
-def test_a_tampered_payload_is_refused():
-    key = SigningKey.generate()
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    signed = _signed(_payload(), key)
-    signed["payload"]["tool_name"] = "delete_everything"
-    with pytest.raises(Refused):
-        verify_authorization_signature(signed, pub)
-
-
-def test_a_wrong_schema_is_refused():
-    key = SigningKey.generate()
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    with pytest.raises(Refused) as exc:
-        verify_authorization_signature(_signed(_payload(schema="other.v1"), key), pub)
-    assert exc.value.reason == "authorization_schema_mismatch"
-
-
-class _NoCore:
-    """A Core stand-in for refusals that happen before any Core call. Any call is a test failure."""
-
-    actor = "test"
-    system = "test"
-
-    def status(self, *args, **kwargs):  # pragma: no cover - must not be reached
-        raise AssertionError("the executor contacted Core before refusing")
-
-    def submit(self, *args, **kwargs):  # pragma: no cover - must not be reached
-        raise AssertionError("the executor submitted to Core before refusing")
-
-
-def _executor(tmp: Path, key: SigningKey, performed: list) -> Executor:
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    tools = tool_registry([ToolSpec("create_file", "repo:write", "write", "repo_id")])
-
-    def performer(tool, args, execution_id):
-        performed.append((tool, args))
-        return {"success": True, "data": {"ok": True}}
-
-    return Executor(
-        core=_NoCore(),
-        public_key_b64=pub,
-        audience="executor:ref",
-        store=_store(tmp / "store.sqlite"),
-        tools=tools,
-        performer=performer,
-    )
-
-
-ARGS = {"repo_id": "acme/app", "path": "a.md", "content": "x"}
-
-
-def _authorized(key: SigningKey, **overrides) -> dict:
-    digest = args_binding_hash(
-        ToolSpec("create_file", "repo:write", "write", "repo_id"), ARGS
-    )
-    return _signed(_payload(args_binding_hash=digest, **overrides), key)
-
-
-def test_the_executor_refuses_before_acting_for_each_binding_mismatch():
-    key = SigningKey.generate()
-    cases = [
-        ("tool_not_registered", {}, "unknown_tool", ARGS),
-        (
-            "authorization_audience_mismatch",
-            {"executor_audience": "someone-else"},
-            "create_file",
-            ARGS,
-        ),
-        ("authorization_run_mismatch", {"run_id": "other-run"}, "create_file", ARGS),
-        ("authorization_tool_mismatch", {"tool_name": "other"}, "create_file", ARGS),
-        (
-            "authorization_arguments_mismatch",
-            {},
-            "create_file",
-            {**ARGS, "content": "changed"},
-        ),
-        (
-            "authorization_expired",
-            {"expires_at_utc": "2000-01-01T00:00:00+00:00"},
-            "create_file",
-            ARGS,
-        ),
-    ]
-    for expected, overrides, tool, args in cases:
-        performed: list = []
-        with tempfile.TemporaryDirectory() as tmp:
-            executor = _executor(Path(tmp), key, performed)
-            outcome = executor.execute(
-                run_id="run-1",
-                tool=tool,
-                arguments=args,
-                signed=_authorized(key, **overrides),
-            )
-        assert not outcome.executed, expected
-        assert outcome.reason == expected, (outcome.reason, expected)
-        assert performed == [], f"{expected}: the side effect must not run"
-
-
-def test_a_forged_authorization_is_refused_before_anything_else():
-    key, forger = SigningKey.generate(), SigningKey.generate()
-    performed: list = []
-    with tempfile.TemporaryDirectory() as tmp:
-        executor = _executor(Path(tmp), key, performed)
-        outcome = executor.execute(
-            run_id="run-1",
-            tool="create_file",
-            arguments=ARGS,
-            signed=_authorized(forger),
-        )
-    assert outcome.reason == "authorization_signature_invalid"
-    assert performed == []
-
-
-def test_the_executor_requires_a_performer():
-    key = SigningKey.generate()
-    pub = base64.b64encode(bytes(key.verify_key)).decode("ascii")
-    with (
-        tempfile.TemporaryDirectory() as tmp,
-        pytest.raises(TypeError, match="performer"),
-    ):
-        Executor(
-            core=_NoCore(),
-            public_key_b64=pub,
-            audience="executor:ref",
-            store=_store(Path(tmp) / "s.sqlite"),
-            tools={},
-            performer=None,
-        )
+# The executor's authorization tests moved to test_trusted_executor_hybrid.py: they verify hybrid bundles, not the retired format.
 
 
 def test_a_reservation_is_single_use_under_concurrent_attempts():
@@ -388,8 +216,28 @@ def test_provisioning_gives_each_principal_its_own_key_and_role():
             policy_created_at_utc="2026-01-01T00:00:00Z",
             policy_expires_at_utc="2999-01-01T00:00:00Z",
         )
-        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" in built["env"]
-        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" not in json.dumps(built["state"])
+        # Core gets the seed file and the trust files; no seed is in the environment, and none is in the state the agent reads.
+        assert "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX" not in built["env"]
+        seed_file = Path(built["env"]["AIGOV_AUTHORIZATION_SEED_FILE"])
+        assert seed_file.stat().st_mode & 0o777 == 0o600
+        assert len(seed_file.read_text(encoding="utf-8").split()) == 6
+        # The authorization trust reaches Core only as a signed manifest, anchored at startup. The retired direct trust file is not set.
+        assert "AIGOV_AUTHORIZATION_TRUST_FILE" not in built["env"]
+        manifest = json.loads(Path(built["env"]["AIGOV_TRUST_MANIFEST_FILE"]).read_text(encoding="utf-8"))
+        assert built["env"]["AIGOV_TRUST_BOOTSTRAP_VERSION"] == "1"
+        assert built["env"]["AIGOV_TRUST_BOOTSTRAP_DIGEST"] == payload_digest(manifest["payload"])
+        trust = manifest["payload"]["trust"]
+        purposes = sorted(i["keys"][0]["purposes"][0] for i in trust["issuers"] if i["issuer_id"].startswith("core-authorization/"))
+        assert purposes == ["approval_revocation", "authorization_revocation", "execution_authorization"]
+        state_text = json.dumps(built["state"])
+        for seed in seed_file.read_text(encoding="utf-8").split():
+            assert seed not in state_text
+        for root_seed in (built["secrets"]["trust_root_ed25519_seed_hex"], built["secrets"]["trust_root_ml_dsa_65_seed_hex"]):
+            assert root_seed not in state_text and root_seed not in json.dumps(built["env"])
+        assert "ed25519_seed_hex" not in state_text
+        assert "gateway_ed25519_seed_hex" not in state_text
+        assert "authorization_public_key" not in built["state"]
+        assert built["state"]["authorization_trust"]["schema"] == "aigov.crypto_trust.v3"
     keys = built["state"]["keys"]
     assert len(set(keys.values())) == len(keys)
     principals = json.loads(built["env"]["AIGOV_PRINCIPALS_JSON"])

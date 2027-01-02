@@ -23,6 +23,8 @@ Use [../terminology.md](../terminology.md) in RFPs, architecture reviews, and in
 |-------|----------|
 | Overview and component layers | [overview.md](overview.md) |
 | Platform vs Core boundary | [platform-vs-core-boundary.md](platform-vs-core-boundary.md) |
+| Approval authority HTTP specification (historical original; read with reconciliation) | [Original contract](approval-authority-http-contract.md), [current review and preserved requirements](approval-authority-http-contract-reconciliation.md) |
+| Separation and validation status (draft) | [Closure report](separation-closure-report.md), [Phase 4 record](phase4-execution-record.md) |
 | Hosted vs self-host topology | [hosted-vs-self-host-topology.md](hosted-vs-self-host-topology.md) |
 | Governance semantics (VALID / INVALID / BLOCKED) | [governance-semantics.md](governance-semantics.md) |
 | Governance execution flow | [governance-execution-flow.md](governance-execution-flow.md) |

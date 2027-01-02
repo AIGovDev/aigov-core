@@ -116,6 +116,40 @@ The [AIGov Integrations Hub](https://github.com/AIGovDev/aigov-integrations) ind
 
 The smolagents adapter governs only calls routed through its registered wrappers; arbitrary Python, shell, `CodeAgent`, or other unwrapped tools can bypass it. Its executor verifies Core's signed authorization before invoking the registered performer. Separately, the runtime governance overlay defaults to `off`; `shadow` does not change the top-level runtime verdict, while `enforced` requires an operator-managed tenant allowlist. The general `/v1/runtime/evaluate` endpoint does not intercept every agent action. Read the [enforcement guide](docs/governance/runtime_enforcement_gate.md) and [smolagents trust assumptions](docs/integrations/smolagents-trusted-execution.md).
 
+## Runtime enforcement gate (approval and authorization)
+
+Core enforces one consequential operation: a promotion of a model version (`model_promoted`). Nothing else is authorized, and any other
+write tool is refused. The gate works as follows:
+
+1. A human approver signs the promotion. An identity gateway attests the human. Core records the approval (`POST /v1/approvals`).
+2. Core issues a hybrid-signed authorization for that approval, bound to the exact arguments, tool, tenant, run and executor
+   audience (`POST /v1/authorizations`). When fencing is configured, the authorization carries the fencing epoch of the authority that
+   issued it, and Core refuses to issue unless the quorum confirms that epoch.
+3. The executor verifies the authorization against the pinned trust, checks the epoch with the quorum, and commits the operation at Core
+   (`POST /evidence`). The commit consumes the approval. Only a commit recorded in this call can lead to the side effect.
+4. A revocation (`POST /v1/approval-revocations`) is signed and persisted. A revoked approval authorizes nothing. A consumed approval is
+   not revocable.
+
+What the test suites verify (details in [docs/architecture/commit-semantics.md](docs/architecture/commit-semantics.md) and
+[docs/architecture/approval-authority-contract-evidence.md](docs/architecture/approval-authority-contract-evidence.md)):
+
+- One approval is consumed once across several Core processes on one database, including concurrent attempts and a host killed mid-flight.
+- A duplicate commit (the same authorization committed again, on the same or another host) never causes a second side effect from the
+  executor. The duplicate is confirmed by reading the record back from Core first.
+- A conflicting revocation reason for one approval is refused with HTTP 409; an identical retry is a replay that writes nothing.
+- An approval recorded before the hybrid contract is read-only and cannot authorize (`APPROVAL_LEGACY_REFUSED`).
+- With fencing configured, a stale authority's authorization is refused by the executor and by Core's commit, and a fenced Core with no
+  authority issues and commits nothing.
+
+What is not claimed:
+
+- Exactly-once external side effects. The executor guarantees at most once per recorded commit. A target that must apply each operation
+  exactly once needs its own idempotency on the `execution_key` the executor passes.
+- Production identity. The identity gateway in the test suites is a test stand-in. No production gateway is wired in this repository.
+- Other write tools, or arbitrary tool calls outside the `model_promoted` operation.
+- Production billing. Four Stripe tests that need a live test-mode credential are not run here (`NOT RUN — OUTSIDE SEPARATION CLOSURE
+  SCOPE`). A production billing release requires them.
+
 ## Verification and trust assumptions
 
 A valid hash-chain check means the supplied records are internally consistent with the chain head being checked. It does not, by itself, prove who created the records, that a real-world action occurred, or that the chain head came from a trusted party.

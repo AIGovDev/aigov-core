@@ -387,6 +387,27 @@ class PostgresExecutionStore:
                 },
             )
 
+    def record_commit(self, *, authorization_id: str, now: str, actor: str, event: str = "commit_recorded") -> None:
+        """Appends to this store's history that a commit of the authorization was seen, without a state change. ``commit_recorded``: this
+        executor's own NEW commit (recovery may then resume its side effect). ``duplicate_commit``: an earlier attempt's commit, which is
+        never a reason to perform. The reservation state is unchanged."""
+        if event not in ("commit_recorded", "duplicate_commit"):
+            raise ValueError(event)
+        with self._txn() as cur:
+            state, _fence, _ = self._state_of(cur, authorization_id, lock=True)
+            if state != State.RESERVED.value:
+                raise ValueError(f"commit recorded in state {state}")
+            self._append(cur, authorization_id=authorization_id, event=event, from_state=state, to_state=state,
+                         actor=actor, ts_utc=now, detail={"by": actor})
+
+    def commit_recorded_here(self, authorization_id: str) -> bool:
+        with self._txn() as cur:
+            cur.execute(
+                "SELECT 1 FROM execution_events WHERE authorization_id = %s AND event = 'commit_recorded' LIMIT 1",
+                (authorization_id,),
+            )
+            return cur.fetchone() is not None
+
     def mark_outcome_unknown(
         self,
         *,
@@ -572,52 +593,6 @@ class PostgresExecutionStore:
             receipt_event_id=receipt_event_id,
             now=datetime.now(UTC).isoformat(),
         )
-
-    def reconcile(
-        self,
-        *,
-        authorization_id: str,
-        outcome: str,
-        evidence: dict[str, Any],
-        now: str,
-        actor: str,
-        receipt_event_id: str,
-    ) -> None:
-        """Apply verified reconciliation evidence. Refuses evidence that was already applied, in any tenant."""
-        with self._txn() as cur:
-            state, _f, _o = self._state_of(cur, authorization_id, lock=True)
-            check_transition(state, State.RECONCILED)
-            digest = evidence["evidence_sha256"]
-            cur.execute(
-                "SELECT 1 FROM execution_events WHERE detail_json::jsonb ->> 'evidence_sha256' = %s LIMIT 1",
-                (digest,),
-            )
-            if cur.fetchone():
-                raise ExecutionStoreError("this evidence has already been applied")
-            cur.execute(
-                "UPDATE executions SET state = %s, reconciled_outcome = %s, receipt_state = %s, "
-                "receipt_event_id_pending = %s, finished_at_utc = %s WHERE authorization_id = %s AND tenant_id = %s",
-                (
-                    State.RECONCILED.value,
-                    outcome,
-                    ReceiptState.PENDING.value,
-                    receipt_event_id,
-                    now,
-                    authorization_id,
-                    self._tenant,
-                ),
-            )
-            self._append(
-                cur,
-                authorization_id=authorization_id,
-                event="reconciled",
-                from_state=state,
-                to_state=State.RECONCILED.value,
-                actor=actor,
-                ts_utc=now,
-                detail={**evidence, "receipt_event_id": receipt_event_id},
-            )
-            self._fault_point("reconcile_before_commit")
 
     def escalate(self, *, authorization_id: str, actor: str, now: str, reason: str, evidence: dict[str, Any]) -> None:
         with self._txn() as cur:

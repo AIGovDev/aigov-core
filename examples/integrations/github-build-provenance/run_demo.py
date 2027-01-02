@@ -1,5 +1,9 @@
 """Gate a real GitHub-attested artifact before a synthetic, runner-local commit."""
 
+# UNAVAILABLE under the hybrid authorization contract. This example uses the retired approval, authorization or key path.
+# It stops before doing anything. Status and the migration plan: examples/HYBRID_CONTRACT_STATUS.md.
+raise ImportError("unavailable under the hybrid authorization contract: see examples/HYBRID_CONTRACT_STATUS.md")
+
 import argparse
 import hashlib
 import json

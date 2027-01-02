@@ -1,3 +1,7 @@
+> **RETIRED: historical artifact, not a supported quickstart.** This example used the generic-write and legacy approval path, which
+> Core refuses under the hybrid authorization contract (`run.py` stops before doing anything). It is kept unchanged as a record of the
+> earlier contract, and it is not migrated. The supported quickstart is [`../model-promotion-quickstart`](../model-promotion-quickstart/README.md).
+
 # Five-minute agent authorization quickstart (Linux x86-64)
 
 Permission is all you need.

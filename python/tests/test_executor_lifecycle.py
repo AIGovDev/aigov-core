@@ -21,16 +21,6 @@ from pathlib import Path
 import pytest
 from aigov_py.trusted.lifecycle import InvalidTransition
 from aigov_py.trusted.receipts import deliver_pending
-from aigov_py.trusted.reconcile import (
-    RECON_DOMAIN,
-    ReconcilerRegistry,
-    ReconciliationRefused,
-    apply_escalation,
-    apply_reconciliation,
-    escalation_payload,
-    make_payload,
-    sign_evidence,
-)
 from aigov_py.trusted.store import (
     ExecutionStore,
     ExecutionStoreError,
@@ -78,7 +68,7 @@ def _job(
         "db": str(db),
         "core": str(core),
         "effects": str(effects),
-        "public_key": pub,
+        "trust": pub,
         "run_id": h.RUN,
         "arguments": h.ARGS,
         "signed": signed,
@@ -307,7 +297,7 @@ def _one_execution(tmp: Path):  # type: ignore[no-untyped-def]
     core = h.FileCore(core_path)
     signed = h.signed_authorization(seed)
     perform = h.SideEffects(effects).performer()
-    ex = h.make_executor(db=db, core=core, public_key=pub, performer=perform)
+    ex = h.make_executor(db=db, core=core, trust=pub, performer=perform)
     out = ex.execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed)
     return db, core, out, signed, ex
 
@@ -320,7 +310,8 @@ def test_a_normal_execution_leaves_an_ordered_hashed_history():
         )
         store = ExecutionStore(db)
         events = [e["event"] for e in store.events(out.authorization_id)]
-        assert events == ["reserved", "started", "finished", "receipt_recorded"]
+        # commit_recorded: this executor's own new commit is in its history before the side effect (resume needs it).
+        assert events == ["reserved", "commit_recorded", "started", "finished", "receipt_recorded"]
         ok, _detail = store.verify_history()
         assert ok
         assert len(core.receipts_for(out.authorization_id)) == 1
@@ -387,14 +378,14 @@ def test_a_second_worker_cannot_start_or_reserve_the_same_execution():
         first = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             worker_id="worker-a",
         )
         second = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             worker_id="worker-b",
         )
@@ -404,10 +395,11 @@ def test_a_second_worker_cannot_start_or_reserve_the_same_execution():
         again = second.execute(
             run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed
         )
-        # Core already records a receipt for this authorization, so its status check refuses the second use before
-        # the local reservation is even attempted. Both refusals are correct; the status check is the earlier one.
+        # The local reservation already exists for this authorization, so the second worker is refused before any side effect
+        # (authorization_replayed). Core is not asked again: the retired status check is gone. The reservation is the single-use
+        # guard, and the receipt, once recorded, closes it.
         assert (
-            not again.executed and again.reason == "authorization_receipt_recorded"
+            not again.executed and again.reason == "authorization_replayed"
         ), again.reason
         assert h.SideEffects(effects).count() == 1
 
@@ -420,7 +412,7 @@ def test_an_ambiguous_outcome_is_never_retried():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(raise_inside=True),
         )
         out = ex.execute(
@@ -451,14 +443,14 @@ def test_a_revoked_reservation_is_closed_without_any_action():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             clock=lambda: clock["t"],
         )
         h_crashed = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             fault=exit_at("after_reserve"),
         )
@@ -488,7 +480,7 @@ def test_stored_arguments_that_do_not_match_the_digest_are_never_performed():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             fault=exit_at("after_reserve"),
         )
@@ -504,7 +496,7 @@ def test_stored_arguments_that_do_not_match_the_digest_are_never_performed():
         clean = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
         )
         actions = clean.recover()
@@ -523,7 +515,7 @@ def test_core_unavailable_during_recovery_performs_nothing():
         crashed = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             fault=exit_at("after_reserve"),
         )
@@ -535,7 +527,7 @@ def test_core_unavailable_during_recovery_performs_nothing():
         ex = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
         )
         actions = ex.recover()
@@ -556,7 +548,7 @@ def test_a_live_worker_is_not_mistaken_for_a_dead_one():
         crashed = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
             lease_seconds=300,
             fault=exit_at("before_side_effect"),
@@ -568,7 +560,7 @@ def test_a_live_worker_is_not_mistaken_for_a_dead_one():
         other = h.make_executor(
             db=db,
             core=core,
-            public_key=pub,
+            trust=pub,
             performer=h.SideEffects(effects).performer(),
         )
         actions = other.recover()
@@ -831,268 +823,11 @@ def _unknown_execution(tmp: Path):  # type: ignore[no-untyped-def]
     ex = h.make_executor(
         db=db,
         core=core,
-        public_key=pub,
+        trust=pub,
         performer=h.SideEffects(effects).performer(raise_inside=True),
     )
     out = ex.execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed)
     return db, core, effects, pub, out.authorization_id
-
-
-def _registry(identity: str, seed_b64: str) -> ReconcilerRegistry:
-    pub = base64.b64encode(
-        bytes(SigningKey(base64.b64decode(seed_b64)).verify_key)
-    ).decode("ascii")
-    return ReconcilerRegistry(keys={identity: pub})
-
-
-def _operator_key() -> tuple[str, str]:
-    sk = SigningKey.generate()
-    return "ops@acme.example", base64.b64encode(bytes(sk)).decode("ascii")
-
-
-def _evidence(
-    db: Path,
-    auth: str,
-    seed_b64: str,
-    identity: str,
-    outcome: str = "succeeded",
-    **overrides,
-):  # type: ignore[no-untyped-def]
-    row = ExecutionStore(db).row(auth)
-    payload = make_payload(
-        row,
-        outcome=outcome,
-        external_reference="order-7781",
-        external_evidence=b"bank statement line 42: paid",
-        reconciler=identity,
-        observed_at_utc=datetime.now(UTC).isoformat(),
-    )
-    payload.update(overrides)
-    return sign_evidence(payload, seed_b64)
-
-
-def test_valid_signed_evidence_reconciles_and_the_receipt_follows():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, core, effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        signed = _evidence(db, auth, seed, identity, outcome="succeeded")
-        evidence = apply_reconciliation(
-            ExecutionStore(db),
-            signed,
-            registry,
-            receipt_event_id="execution_receipt-rec1",
-        )
-        assert evidence["outcome"] == "succeeded"
-        row = ExecutionStore(db).row(auth)
-        assert row["state"] == "reconciled" and row["receipt_state"] == "pending"
-        assert [r["recorded"] for r in deliver_pending(ExecutionStore(db), core)] == [
-            True
-        ]
-        receipt = core.receipts_for(auth)[0]["payload"]
-        assert receipt["outcome"] == "reconciled:succeeded"
-        history = [e["event"] for e in ExecutionStore(db).events(auth)]
-        assert history.index("outcome_unknown") < history.index("reconciled"), (
-            "the earlier entries are kept"
-        )
-        assert h.SideEffects(effects).count() == 1, (
-            "reconciliation never performs the action"
-        )
-
-
-def test_forged_evidence_claiming_a_registered_reconciler_is_rejected():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        _, attacker_seed = _operator_key()
-        forged = _evidence(db, auth, attacker_seed, identity)
-        with pytest.raises(ReconciliationRefused) as exc:
-            apply_reconciliation(
-                ExecutionStore(db),
-                forged,
-                registry,
-                receipt_event_id="execution_receipt-x",
-            )
-        assert exc.value.reason == "reconciliation_signature_invalid"
-        assert ExecutionStore(db).row(auth)["state"] == "reconciliation_required"
-
-
-def test_altered_evidence_is_rejected():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        signed = _evidence(db, auth, seed, identity, outcome="failed")
-        signed["payload"]["outcome"] = "succeeded"
-        with pytest.raises(ReconciliationRefused) as exc:
-            apply_reconciliation(
-                ExecutionStore(db),
-                signed,
-                registry,
-                receipt_event_id="execution_receipt-x",
-            )
-        assert exc.value.reason == "reconciliation_signature_invalid"
-
-
-def test_an_unlisted_reconciler_is_not_authorized_even_with_a_valid_key():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry("someone-else@acme.example", seed)
-        signed = _evidence(db, auth, seed, identity)
-        with pytest.raises(ReconciliationRefused) as exc:
-            apply_reconciliation(
-                ExecutionStore(db),
-                signed,
-                registry,
-                receipt_event_id="execution_receipt-x",
-            )
-        assert exc.value.reason == "reconciler_not_authorized"
-
-
-def test_evidence_bound_to_another_execution_is_rejected():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        signed = _evidence(db, auth, seed, identity, tool_name="delete_everything")
-        signed = sign_evidence(
-            signed["payload"], seed
-        )  # signed correctly, but the binding is wrong
-        with pytest.raises(ReconciliationRefused) as exc:
-            apply_reconciliation(
-                ExecutionStore(db),
-                signed,
-                registry,
-                receipt_event_id="execution_receipt-x",
-            )
-        assert exc.value.reason == "reconciliation_binding_mismatch"
-
-
-def test_the_same_evidence_cannot_be_applied_twice():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        signed = _evidence(db, auth, seed, identity)
-        apply_reconciliation(
-            ExecutionStore(db), signed, registry, receipt_event_id="execution_receipt-a"
-        )
-        with pytest.raises(ReconciliationRefused) as exc:
-            apply_reconciliation(
-                ExecutionStore(db),
-                signed,
-                registry,
-                receipt_event_id="execution_receipt-b",
-            )
-        assert exc.value.reason == "reconciliation_not_required"
-
-
-def test_a_not_executed_finding_closes_the_authorization_without_repeating_it():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, core, effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        signed = _evidence(db, auth, seed, identity, outcome="not_executed")
-        apply_reconciliation(
-            ExecutionStore(db), signed, registry, receipt_event_id="execution_receipt-n"
-        )
-        deliver_pending(ExecutionStore(db), core)
-        assert (
-            core.receipts_for(auth)[0]["payload"]["outcome"]
-            == "reconciled:not_executed"
-        )
-        assert h.SideEffects(effects).count() == 1, (
-            "not_executed does not run the action again"
-        )
-
-
-def test_evidence_observed_before_the_reservation_or_in_the_future_is_rejected():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        early = _evidence(
-            db, auth, seed, identity, observed_at_utc="2001-01-01T00:00:00+00:00"
-        )
-        with pytest.raises(ReconciliationRefused) as exc:
-            apply_reconciliation(
-                ExecutionStore(db),
-                early,
-                registry,
-                receipt_event_id="execution_receipt-e",
-            )
-        assert exc.value.reason == "reconciliation_timestamp_invalid"
-        future = _evidence(
-            db,
-            auth,
-            seed,
-            identity,
-            observed_at_utc=(datetime.now(UTC) + timedelta(days=1)).isoformat(),
-        )
-        with pytest.raises(ReconciliationRefused) as exc2:
-            apply_reconciliation(
-                ExecutionStore(db),
-                future,
-                registry,
-                receipt_event_id="execution_receipt-f",
-            )
-        assert exc2.value.reason == "reconciliation_timestamp_invalid"
-
-
-def test_reconciliation_interrupted_before_commit_applies_nothing_and_a_retry_applies_once():
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        db, _core, effects, _pub, auth = _unknown_execution(tmp)
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        signed = _evidence(db, auth, seed, identity)
-        job = {
-            "step": "reconcile",
-            "db": str(db),
-            "envelope": signed,
-            "registry": {"reconcilers": registry.keys},
-        }
-        code, _ = h.run_child({**job, "crash_at": "reconcile_before_commit"}, tmp)
-        assert code == 137, "the process died inside the reconciliation transaction"
-        assert ExecutionStore(db).row(auth)["state"] == "reconciliation_required"
-        assert "reconciled" not in [e["event"] for e in ExecutionStore(db).events(auth)]
-        assert ExecutionStore(db).verify_history()[0]
-        code2, out = h.run_child(job, tmp)
-        assert code2 == 0 and json.loads(out)["reconciled"] == auth
-        assert ExecutionStore(db).row(auth)["state"] == "reconciled"
-        assert [e["event"] for e in ExecutionStore(db).events(auth)].count(
-            "reconciled"
-        ) == 1
-        assert h.SideEffects(effects).count() == 1
-
-
-def test_signed_escalation_is_recorded_and_changes_no_state():
-    with tempfile.TemporaryDirectory() as tmp:
-        db, _core, _effects, _pub, auth = _unknown_execution(Path(tmp))
-        identity, seed = _operator_key()
-        registry = _registry(identity, seed)
-        payload = escalation_payload(
-            ExecutionStore(db).row(auth),
-            reason="bank says two payments exist",
-            reconciler=identity,
-            observed_at_utc=datetime.now(UTC).isoformat(),
-        )
-        apply_escalation(ExecutionStore(db), sign_evidence(payload, seed), registry)
-        assert ExecutionStore(db).row(auth)["state"] == "reconciliation_required"
-        assert "escalated" in [e["event"] for e in ExecutionStore(db).events(auth)]
-        with pytest.raises(ReconciliationRefused):
-            apply_escalation(
-                ExecutionStore(db), sign_evidence(payload, _operator_key()[1]), registry
-            )
-
-
-def test_the_reconciliation_domain_is_not_the_authorization_domain():
-    assert RECON_DOMAIN != b"aigov.execution_authorization.v1\x00"
-
-
-# --- visibility ----------------------------------------------------------------------------------------------------
 
 
 def test_the_report_counts_every_state_and_measures_latency_from_history():
@@ -1160,91 +895,6 @@ def _cli(*args: str) -> tuple[int, dict]:
     )
 
 
-def test_the_operator_command_line_reconciles_signed_evidence_and_refuses_forgery():
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        db, core, effects, pub, auth = _unknown_execution(tmp)
-        identity, seed = _operator_key()
-        seed_file = tmp / "reconciler.json"
-        seed_file.write_text(json.dumps({"identity": identity, "seed_b64": seed}))
-        registry = tmp / "registry.json"
-        registry.write_text(
-            json.dumps(
-                {"reconcilers": {identity: _registry(identity, seed).keys[identity]}}
-            )
-        )
-        proof = tmp / "proof.txt"
-        proof.write_text("bank statement: paid")
-
-        code, signed = _cli(
-            "sign-evidence",
-            "--db",
-            str(db),
-            "--seed-file",
-            str(seed_file),
-            "--authorization-id",
-            auth,
-            "--outcome",
-            "succeeded",
-            "--external-reference",
-            "order-1",
-            "--evidence-file",
-            str(proof),
-        )
-        assert code == 0
-        env = tmp / "signed.json"
-        env.write_text(json.dumps(signed))
-        code, applied = _cli(
-            "reconcile",
-            "--db",
-            str(db),
-            "--registry",
-            str(registry),
-            "--evidence-file",
-            str(env),
-        )
-        assert code == 0 and applied["outcome"] == "succeeded"
-
-        # a second execution, and an envelope signed by a key the registry does not hold
-        db2, *_rest = _unknown_execution(tmp / "second")
-        auth2 = ExecutionStore(db2).unresolved()[0]["authorization_id"]
-        _, attacker = _operator_key()
-        forged_file = tmp / "forged-seed.json"
-        forged_file.write_text(json.dumps({"identity": identity, "seed_b64": attacker}))
-        code_forged, forged_env = _cli(
-            "sign-evidence",
-            "--db",
-            str(db2),
-            "--seed-file",
-            str(forged_file),
-            "--authorization-id",
-            auth2,
-            "--outcome",
-            "succeeded",
-            "--external-reference",
-            "x",
-            "--evidence-file",
-            str(proof),
-        )
-        forged = tmp / "forged.json"
-        forged.write_text(json.dumps(forged_env))
-        code_refused, refused = _cli(
-            "reconcile",
-            "--db",
-            str(db2),
-            "--registry",
-            str(registry),
-            "--evidence-file",
-            str(forged),
-        )
-        assert (
-            code_forged == 0
-            and code_refused == 2
-            and refused["refused"] == "reconciliation_signature_invalid"
-        )
-        assert ExecutionStore(db2).row(auth2)["state"] == "reconciliation_required"
-
-
 def test_the_operator_command_line_reports_status_and_refuses_a_missing_store():
     with tempfile.TemporaryDirectory() as tmp:
         db = Path(tmp) / "fresh.sqlite"
@@ -1273,10 +923,10 @@ def test_the_performer_receives_a_stable_idempotency_key_for_each_authorization(
             seen.append(execution_id)
             return {"success": True, "data": {}, "blocked_reason": None}
 
-        crashed = h.make_executor(db=db, core=core, public_key=pub, performer=recording, fault=exit_at("after_reserve"))
+        crashed = h.make_executor(db=db, core=core, trust=pub, performer=recording, fault=exit_at("after_reserve"))
         with pytest.raises(SystemExit):
             crashed.execute(run_id=h.RUN, tool=h.TOOL.name, arguments=h.ARGS, signed=signed)
-        h.make_executor(db=db, core=core, public_key=pub, performer=recording).recover()
+        h.make_executor(db=db, core=core, trust=pub, performer=recording).recover()
         assert seen == [execution_key(auth)], "the resumed call carries the same key the first attempt would have"
         assert execution_key(auth).startswith("exe_") and len(execution_key(auth)) == 36
 
@@ -1297,7 +947,7 @@ def test_materialized_arguments_are_checked_before_the_side_effect(
     signed = h.signed_authorization(seed)
     side_effects = h.SideEffects(effects)
     executor = h.make_executor(
-        db=db, core=core, public_key=pub, performer=side_effects.performer()
+        db=db, core=core, trust=pub, performer=side_effects.performer()
     )
 
     changed = {**h.ARGS, field: replacement}
@@ -1305,7 +955,8 @@ def test_materialized_arguments_are_checked_before_the_side_effect(
         run_id=h.RUN, tool=h.TOOL.name, arguments=changed, signed=signed
     )
     assert not denied.executed
-    assert denied.reason == "authorization_arguments_mismatch"
+    # The reference verifier's stable reason for a binding that does not match (hybrid.py: argument_mismatch).
+    assert denied.reason == "argument_mismatch"
     assert side_effects.count() == 0
 
     accepted = executor.execute(

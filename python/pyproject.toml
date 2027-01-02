@@ -42,6 +42,8 @@ server = [
   "fastapi>=0.168.4",
   "uvicorn>=0.58.0"
 ]
+# The smolagents adapter tests (tests/test_smolagents_adapter.py) need this release. Pinned, so the adapter is tested against one version.
+smolagents = ["smolagents==1.26.1"]
 dev = [
   "pytest>=9.2.0",
   "pytest-timeout==2.4.0",

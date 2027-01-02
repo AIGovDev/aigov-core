@@ -9,8 +9,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-import cla_corporate
-
 API = "https://api.github.com"
 ALLOWLIST = {("monikadvorackova", 95243292)}
 # Maps each exempted bot login to its verified GitHub numeric account ID.
@@ -232,16 +230,7 @@ def audit(repo, number):
         raise AuditError("Conflicting PR submitter identity")
     names[login] = uid
     signed = signatures(repo)
-    try:
-        missing = sorted(
-            login for login, uid in names.items()
-            if (login.casefold(), uid) not in ALLOWLIST
-            and not (login in BOT_IDENTITY_MAP and uid == BOT_IDENTITY_MAP[login])
-            and (login.casefold(), uid) not in signed
-            and not cla_corporate.approved(repo, login, uid, get)
-        )
-    except ValueError as exc:
-        raise AuditError(str(exc)) from exc
+    missing = sorted(login for login, uid in names.items() if (login.casefold(), uid) not in ALLOWLIST and not (login in BOT_IDENTITY_MAP and uid == BOT_IDENTITY_MAP[login]) and (login.casefold(), uid) not in signed)
     return {"approved": not missing, "authors": sorted(names), "unsigned": missing,
             "mode": "shadow-only", "legacy_signatures": True}
 

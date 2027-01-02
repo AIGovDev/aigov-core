@@ -29,6 +29,8 @@ pub const AUTH_SCHEMA: &str = "aigov.execution_authorization.v2";
 pub const AUTH_PURPOSE: &str = "execution_authorization";
 pub const REVOCATION_SCHEMA: &str = "aigov.authorization_revocation.v1";
 pub const REVOCATION_PURPOSE: &str = "authorization_revocation";
+pub const APPROVAL_REVOCATION_SCHEMA: &str = "aigov.approval_revocation.v1";
+pub const APPROVAL_REVOCATION_PURPOSE: &str = "approval_revocation";
 
 /// A signed artifact: the envelope and the payload it signs.
 #[derive(Debug, Clone, PartialEq)]
@@ -188,10 +190,13 @@ pub struct AuthorizationFields<'a> {
     pub approval_id: &'a str,
     pub issued_at_utc: &'a str,
     pub expires_at_utc: &'a str,
+    /// The fencing epoch the authorization was issued under, when fencing is configured on the issuing Core (I5). Absent otherwise,
+    /// so an authorization issued without fencing keeps its exact signed bytes.
+    pub fencing_epoch: Option<u64>,
 }
 
 pub fn build_authorization(f: &AuthorizationFields) -> Value {
-    json!({
+    let mut payload = json!({
         "schema": AUTH_SCHEMA,
         "authorization_id": f.authorization_id,
         "tenant_id": f.tenant,
@@ -202,7 +207,11 @@ pub fn build_authorization(f: &AuthorizationFields) -> Value {
         "approval_id": f.approval_id,
         "issued_at_utc": f.issued_at_utc,
         "expires_at_utc": f.expires_at_utc,
-    })
+    });
+    if let Some(epoch) = f.fencing_epoch {
+        payload["fencing_epoch"] = json!(epoch);
+    }
+    payload
 }
 
 pub fn sign_authorization(payload: &Value, s: &CheckpointSigner) -> Result<Signed, String> {
@@ -221,6 +230,10 @@ pub struct Times {
 pub struct KnownState {
     pub revoked: HashSet<String>,
     pub consumed: HashSet<String>,
+    /// Approval ids revoked for the tenant as of the verifier time (aigov.approval_revocation.v1).
+    pub revoked_approvals: HashSet<String>,
+    /// The current fencing authority epoch, read from the quorum by the verifier. `None` when fencing is not configured (I5, I6).
+    pub current_epoch: Option<u64>,
 }
 
 /// Verify an authorization for a call, given the approval it names. Returns the authorization id on acceptance.
@@ -259,6 +272,15 @@ pub fn verify_authorization(
     if now >= expires {
         return Err("authorization_expired".to_string());
     }
+    // Fencing (I5, I6): with fencing configured the epoch must be present and equal to the current authority epoch. Without fencing
+    // an epoch is refused, since this node cannot confirm it.
+    match (state.current_epoch, p.get("fencing_epoch")) {
+        (None, None) => {}
+        (None, Some(_)) => return Err("fencing_unconfigured".to_string()),
+        (Some(_), None) => return Err("fencing_epoch_missing".to_string()),
+        (Some(current), Some(epoch)) if epoch.as_u64() == Some(current) => {}
+        (Some(_), Some(_)) => return Err("fencing_epoch_stale".to_string()),
+    }
     if revoked.contains(&id) {
         return Err("authorization_revoked".to_string());
     }
@@ -268,6 +290,10 @@ pub fn verify_authorization(
     verify_approval(approval, trust, now, key_time, action)?;
     if p["approval_id"].as_str() != approval.payload["approval_id"].as_str() {
         return Err("approval_mismatch".to_string());
+    }
+    let approval_id = approval.payload["approval_id"].as_str().unwrap_or_default();
+    if state.revoked_approvals.contains(approval_id) {
+        return Err("approval_revoked".to_string());
     }
     if expires
         > check_time(
@@ -302,6 +328,11 @@ pub fn sign_revocation(payload: &Value, s: &CheckpointSigner) -> Result<Signed, 
     sign_as(REVOCATION_PURPOSE, payload, s)
 }
 
+/// Signs an approval revocation with the `approval_revocation` purpose.
+pub fn sign_approval_revocation(payload: &Value, s: &CheckpointSigner) -> Result<Signed, String> {
+    sign_as(APPROVAL_REVOCATION_PURPOSE, payload, s)
+}
+
 /// The authorization ids a revocation takes effect for, at the verifier's time. Not-yet-effective revocations contribute nothing.
 pub fn revoked_ids(
     r: &Signed,
@@ -333,10 +364,94 @@ pub fn revoked_ids(
         .collect())
 }
 
+/// The approval revocation payload. Signed with the `approval_revocation` purpose by a Core key, never by the Compliance Engine.
+/// The longest revocation reason persisted in the signed artifact.
+pub const MAX_REVOCATION_REASON_BYTES: usize = 256;
+
+/// An approval revocation that persists its reason (contract 4.6): a repeat of the same revocation is identified by the reason it
+/// recorded, so an identical retry is a replay and a different one is a conflict. The reason is covered by the signature.
+pub fn build_approval_revocation_with_reason(
+    revocation_id: &str,
+    tenant: &str,
+    approval_ids: &[&str],
+    effective_at_utc: &str,
+    reason: &str,
+) -> Value {
+    let mut payload = build_approval_revocation(revocation_id, tenant, approval_ids, effective_at_utc);
+    payload["reason"] = json!(reason);
+    payload
+}
+
+pub fn build_approval_revocation(revocation_id: &str, tenant: &str, approval_ids: &[&str], effective_at_utc: &str) -> Value {
+    let mut ids: Vec<&str> = approval_ids.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    json!({
+        "schema": APPROVAL_REVOCATION_SCHEMA,
+        "revocation_id": revocation_id,
+        "tenant_id": tenant,
+        "revoked_approval_ids": ids,
+        "effective_at_utc": effective_at_utc,
+    })
+}
+
+/// The approval ids an approval revocation takes effect for, at the verifier time. Not-yet-effective revocations contribute nothing.
+pub fn approval_revoked_ids(r: &Signed, trust: &TrustStore, now: DateTime<Utc>, key_time: DateTime<Utc>, tenant: &str) -> Result<HashSet<String>, String> {
+    verify_envelope_checked(r, APPROVAL_REVOCATION_PURPOSE, APPROVAL_REVOCATION_SCHEMA, trust, now, key_time)
+        .map_err(|e| format!("approval revocation: {e}"))?;
+    if r.payload["tenant_id"].as_str() != Some(tenant) {
+        return Err("approval revocation: tenant_mismatch".to_string());
+    }
+    if check_time(r.payload["effective_at_utc"].as_str().unwrap_or_default())? > now {
+        return Ok(HashSet::new());
+    }
+    let ids = r.payload["revoked_approval_ids"].as_array().ok_or("approval revocation: malformed id list")?;
+    ids.iter()
+        .map(|v| v.as_str().map(str::to_string).ok_or_else(|| "approval revocation: malformed id list".to_string()))
+        .collect()
+}
+
 /// SHA-256 of canonical JSON bytes, hex. Used for receipts that bind an authorization to the event it allowed.
 pub fn authorization_digest(a: &Signed) -> Result<String, String> {
     let bytes = crate::canonical_json::canonical_json_bytes(
         &json!({"envelope": a.envelope, "payload": a.payload}),
     );
     Ok(hex::encode(Sha256::digest(bytes)))
+}
+
+#[cfg(test)]
+mod approval_revocation_vector_tests {
+    use super::*;
+    use crate::crypto_trust::load_trust;
+
+    const VECTORS: &str = include_str!("../../contracts/approval-revocation/vectors.json");
+
+    fn at(s: &str) -> DateTime<Utc> {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn every_shared_approval_revocation_vector_matches_the_expectation() {
+        let doc: Value = serde_json::from_str(VECTORS).unwrap();
+        assert_eq!(doc["purpose"], APPROVAL_REVOCATION_PURPOSE);
+        for case in doc["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let trust = load_trust(&case["trust"]).unwrap();
+            let now = at(case["now_utc"].as_str().unwrap());
+            let tenant = case["tenant"].as_str().unwrap();
+            let artifact = Signed {
+                envelope: case["artifact"]["envelope"].clone(),
+                payload: case["artifact"]["payload"].clone(),
+            };
+            let observed = match approval_revoked_ids(&artifact, &trust, now, now, tenant) {
+                Ok(ids) => {
+                    let mut v: Vec<String> = ids.into_iter().collect();
+                    v.sort();
+                    json!({"result": "revoked", "approval_ids": v})
+                }
+                Err(_) => json!({"result": "refused"}),
+            };
+            assert_eq!(observed, case["expected"], "vector {name}");
+        }
+    }
 }

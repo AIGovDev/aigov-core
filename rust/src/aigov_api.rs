@@ -65,6 +65,8 @@ pub struct AppState {
     pub started_at: ProcessStartedAt,
     /// Signed checkpoints and independent anchoring on the PostgreSQL ledger. `None` unless configured (checkpoint_runtime.rs).
     pub checkpoint_runtime: Option<std::sync::Arc<crate::checkpoint_runtime::CheckpointRuntime>>,
+    /// The versioned approval authority (`/v1`). `None` unless an authorization key is configured; the endpoints then refuse (fail closed).
+    pub approval_authority: Option<std::sync::Arc<crate::approval_api::ApprovalAuthority>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -258,6 +260,10 @@ pub fn enforce_policy_file_trust(
 }
 
 pub async fn build_app_state() -> Result<AppState, String> {
+    // First: a retired signing configuration refuses startup before any other setting is read.
+    crate::execution_authorization::refuse_retired_signing_configuration(|k| std::env::var(k).ok())?;
+    // The trust manifest's configuration is checked here, before any connection. Its verification and anchoring run once the pool exists.
+    crate::trust_manifest_startup::settings_from(|k| std::env::var(k).ok())?;
     let deployment_env = aigov_environment::resolve_from_env()?;
     refuse_fault_injection_outside_test(deployment_env)?;
     // Fail closed: a limit that cannot be read stops startup, before any other configuration is used.
@@ -307,13 +313,6 @@ pub async fn build_app_state() -> Result<AppState, String> {
         ));
     }
     crate::oidc::init_from_env(deployment_env)?;
-    crate::execution_authorization::init_from_env()?;
-    if crate::execution_authorization::enabled() && !crate::principals::principals_configured() {
-        return Err(
-            "Invalid configuration: execution authorization requires AIGOV_PRINCIPALS_JSON (separate agent, approver, and executor keys)"
-                .to_string(),
-        );
-    }
     let pool = pool_from_env().await?;
     if ledger_backend == LedgerBackend::Postgres
         && crate::db::postgres_url_configured_nonempty().is_err()
@@ -336,8 +335,23 @@ pub async fn build_app_state() -> Result<AppState, String> {
     // Fail closed: an inconsistent checkpoint or witness configuration stops startup.
     let checkpoint_runtime =
         crate::checkpoint_runtime::CheckpointRuntime::from_env()?.map(std::sync::Arc::new);
+    // The authorization trust comes only from a verified manifest accepted against the PostgreSQL freshness anchor. A refusal stops
+    // startup before any authorization key is loaded. A refused manifest writes nothing.
+    let installed_trust =
+        crate::trust_manifest_startup::install_from_env(&pool, chrono::Utc::now()).await?;
+    let approval_authority = crate::approval_api::ApprovalAuthority::from_env(
+        chrono::Utc::now(),
+        installed_trust.map(|i| (i.trust, i.identity)),
+    )?
+    .map(std::sync::Arc::new);
+    // Outbox reconciliation at startup: approval revocations committed before a restart whose evidence was not yet written are recorded now.
+    // A failure is logged, not fatal: the revocations themselves are in force, and the next reconciliation retries.
+    if let Err(e) = crate::pg_authorization::reconcile_approval_revocation_evidence(&pool).await {
+        eprintln!("approval revocation evidence reconciliation at startup: {e}");
+    }
     Ok(AppState {
         checkpoint_runtime,
+        approval_authority,
         request_limits,
         deployment_env,
         ledger_backend,
@@ -397,6 +411,7 @@ pub fn build_router(state: AppState) -> Router {
     let limits = state.request_limits;
     let shedder = crate::request_limits::Shedder::new(limits.max_concurrent);
     let ledger_routes = Router::new()
+        .merge(crate::approval_api::routes())
         .route("/evidence", post(post_evidence))
         .route("/governance-preview", post(post_governance_preview))
         .route("/bundle", get(get_bundle_query))
@@ -454,7 +469,7 @@ pub fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-async fn resolve_tenant(
+pub(crate) async fn resolve_tenant(
     st: &AppState,
     headers: &HeaderMap,
     extensions: &axum::http::Extensions,
@@ -671,7 +686,6 @@ async fn get_execution_authorization_status(
     let approval_event_id = field("approval_event_id");
     // File mode: the expiry stamped on the event, judged by this host's clock (as before). Database mode: the expiry the
     // transaction stored from the database clock, judged by the database clock.
-    let mut key_revoked = false;
     let mut status_epoch_stale = false;
     let (expires_at, now, expired) = match st.ledger_backend {
         LedgerBackend::Filesystem => {
@@ -744,48 +758,6 @@ async fn get_execution_authorization_status(
             }
             let expired = expires.is_none_or(|e| now >= e);
             let expires_at = expires.map(|e| e.to_rfc3339()).unwrap_or_default();
-            // The signing key's state in the registry, as of this check. A key revoked after the authorization was issued (at its
-            // compromise time, or at its revocation time when no compromise time is recorded) makes the authorization invalid.
-            if let Some(json) = &authorization_json {
-                let signed: Value = serde_json::from_str(json).unwrap_or(Value::Null);
-                let kid = signed["payload"]["signing_key_id"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
-                let issued_at = signed["payload"]["issued_at_utc"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
-                if !kid.is_empty() {
-                    match crate::execution_authorization::registry_key_record(&kid).await {
-                        Ok(Some(rec)) if rec.status == "revoked" => {
-                            let effective = rec
-                                .compromised_from_utc
-                                .clone()
-                                .or(rec.revoked_at_utc.clone())
-                                .unwrap_or_default();
-                            let issued_t = chrono::DateTime::parse_from_rfc3339(&issued_at).ok();
-                            let effective_t = chrono::DateTime::parse_from_rfc3339(&effective).ok();
-                            if let (Some(i), Some(e)) = (issued_t, effective_t) {
-                                if i >= e {
-                                    key_revoked = true;
-                                }
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(e) => {
-                            return api_error(
-                                StatusCode::SERVICE_UNAVAILABLE,
-                                "KEY_REGISTRY_UNAVAILABLE",
-                                &e,
-                                "The key registry could not be verified. Retry when it is current on this host.",
-                                None,
-                            )
-                            .into_response();
-                        }
-                    }
-                }
-            }
             (expires_at, now, expired)
         }
     };
@@ -806,8 +778,6 @@ async fn get_execution_authorization_status(
         "receipt_recorded"
     } else if status_epoch_stale {
         "epoch_stale"
-    } else if key_revoked {
-        "key_revoked"
     } else if revoked {
         "revoked"
     } else if expired {
@@ -875,10 +845,15 @@ fn refuse_fault_injection_outside_test(deployment_env: AIGovEnvironment) -> Resu
 
 #[cfg(not(feature = "fault-injection"))]
 fn refuse_fault_injection_outside_test(_deployment_env: AIGovEnvironment) -> Result<(), String> {
-    if std::env::var("AIGOV_TEST_FAULT_INJECTION").is_ok()
-        || std::env::var("AIGOV_TEST_CRASH_AT").is_ok()
-    {
-        return Err("fault-injection variables are set but this build has no fault-injection feature; refusing to start".to_string());
+    let set: Vec<&str> = ["AIGOV_TEST_FAULT_INJECTION", "AIGOV_TEST_CRASH_AT", "AIGOV_TEST_FAIL_SIGN"]
+        .into_iter()
+        .filter(|name| std::env::var(name).is_ok())
+        .collect();
+    if !set.is_empty() {
+        return Err(format!(
+            "fault-injection variables are set ({}) but this build has no fault-injection feature; refusing to start",
+            set.join(", ")
+        ));
     }
     Ok(())
 }
@@ -899,6 +874,18 @@ async fn post_evidence(
     };
     let log_path = ledger_path_for_tenant(&tenant_id);
     let policy_version = active_policy_version(&st, &tenant_id);
+
+    // A human approval is never authoritative as generic evidence: it is recorded only by the approval lifecycle, in every mode.
+    if crate::principals::is_approval_lifecycle_type(event.event_type.as_str()) {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "APPROVAL_LIFECYCLE_REQUIRED",
+            "A human approval is recorded only through the approval lifecycle. Generic evidence never establishes one.",
+            "Record the approval with POST /v1/approvals (hybrid), and revoke it with POST /v1/approval-revocations.",
+            None,
+        )
+        .into_response();
+    }
 
     // Authenticated principals. When configured, the caller's key decides the principal, its role, and the event
     // types it may post. Core writes the authenticated fields itself, so a client cannot choose its own identity.
@@ -954,6 +941,18 @@ async fn post_evidence(
             )
             .into_response();
         };
+        // The authenticated_* fields are written by the server from the credential. A caller may not supply them: they would otherwise
+        // be taken for the executor identity in the promotion path. Refused before anything is written.
+        if ["authenticated_principal", "authenticated_identity", "authenticated_role"].iter().any(|k| payload.contains_key(*k)) {
+            return api_error(
+                StatusCode::BAD_REQUEST,
+                "RESERVED_FIELD",
+                "The authenticated_* fields are written by the server and cannot be supplied by the caller.",
+                "Remove the authenticated_* fields from the payload.",
+                None,
+            )
+            .into_response();
+        }
         payload.insert("authenticated_principal".into(), json!(p.principal_id));
         payload.insert("authenticated_identity".into(), json!(p.identity));
         payload.insert("authenticated_role".into(), json!(p.role.as_str()));
@@ -1001,58 +1000,6 @@ async fn post_evidence(
         .as_ref()
         .map(|p| p.principal_id.clone())
         .unwrap_or_default();
-    let issuance_eligible = principal.is_some()
-        && (event.event_type == "consequential_tool_call" || event.event_type == "tool_call");
-    // Database mode reads the key and the registry head here, and the transaction pins the head before it signs. The file mode
-    // keeps its existing preparation.
-    let (prepared, plan) = if !issuance_eligible {
-        (None, None)
-    } else if st.ledger_backend == LedgerBackend::Postgres {
-        match crate::execution_authorization::plan_issuance(crate::clock::host_now()).await {
-            Ok(Some(plan)) => (Some(plan.prepared.clone()), Some(plan)),
-            Ok(None) => (None, None),
-            Err(e) => {
-                return api_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "AUTHORIZATION_KEY_UNAVAILABLE",
-                    &e,
-                    "Activate an execution authorization key in the trusted key registry, then retry.",
-                    None,
-                )
-                .into_response();
-            }
-        }
-    } else {
-        match crate::execution_authorization::prepare(crate::clock::host_now()).await {
-            Ok(p) => (p, None),
-            // Refused before the append: no record is written for a call that cannot be authorized.
-            Err(e) => {
-                return api_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "AUTHORIZATION_KEY_UNAVAILABLE",
-                    &e,
-                    "Activate an execution authorization key in the trusted key registry, then retry.",
-                    None,
-                )
-                .into_response();
-            }
-        }
-    };
-    if let (Some(prep), Some(payload)) = (&prepared, event.payload.as_object_mut()) {
-        payload.insert(
-            "execution_authorization_id".into(),
-            json!(prep.authorization_id),
-        );
-        // File mode keeps its payload field. Database mode does not: the authoritative expiry is the database-clock value in
-        // issued_authorizations, which is not known until the transaction runs.
-        if st.ledger_backend == LedgerBackend::Filesystem {
-            payload.insert(
-                "execution_authorization_expires_at_utc".into(),
-                json!(prep.expires_at.to_rfc3339()),
-            );
-        }
-    }
-
     let existing = match read_run_events(&st, &tenant_id, &log_path, &event.run_id).await {
         Ok(e) => e,
         Err(e) => {
@@ -1116,7 +1063,29 @@ async fn post_evidence(
         return policy_violation_response(&policy_version, &e);
     }
 
-    if let Err(e) = crate::decision_trace::validate_trace_event(&event, &existing) {
+    // An endorsement cites a human approval the lifecycle recorded for this tenant. Those are recorded under the tenant's own run.
+    let recorded_approvals: Vec<String> = if event.event_type.starts_with("decision_") {
+        match read_run_events(&st, &tenant_id, &log_path, &tenant_id).await {
+            Ok(events) => events
+                .iter()
+                .filter(|e| e.event_type == "human_approved")
+                .map(|e| e.event_id.clone())
+                .collect(),
+            Err(e) => {
+                return api_error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "LEDGER_READ_ERROR",
+                    &e,
+                    "Retry once the ledger is readable.",
+                    None,
+                )
+                .into_response();
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    if let Err(e) = crate::decision_trace::validate_trace_event_with_approvals(&event, &existing, &recorded_approvals) {
         return policy_violation_response(
             &policy_version,
             &format!("policy_violation: invalid_decision_trace {e}"),
@@ -1125,12 +1094,17 @@ async fn post_evidence(
 
     // The run's history was read above and any read error already refused the request, so the policy check never sees an
     // empty history by accident.
+    // An event id already in this run is a duplicate, not a new ingest: the policy is not re-applied to it. The locked append answers
+    // the duplicate (DUPLICATE_EVENT_ID, nothing written) before its own policy check, as contract section 5 requires.
+    let duplicate_in_run = existing.iter().any(|e| e.event_id == event.event_id);
     let ledger_view = SnapshotLedgerView::from_run_events(&event.run_id, existing.clone());
-    if let Err(v) = st
-        .policy_store
-        .enforce_ingest_for_request(&tenant_id, &event, &ledger_view)
-    {
-        return policy_violation_response(&policy_version, &v.to_string());
+    if !duplicate_in_run {
+        if let Err(v) = st
+            .policy_store
+            .enforce_ingest_for_request(&tenant_id, &event, &ledger_view)
+        {
+            return policy_violation_response(&policy_version, &v.to_string());
+        }
     }
 
     // Events gated on an approval are checked again under the ledger lock, so a single approval cannot be
@@ -1145,12 +1119,23 @@ async fn post_evidence(
             &tenant_id,
             &policy_version,
             event,
-            plan,
             needs_locked_check,
             &request_digest,
             &principal_id,
         )
         .await;
+    }
+    // The filesystem ledger has no transaction that can consume an approval with the append. A promotion is refused here, so it cannot
+    // be recorded without its hybrid authorization.
+    if event.event_type == crate::approval_api::TOOL || event.event_type == "consequential_tool_call" {
+        return api_error(
+            StatusCode::CONFLICT,
+            "HYBRID_REQUIRES_POSTGRES",
+            "A model promotion needs the PostgreSQL ledger, where its authorization and approval are consumed atomically. Nothing was recorded.",
+            "Run AIGov Core with its PostgreSQL ledger.",
+            None,
+        )
+        .into_response();
     }
     crash_point("before_append");
     // The append waits on the ledger lock and on disk. It runs on the blocking pool, so a request waiting for it does not hold
@@ -1159,7 +1144,6 @@ async fn post_evidence(
     let check_store = st.policy_store.clone();
     let check_tenant = tenant_id.clone();
     let check_event = event.clone();
-    let check_prepared = prepared.clone();
     let check_needed = needs_locked_check;
     let append_path = log_path.clone();
     let append_event = event.clone();
@@ -1175,28 +1159,6 @@ async fn post_evidence(
             check_store
                 .enforce_ingest_for_request(&check_tenant, &check_event, &view)
                 .map_err(|v| v.to_string())?;
-            // With issuance enabled, Core issues an authorization only for a consequential call that names a real approval,
-            // whatever the policy says. Checked under the lock, so two calls cannot both use one approval.
-            if check_prepared.is_some() && check_event.event_type == "consequential_tool_call" {
-                let in_force: Vec<(String, String)> = check_store
-                    .in_force_revisions()
-                    .iter()
-                    .map(|a| (a.policy_id.clone(), a.digest_sha256.clone()))
-                    .collect();
-                if let Some(reason) = crate::approval_evidence::refusal_for_tenant(
-                    &run_events,
-                    &check_event,
-                    &check_tenant,
-                    &in_force,
-                )
-                .map_err(|e| {
-                    format!("policy_violation: approval trust configuration invalid: {e}")
-                })? {
-                    return Err(format!(
-                        "policy_violation: a human approval is required reason={reason}"
-                    ));
-                }
-            }
             Ok(())
         };
         crate::audit_store::append_record_idempotent(
@@ -1247,33 +1209,6 @@ async fn post_evidence(
                 "policy_version": policy_version,
                 "environment": st.deployment_env.as_str(),
             });
-            if let Some(prep) = &prepared {
-                let str_field =
-                    |k: &str| event.payload.get(k).and_then(|v| v.as_str()).unwrap_or("");
-                let call = crate::execution_authorization::CallBinding {
-                    run_id: &event.run_id,
-                    tool_name: str_field("tool_name"),
-                    args_binding_hash: str_field("args_binding_hash"),
-                    policy_revision: &policy_version,
-                    approval_event_id: str_field("approval_event_id"),
-                    consequential_record_hash: &rec.record_hash,
-                };
-                match crate::execution_authorization::sign_prepared(prep, &call).await {
-                    Ok(Some(signed)) => body["execution_authorization"] = json!(signed),
-                    Ok(None) => {}
-                    // The record is already appended, but no authorization is issued: the executor will not run the call.
-                    Err(e) => {
-                        return api_error(
-                            StatusCode::SERVICE_UNAVAILABLE,
-                            "AUTHORIZATION_SIGNING_REFUSED",
-                            &e,
-                            "The record was accepted but no execution authorization was issued. Do not execute this call; resolve the key state and resubmit under a new event id.",
-                            Some(json!({ "record_hash": rec.record_hash })),
-                        )
-                        .into_response();
-                    }
-                }
-            }
             crash_point("after_sign_before_response");
             if metering::metering_enabled() {
                 if let Some(extra) =
@@ -1356,12 +1291,11 @@ async fn append_postgres(
     tenant_id: &str,
     policy_version: &str,
     event: crate::schema::EvidenceEvent,
-    plan: Option<crate::execution_authorization::IssuancePlan>,
     needs_locked_check: bool,
     request_digest: &str,
     principal_id: &str,
 ) -> axum::response::Response {
-    use crate::pg_ledger::{AppendError, Pins, PolicyPin, RegistryPin, Request, Signed};
+    use crate::pg_ledger::{AppendError, Pins, PolicyPin, Request, Signed};
 
     let payload_str = |k: &str| {
         event
@@ -1371,9 +1305,8 @@ async fn append_postgres(
             .unwrap_or("")
             .to_string()
     };
-    let tool_name = payload_str("tool_name");
-    let args_hash = payload_str("args_binding_hash");
     let approval = payload_str("approval_event_id");
+    let legacy_approval_named = !approval.is_empty();
     let consumes = (event.event_type == "consequential_tool_call" && !approval.is_empty())
         .then(|| approval.clone());
 
@@ -1409,27 +1342,16 @@ async fn append_postgres(
             digest_sha256: digest,
         })
         .collect();
-    let registry_raw = plan
-        .as_ref()
-        .and_then(|p| p.registry.as_ref())
-        .map(|r| (r.registry_id.clone(), r.version, r.head_hash.clone()));
-    let registry_pin = registry_raw
-        .as_ref()
-        .map(|(id, version, head)| RegistryPin {
-            registry_id: id,
-            version: *version,
-            head_hash: head,
-        });
     let pins = Pins {
         policies: &policy_pins,
-        registry: registry_pin,
+        registry: None,
     };
 
-    let has_plan = plan.is_some();
     let check_store = st.policy_store.clone();
     let check_event = event.clone();
     let check_tenant = tenant_id.to_string();
-    let check = move |run_events: &[crate::schema::EvidenceEvent]| -> Result<(), String> {
+    let check = move |input: &crate::pg_ledger::CheckInput<'_>| -> Result<(), String> {
+        let run_events = input.events;
         if !needs_locked_check {
             return Ok(());
         }
@@ -1437,85 +1359,32 @@ async fn append_postgres(
         check_store
             .enforce_ingest_for_request(&check_tenant, &check_event, &view)
             .map_err(|v| v.to_string())?;
-        if has_plan && check_event.event_type == "consequential_tool_call" {
-            let in_force: Vec<(String, String)> = check_store
-                .in_force_revisions()
-                .iter()
-                .map(|a| (a.policy_id.clone(), a.digest_sha256.clone()))
-                .collect();
-            if let Some(reason) = crate::approval_evidence::refusal_for_tenant(
-                run_events,
-                &check_event,
-                &check_tenant,
-                &in_force,
-            )
-            .map_err(|e| format!("policy_violation: approval trust configuration invalid: {e}"))?
-            {
-                return Err(format!(
-                    "policy_violation: a human approval is required reason={reason}"
-                ));
-            }
-        }
         Ok(())
     };
 
-    let rev = policy_version.to_string();
-    let run_id = event.run_id.clone();
-    // Fencing: for a consequential call, the Core reads the authority before anything is recorded. If the authority cannot be
-    // confirmed, nothing is appended and no authorization is issued (fail closed). The epoch is then bound into the signed payload.
-    let fencing_epoch: Option<u64> = if plan.is_some() {
-        match crate::fencing::epoch_for_issuance().await {
-            Ok(e) => e,
-            Err(m) => {
-                return api_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "AUTHORIZATION_SIGNING_REFUSED",
-                    &m,
-                    "No record was written and no authorization was issued. Restore the fencing authority, then resubmit under a new event id.",
-                    None,
-                )
-                .into_response();
-            }
-        }
-    } else {
-        None
-    };
-    let sign = plan.as_ref().map(|p| {
-        move |record_hash: &str,
-              issued_at: chrono::DateTime<chrono::Utc>|
-              -> Result<Signed, String> {
-            let call = crate::execution_authorization::CallBinding {
-                run_id: &run_id,
-                tool_name: &tool_name,
-                args_binding_hash: &args_hash,
-                policy_revision: &rev,
-                approval_event_id: &approval,
-                consequential_record_hash: record_hash,
-            };
-            let (signed, expires_at) =
-                crate::execution_authorization::sign_planned_at(p, &call, issued_at, fencing_epoch);
-            let authorization_json = serde_json::to_string(&signed).map_err(|e| e.to_string())?;
-            Ok(Signed {
-                authorization_json,
-                expires_at,
-            })
-        }
-    });
-
     // The event is stamped inside the transaction, with the database issue time, so the recorded expiry is the authorization's expiry.
-    let ttl_seconds = plan.as_ref().map(|p| p.ttl_seconds);
     let stamp_event = event.clone();
-    let stamp = move |now: chrono::DateTime<chrono::Utc>| -> Result<String, String> {
-        let mut stamped = stamp_event;
-        if let (Some(ttl), Some(payload)) = (ttl_seconds, stamped.payload.as_object_mut()) {
-            payload.insert(
-                "execution_authorization_expires_at_utc".into(),
-                json!((now + chrono::Duration::seconds(ttl)).to_rfc3339()),
-            );
-        }
-        serde_json::to_string(&stamped).map_err(|e| e.to_string())
+    let stamp = move |_now: chrono::DateTime<chrono::Utc>| -> Result<String, String> {
+        serde_json::to_string(&stamp_event).map_err(|e| e.to_string())
     };
+    // The legacy path issues no authorization: the hybrid path (`approval_api::promotion_authorized`) is the only issuer.
+    let sign: Option<fn(&str, chrono::DateTime<chrono::Utc>) -> Result<Signed, String>> = None;
 
+    // A consequential operation consumes a hybrid authorization and its approval in the same transaction as the append (W5). It never
+    // takes the legacy path below. A request that names a legacy approval and carries no hybrid authorization is refused explicitly.
+    if event.event_type == crate::approval_api::TOOL || event.event_type == "consequential_tool_call" {
+        if legacy_approval_named && event.payload.get("authorization").is_none() {
+            return api_error(
+                StatusCode::CONFLICT,
+                "LEGACY_AUTHORIZATION_RETIRED",
+                "The legacy approval_event_id authorization is retired. Request a hybrid authorization and resend with authorization and approval.",
+                "Use POST /v1/authorizations, then submit the event with its authorization and approval. Nothing was recorded.",
+                None,
+            )
+            .into_response();
+        }
+        return crate::approval_api::promotion_authorized(st, tenant_id, &event, check).await;
+    }
     // Independent anchoring: refuse (fail closed) before appending if the gate says the ledger has outrun its witness.
     if let Some(cp) = &st.checkpoint_runtime {
         if let Err(e) = cp.before_append(&st.pool, tenant_id).await {
@@ -1718,6 +1587,13 @@ fn duplicate_outcome(
 }
 
 fn policy_violation_response(policy_version: &str, message: &str) -> axum::response::Response {
+    // The stable rule code is the `reason=` token of the message (for example missing_data_registered). It is a field of its own, so
+    // clients need not parse the message. `code` keeps its earlier meaning (the event type or the named check).
+    let policy_code: Option<String> = message
+        .split("reason=")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .map(str::to_string);
     let code = if message.contains("policy_violation:") {
         message
             .split(':')
@@ -1735,6 +1611,7 @@ fn policy_violation_response(policy_version: &str, message: &str) -> axum::respo
         None,
         Some(json!({
             "code": code,
+            "policy_code": policy_code,
             "policy_version": policy_version,
             "metering": if metering::metering_enabled() { "on" } else { "off" },
         })),

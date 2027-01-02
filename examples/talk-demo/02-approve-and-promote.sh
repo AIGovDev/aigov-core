@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "RETIRED (not migrated): this script appends the obsolete generic human_approved and model_promoted events, which Core no longer accepts as approval (Decision B). Nothing is sent. Supported replacement: examples/model-promotion-quickstart." >&2
+exit 2
 # Beat B — live, one command. Appends the missing human_approved + model_promoted
 # evidence, then re-reads the recomputed verdict (should flip to VALID).
 set -euo pipefail

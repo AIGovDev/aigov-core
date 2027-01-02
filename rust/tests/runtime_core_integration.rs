@@ -241,6 +241,16 @@ fn golden_path_valid_events(run_id: &str) -> Vec<Value> {
     ]
 }
 
+/// The golden governance chain without the approval and the promotion. A human approval is recorded by the approval lifecycle, never as
+/// generic evidence (Decision B), so the filesystem chain holds none. Every assertion that is not about the approval or the promotion
+/// runs over this set.
+fn pre_promotion_events(run_id: &str) -> Vec<Value> {
+    golden_path_valid_events(run_id)
+        .into_iter()
+        .filter(|e| !matches!(e["event_type"].as_str(), Some("model_promoted") | Some("human_approved")))
+        .collect()
+}
+
 async fn ingest_all(app: &axum::Router, events: &[Value], api_key: &str) {
     for ev in events {
         let (status, body) = send(app, "POST", "/evidence", Some(ev), api_key).await;
@@ -330,18 +340,24 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["ok"], true);
 
-    // VALID verdict
-    let run_id = "valid-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
-    let (_, body) = send(
-        &app,
-        "GET",
-        &format!("/compliance-summary?run_id={run_id}"),
-        None,
-        "tenant-a-key",
-    )
-    .await;
-    assert_eq!(body["verdict"], "VALID");
+    // Retired path (N1): the legacy chain's promotion (a human approval citing no hybrid authorization) is refused by Core on the
+    // filesystem backend, nothing is recorded, and the run's verdict is not VALID. VALID is asserted on the PostgreSQL hybrid path
+    // (runtime_promotion_hybrid_pg.rs), where it requires Core's authorization.
+    // A human approval as generic evidence is refused by the approval lifecycle rule. The promotion that depends on it, with no
+    // recorded approval, is refused by Core's ordering rule. Nothing is recorded in either case.
+    let run_id = "legacy-promotion-run";
+    let golden = golden_path_valid_events(run_id);
+    let approval = golden.iter().find(|e| e["event_type"] == "human_approved").cloned().expect("the legacy chain carries an approval");
+    let legacy_promotion = golden.iter().find(|e| e["event_type"] == "model_promoted").cloned().expect("the legacy chain carries a promotion");
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
+    let (status, body) = send(&app, "POST", "/evidence", Some(&approval), "tenant-a-key").await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "APPROVAL_LIFECYCLE_REQUIRED", "{body}");
+    let (status, body) = send(&app, "POST", "/evidence", Some(&legacy_promotion), "tenant-a-key").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["error"]["code"], "policy_violation", "{body}");
+    let (_, summary) = send(&app, "GET", &format!("/compliance-summary?run_id={run_id}"), None, "tenant-a-key").await;
+    assert_ne!(summary["verdict"], "VALID", "{summary}");
 
     // INVALID verdict
     let run_id = "invalid-run";
@@ -447,7 +463,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
 
     // export schema + hash parity
     let run_id = "export-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
     let (_, hash_body) = send(
         &app,
         "GET",
@@ -478,7 +494,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
 
     // bundle reconstruction parity
     let run_id = "recon-run";
-    let events = golden_path_valid_events(run_id);
+    let events = pre_promotion_events(run_id);
     ingest_all(&app, &events, "tenant-a-key").await;
     let (_, bundle) = send(
         &app,
@@ -506,7 +522,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
 
     // replay validation on exported document
     let run_id = "replay-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
     let (_, export_for_replay) = send(
         &app,
         "GET",
@@ -523,13 +539,13 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         replay_report.errors
     );
     assert!(replay_report.events_content_sha256_ok);
-    assert_eq!(replay_events.len(), golden_path_valid_events(run_id).len());
+    assert_eq!(replay_events.len(), pre_promotion_events(run_id).len());
     assert!(export_for_replay.get("lineage").is_some());
 
     // Provider-neutral invocation evidence survives export and does not change
     // deterministic governance replay when the provider reports a new backend.
     let run_id = "decision-trace-run";
-    ingest_all(&app, &golden_path_valid_events(run_id), "tenant-a-key").await;
+    ingest_all(&app, &pre_promotion_events(run_id), "tenant-a-key").await;
     let source = json!({"event_id":"trace-source","event_type":"user_request","ts_utc":"2026-01-01T00:00:08Z","actor":"test","system":"test","run_id":run_id,"payload":{"request_id":"req-1"}});
     let (status, _) = send(&app, "POST", "/evidence", Some(&source), "tenant-a-key").await;
     assert_eq!(status, StatusCode::OK);
@@ -547,7 +563,7 @@ async fn runtime_ingest_projection_verdict_export_suite() {
         assert_eq!(status, StatusCode::OK, "valid invocation rejected: {body}");
     }
     let rationale = json!({"event_id":"trace-rationale","event_type":"decision_reasoning_recorded","ts_utc":"2026-01-01T00:00:10Z","actor":"test","system":"test","run_id":run_id,
-        "payload":{"schema_version":"aigov.decision_reasoning.v1","run_id":run_id,"decision_id":"decision-1","step_id":"step-1","reasoning_type":"action_selection","source":"runtime","rationale_status":"available","rationale":"The recorded policy evidence requires a human approval gate.","representation":"concise_rationale","evidence_refs":[{"event_id":"trace-source"}],"source_event_ids":["trace-source","trace-i2"],"claims":[{"claim":"human approval required","source_event_ids":["trace-source"]}],"reliance":[{"source_event_id":"trace-source","use":"selected approval gate"}],"action_event_ids":[format!("{run_id}-promote")],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
+        "payload":{"schema_version":"aigov.decision_reasoning.v1","run_id":run_id,"decision_id":"decision-1","step_id":"step-1","reasoning_type":"action_selection","source":"runtime","rationale_status":"available","rationale":"The recorded policy evidence requires a human approval gate.","representation":"concise_rationale","evidence_refs":[{"event_id":"trace-source"}],"source_event_ids":["trace-source","trace-i2"],"claims":[{"claim":"human approval required","source_event_ids":["trace-source"]}],"reliance":[{"source_event_id":"trace-source","use":"selected approval gate"}],"action_event_ids":["trace-source"],"human_endorsement_event_ids":[]}});
     let (status, body) = send(&app, "POST", "/evidence", Some(&rationale), "tenant-a-key").await;
     assert_eq!(status, StatusCode::OK, "valid reasoning rejected: {body}");
     let mut malformed = rationale.clone();
@@ -571,13 +587,21 @@ async fn runtime_ingest_projection_verdict_export_suite() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let links = json!({"event_id":"trace-links","event_type":"decision_trace_links_recorded","ts_utc":"2026-01-01T00:00:11Z","actor":"test","system":"test","run_id":run_id,
-        "payload":{"schema_version":"aigov.decision_trace_links.v1","run_id":run_id,"decision_id":"decision-1","reasoning_event_id":"trace-rationale","action_event_ids":[format!("{run_id}-promote")],"human_endorsement_event_ids":[format!("{run_id}-human")]}});
+        "payload":{"schema_version":"aigov.decision_trace_links.v1","run_id":run_id,"decision_id":"decision-1","reasoning_event_id":"trace-rationale","action_event_ids":["trace-source"],"human_endorsement_event_ids":[]}});
     let (status, body) = send(&app, "POST", "/evidence", Some(&links), "tenant-a-key").await;
     assert_eq!(
         status,
         StatusCode::OK,
         "valid late trace links rejected: {body}"
     );
+    // An endorsement must cite a recorded approval. The approval is recorded by the approval lifecycle, not as generic evidence, so a
+    // citation of an approval this ledger does not hold is refused (the positive endorsement is asserted on PostgreSQL).
+    let mut dangling = links.clone();
+    dangling["event_id"] = "trace-links-dangling".into();
+    dangling["payload"]["human_endorsement_event_ids"] = json!([format!("{run_id}-human")]);
+    let (status, body) = send(&app, "POST", "/evidence", Some(&dangling), "tenant-a-key").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("human_endorsement"), "{body}");
 
     let (_, trace_export) = send(
         &app,

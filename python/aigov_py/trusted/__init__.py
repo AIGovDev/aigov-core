@@ -3,7 +3,7 @@
 What a customer application imports:
 
 - configuration and a run: ``IntegrationConfig``, ``Tool`` (``ToolSpec``), ``Integration``, ``start_core``, ``stop_core``
-- the roles: ``AgentActor``, ``ApproverActor``, ``Executor``, ``ExecutionStore``
+- the roles: ``AgentActor``, ``ApprovalChannel`` (approvals, through the gateway), ``Authorizer``, ``Executor``, ``ExecutionStore``
 - the lifecycle: ``State``, ``ReceiptState``, ``RecoveryAction``
 - decisions and Core's client: ``Decision``, ``CoreDecision``, ``CoreClient``
 - refusals and outcomes: ``ExecutionOutcome``, ``Refused``, ``ReconciliationRefused``
@@ -18,8 +18,9 @@ Nothing here imports from ``examples/``. The framework adapters are not part of 
 See ``docs/trusted-execution-sdk.md`` and ``docs/operations/executor-store-runbook.md``.
 """
 
-from .actors import AgentActor, ApproverActor
-from .authorization import Refused, verify_authorization_signature
+from .actors import AgentActor
+from .approval_flow import ApprovalChannel, ApproverKey, Authorizer, Gateway, LifecycleRefused, bundle
+from .authorization import Refused
 from .core import CoreClient, CoreDecision, Decision, new_event
 from .evidence import offline_evidence_checks
 from .executor import (
@@ -40,16 +41,6 @@ from .policy import (
 )
 from .provision import load_state, provision
 from .receipts import deliver_pending
-from .reconcile import (
-    RECON_SCHEMA,
-    ReconcilerRegistry,
-    ReconciliationRefused,
-    apply_escalation,
-    apply_reconciliation,
-    make_payload,
-    sign_evidence,
-    verify_reconciliation,
-)
 from .store import (
     SCHEMA_VERSION,
     ExecutionStore,
@@ -64,10 +55,14 @@ from .tools import ToolSpec, args_binding_hash, resource_id, tool_registry
 from .visibility import report
 
 __all__ = [
-    "RECON_SCHEMA",
     "SCHEMA_VERSION",
     "AgentActor",
-    "ApproverActor",
+    "ApprovalChannel",
+    "ApproverKey",
+    "Authorizer",
+    "Gateway",
+    "LifecycleRefused",
+    "bundle",
     "CoreClient",
     "CoreDecision",
     "Decision",
@@ -81,8 +76,6 @@ __all__ = [
     "IntegrationConfig",
     "Performer",
     "ReceiptState",
-    "ReconcilerRegistry",
-    "ReconciliationRefused",
     "RecoveryAction",
     "Refused",
     "Running",
@@ -91,14 +84,11 @@ __all__ = [
     "State",
     "Tool",
     "ToolSpec",
-    "apply_escalation",
-    "apply_reconciliation",
     "args_binding_hash",
     "build_policy_document",
     "deliver_pending",
     "generate_signing_keys",
     "load_state",
-    "make_payload",
     "migrate",
     "new_event",
     "offline_evidence_checks",
@@ -106,12 +96,9 @@ __all__ = [
     "report",
     "resource_id",
     "result_digest",
-    "sign_evidence",
     "start_core",
     "stop_core",
     "tool_registry",
     "trust_store_json",
-    "verify_authorization_signature",
-    "verify_reconciliation",
     "write_signed_policy",
 ]

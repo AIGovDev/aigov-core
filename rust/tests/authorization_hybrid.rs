@@ -1,7 +1,7 @@
 //! Hybrid-signed authorizations, human approvals and revocations: each acceptance and each refusal, with the reason named.
 use aigov_audit::authorization_hybrid::{
-    args_binding, authorization_digest, build_approval, build_authorization, build_revocation,
-    revoked_ids, sign_approval, sign_authorization, sign_revocation, verify_approval,
+    approval_revoked_ids, args_binding, authorization_digest, build_approval, build_approval_revocation, build_authorization,
+    build_revocation, revoked_ids, sign_approval, sign_approval_revocation, sign_authorization, sign_revocation, verify_approval,
     verify_authorization, Action, AuthorizationFields, KnownState, Signed, Times,
 };
 use aigov_audit::crypto_trust::{load_trust, public_keys_for_seeds, TrustStore};
@@ -15,6 +15,7 @@ const CORE: ([u8; 32], [u8; 32]) = ([0x61; 32], [0x62; 32]);
 const APPROVER: ([u8; 32], [u8; 32]) = ([0x63; 32], [0x64; 32]);
 const REVOKER: ([u8; 32], [u8; 32]) = ([0x65; 32], [0x66; 32]);
 const OTHER_TENANT_CORE: ([u8; 32], [u8; 32]) = ([0x67; 32], [0x68; 32]);
+const APPROVAL_REVOKER: ([u8; 32], [u8; 32]) = ([0x69; 32], [0x6a; 32]);
 
 const NOW: &str = "2030-01-01T00:00:00Z";
 
@@ -38,6 +39,7 @@ fn trust(core_revoked: Option<&str>) -> TrustStore {
         {"issuer_id": "core", "keys": [key(CORE, "execution_authorization", &["t1"], core_revoked), key(OTHER_TENANT_CORE, "execution_authorization", &["t2"], None)]},
         {"issuer_id": "approvals", "keys": [key(APPROVER, "human_approval", &["t1"], None)]},
         {"issuer_id": "revocations", "keys": [key(REVOKER, "authorization_revocation", &["t1"], None)]},
+        {"issuer_id": "approval-revocations", "keys": [key(APPROVAL_REVOKER, "approval_revocation", &["t1"], None)]},
     ]}))
     .unwrap()
 }
@@ -103,6 +105,10 @@ fn act<'a>(tenant: &'a str, tool: &'a str, hash: &'a str, audience: &'a str) -> 
 
 /// A valid approval for t1 and the default call, and an authorization that names it.
 fn issued(t: &TrustStore, hash: &str) -> (Signed, Signed) {
+    issued_under(t, hash, None)
+}
+
+fn issued_under(t: &TrustStore, hash: &str, fencing_epoch: Option<u64>) -> (Signed, Signed) {
     let approval = sign_approval(
         &build_approval(
             "appr-1",
@@ -127,6 +133,7 @@ fn issued(t: &TrustStore, hash: &str) -> (Signed, Signed) {
             approval_id: "appr-1",
             issued_at_utc: "2029-12-31T12:00:00Z",
             expires_at_utc: "2030-01-02T00:00:00Z",
+            fencing_epoch,
         }),
         &signer("core", &CORE, t),
     )
@@ -271,6 +278,8 @@ fn a_revoked_authorization_is_refused_and_a_not_yet_effective_revocation_is_not_
     let st = KnownState {
         revoked: ids,
         consumed: HashSet::new(),
+        revoked_approvals: HashSet::new(),
+        current_epoch: None,
     };
     assert_eq!(
         accept(
@@ -321,6 +330,8 @@ fn a_replayed_authorization_is_refused() {
     let st = KnownState {
         revoked: HashSet::new(),
         consumed: HashSet::from(["auth-1".to_string()]),
+        revoked_approvals: HashSet::new(),
+        current_epoch: None,
     };
     assert_eq!(
         accept(
@@ -387,6 +398,7 @@ fn an_authorization_cannot_outlive_its_approval() {
             approval_id: "appr-1",
             issued_at_utc: "2029-12-31T12:00:00Z",
             expires_at_utc: "2030-01-02T00:00:00Z",
+            fencing_epoch: None,
         }),
         &signer("core", &CORE, &t),
     )
@@ -449,6 +461,7 @@ fn purpose_separation_holds_in_both_directions() {
         approval_id: "appr-1",
         issued_at_utc: "2029-12-31T12:00:00Z",
         expires_at_utc: "2030-01-02T00:00:00Z",
+        fencing_epoch: None,
     });
     assert!(
         sign_authorization(&payload, &signer("approvals", &APPROVER, &t)).is_err(),
@@ -573,6 +586,7 @@ fn a_key_scoped_to_another_tenant_cannot_issue_for_this_tenant() {
         approval_id: "appr-1",
         issued_at_utc: "2029-12-31T12:00:00Z",
         expires_at_utc: "2030-01-02T00:00:00Z",
+        fencing_epoch: None,
     });
     // The t2-scoped core key cannot sign for t1: the signer refuses, and the raw envelope is refused by the verifier.
     assert!(sign_authorization(&payload, &signer("core", &OTHER_TENANT_CORE, &t)).is_err());
@@ -607,3 +621,159 @@ fn the_authorization_digest_and_the_argument_binding_are_canonical() {
     let b = args_binding(&json!({"b": "x", "a": 1})).unwrap();
     assert_eq!(a, b, "key order does not change the argument binding");
 }
+
+// ------------------------------------------------------------------ fencing epoch (I5, I6)
+
+fn under_epoch(current: Option<u64>) -> KnownState {
+    KnownState { current_epoch: current, ..KnownState::default() }
+}
+
+#[test]
+fn an_authorization_under_the_current_epoch_is_accepted() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, Some(7));
+    assert_eq!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(7))).unwrap(), "auth-1");
+}
+
+#[test]
+fn an_authorization_under_a_stale_epoch_is_refused_after_a_transfer() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, Some(7));
+    assert_eq!(
+        accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(8))).unwrap_err(),
+        "fencing_epoch_stale"
+    );
+}
+
+#[test]
+fn with_fencing_configured_an_authorization_without_an_epoch_is_refused() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, None);
+    assert_eq!(
+        accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(7))).unwrap_err(),
+        "fencing_epoch_missing"
+    );
+}
+
+#[test]
+fn without_fencing_an_authorization_carrying_an_epoch_is_refused_because_it_cannot_be_confirmed() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, Some(7));
+    assert_eq!(
+        accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(None)).unwrap_err(),
+        "fencing_unconfigured"
+    );
+}
+
+#[test]
+fn a_historical_authorization_without_fencing_still_verifies_when_fencing_is_off() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, None);
+    assert!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(None)).is_ok());
+}
+
+#[test]
+fn the_epoch_is_covered_by_the_signature() {
+    let t = trust(None);
+    let h = args_hash();
+    let (mut auth, ap) = issued_under(&t, &h, Some(7));
+    // Raising the epoch to the current one in the payload must break the signature, not just pass the epoch check.
+    auth.payload["fencing_epoch"] = serde_json::json!(8);
+    assert!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(8))).is_err());
+}
+
+
+// ------------------------------------------------------------------ boundaries (mutation sweep: exact instants)
+
+fn issued_timed(t: &TrustStore, hash: &str, auth_issued: &str, auth_expires: &str, approved: &str, approval_expires: &str) -> (Signed, Signed) {
+    let approval = sign_approval(
+        &build_approval("appr-1", "t1", "alice", "write_file", hash, approved, approval_expires),
+        &signer("approvals", &APPROVER, t),
+    )
+    .unwrap();
+    let auth = sign_authorization(
+        &build_authorization(&AuthorizationFields {
+            authorization_id: "auth-1",
+            tenant: "t1",
+            run_id: "run-1",
+            tool_name: "write_file",
+            args_binding_hash: hash,
+            executor_audience: "executor-a",
+            approval_id: "appr-1",
+            issued_at_utc: auth_issued,
+            expires_at_utc: auth_expires,
+            fencing_epoch: None,
+        }),
+        &signer("core", &CORE, t),
+    )
+    .unwrap();
+    (auth, approval)
+}
+
+#[test]
+fn an_authorization_and_approval_issued_at_exactly_now_are_not_in_the_future() {
+    // The boundary is "after now": an instant equal to now is valid.
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_timed(&t, &h, NOW, "2030-01-02T00:00:00Z", NOW, "2030-06-01T00:00:00Z");
+    assert_eq!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &KnownState::default()).unwrap(), "auth-1");
+}
+
+#[test]
+fn an_authorization_may_expire_exactly_with_its_approval() {
+    // The authorization must not outlive its approval; expiring at the same instant is allowed.
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_timed(&t, &h, "2029-12-31T12:00:00Z", "2030-06-01T00:00:00Z", "2029-12-31T12:00:00Z", "2030-06-01T00:00:00Z");
+    assert!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &KnownState::default()).is_ok());
+}
+
+#[test]
+fn a_revocation_effective_exactly_now_applies() {
+    let t = trust(None);
+    let rev = sign_revocation(
+        &build_revocation("rev-boundary", "t1", &["auth-1"], NOW),
+        &signer("revocations", &REVOKER, &t),
+    )
+    .unwrap();
+    let ids = revoked_ids(&rev, &t, at(NOW), at(NOW), "t1").unwrap();
+    assert!(ids.contains("auth-1"), "a revocation effective at this instant is in force");
+}
+
+#[test]
+fn the_digest_of_an_authorization_depends_on_its_content() {
+    let t = trust(None);
+    let h = args_hash();
+    let (a, _) = issued(&t, &h);
+    let d = authorization_digest(&a).unwrap();
+    assert_eq!(d.len(), 64, "a sha-256 hex digest");
+    assert!(d.bytes().all(|b| b.is_ascii_hexdigit()));
+    let mut changed = a.clone();
+    changed.payload["authorization_id"] = serde_json::json!("auth-other");
+    assert_ne!(d, authorization_digest(&changed).unwrap(), "a different payload has a different digest");
+}
+
+#[test]
+fn an_approval_revocation_effective_exactly_now_applies() {
+    // The mutation sweep found the boundary untested: a revocation effective at this instant is in force.
+    let t = trust(None);
+    let payload = build_approval_revocation("arev-boundary", "t1", &["appr-1"], NOW);
+    let rev = sign_approval_revocation(&payload, &signer("approval-revocations", &APPROVAL_REVOKER, &t)).unwrap();
+    let ids = approval_revoked_ids(&rev, &t, at(NOW), at(NOW), "t1").unwrap();
+    assert!(ids.contains("appr-1"), "the approval revocation is in force at its effective instant");
+}
+
+#[test]
+fn an_approval_revocation_effective_later_is_not_yet_applied() {
+    let t = trust(None);
+    let payload = build_approval_revocation("arev-later", "t1", &["appr-1"], "2030-01-01T00:00:01Z");
+    let rev = sign_approval_revocation(&payload, &signer("approval-revocations", &APPROVAL_REVOKER, &t)).unwrap();
+    let ids = approval_revoked_ids(&rev, &t, at(NOW), at(NOW), "t1").unwrap();
+    assert!(ids.is_empty(), "a later effective time does not apply yet");
+}
+

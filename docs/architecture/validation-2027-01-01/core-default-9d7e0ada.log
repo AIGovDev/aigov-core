@@ -1,0 +1,1673 @@
+   Compiling aigov_audit v0.4.0-rc.1 (/Users/monikadvorackova/projekty/aigov-core-unit3/rust)
+warning: function `at` is never used
+  --> tests/checkpoint_runtime_http_pg.rs:36:4
+   |
+36 | fn at(s: &str) -> DateTime<Utc> {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aigov_audit` (test "checkpoint_runtime_http_pg") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.71s
+     Running unittests src/lib.rs (target/debug/build/aigov_audit/760922b907954b9c/out/aigov_audit-760922b907954b9c)
+
+running 387 tests
+test aigov_environment::env_os_tests::resolve_skips_whitespace_only_for_next_key ... ok
+test aigov_environment::env_os_tests::resolve_precedence_first_non_empty ... ok
+test ai_decision_integrity::tests::derive_verdict_rules ... ok
+test aigov_env::tests::flag_truthy_accepts_on_and_yes ... ok
+test ai_decision_audit::tests::validate_append_functions_v2_event_types ... ok
+test aigov_env::tests::optional_reads_the_canonical_variable ... ok
+test aigov_environment::env_os_tests::resolve_invalid_var_fails ... ok
+test aigov_environment::tests::parse_aliases ... ok
+test aigov_environment::tests::ledger_consensus_none_for_legacy ... ok
+test aigov_environment::tests::ledger_consensus_conflict ... ok
+test aigov_environment::tests::parse_empty_is_dev ... ok
+test aigov_environment::tests::parse_invalid_non_empty_fails ... ok
+test aigov_environment::tests::stamp_allows_legacy_existing_then_stamps ... ok
+test ai_decision_integrity::tests::delegation_cycle ... ok
+test aigov_environment::tests::stamp_rejects_client_mismatch ... ok
+test aigov_environment::tests::stamp_rejects_mixed_run ... ok
+test ai_decision_audit::tests::aggregate_delegation_chain ... ok
+test ai_decision_audit::tests::aggregate_single_agent_blocked ... ok
+test approval_api::refusal_code_tests::a_profile_or_signature_downgrade_is_refused_as_downgrade ... ok
+test approval_api::refusal_code_tests::other_refusals_stay_approval_invalid ... ok
+test ai_decision_integrity::tests::canonical_digest_stable_key_order ... ok
+test api_usage::tests::key_fingerprint_stable ... ok
+test ai_decision_integrity::tests::hash_chain_roundtrip ... ok
+test audit_api_key::tests::issued_tenant_id_must_use_only_stable_characters ... ok
+test audit_api_key::tests::parse_api_keys_allowlist_strips_per_key_limits ... ok
+test audit_api_key::tests::tenant_ledger_collision_allows_distinct_safe_names_and_shared_tenant ... ok
+test audit_api_key::tests::tenant_ledger_collision_refuses_names_equal_ignoring_case ... ok
+test audit_api_key::tests::tenant_ledger_collision_accepts_dotted_and_underscored_names_under_injective_mapping ... ok
+test audit_api_key::tests::parse_api_key_tenant_map_from_env_value_handles_empty_and_malformed ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_dev_warns_but_returns_ok ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_dev_allowlist_without_tenant_warns_only ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_prod_fails_when_allowlisted_key_has_no_tenant ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_prod_fails_when_orphan_present ... ok
+test audit_api_key::tests::validate_api_key_allowlist_consistency_prod_passes_when_consistent ... ok
+test approval_api::argument_binding_vector_tests::every_shared_argument_binding_vector_matches_the_python_reference ... ok
+test audit_export_bundle::tests::canonical_digest_changes_when_content_changes ... ok
+test audit_export_bundle::tests::canonical_digest_stable_across_key_order ... ok
+test audit_export_signing::tests::sign_and_verify_roundtrip ... ok
+test audit_api_key::tests::invalid_api_key_returns_standard_error ... ok
+test audit_api_key::tests::missing_api_key_returns_standard_error ... ok
+test audit_export_verification::tests::extra_unsigned_dependency_missing_fails ... ok
+test audit_export_verification::tests::changed_canonical_content_fails_digest ... ok
+test audit_export_verification::tests::reordered_manifest_keys_still_verifies ... ok
+test audit_export_verification::tests::broken_hash_chain_fails ... ok
+test audit_export_verification::tests::replay_validation_failure_while_signature_still_valid ... ok
+test audit_export_verification::tests::unsupported_schema_version_fails ... ok
+test audit_export_verification::tests::valid_bundle_passes ... ok
+test audit_export_verification::tests::valid_signature_missing_evidence_reference_fails ... ok
+test audit_export_verification::tests::valid_signature_missing_manifest_file_fails ... ok
+test audit_export_verification::tests::valid_signature_modified_attachment_fails_hash ... ok
+test audit_export::tests::export_is_deterministic_for_identical_ledger ... ok
+test audit_export::tests::export_schema_version_and_hashes ... ok
+test audit_export::tests::export_includes_lineage_block_and_passes_replay_validation ... ok
+test audit_store::tests::append_creates_missing_parent_dir_before_canonicalization_and_open ... ok
+test audit_store::tests::concurrent_duplicate_event_id_is_rejected_deterministically ... ok
+test audit_store::tests::duplicate_event_id_rejected_via_run_index_without_scanning ... ok
+test audit_store::tests::append_uses_state_without_full_scan_when_present ... ok
+test auth::tests::expired_token_is_rejected ... ok
+test auth::tests::hs256_token_is_rejected_by_rs256_policy ... ok
+test auth::tests::policy_pins_rs256_exp_and_issuer ... ok
+test auth::tests::valid_token_passes_exp_and_issuer_checks ... ok
+test auth::tests::wrong_issuer_is_rejected ... ok
+test authorization_hybrid::approval_revocation_vector_tests::every_shared_approval_revocation_vector_matches_the_expectation ... ok
+test audit_export::tests::export_survives_foreign_interleaved_records_and_out_of_order_timestamps ... ok
+test authorization_keys::tests::purposes_are_three_distinct_names_and_issuers_are_per_purpose ... ok
+test audit_store::tests::duplicate_event_id_still_rejected_after_tail_repair ... ok
+test audit_store::tests::non_tail_corruption_still_fails ... ok
+test authorization_keys::trust_file_writability::a_missing_file_is_refused_not_ignored ... ok
+test bundle::portable_digest_tests::portable_digest_deterministic_repeated_calls ... ok
+test bundle::portable_digest_tests::portable_digest_ignores_environment_stamp ... ok
+test authorization_keys::tests::a_seed_file_with_too_few_lines_is_refused ... ok
+test audit_store::tests::repair_errors_on_non_tail_corruption ... ok
+test compliance_summary::tests::blocked_when_discovery_missing ... ok
+test audit_store::tests::missing_state_rebuilds_by_scanning_once ... ok
+test compliance_summary::tests::invalid_when_evaluation_failed ... ok
+test db::migration_count_tests::expected_sqlx_migration_count_matches_migrations_directory ... ok
+test contracts::tests::contracts_deserialize_strictly_and_roundtrip_minimal_policy ... ok
+test audit_store::tests::checkpoint_digest_deterministic_and_tamper_detected ... ok
+test audit_store::tests::trailing_partial_line_is_detected_by_scan ... ok
+test decision_trace::tests::duplicate_invocation_ids_are_rejected ... ok
+test decision_trace::tests::decision_context_versions_and_source_refs_are_pinned ... ok
+test decision_trace::tests::invocation_capture_profiles_and_unknown_identity_validate ... ok
+test decision_trace::tests::late_action_and_endorsement_links_are_validated_after_they_exist ... ok
+test decision_trace::tests::malformed_invocations_missing_identity_refs_secrets_and_tampering_fail ... ok
+test enterprise_api::tests::every_target_state_is_a_documented_workflow_state ... ok
+test decision_trace::tests::reasoning_requires_linked_existing_events_and_truthful_availability ... ok
+test enterprise_api::tests::promotion_decisions_map_only_to_allow_or_block ... ok
+test enterprise_api::tests::review_decisions_map_only_to_approve_or_reject ... ok
+test enterprise_api::tests::run_ids_are_bounded_and_restricted ... ok
+test enterprise_api::tests::team_selector_must_be_a_uuid_when_present ... ok
+test epistemic_readiness::tests::compliance_valid_not_epistemically_ready_distinct ... ok
+test epistemic_readiness::tests::compliance_valid_missing_policy_artifact ... ok
+test authorization_keys::trust_file_writability::owner_only_and_read_only_for_others_are_accepted ... ok
+test epistemic_readiness::tests::confidence_is_non_authoritative ... ok
+test epistemic_readiness::tests::knowledge_continuity_validation_reports_failures ... ok
+test epistemic_readiness::tests::missing_evidence_reference_signal ... ok
+test epistemic_readiness::tests::deterministic_json_output ... ok
+test epistemic_readiness::tests::model_artifact_drift_detected ... ok
+test epistemic_readiness::tests::policy_version_drift_detected ... ok
+test epistemic_readiness::tests::provider_trace_summary_reports_unknowns_fingerprint_drift_and_digest_limits ... ok
+test epistemic_readiness::tests::replay_validation_failure_tampered_digest ... ok
+test epistemic_readiness::tests::replay_projection_consistent_with_engine ... ok
+test epistemic_readiness::tests::replay_verdict_mismatch_surfaces_in_changed ... ok
+test epistemic_readiness::tests::trace_verification_plan_attached_to_readiness ... ok
+test epistemic_readiness::tests::unresolved_lineage ... ok
+test audit_store::tests::tail_repair_forces_state_rebuild ... ok
+test epistemic_readiness::tests::unsigned_dependency_required ... ok
+test execution_authorization::approval_tests::a_missing_or_blank_approval_id_is_refused ... ok
+test epistemic_readiness::tests::unverifiable_external_artifact_paths ... ok
+test epistemic_readiness::tests::unsupported_schema_version ... ok
+test epistemic_readiness::tests::valid_run_full_reconstructability ... ok
+test authorization_keys::trust_file_writability::group_or_other_writable_is_refused ... ok
+test execution_authorization::approval_tests::a_real_unused_approval_of_this_call_is_accepted ... ok
+test execution_authorization::approval_tests::a_rejection_is_not_an_approval ... ok
+test execution_authorization::approval_tests::a_revoked_approval_is_refused ... ok
+test audit_store::tests::trailing_partial_line_is_repaired_and_append_succeeds ... ok
+test execution_authorization::approval_tests::an_approval_already_used_by_another_call_is_refused ... ok
+test execution_authorization::approval_tests::an_approval_for_another_tool_call_is_refused ... ok
+test execution_authorization::approval_tests::an_approval_that_does_not_exist_is_refused ... ok
+test execution_authorization::retired_signing_refusal::an_empty_or_blank_retired_variable_is_not_configuration ... ok
+test execution_authorization::retired_signing_refusal::each_retired_variable_refuses_startup_and_is_named ... ok
+test execution_authorization::retired_signing_refusal::every_retired_variable_is_listed_once ... ok
+test execution_authorization::retired_signing_refusal::no_retired_variable_is_accepted ... ok
+test governance_mode::tests::enforced_blocks_on_failure_for_an_allowlisted_tenant ... ok
+test governance_graph::tests::mermaid_output_stable ... ok
+test governance_mode::tests::enforced_fails_closed_when_the_overlay_cannot_be_evaluated ... ok
+test governance_mode::tests::enforced_for_a_tenant_not_on_the_allowlist_behaves_as_shadow ... ok
+test governance_mode::tests::enforced_passes_valid_through_when_the_overlay_passes ... ok
+test governance_mode::tests::enforcement_never_lowers_a_base_verdict_for_any_overlay ... ok
+test governance_mode::tests::no_mode_turns_invalid_or_blocked_into_valid ... ok
+test governance_mode::tests::off_leaves_verdict_and_reports_no_overlay_even_when_given_one ... ok
+test governance_mode::tests::shadow_reports_the_overlay_and_never_changes_the_verdict ... ok
+test governance_mode::tests::unknown_or_empty_values_are_off ... ok
+test governance_preview::tests::allowlisted_enforcement_blocks_when_overlay_is_missing ... ok
+test governance_preview::tests::exact_tenant_matching_and_rollback ... ok
+test governance_preview::tests::cannot_promote_invalid_blocked_or_unknown ... ok
+test identity_assertion::vector_tests::every_shared_canonical_vector_matches ... ok
+test audit_export::tests::export_full_event_chain_and_schema_shape ... ok
+test immutable_store::tests::anchor_key_is_deterministic ... ok
+test immutable_store::tests::immutable_config_validation_rejects_missing_bucket_when_enabled ... ok
+test immutable_store::tests::startup_wiring_allows_disabled_backend_in_dev ... ok
+test immutable_store::tests::immutable_disabled_validates_without_aws ... ok
+test immutable_store::tests::startup_wiring_refuses_configured_backend_without_adapter ... ok
+test identity_assertion::tests::a_malformed_trust_document_is_refused_whole ... ok
+test immutable_store::tests::s3_backend_fails_closed_without_enterprise_adapter ... ok
+test identity_assertion::tests::a_well_formed_assertion_verifies_and_names_the_subject ... ok
+test identity_assertion::tests::key_validity_and_revocation_are_judged_at_the_given_time ... ok
+test identity_assertion::tests::a_tampered_claim_fails_the_signature_and_a_wrong_key_is_unknown ... ok
+test immutable_store::tests::startup_wiring_refuses_required_without_backend_in_prod ... ok
+test key_registry::tests::canonical_json_sorts_keys_and_keeps_utf8 ... ok
+test key_registry::tests::a_removed_middle_event_breaks_the_chain ... ok
+test identity_assertion::tests::every_binding_and_time_refusal_has_its_own_reason ... ok
+test key_registry::tests::a_fixture_event_altered_in_any_field_is_refused ... ok
+test identity_assertion::vector_tests::every_shared_verification_vector_matches_the_expectation ... ok
+test key_registry::tests::trust_config_refuses_a_root_without_a_retirement_bound_and_no_current_root ... ok
+test key_registry::trust_digest_fixture::a_non_integer_trust_version_is_refused ... ok
+test key_registry::trust_digest_fixture::rust_reproduces_the_python_trust_digest_and_version ... ok
+test key_registry::tests::the_fixture_log_does_not_match_a_rolled_back_anchor ... ok
+test key_registry::tests::python_written_log_verifies_and_matches_the_python_expectations ... ok
+test key_registry::trust_digest_fixture::rust_verifies_a_python_log_with_an_anchored_trust_file ... ok
+test ledger_storage::readiness_tests::unset_directory_is_ready_only_in_dev ... ok
+test ledger_storage::readiness_tests::readiness_check_never_creates_a_missing_directory ... ok
+test ledger_storage::readiness_tests::a_file_in_place_of_the_directory_is_not_ready ... ok
+test ledger_storage::readiness_tests::readiness_does_not_depend_on_write_permission ... ok
+test key_registry::tests::a_deleted_event_breaks_the_chain ... ok
+test key_registry::tests::a_duplicated_event_is_refused_as_a_replay ... ok
+test key_registry::tests::a_key_inserted_without_an_operator_signature_is_refused ... ok
+test ledger_storage::readiness_tests::readiness_check_does_not_write_to_a_present_ledger_directory ... ok
+test key_registry::tests::an_operator_without_the_role_cannot_register ... ok
+test ledger_view::tests::an_empty_snapshot_is_only_an_empty_history_not_a_failed_read ... ok
+test ledger_view::tests::snapshot_returns_only_its_run ... ok
+test lineage_projection::tests::lineage_defaults_root_to_run_id ... ok
+test key_registry::tests::a_registry_signed_by_a_different_root_is_refused ... ok
+test lineage_validation::tests::detects_delegation_cycle ... ok
+test key_registry::tests::an_operator_cannot_sign_a_root_operation ... ok
+test ledger_storage::tests::default_tenant_ledger_readable_existing_file_ok ... ok
+test oidc::rule_policy_tests::a_human_rule_without_a_client_is_still_allowed_in_dev ... ok
+test oidc::rule_policy_tests::a_human_rule_with_a_client_is_accepted_in_production ... ok
+test oidc::rule_policy_tests::a_human_rule_without_a_client_is_refused_in_staging_and_production ... ok
+test oidc::rule_policy_tests::a_workload_rule_does_not_need_a_client_restriction_in_production ... ok
+test ledger_view::fail_closed_tests::an_unreadable_ledger_is_an_error_not_an_empty_history ... ok
+test ledger_storage::tests::default_tenant_ledger_readable_missing_file_ok ... ok
+test ledger_storage::tests::dev_allows_missing_dir_but_warns ... ok
+test oidc::tests::config_refuses_duplicate_rules_for_the_same_identity ... ok
+test oidc::tests::config_refuses_a_workload_rule_with_the_approver_role ... ok
+test oidc::tests::config_rejects_a_rule_for_another_issuer ... ok
+test oidc::tests::config_rejects_plain_http_unless_loopback_test_mode ... ok
+test ledger_storage::tests::prod_rejects_non_writable_dir ... ok
+test oidc::tests::looks_like_jwt_requires_three_segments ... ok
+test ledger_storage::tests::staging_accepts_and_creates_writable_dir ... ok
+test ledger_storage::tests::staging_requires_env_var ... ok
+writing RSA key
+test oidc::tests::malformed_token_is_refused ... ok
+test oidc::tests::hs256_algorithm_confusion_is_refused ... ok
+test oidc::tests::missing_audience_is_refused ... ok
+test oidc::tests::delegated_human_token_from_another_client_maps_to_the_human_rule ... ok
+test oidc::tests::audience_array_with_only_foreign_audiences_is_refused ... ok
+test oidc::tests::human_subject_issued_to_a_workload_through_azp_is_refused ... ok
+test oidc::tests::audience_array_containing_ours_is_accepted ... ok
+test oidc::tests::human_subject_with_workload_client_id_and_benign_azp_is_refused ... ok
+test oidc::tests::not_yet_valid_token_is_refused ... ok
+test oidc::tests::expired_token_is_refused ... ok
+test oidc::tests::tampered_payload_is_refused ... ok
+test oidc::tests::a_human_rule_with_a_client_accepts_only_that_client ... ok
+test oidc::tests::token_issued_in_the_future_is_refused ... ok
+test oidc::tests::unknown_signing_key_is_refused ... ok
+test oidc::tests::token_from_a_different_issuer_with_a_trusted_key_is_refused ... ok
+test oidc::tests::unsigned_token_is_refused_before_any_key_lookup ... ok
+test oidc::tests::subject_mapping_is_exact_and_case_sensitive ... ok
+test oidc::tests::valid_human_token_maps_to_its_rule ... ok
+test oidc::tests::workload_rule_never_matches_a_human_token ... ok
+test oidc::tests::workload_client_in_azp_alone_is_treated_as_workload ... ok
+test oidc::tests::valid_workload_token_requires_client_to_equal_subject ... ok
+test oidc::tests::unreachable_key_set_fails_closed_for_any_token ... ok
+test oidc::tests::wrong_issuer_is_refused ... ok
+test oidc::tests::workload_subject_without_a_client_claim_is_not_a_workload ... ok
+test oidc::tests::wrong_audience_is_refused ... ok
+test oidc::tests::workload_token_with_a_human_subject_matches_no_rule ... ok
+test ops_log::tests::redact_strips_bearer_prefix_region ... ok
+test policy::allowlist_tests::human_approver_allowlist_env_overrides_config ... ok
+test policy::allowlist_tests::human_approver_ok_when_allowlist_disabled ... ok
+test policy::allowlist_tests::human_approver_respects_configured_allowlist ... ok
+test policy::allowlist_tests::human_approver_rejected_when_allowlist_enforced ... ok
+test policy_anchor::rotation_regressions::a_newer_revision_advances_the_anchor_after_rotation ... ok
+test oidc::tests::no_workload_credential_ever_yields_the_approver_role ... ok
+test policy::gate_tests::default_policy_blocks_model_promoted_without_evaluation ... ok
+test policy::gate_tests::model_trained_requires_data_registered_when_evidence_gating_on ... ok
+test policy_anchor::rotation_regressions::rollback_under_a_rotated_signing_key_is_still_refused ... ok
+test policy_anchor::rotation_regressions::same_revision_with_different_content_is_refused_after_rotation ... ok
+test policy::gate_tests::model_promoted_rejected_when_artifact_digest_missing ... ok
+test policy_anchor::tests::deleted_filesystem_record_is_restored_from_the_anchor ... ok
+test policy::gate_tests::human_approved_skips_risk_review_when_flag_off ... ok
+test policy_anchor::tests::digest_must_be_lowercase_hex ... ok
+test policy::gate_tests::human_approved_requires_prior_risk_review_by_default ... ok
+test policy_anchor::tests::filesystem_ahead_of_anchor_refuses_an_older_bundle ... ok
+test policy_anchor::tests::filesystem_ahead_of_anchor_rolls_forward_only_for_the_matching_bundle ... ok
+test policy_anchor::tests::filesystem_ahead_with_a_different_digest_at_the_same_revision_is_refused ... ok
+test policy_anchor::tests::filesystem_record_conflicting_with_the_anchor_at_the_same_revision_is_refused ... ok
+test policy::gate_tests::model_promoted_skips_evaluation_gate_when_flag_off ... ok
+test policy_anchor::tests::first_start_inserts_the_anchor ... ok
+test policy::gate_tests::model_promoted_succeeds_without_chain_when_promotion_gates_off ... ok
+test policy_anchor::tests::filesystem_record_behind_the_anchor_is_restored_from_it ... ok
+test policy::gate_tests::model_trained_skips_data_registered_when_evidence_gating_off ... ok
+test policy_anchor::tests::key_rotation_keeps_the_same_digest_and_is_idempotent ... ok
+test policy_anchor::tests::missing_anchor_and_record_with_ledger_data_is_refused ... ok
+test policy_anchor::tests::missing_anchor_with_a_filesystem_record_is_refused_until_bootstrap ... ok
+test policy_anchor::tests::older_bundle_cannot_be_activated_against_a_restored_older_record ... ok
+test policy_anchor::tests::revision_1_to_2_advances_and_2_to_1_is_refused ... ok
+test policy::gate_tests::model_promoted_skips_risk_gate_when_off_after_passed_evaluation_in_log ... ok
+test policy_anchor::tests::same_revision_different_digest_is_refused ... ok
+test policy_anchor::tests::same_revision_same_digest_is_idempotent ... ok
+test policy_config::tests::effective_allowlist_env_override ... ok
+test policy_config::tests::dev_without_policy_file_uses_defaults_when_fallback_allowed ... ok
+test policy_config::tests::aigov_policy_file_override_in_search_dir ... ok
+test policy_config::tests::custom_allowlist_normalized ... ok
+test policy_config::tests::empty_object_json_uses_all_defaults_including_allowlist ... ok
+test policy_config::tests::invalid_policy_empty_allowlist_dev_fallback_still_defaults ... ok
+test policy_config::tests::invalid_staging_json_errors_when_no_fallback ... ok
+test policy_config::tests::invalid_json_uses_defaults_only_with_dev_fallback ... ok
+test policy_engine::tests::unknown_event_type_behavior_from_str ... ok
+test policy_signing::tests::policy_signature_digest_v2_matches_python_mirror_vector ... ok
+test policy_config::tests::env_specific_file_takes_precedence_over_policy_json ... ok
+test policy_config::tests::prod_without_policy_file_errors_when_no_fallback ... ok
+test policy_store::approval_policy_tests::the_built_in_policy_refuses_consequential_calls_in_staging_and_prod_but_not_in_dev ... ok
+test policy_store::tests::a_signed_bundle_governs_only_the_tenants_its_selectors_name ... ok
+test policy_store::approval_policy_tests::a_bundle_that_defines_the_call_without_the_approval_gate_is_accepted_by_policy_alone ... ok
+test policy_store::approval_policy_tests::the_reference_bundle_refuses_a_call_that_names_no_real_approval ... ok
+test policy_config::tests::invalid_policy_empty_allowlist_with_enforce_errors_without_fallback ... ok
+test policy_config::tests::loads_policy_dev_json_when_env_is_dev ... ok
+test policy_config::tests::falls_back_to_policy_json ... ok
+test policy_store::tests::legacy_fallback_never_governs_a_request_outside_dev ... ok
+test policy_config::tests::partial_policy_json_defaults_new_enforcement_flags ... ok
+test policy_store::tests::legacy_policy_rejects_unknown_event_types_when_a_bundle_covers_the_tenant ... ok
+test policy_watermark::tests::corrupt_record_fails_closed ... ok
+test policy_config::tests::load_for_deployment_honors_aigov_policy_dir ... ok
+test policy_config::tests::load_for_deployment_strict_env_rejects_missing_file_even_on_dev ... ok
+test policy_watermark::tests::commit_does_not_write_through_a_symlink_at_the_record_path ... ok
+test policy_watermark::tests::a_checked_but_uncommitted_revision_changes_nothing ... ok
+test policy_watermark::tests::a_rejected_check_writes_nothing ... ok
+test policy_watermark::tests::missing_ledger_directory_is_refused_not_created ... ok
+test policy_watermark::tests::first_start_records_the_revision ... ok
+test policy_watermark::tests::edited_digest_is_detected_as_tampering ... ok
+test policy_watermark::tests::edited_policy_identifier_is_detected_as_tampering ... ok
+test policy_watermark::tests::edited_revision_is_detected_as_tampering ... ok
+test policy_watermark::tests::missing_record_with_ledger_data_fails_closed ... ok
+test policy_watermark::tests::invalid_integrity_tag_is_refused ... ok
+test policy_watermark::tests::interrupted_write_leftover_does_not_change_the_record ... ok
+test policy_watermark::tests::missing_record_with_empty_ledger_is_a_first_start ... ok
+test policy_watermark::tests::legacy_v1_record_migrates_to_the_checksummed_format_on_commit ... ok
+test policy_watermark::tests::no_temporary_file_is_left_behind ... ok
+test policy_watermark::tests::legacy_record_is_migrated_even_when_the_revision_is_idempotent ... ok
+test policy_watermark::tests::restart_retains_the_accepted_revision ... ok
+test policy_watermark::tests::version_must_be_a_plain_non_negative_integer ... ok
+test principals::executor_role_tests::an_agent_cannot_post_a_promotion_or_a_consequential_event ... ok
+test principals::executor_role_tests::an_approver_cannot_post_a_promotion ... ok
+test policy_watermark::tests::symlinked_lock_is_refused ... ok
+test principals::executor_role_tests::an_executor_posts_consequential_events_and_no_approval_or_revocation ... ok
+test principals::tests::key_missing_from_the_bearer_allowlist_is_refused ... ok
+test principals::tests::approver_identity_equal_to_agent_identity_is_refused_by_configuration ... ok
+test principals::tests::roles_allow_only_their_own_event_types ... ok
+test principals::tests::principal_id_reused_under_two_keys_is_refused ... ok
+test policy_watermark::tests::unknown_fields_in_the_record_fail_closed ... ok
+test principals::tests::unknown_role_is_refused ... ok
+test project::tests::case_variants_are_flagged_by_collision_key ... ok
+test principals::tests::valid_principals_parse_with_roles ... ok
+test policy_watermark::tests::same_revision_same_content_is_idempotent ... ok
+test project::tests::dotted_and_underscored_tenants_no_longer_share_a_file ... ok
+test project::tests::ledger_path_is_always_tenant_scoped ... ok
+test policy_watermark::tests::same_revision_different_content_is_rejected ... ok
+test project::tests::legacy_segment_is_only_used_for_listed_tenants ... ok
+test project::tests::require_tenant_id_for_ledger_does_not_trust_x_aigov_project_header ... ok
+test project::tests::long_ids_do_not_truncate_into_each_other ... ok
+test policy_watermark::tests::symlinked_record_is_refused_and_not_followed ... ok
+test project::tests::require_tenant_id_for_ledger_missing_rejected_in_prod ... ok
+test policy_watermark::tests::policies_are_tracked_independently ... ok
+test project::tests::tenant_segment_vectors_match_python_mirror ... ok
+test project::tests::require_tenant_id_for_ledger_uses_api_key_tenant_mapping ... ok
+test project::tests::tenant_segments_are_injective_for_adversarial_ids ... ok
+test project::tests::unicode_normalization_variants_stay_distinct ... ok
+test project::tests::usage_tenant_default_without_header_or_bearer ... ok
+test project::tests::usage_tenant_falls_back_to_key_fingerprint ... ok
+test project::tests::usage_tenant_prefers_x_aigov_project ... ok
+test projection::tests::invalid_evaluation_projection ... ok
+test projection::tests::blocked_missing_evidence_projection ... ok
+test policy_watermark::tests::restored_older_checksummed_snapshot_is_a_documented_residual ... ok
+test policy_watermark::tests::torn_record_is_refused ... ok
+test projection::tests::risk_review_decision_propagation ... ok
+test projection::tests::valid_lifecycle_projection ... ok
+test policy_watermark::tests::revision_1_to_2_is_accepted_and_2_to_1_is_rejected ... ok
+test projection::tests::promotion_edge_cases ... ok
+test replay_engine::tests::missing_approval_blocks_valid ... ok
+test replay_engine::tests::chain_break_detection ... ok
+test replay_engine::tests::duplicate_event_ids_fail ... ok
+test replay_engine::tests::reordered_event_detection ... ok
+test replay_validation::tests::accepts_run_scoped_chain_with_external_genesis_link ... ok
+test replay_validation::tests::accepts_valid_minimal_export ... ok
+test replay_validation::tests::detects_duplicate_event_ids ... ok
+test replay_validation::tests::detects_lifecycle_violation_promotion_before_approval ... ok
+test replay_engine::tests::verdict_mismatch_detection ... ok
+test replay_engine::tests::stable_replay_valid_verdict ... ok
+test replay_validation::tests::detects_lineage_delegation_missing_agent_id ... ok
+test replay_validation::tests::detects_mid_chain_hash_break ... ok
+test request_limits::tests::out_of_range_and_unparseable_values_refuse_startup ... ok
+test replay_validation::tests::detects_tampered_events_content_sha256 ... ok
+test replay_validation::tests::rejects_unsupported_schema_version ... ok
+test request_limits::tests::the_shedder_admits_up_to_the_limit_and_releases_on_drop ... ok
+test request_limits::tests::unset_takes_the_defaults ... ok
+test request_limits::tests::valid_values_are_read ... ok
+test rfc3161::tests::gen_time_parses_single_and_double_space_days ... ok
+test rfc3161::tests::non_canonical_imprint_length_is_refused ... ok
+test rfc3161::tests::request_has_expected_structure_for_small_nonce ... ok
+test rfc3161::tests::serial_normalisation_matches_python ... ok
+test rfc3161::tests::plain_http_is_refused_before_any_connection ... ok
+test runtime_diagnostics::tests::redact_path_label_hides_prefix ... ok
+test runtime_diagnostics::tests::signing_trust_empty_is_false ... ok
+test trace_context::tests::parses_valid_traceparent ... ok
+test trace_context::tests::rejects_invalid_traceparent ... ok
+test policy_watermark::tests::concurrent_commits_cannot_move_the_record_backwards ... ok
+test trace_verification_plan::tests::plan_digest_is_deterministic ... ok
+test trust_manifest::tests::a_manifest_issued_in_the_future_beyond_the_skew_is_not_yet_valid ... ok
+test trust_manifest::tests::a_tampered_payload_is_refused_as_a_signature_failure ... ok
+test trust_manifest::tests::a_manifest_signed_by_another_key_is_refused ... ok
+test trust_manifest::tests::a_manifest_signed_by_the_root_verifies_and_its_digest_is_the_payload_digest ... ok
+test trust_manifest::tests::every_refusal_code_is_stable_and_distinct ... ok
+test trust_manifest::tests::a_wrong_schema_is_malformed ... ok
+test trust_manifest::tests::an_envelope_for_another_purpose_is_refused ... ok
+test trust_manifest::tests::an_installed_trust_document_that_does_not_parse_is_malformed ... ok
+test trust_manifest::tests::an_expired_manifest_is_refused ... ok
+test trust_manifest::tests::the_first_version_must_have_no_previous_digest_and_later_versions_must_have_one ... ok
+test trust_manifest::tests::the_bootstrap_accepts_only_the_configured_first_version_and_digest ... ok
+test trust_manifest::tests::an_uppercase_or_short_previous_digest_is_malformed ... ok
+test trust_manifest::tests::version_zero_is_malformed ... ok
+test trust_manifest::tests::a_rolled_back_revocation_cannot_be_restored_by_an_older_manifest ... ok
+test trust_manifest::tests::the_same_version_and_digest_is_unchanged_and_the_same_version_with_another_digest_conflicts ... ok
+test trust_manifest_startup::tests::a_bootstrap_digest_must_be_lowercase_hex_of_64_characters ... ok
+test trust_manifest_startup::tests::a_complete_configuration_is_accepted ... ok
+test trust_manifest_startup::tests::a_bootstrap_version_below_one_or_not_a_number_refuses ... ok
+test trust_manifest_startup::tests::any_single_missing_part_refuses ... ok
+test trust_manifest_startup::tests::blank_values_count_as_unset ... ok
+test trust_manifest_startup::tests::nothing_configured_means_no_manifest_is_required ... ok
+test trust_manifest_startup::tests::the_retired_direct_trust_file_refuses_even_with_a_manifest ... ok
+test trust_manifest_startup::tests::the_retired_identity_file_refuses_even_with_a_manifest ... ok
+test trust_manifest_startup::tests::the_retired_trust_file_refuses_on_its_own_too ... ok
+test trust_manifest_startup::tests::the_seed_file_alone_makes_the_manifest_mandatory_and_refuses_the_missing_parts ... ok
+test trust_manifest::tests::an_older_version_is_a_rollback_and_a_later_jump_is_a_gap ... ok
+test trust_manifest::tests::a_successful_chain_of_transitions_leaves_the_last_version_anchored ... ok
+test trust_manifest::tests::the_next_version_advances_only_when_it_succeeds_the_anchored_digest ... ok
+test audit_store::tests::concurrent_distinct_events_preserve_hash_chain ... ok
+
+test result: ok. 387 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running unittests src/main.rs (target/debug/build/aigov_audit/5eb2e82093fb27fc/out/aigov_audit-5eb2e82093fb27fc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/aigov_test_signer.rs (target/debug/build/aigov_audit/a2490ad967d181d3/out/aigov_test_signer-a2490ad967d181d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/crypto_trust_once.rs (target/debug/build/aigov_audit/e344563f70aacbdd/out/crypto_trust_once-e344563f70aacbdd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/epistemic_readiness_once.rs (target/debug/build/aigov_audit/a0594f2f96ebb19a/out/epistemic_readiness_once-a0594f2f96ebb19a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/evidence_verify_offline.rs (target/debug/build/aigov_audit/a9bfe98157c4debb/out/evidence_verify_offline-a9bfe98157c4debb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/hybrid_export_once.rs (target/debug/build/aigov_audit/ab48a34e9d945355/out/hybrid_export_once-ab48a34e9d945355)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/lineage_graph_once.rs (target/debug/build/aigov_audit/ada67160fc14e7e4/out/lineage_graph_once-ada67160fc14e7e4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/migrate_ledger_to_postgres.rs (target/debug/build/aigov_audit/26aa06beebc896dc/out/migrate_ledger_to_postgres-26aa06beebc896dc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/phase3_emit_vectors.rs (target/debug/build/aigov_audit/e219e8ece29e3431/out/phase3_emit_vectors-e219e8ece29e3431)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/phase4_emit_vectors.rs (target/debug/build/aigov_audit/9a6e66de639e11ca/out/phase4_emit_vectors-9a6e66de639e11ca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/policy_bundle_verify_once.rs (target/debug/build/aigov_audit/4a651599949e5862/out/policy_bundle_verify_once-4a651599949e5862)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/policy_historical_verify_once.rs (target/debug/build/aigov_audit/5ccec4e1e879394b/out/policy_historical_verify_once-5ccec4e1e879394b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/portable_evidence_digest_once.rs (target/debug/build/aigov_audit/52a9626fb10d0f7c/out/portable_evidence_digest_once-52a9626fb10d0f7c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/replay_audit_export_once.rs (target/debug/build/aigov_audit/dd45b62cf7858bbd/out/replay_audit_export_once-dd45b62cf7858bbd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sign_audit_export_once.rs (target/debug/build/aigov_audit/d4369dc0f9ef294c/out/sign_audit_export_once-d4369dc0f9ef294c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/signing_pubkey_from_seed_once.rs (target/debug/build/aigov_audit/44852775184af677/out/signing_pubkey_from_seed_once-44852775184af677)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/verify_audit_export_bundle_once.rs (target/debug/build/aigov_audit/6387f87cc5e3e11d/out/verify_audit_export_bundle_once-6387f87cc5e3e11d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/verify_audit_export_signature_once.rs (target/debug/build/aigov_audit/eba6b700689dd3e1/out/verify_audit_export_signature_once-eba6b700689dd3e1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/witness_once.rs (target/debug/build/aigov_audit/3446b6b404057cbc/out/witness_once-3446b6b404057cbc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/approval_authority_unavailable_http.rs (target/debug/build/aigov_audit/472a56fb37d27aa3/out/approval_authority_unavailable_http-472a56fb37d27aa3)
+
+running 1 test
+test approval_endpoints_refuse_with_authority_unavailable_when_no_authority_is_configured ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/approval_before_authorization.rs (target/debug/build/aigov_audit/48532b4b8f0273a0/out/approval_before_authorization-48532b4b8f0273a0)
+
+running 1 test
+test consequential_calls_without_a_real_approval_get_no_authorization ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/approval_binding_vectors.rs (target/debug/build/aigov_audit/448738cedf8b050e/out/approval_binding_vectors-448738cedf8b050e)
+
+running 1 test
+test binding_bytes_match_the_contract_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/approval_evidence_ledger.rs (target/debug/build/aigov_audit/c372750c49f22e90/out/approval_evidence_ledger-c372750c49f22e90)
+
+running 4 tests
+test expired_approval_is_refused_on_the_real_ledger ... ok
+test tampered_ledger_approval_is_refused ... ok
+test consumption_survives_reopening_the_ledger_as_a_new_process_state ... ok
+test concurrent_v2_calls_consume_one_approval_exactly_once ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/approval_evidence_v2.rs (target/debug/build/aigov_audit/3bb0c475f95fc21c/out/approval_evidence_v2-3bb0c475f95fc21c)
+
+running 20 tests
+test legacy_approval_obeys_the_explicit_require_v2_policy ... ok
+test lifetime_beyond_the_configured_maximum_is_refused ... ok
+test a_revoked_approval_is_refused ... ok
+test expired_approval_is_refused ... ok
+test cross_tenant_approval_is_refused ... ok
+test modified_action_arguments_are_refused ... ok
+test no_trusted_approver_refuses_every_v2_approval ... ok
+test action_and_scope_must_match_the_call ... ok
+test an_approval_already_consumed_by_a_call_is_refused ... ok
+test approval_from_another_run_is_refused ... ok
+test stale_policy_revision_is_refused ... ok
+test nonce_reuse_across_approvals_of_a_run_is_refused ... ok
+test not_yet_valid_approval_is_refused ... ok
+test consumed_approval_cannot_authorize_a_second_dispatch ... ok
+test revoked_key_is_refused ... ok
+test changed_materialized_branch_cannot_use_the_original_approval ... ok
+test unauthorized_approver_is_refused ... ok
+test tampered_binding_field_breaks_the_signature ... ok
+test untrusted_key_is_refused ... ok
+test valid_approval_is_accepted ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/archival_timestamps_policy.rs (target/debug/build/aigov_audit/01a092c8fae8c364/out/archival_timestamps_policy-01a092c8fae8c364)
+
+running 5 tests
+test without_timestamp_the_time_stays_unverified ... ok
+test timestamp_with_wrong_nonce_gives_no_time ... ok
+test outside_active_period_at_verified_time_is_reported ... ok
+test verified_time_after_revocation_is_reported ... ok
+test verified_timestamp_yields_time_verified_status ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/audit_export_v3_shared_vector.rs (target/debug/build/aigov_audit/204f7722738ab089/out/audit_export_v3_shared_vector-204f7722738ab089)
+
+running 1 test
+test export_v3_digest_matches_shared_vector ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/authorization_hybrid.rs (target/debug/build/aigov_audit/d4a12c5908beb79c/out/authorization_hybrid-d4a12c5908beb79c)
+
+running 15 tests
+test a_revocation_for_another_tenant_is_refused ... ok
+test an_approval_for_another_tenant_is_refused_by_tenant_scope ... ok
+test an_authorization_is_refused_when_expired_or_not_yet_valid ... ok
+test an_approval_must_match_this_call_and_be_live ... ok
+test a_key_scoped_to_another_tenant_cannot_issue_for_this_tenant ... ok
+test a_valid_authorization_with_its_approval_is_accepted ... ok
+test an_authorization_cannot_outlive_its_approval ... ok
+test a_replayed_authorization_is_refused ... ok
+test an_authorization_naming_a_different_approval_is_refused ... ok
+test a_revoked_authorization_is_refused_and_a_not_yet_effective_revocation_is_not_applied ... ok
+test a_key_revoked_later_still_supports_an_authorization_judged_at_its_key_time ... ok
+test purpose_separation_holds_in_both_directions ... ok
+test the_authorization_digest_and_the_argument_binding_are_canonical ... ok
+test a_tampered_payload_or_a_stripped_signature_is_refused ... ok
+test every_binding_is_checked_tool_arguments_audience_and_tenant ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/authorization_pg.rs (target/debug/build/aigov_audit/a2424dcca9317830/out/authorization_pg-a2424dcca9317830)
+
+running 18 tests
+test a_recorded_revocation_refuses_the_authorization_before_commit ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_revocation_for_another_tenant_is_not_stored ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_revocation_waiting_for_the_head_lock_is_ordered_after_the_consumption ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_revocation_whose_evidence_was_lost_is_recorded_once_by_the_reconciler ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_second_authorization_for_the_same_approval_is_refused ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_approval_cannot_be_revoked_after_it_authorized_an_operation ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_approval_revoked_before_authorization_authorizes_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_approved_authorization_commits_once_and_a_replay_writes_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_authorization_whose_approval_was_not_recorded_writes_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test concurrent_reconcilers_insert_each_revocation_evidence_exactly_once ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test concurrent_submissions_of_one_authorization_commit_exactly_once ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test cross_tenant_and_tampered_presentations_write_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test duplicate_delivery_of_revocation_evidence_is_recorded_once ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test reconciliation_writes_each_tenants_evidence_only_to_that_tenant ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 14 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bundle_digest_versions_http.rs (target/debug/build/aigov_audit/0f88ef6372f5a7aa/out/bundle_digest_versions_http-0f88ef6372f5a7aa)
+
+running 1 test
+test bundle_digest_versions_are_explicit_and_historical_v1_is_reproduced ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/checkpoint_migration.rs (target/debug/build/aigov_audit/ea155c6b45956943/out/checkpoint_migration-ea155c6b45956943)
+
+running 10 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test a_corrupted_ledger_is_refused_before_any_checkpoint_is_written ... ok
+test a_second_migration_is_refused_when_a_chain_already_exists ... ok
+test an_empty_legacy_ledger_migrates_to_a_genesis_checkpoint_at_count_zero ... ok
+test migration_leaves_the_ledger_bytes_unchanged_and_writes_a_verifiable_genesis_checkpoint ... ok
+test legacy_evidence_is_referenced_by_its_exact_bytes_without_re_signing ... ok
+test the_ledger_keeps_growing_and_the_genesis_checkpoint_still_covers_its_prefix ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/checkpoint_runtime_config.rs (target/debug/build/aigov_audit/4497608bfc8b54e1/out/checkpoint_runtime_config-4497608bfc8b54e1)
+
+running 1 test
+test startup_configuration_is_off_by_default_and_refuses_inconsistency ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/checkpoint_runtime_http_pg.rs (target/debug/build/aigov_audit/964967ca1c3cc7b7/out/checkpoint_runtime_http_pg-964967ca1c3cc7b7)
+
+running 5 tests
+test the_running_service_gates_appends_on_witness_receipts ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/crypto_claims.rs (target/debug/build/aigov_audit/58a21ebd80ea4058/out/crypto_claims-58a21ebd80ea4058)
+
+running 2 tests
+test only_ed25519_is_accepted ... ok
+test no_post_quantum_name_is_accepted ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/crypto_trust_invariants.rs (target/debug/build/aigov_audit/4c35996fbc069c48/out/crypto_trust_invariants-4c35996fbc069c48)
+
+running 10 tests
+test canonical_payload_digest_matches_the_python_reference ... ok
+test payload_numbers_follow_the_export_rules ... ok
+test signing_refuses_a_key_outside_its_purpose ... ok
+test signing_refuses_a_revoked_key_at_creation_time ... ok
+test trust_file_rejects_ambiguous_and_unknown_content ... ok
+test shared_vectors_file_is_the_one_the_tests_load ... ok
+test key_substitution_is_refused ... ok
+test algorithm_confusion_is_refused ... ok
+test cross_purpose_substitution_is_refused ... ok
+test rust_round_trip_verifies_and_tampering_is_refused ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/crypto_trust_vectors.rs (target/debug/build/aigov_audit/bd330c1cecaedf68/out/crypto_trust_vectors-bd330c1cecaedf68)
+
+running 3 tests
+test registry_constants_match_the_contract ... ok
+test every_refusal_reason_is_exercised_by_a_vector ... ok
+test every_shared_vector_returns_its_expected_reason ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/db_issued_keys_pg.rs (target/debug/build/aigov_audit/e32b13d6f2e9f331/out/db_issued_keys_pg-e32b13d6f2e9f331)
+
+running 1 test
+test issued_key_auth_revocation_and_team_scope ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/enterprise_api_http.rs (target/debug/build/aigov_audit/756eb6dcecae646b/out/enterprise_api_http-756eb6dcecae646b)
+
+running 1 test
+test enterprise_team_api_membership_rbac_and_workflow ... ignored, requires DATABASE_URL (disposable PostgreSQL) and openssl
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/evidence_idempotency_http.rs (target/debug/build/aigov_audit/5d55e8ab093b640b/out/evidence_idempotency_http-5d55e8ab093b640b)
+
+running 2 tests
+test a_retry_is_recognized_from_the_ledger_on_disk_after_a_restart ... ok
+test evidence_retries_are_idempotent_and_conflicts_are_refused_on_the_filesystem_ledger ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/evidence_manifest.rs (target/debug/build/aigov_audit/8d9c5cae05913931/out/evidence_manifest-8d9c5cae05913931)
+
+running 13 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test the_operator_key_cannot_sign_a_manifest ... ok
+test altered_evidence_is_refused ... ok
+test a_tampered_policy_revision_breaks_the_signature ... ok
+test a_checkpoint_not_in_the_presented_chain_is_refused ... ok
+test a_missing_or_extra_evidence_item_is_refused ... ok
+test a_manifest_stays_valid_at_its_key_time_after_the_key_is_revoked ... ok
+test a_manifest_verifies_against_its_evidence_checkpoint_and_trust_state ... ok
+test a_manifest_that_commits_to_more_snapshots_than_exist_is_a_registry_rollback ... ok
+test rotation_and_expiry_keep_historical_manifests_verifiable_at_their_key_time ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/evidence_verify_offline.rs (target/debug/build/aigov_audit/ffba90bdd250f12c/out/evidence_verify_offline-ffba90bdd250f12c)
+
+running 10 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test a_tampered_checkpoint_is_refused_at_the_checkpoint_stage ... ok
+test a_tampered_snapshot_is_refused_at_the_snapshot_stage ... ok
+test altered_evidence_is_refused_at_the_manifest_stage ... ok
+test a_malformed_invocation_exits_two ... ok
+test a_valid_bundle_verifies_offline_with_exit_zero ... ok
+test a_manifest_judged_at_its_key_time_stays_valid_after_revocation ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/export_integer_range.rs (target/debug/build/aigov_audit/60ab13fcef6e6367/out/export_integer_range-60ab13fcef6e6367)
+
+running 2 tests
+test range_boundaries_are_inclusive_and_nothing_is_converted_to_float ... ok
+test integer_range_vectors_agree_with_python ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/export_signature_binding.rs (target/debug/build/aigov_audit/e5e894c066c0fb3f/out/export_signature_binding-e5e894c066c0fb3f)
+
+running 10 tests
+test signing_a_document_with_floats_is_refused ... ok
+test v2_digest_matches_python_mirror_vector ... ok
+test tampering_the_signer_label_invalidates_the_signature ... ok
+test extending_the_expiry_invalidates_the_signature ... ok
+test tampering_unsigned_evidence_fields_invalidates_the_signature ... ok
+test legacy_signature_with_unsigned_expiry_is_rejected ... ok
+test tampering_the_creation_time_invalidates_the_signature ... ok
+test legacy_signature_without_expiry_still_verifies ... ok
+test expired_signature_is_rejected ... ok
+test positive_control_unexpired_signature_verifies ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fence_record_etcd.rs (target/debug/build/aigov_audit/5206158c6d25d165/out/fence_record_etcd-5206158c6d25d165)
+
+running 1 test
+test the_rust_authority_refuses_a_takeover_until_the_fence_is_recorded ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/huggingface_observation_http.rs (target/debug/build/aigov_audit/7907486f5b197063/out/huggingface_observation_http-7907486f5b197063)
+
+running 1 test
+test observed_evidence_over_tcp_does_not_authorize_promotion ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/human_approval_tenant_http.rs (target/debug/build/aigov_audit/d82c942639c50c76/out/human_approval_tenant_http-d82c942639c50c76)
+
+running 1 test
+test a_generic_human_approval_is_refused_in_every_tenant_and_records_nothing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/hybrid_export.rs (target/debug/build/aigov_audit/ad42207872acb33a/out/hybrid_export-ad42207872acb33a)
+
+running 1 test
+test hybrid_export_requires_both_signatures_and_active_trust ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/hybrid_signature_bitflip.rs (target/debug/build/aigov_audit/34877309a3ce98e9/out/hybrid_signature_bitflip-34877309a3ce98e9)
+
+running 3 tests
+test valid_signature_verifies_before_any_corruption ... ok
+test one_flipped_bit_in_a_valid_ed25519_signature_fails_at_ed25519_verification ... ok
+test one_flipped_bit_in_a_valid_ml_dsa_65_signature_fails_at_ml_dsa_verification ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/hybrid_timestamp_vectors.rs (target/debug/build/aigov_audit/abdc6acaaed0423a/out/hybrid_timestamp_vectors-abdc6acaaed0423a)
+
+running 1 test
+test timestamp_vectors_sign_or_refuse_as_python_does ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/ledger_anchor.rs (target/debug/build/aigov_audit/f4a2681db090e2a1/out/ledger_anchor-f4a2681db090e2a1)
+
+running 13 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test an_operator_key_cannot_sign_an_anchor ... ok
+test witness_inputs_are_canonical ... ok
+test a_witness_key_not_yet_active_at_the_key_time_is_refused ... ok
+test a_tampered_anchor_payload_is_refused ... ok
+test rewriting_the_anchored_head_is_refused ... ok
+test truncating_the_ledger_under_an_intact_checkpoint_chain_is_refused ... ok
+test simultaneous_rollback_of_ledger_and_checkpoints_is_refused_by_the_witness_anchor ... ok
+test anchors_verify_against_a_ledger_that_has_grown ... ok
+test the_witness_log_extends_exactly_and_refuses_forks_and_shrinks ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/ledger_checkpoint.rs (target/debug/build/aigov_audit/5b89ff339d171177/out/ledger_checkpoint-5b89ff339d171177)
+
+running 16 tests
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test ledger_identifiers_must_be_printable_ascii_without_spaces ... ok
+test signing_refuses_a_key_not_scoped_to_the_checkpoint_purpose ... ok
+test the_chain_snapshot_refuses_a_broken_ledger ... ok
+test a_checkpoint_signed_for_another_purpose_is_not_accepted_as_a_checkpoint ... ok
+test a_key_not_valid_at_the_verifier_key_time_is_refused ... ok
+test rewriting_history_under_a_committed_head_is_refused ... ok
+test tampering_with_a_signed_payload_is_refused ... ok
+test truncation_below_a_committed_count_is_refused ... ok
+test two_chains_committing_differently_at_one_sequence_are_a_fork ... ok
+test a_record_count_that_goes_backwards_is_refused_even_when_linked ... ok
+test replay_and_reordering_are_refused ... ok
+test a_valid_chain_of_checkpoints_verifies_and_reports_the_ledger_state ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/long_ledger_benchmark.rs (target/debug/build/aigov_audit/80757ef82d73be89/out/long_ledger_benchmark-80757ef82d73be89)
+
+running 2 tests
+test long_ledger_verification_benchmark ... ignored, manual performance benchmark; timings are machine-specific
+test verifier_accepts_a_valid_chain_and_rejects_a_tampered_hash ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/oidc_gate_http.rs (target/debug/build/aigov_audit/c9ec1b2ed2eec5c7/out/oidc_gate_http-c9ec1b2ed2eec5c7)
+
+running 1 test
+writing RSA key
+test oidc_gate_refuses_workload_approval_and_confused_tokens ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/pg_checkpoints_pg.rs (target/debug/build/aigov_audit/05130de9fe86d424/out/pg_checkpoints_pg-05130de9fe86d424)
+
+running 14 tests
+test a_checkpoint_is_not_taken_until_the_interval_and_is_not_repeated ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_database_administrator_rewrite_is_detected ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_database_administrator_truncation_is_detected ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_forged_or_duplicate_checkpoint_row_is_refused ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_ledger_without_checkpoints_is_unchanged_and_still_verifies ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_signing_failure_records_no_checkpoint ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test checkpoints_follow_appends_and_verify_against_the_database ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test concurrent_appends_and_checkpoints_stay_consistent ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test the_checkpoint_table_is_append_only_for_normal_access ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test the_gate_refuses_growth_past_the_interval_until_the_checkpoint_is_witnessed ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pg_ledger_pg.rs (target/debug/build/aigov_audit/f0e26a74680454b8/out/pg_ledger_pg-f0e26a74680454b8)
+
+running 26 tests
+test a_conflicting_event_id_replay_returns_the_stored_request_digest_and_records_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_host_that_serves_a_revision_ahead_of_the_anchor_is_unavailable_not_authorized ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_missing_registry_anchor_is_unavailable_and_records_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_policy_digest_that_differs_at_the_anchored_revision_is_refused ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_policy_rejection_under_the_lock_records_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_policy_with_no_anchor_row_is_unavailable ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_retry_after_a_lost_response_returns_the_stored_authorization ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_signing_refusal_records_nothing_and_consumes_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_stale_registry_copy_is_refused_and_the_current_one_is_accepted ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_stamped_event_that_names_another_event_is_refused_inside_the_transaction ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_substituted_registry_head_at_the_anchored_sequence_is_refused ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_superseded_policy_revision_is_refused_and_records_nothing ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test a_tenant_cannot_consume_another_tenants_approval ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_approval_that_is_not_recorded_is_refused ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_uncommitted_transaction_leaves_nothing_behind ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test an_unreachable_database_refuses_without_partial_state ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test backend_termination_after_reservation_rolls_back_record_and_approval ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test duplicate_event_id_is_recorded_once_across_hosts ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test four_hosts_append_one_chain_without_loss ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test negative_control_check_then_act_consumes_an_approval_more_than_once ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test one_approval_authorizes_once_across_four_hosts ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test policy_activation_waits_for_a_pinned_decision_to_commit ... ignored, needs AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 22 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/phase3_adversarial.rs (target/debug/build/aigov_audit/8480dd63af7b3e65/out/phase3_adversarial-8480dd63af7b3e65)
+
+running 12 tests
+test attack_i_an_anchor_built_on_a_forged_checkpoint_envelope_is_refused ... ok
+test attack_c_conflicting_checkpoints_at_one_sequence_are_a_fork ... ok
+test attack_d_an_inconsistent_trust_history_is_refused ... ok
+test attack_e_signature_stripping_on_each_envelope_of_the_manifest_case_is_refused ... ok
+test attack_h_a_manifest_naming_another_issuers_key_is_refused ... ok
+test attack_b_a_manifest_is_presented_with_a_checkpoint_chain_it_does_not_commit_to ... ok
+test attack_g_simultaneous_rollback_of_ledger_and_registry_is_refused_by_the_witnessed_state ... ok
+test attack_a_cross_tenant_checkpoint_chain_is_substituted_into_another_ledger ... ok
+test attack_f_algorithm_downgrade_on_anchors_and_state_heads_is_refused ... ok
+test every_multi_field_mutation_of_an_accepted_artifact_is_refused ... ok
+test every_nested_leaf_mutation_of_every_accepted_artifact_is_refused ... ok
+test structured_fuzzing_never_panics_and_never_accepts ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.72s
+
+     Running tests/phase3_vectors.rs (target/debug/build/aigov_audit/85b494f9e705833b/out/phase3_vectors-85b494f9e705833b)
+
+running 4 tests
+test rust_reproduces_the_canonical_digest_of_every_probe_from_both_generators ... ok
+test rust_verifiers_agree_with_the_rust_generated_vectors ... ok
+test rust_verifiers_agree_with_every_shared_vector ... ok
+test every_single_payload_field_mutation_of_an_accepted_case_is_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/phase4_vectors.rs (target/debug/build/aigov_audit/65423eb7ddb2f7f4/out/phase4_vectors-65423eb7ddb2f7f4)
+
+running 2 tests
+test rust_verifiers_agree_with_the_rust_generated_vectors ... ok
+test rust_verifiers_agree_with_the_python_generated_vectors ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/policy_anchor_pg.rs (target/debug/build/aigov_audit/a7428e09b2dcab04/out/policy_anchor_pg-a7428e09b2dcab04)
+
+running 22 tests
+test commit_failure_after_the_filesystem_write_needs_bootstrap_and_is_deterministic ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test concurrent_activations_never_regress_the_anchor ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test deleted_filesystem_record_does_not_reset_the_accepted_revision ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test failed_filesystem_write_does_not_advance_the_anchor ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test filesystem_ahead_after_a_failed_commit_rolls_forward_only_for_the_matching_bundle ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test filesystem_failure_rolls_back_the_first_start_insert ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test first_start_advances_and_rollback_is_refused_across_restart ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test first_start_insert_failure_writes_no_filesystem_record ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test first_start_window_admits_nothing_until_an_explicit_bootstrap ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test key_rotation_keeps_the_same_digest_and_is_idempotent_on_the_database ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test malicious_older_record_with_a_recomputed_tag_is_refused ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test migration_creates_the_anchor_table_and_its_constraints ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test missing_anchor_with_a_filesystem_record_requires_bootstrap ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test missing_table_reports_that_migrations_are_needed ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test multi_policy_activation_commits_every_policy_together ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test multi_policy_activation_with_one_refusal_writes_nothing ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test restored_older_ledger_snapshot_is_brought_forward_from_the_anchor ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test unreachable_database_fails_closed_and_writes_nothing ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 18 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_historical.rs (target/debug/build/aigov_audit/a4e36304c3317fc7/out/policy_historical-a4e36304c3317fc7)
+
+running 11 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test a_tampered_document_is_refused_even_with_a_matching_history_digest ... ok
+test accepted_after_the_revocation_is_refused_whatever_the_signer_claimed ... ok
+test no_recorded_acceptance_is_unavailable_and_never_valid ... ok
+test a_different_recorded_digest_is_refused ... ok
+test more_than_one_recorded_acceptance_is_inconsistent_and_unavailable ... ok
+test accepted_before_a_later_revocation_is_historically_valid_but_not_currently_authorized ... ok
+test an_unrevoked_bundle_accepted_and_verifying_today_is_valid_and_authorized ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/policy_historical_cli_pg.rs (target/debug/build/aigov_audit/0d1d63f2b24bcd3b/out/policy_historical_cli_pg-0d1d63f2b24bcd3b)
+
+running 5 tests
+test the_command_reports_historical_validity_separately_from_current_authorization ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_history_pg.rs (target/debug/build/aigov_audit/9e652eb2a15cd207/out/policy_history_pg-9e652eb2a15cd207)
+
+running 6 tests
+test each_accepted_revision_is_recorded_once_with_the_database_time ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test the_history_is_append_only ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL)
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_hybrid_profile.rs (target/debug/build/aigov_audit/3e3be72e52a1fd72/out/policy_hybrid_profile-3e3be72e52a1fd72)
+
+running 28 tests
+test a_classical_only_bundle_does_not_satisfy_the_hybrid_profile ... ok
+test a_revoked_key_is_refused_at_the_verifier_clock ... ok
+test a_record_without_its_envelope_is_refused ... ok
+test a_wildcard_key_covers_any_bundle_tenant ... ok
+test a_named_key_cannot_sign_a_wildcard_bundle ... ok
+test a_missing_post_quantum_signature_is_refused ... ok
+test a_key_bound_to_one_tenant_cannot_sign_a_bundle_naming_several ... ok
+test a_changed_tenant_selector_breaks_the_bundle_before_scope_is_checked ... ok
+test a_bundle_with_a_valid_hybrid_record_is_accepted ... ok
+test an_empty_tenant_binding_is_refused_at_load ... ok
+test a_key_not_scoped_to_policy_bundles_is_refused ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test a_key_that_is_not_yet_active_is_refused ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test a_bundle_that_names_no_tenant_is_refused ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test an_ambiguous_or_repeated_tenant_binding_is_refused_at_load ... ok
+test a_key_bound_to_the_bundle_tenant_signs_for_it ... ok
+test an_envelope_for_another_purpose_is_refused ... ok
+test an_altered_document_breaks_the_bound_digest ... ok
+test an_envelope_from_another_issuer_is_refused ... ok
+test an_expired_key_is_refused_at_the_verifier_clock ... ok
+test an_unbound_v2_key_is_refused_for_a_tenant_bundle ... ok
+test the_envelope_is_checked_against_the_registry_key_that_signed_it ... ok
+test the_hybrid_profile_cannot_run_without_its_trust_roots ... ok
+test cross_tenant_substitution_is_refused ... ok
+test historical_validity_follows_the_trusted_acceptance_time_not_the_claimed_one ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/policy_staging_requires_bundle.rs (target/debug/build/aigov_audit/dfcaefe6d146878f/out/policy_staging_requires_bundle-dfcaefe6d146878f)
+
+running 1 test
+test staging_without_a_signed_bundle_refuses_to_start ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_unsigned_file.rs (target/debug/build/aigov_audit/c390c82260e31357/out/policy_unsigned_file-c390c82260e31357)
+
+running 1 test
+test staging_refuses_unsigned_policy_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_unsigned_optin.rs (target/debug/build/aigov_audit/8c9ff9b83ac4d29a/out/policy_unsigned_optin-8c9ff9b83ac4d29a)
+
+running 1 test
+test staging_refuses_unsigned_policy_file_even_with_the_former_opt_in ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_violation_code.rs (target/debug/build/aigov_audit/fbc664edfe4c7cd9/out/policy_violation_code-fbc664edfe4c7cd9)
+
+running 1 test
+test a_policy_refusal_states_its_rule_code_as_policy_code ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/prod_requires_principals.rs (target/debug/build/aigov_audit/5e8262c95be8f1f7/out/prod_requires_principals-5e8262c95be8f1f7)
+
+running 5 tests
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test production_refuses_to_start_without_principals ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/registry_anchor_pg.rs (target/debug/build/aigov_audit/84bb02b6006feb92/out/registry_anchor_pg-84bb02b6006feb92)
+
+running 2 tests
+test core_reads_the_fixture_against_the_postgres_anchor ... ok
+test an_unreachable_postgres_anchor_fails_closed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
+
+     Running tests/registry_snapshot.rs (target/debug/build/aigov_audit/a1caf3a168bc3b67/out/registry_snapshot-a1caf3a168bc3b67)
+
+running 15 tests
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test a_registry_that_is_not_a_valid_trust_document_is_not_snapshotted ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test a_registry_key_cannot_sign_a_snapshot ... ok
+test moving_a_recorded_revocation_is_refused ... ok
+test historical_and_current_answers_differ_once_a_key_is_revoked ... ok
+test a_snapshot_with_a_broken_link_or_sequence_is_refused ... ok
+test a_key_removed_from_history_is_refused ... ok
+test a_valid_chain_of_snapshots_verifies_and_adding_keys_is_allowed ... ok
+test a_registry_changed_after_it_was_snapshotted_is_refused ... ok
+test a_changed_purpose_or_window_is_a_history_rewrite ... ok
+test undoing_a_recorded_revocation_is_refused ... ok
+test a_snapshot_chain_that_shrinks_or_forks_is_refused ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/request_limits_http.rs (target/debug/build/aigov_audit/3eaed2ca72236c62/out/request_limits_http-3eaed2ca72236c62)
+
+running 5 tests
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test bounded_requests_over_a_real_socket ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.07s
+
+     Running tests/retired_signing_startup.rs (target/debug/build/aigov_audit/bbbbd0df9e58cf05/out/retired_signing_startup-bbbbd0df9e58cf05)
+
+running 4 tests
+test a_release_build_refuses_to_start_with_the_signing_failure_switch ... ok
+test a_retired_seed_refuses_startup ... ok
+test a_retired_key_registry_refuses_startup ... ok
+test without_retired_variables_the_refusal_does_not_fire ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.06s
+
+     Running tests/rfc3161_vectors_and_tsa.rs (target/debug/build/aigov_audit/f5b910400e1ec0cf/out/rfc3161_vectors_and_tsa-f5b910400e1ec0cf)
+
+running 8 tests
+test request_bytes_match_the_shared_fixture ... ok
+test missing_ca_file_is_not_verified ... ok
+test token_for_another_signature_is_not_verified ... ok
+test untrusted_root_is_not_verified_and_gives_no_time ... ok
+test wrong_nonce_is_not_verified ... ok
+test token_from_certificate_not_yet_valid_at_gen_time_is_refused ... ok
+test valid_token_verifies_with_gen_time ... ok
+test token_stays_verifiable_after_tsa_certificate_expires ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.08s
+
+     Running tests/runtime_core_integration.rs (target/debug/build/aigov_audit/7dcdcde48bce6457/out/runtime_core_integration-7dcdcde48bce6457)
+
+running 1 test
+test runtime_ingest_projection_verdict_export_suite ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+
+     Running tests/signature_v3_shared_vector.rs (target/debug/build/aigov_audit/b0a2342265aa63d4/out/signature_v3_shared_vector-b0a2342265aa63d4)
+
+running 2 tests
+test non_canonical_timestamps_are_rejected ... ok
+test v3_digest_matches_shared_vector ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/signing_seed_sources.rs (target/debug/build/aigov_audit/072a0ac2a3d505cd/out/signing_seed_sources-072a0ac2a3d505cd)
+
+running 9 tests
+test pubkey_bin_refuses_seed_on_argv_without_opt_in ... ok
+test pubkey_bin_reads_seed_from_stdin ... ok
+test pubkey_bin_accepts_argv_seed_only_with_explicit_opt_in_and_warns ... ok
+test pubkey_bin_seed_file_with_owner_only_mode_works ... ok
+test malformed_seed_fails_closed_without_echoing_input ... ok
+test pubkey_bin_refuses_seed_file_readable_by_group_or_others ... ok
+test sign_bin_refuses_seed_on_argv_without_opt_in_and_writes_nothing ... ok
+test sign_bin_refuses_group_readable_seed_file_before_touching_export ... ok
+test sign_bin_with_seed_file_produces_signature_that_verifies ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+
+     Running tests/staging_requires_principals.rs (target/debug/build/aigov_audit/e81aa990c823ce55/out/staging_requires_principals-e81aa990c823ce55)
+
+running 5 tests
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test staging_refuses_to_start_without_principals ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/state_head.rs (target/debug/build/aigov_audit/a05623086fe7d4e8/out/state_head-a05623086fe7d4e8)
+
+running 13 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test a_head_cannot_be_signed_by_the_administrator_or_operator ... ok
+test a_head_that_is_not_signed_for_the_witness_purpose_is_refused ... ok
+test a_rewritten_ledger_at_the_witnessed_position_is_refused ... ok
+test rollback_of_the_ledger_alone_is_detected ... ok
+test simultaneous_rollback_of_ledger_and_registry_is_detected_by_the_witnessed_heads ... ok
+test replayed_or_reordered_heads_are_refused ... ok
+test a_rewritten_registry_snapshot_at_the_witnessed_position_is_a_fork ... ok
+test rollback_of_the_registry_alone_is_detected ... ok
+test witnessed_heads_verify_as_the_ledger_and_registry_grow ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/tb_approver_env_refused.rs (target/debug/build/aigov_audit/480b843bd013d238/out/tb_approver_env_refused-480b843bd013d238)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test approver_env_override_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_dev_unsigned_file_ok.rs (target/debug/build/aigov_audit/ea46035c7825f1ec/out/tb_dev_unsigned_file_ok-ea46035c7825f1ec)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test dev_unsigned_policy_file_still_starts ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/tb_expired_v1_refused.rs (target/debug/build/aigov_audit/15b52bbf4e7bdd18/out/tb_expired_v1_refused-15b52bbf4e7bdd18)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test v1_record_with_expiry_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_expired_v2_refused.rs (target/debug/build/aigov_audit/80dedc7cc698ecd0/out/tb_expired_v2_refused-80dedc7cc698ecd0)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test expired_signed_policy_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_http_verdict.rs (target/debug/build/aigov_audit/f4d2ff67f9619ae6/out/tb_http_verdict-f4d2ff67f9619ae6)
+
+running 5 tests
+test signed_policy_governs_ingest_and_verdict_in_production ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL); run with --ignored
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_identifier_tamper_refused.rs (target/debug/build/aigov_audit/390ac86ce44f87de/out/tb_identifier_tamper_refused-390ac86ce44f87de)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test changed_policy_version_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_malformed_signature_refused.rs (target/debug/build/aigov_audit/ad751c2ec9e41462/out/tb_malformed_signature_refused-ad751c2ec9e41462)
+
+running 5 tests
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test malformed_signature_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tb_missing_approver_gate_refused.rs (target/debug/build/aigov_audit/d9c4dd5d154d32ab/out/tb_missing_approver_gate_refused-d9c4dd5d154d32ab)
+
+running 5 tests
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test human_approved_without_approver_gate_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tb_no_bundle_prod_refused.rs (target/debug/build/aigov_audit/7ca34266fefeffd5/out/tb_no_bundle_prod_refused-7ca34266fefeffd5)
+
+running 5 tests
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test prod_without_signed_bundle_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tb_positive_v1_startup.rs (target/debug/build/aigov_audit/dbeb1b69ec59bd2a/out/tb_positive_v1_startup-dbeb1b69ec59bd2a)
+
+running 5 tests
+test signed_v1_bundle_starts_in_prod ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL); run with --ignored
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_positive_v2_startup.rs (target/debug/build/aigov_audit/ded7f9bdc09e8b1c/out/tb_positive_v2_startup-ded7f9bdc09e8b1c)
+
+running 5 tests
+test signed_v2_bundle_with_future_expiry_starts_in_prod ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL); run with --ignored
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_rule_tamper_refused.rs (target/debug/build/aigov_audit/fbe4d8028df034e5/out/tb_rule_tamper_refused-fbe4d8028df034e5)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test modified_rule_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_staging_bundle_starts.rs (target/debug/build/aigov_audit/04b67cfd4ade5c49/out/tb_staging_bundle_starts-04b67cfd4ade5c49)
+
+running 5 tests
+test signed_bundle_starts_in_staging_without_a_policy_file ... ignored, requires AIGOV_TEST_PG_ADMIN_URL (PostgreSQL); run with --ignored
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_staging_policy_file_refused.rs (target/debug/build/aigov_audit/e9ac00ed4b3f742c/out/tb_staging_policy_file_refused-e9ac00ed4b3f742c)
+
+running 5 tests
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test policy_file_alongside_bundle_is_refused_in_staging ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tb_staging_unsigned_override_refused.rs (target/debug/build/aigov_audit/5d8d255c294b8495/out/tb_staging_unsigned_override_refused-5d8d255c294b8495)
+
+running 5 tests
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test unsigned_override_is_refused_in_staging_when_a_bundle_is_configured ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_unknown_key_refused.rs (target/debug/build/aigov_audit/745699768eefe5d3/out/tb_unknown_key_refused-745699768eefe5d3)
+
+running 5 tests
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test policy_signed_by_unknown_key_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_unsigned_bundle_refused.rs (target/debug/build/aigov_audit/fb28a466c5177873/out/tb_unsigned_bundle_refused-fb28a466c5177873)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test unsigned_bundle_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_unsigned_file_refused.rs (target/debug/build/aigov_audit/fd4ba066e0d15e58/out/tb_unsigned_file_refused-fd4ba066e0d15e58)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test unsigned_policy_file_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tb_unsigned_optin_prod_refused.rs (target/debug/build/aigov_audit/3f9d9e3c1852743c/out/tb_unsigned_optin_prod_refused-3f9d9e3c1852743c)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test unsigned_policy_file_optin_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tb_v2_expiry_tamper_refused.rs (target/debug/build/aigov_audit/8c4d19e43e016bf0/out/tb_v2_expiry_tamper_refused-8c4d19e43e016bf0)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test v2_expiry_extension_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_v2_metadata_tamper_refused.rs (target/debug/build/aigov_audit/1e8ce3bcef73db3f/out/tb_v2_metadata_tamper_refused-1e8ce3bcef73db3f)
+
+running 5 tests
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test v2_signer_tamper_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tb_verdict_rules_refused.rs (target/debug/build/aigov_audit/7cb0b629775e94ab/out/tb_verdict_rules_refused-7cb0b629775e94ab)
+
+running 5 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test unenforced_verdict_rules_refused_in_prod ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tenant_adversarial_ledger.rs (target/debug/build/aigov_audit/34b3d7333b92888f/out/tenant_adversarial_ledger-34b3d7333b92888f)
+
+running 1 test
+test adversarial_tenants_are_isolated_over_http ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/tenant_collision_startup.rs (target/debug/build/aigov_audit/5d531bf5db7cd4e6/out/tenant_collision_startup-5d531bf5db7cd4e6)
+
+running 1 test
+test startup_refuses_case_colliding_tenant_ledgers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tenant_isolation_http.rs (target/debug/build/aigov_audit/1b4fce2933ce1976/out/tenant_isolation_http-1b4fce2933ce1976)
+
+running 1 test
+test tenant_isolation_and_auth_suite ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/tenant_legacy_listed.rs (target/debug/build/aigov_audit/68ad6c8573c21ce5/out/tenant_legacy_listed-68ad6c8573c21ce5)
+
+running 1 test
+test listed_legacy_tenant_uses_its_existing_ledger_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/tenant_legacy_refuse.rs (target/debug/build/aigov_audit/290197ab2f589313/out/tenant_legacy_refuse-290197ab2f589313)
+
+running 1 test
+test startup_refuses_unlisted_legacy_ledger_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tool_approval_gate.rs (target/debug/build/aigov_audit/191fd62e892358b3/out/tool_approval_gate-191fd62e892358b3)
+
+running 19 tests
+test approval_by_a_different_approver_is_accepted ... ok
+test approved_in_date_call_is_authorized ... ok
+test approval_for_another_scope_is_refused ... ok
+test approval_in_the_future_is_refused ... ok
+test approval_used_for_a_second_call_is_refused ... ok
+test approver_naming_someone_else_is_refused ... ok
+test backdated_approval_is_refused_at_ingest ... ok
+test approval_of_your_own_request_is_refused ... ok
+test approval_linked_to_another_call_is_refused ... ok
+test call_without_an_approval_is_refused ... ok
+test expired_approval_is_refused ... ok
+test huggingface_observation_cannot_satisfy_passed_evaluation_gate ... ok
+test only_the_approver_may_revoke ... ok
+test read_authorization_can_be_receipted ... ok
+test rejected_approval_is_refused ... ok
+test revoked_approval_is_refused_and_revocation_is_not_a_consumption ... ok
+test tool_outside_the_allowlist_is_refused_even_with_approval ... ok
+test receipt_needs_the_matching_issued_authorization_and_is_recorded_once ... ok
+test concurrent_calls_cannot_both_consume_one_approval ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/trust_anchor_pg.rs (target/debug/build/aigov_audit/941179e7d066489d/out/trust_anchor_pg-941179e7d066489d)
+
+running 9 tests
+test a_rollback_or_a_gap_is_refused_and_writes_nothing ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test bootstrap_then_advance_records_each_transition_and_the_anchor_persists ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test concurrent_acceptance_of_the_same_next_version_has_one_advance ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test the_database_refuses_to_lower_the_anchor_or_change_the_record ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test the_same_manifest_again_is_unchanged_and_a_conflicting_digest_is_refused ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/trust_manifest_boot_pg.rs (target/debug/build/aigov_audit/f6bd1fc17248446c/out/trust_manifest_boot_pg-f6bd1fc17248446c)
+
+running 6 tests
+test child_boot_scenario ... ignored, child process of startup_enforces_the_manifest_and_refuses_every_bypass; not run on its own
+test startup_enforces_the_manifest_and_refuses_every_bypass ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/trust_manifest_startup_pg.rs (target/debug/build/aigov_audit/4e5b222f827513a2/out/trust_manifest_startup_pg-4e5b222f827513a2)
+
+running 8 tests
+test a_bootstrap_mismatch_or_an_unsigned_manifest_writes_nothing ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test a_manifest_without_the_identity_gateway_trust_is_refused_and_writes_nothing ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test an_unreachable_anchor_refuses_with_nothing_installed ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test the_manifest_lifecycle_is_enforced_against_postgres ... ignored, PostgreSQL: run with --ignored and AIGOV_TEST_PG_ADMIN_URL
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tsa_policy_and_revocation.rs (target/debug/build/aigov_audit/c876db42fc51f8e9/out/tsa_policy_and_revocation-c876db42fc51f8e9)
+
+running 10 tests
+test archival_status_vocabulary_matches_the_trust_level ... ok
+test without_expected_policy_the_policy_is_not_claimed ... ok
+test policy_mismatch_rejects_the_time ... ok
+test missing_revocation_data_gives_unknown_not_full_trust ... ok
+test crl_from_another_ca_gives_no_trust ... ok
+test unverifiable_crl_gives_unknown ... ok
+test policy_match_with_confirmed_revocation_is_fully_verified ... ok
+test stale_crl_issued_before_gen_time_gives_unknown ... ok
+test certificate_revoked_only_after_gen_time_is_not_revoked_at_gen_time ... ok
+test certificate_revoked_before_gen_time_is_rejected ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+
+     Running tests/tsa_revocation_fixture.rs (target/debug/build/aigov_audit/053a0c6422cd2fbc/out/tsa_revocation_fixture-053a0c6422cd2fbc)
+
+running 1 test
+test shared_scenarios_match_expected_statuses ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/two_volume_rollback_pg.rs (target/debug/build/aigov_audit/1425bdba64d0bfbc/out/two_volume_rollback_pg-1425bdba64d0bfbc)
+
+running 5 tests
+test rollback_across_two_volumes_is_refused_and_recovers_from_the_anchor ... ignored, needs AIGOV_TEST_PG_ADMIN_URL and two volumes on different devices (make two-volume-rollback)
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/verification_endpoints_http.rs (target/debug/build/aigov_audit/b92185bf4c7c5516/out/verification_endpoints_http-b92185bf4c7c5516)
+
+running 1 test
+test verify_log_and_verify_immutable_are_tenant_scoped_and_refuse_tampering ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/witness_drill.rs (target/debug/build/aigov_audit/08baac1409c076cb/out/witness_drill-08baac1409c076cb)
+
+running 8 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test drill_a_world_readable_seed_file_is_refused_and_nothing_is_issued ... ok
+test drill_the_gate_refuses_an_unwitnessed_checkpoint ... ok
+test drill_a_crash_mid_write_recovers_and_submission_continues ... ok
+test drill_honest_operation_then_rollback_fork_tamper_and_forgery_are_refused ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/witness_store.rs (target/debug/build/aigov_audit/0803b418446abc5f/out/witness_store-0803b418446abc5f)
+
+running 15 tests
+test common::guard_tests::generated_names_carry_the_owner_prefix ... ok
+test common::guard_tests::owner_is_required_and_validated ... ok
+test common::guard_tests::unsafe_urls_are_refused ... ok
+test common::guard_tests::local_maintenance_urls_are_accepted ... ok
+test a_chain_signed_by_a_key_the_witness_does_not_trust_is_refused ... ok
+test the_witness_key_cannot_sign_a_checkpoint_and_the_operator_key_cannot_sign_a_receipt ... ok
+test the_gate_refuses_an_unwitnessed_checkpoint_and_accepts_a_witnessed_one ... ok
+test stripping_a_signature_or_downgrading_the_profile_is_refused ... ok
+test a_corrupted_acknowledged_line_refuses_the_store ... ok
+test a_first_submission_issues_a_receipt_that_verifies_from_its_contents ... ok
+test a_forked_chain_is_refused ... ok
+test a_tampered_receipt_on_disk_is_refused_and_blocks_further_submissions ... ok
+test resubmitting_the_witnessed_checkpoint_writes_nothing_and_extending_issues_one_receipt ... ok
+test a_rolled_back_chain_and_a_replayed_older_chain_are_refused ... ok
+test a_crash_mid_write_loses_only_the_unacknowledged_line ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+   Doc-tests aigov_audit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

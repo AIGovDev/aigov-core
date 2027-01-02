@@ -1,0 +1,166 @@
+{
+  "schema": "aigov.hybrid_migrations.v1",
+  "note": "Each retired legacy test is replaced by the named hybrid test, which asserts the same property over the hybrid lifecycle. Removing a legacy test removes its disposition entry in the same change.",
+  "records": [
+    {
+      "legacy_nodeid": "tests/test_fencing_core_dpv.py::test_issued_authorization_carries_the_current_epoch_and_the_executor_accepts_it",
+      "status": "migrated",
+      "replaced_by": "tests/test_fencing_hybrid_dpv.py::test_issued_authorization_carries_the_current_epoch_and_the_executor_accepts_it"
+    },
+    {
+      "legacy_nodeid": "tests/test_fencing_core_dpv.py::test_authority_transfer_makes_the_old_epoch_stale_and_replays_are_refused",
+      "status": "migrated",
+      "replaced_by": "tests/test_fencing_hybrid_dpv.py::test_authority_transfer_makes_the_old_epoch_stale_and_replays_are_refused"
+    },
+    {
+      "legacy_nodeid": "tests/test_fencing_core_dpv.py::test_a_former_holder_cannot_issue_after_the_transfer",
+      "status": "migrated",
+      "replaced_by": "tests/test_fencing_hybrid_dpv.py::test_a_former_holder_cannot_issue_after_the_transfer"
+    },
+    {
+      "legacy_nodeid": "tests/test_fencing_core_dpv.py::test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority",
+      "status": "migrated",
+      "replaced_by": "tests/test_fencing_hybrid_dpv.py::test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority"
+    },
+    {
+      "legacy_nodeid": "tests/test_fencing_core_dpv.py::test_one_coordinator_member_down_keeps_authority_and_epoch",
+      "status": "migrated",
+      "replaced_by": "tests/test_fencing_hybrid_dpv.py::test_one_coordinator_member_down_keeps_authority_and_epoch"
+    },
+    {
+      "legacy_nodeid": "tests/test_fencing_core_dpv.py::test_the_status_endpoint_reports_a_stale_epoch_after_a_transfer",
+      "status": "migrated",
+      "replaced_by": "tests/test_fencing_hybrid_dpv.py::test_a_stale_authorization_is_refused_by_the_executor_and_by_core_at_commit"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_multihost_http.py::test_an_approval_recorded_on_one_host_authorizes_once_across_hosts",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_multihost_hybrid.py::test_an_approval_recorded_on_one_host_authorizes_once_across_hosts"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_multihost_http.py::test_concurrent_consumption_across_hosts_authorizes_exactly_one",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_multihost_hybrid.py::test_concurrent_consumption_across_hosts_authorizes_exactly_one"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_multihost_http.py::test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_multihost_hybrid.py::test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_multihost_http.py::test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_multihost_hybrid.py::test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement"
+    },
+    {
+      "legacy_nodeid": "tests/test_approval_single_use_two_instances.py::test_one_approval_authorizes_at_most_once_across_two_processes",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_multihost_hybrid.py::test_concurrent_consumption_across_hosts_authorizes_exactly_one"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_multihost_http.py::test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing",
+      "status": "pending",
+      "reason": "needs a second agent and a second tenant in the trusted deployment"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_supported_sync_configuration_issues_and_records_the_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_supported_sync_configuration_issues_and_records_the_authorization"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_empty_synchronous_standby_names_refuses_and_records_nothing",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_empty_synchronous_standby_names_refuses_and_records_nothing"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_asynchronous_primary_refuses_issuance_so_no_unsafe_acknowledgement_exists",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_asynchronous_primary_refuses_the_consuming_commit_so_no_unsafe_acknowledgement_exists"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_synchronous_commit_off_refuses",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_synchronous_commit_off_refuses"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_explicit_single_node_mode_is_the_only_way_to_issue_without_a_standby",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_explicit_single_node_mode_is_the_only_way_to_issue_without_a_standby"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_unknown_durability_mode_fails_closed",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_unknown_durability_mode_fails_closed"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_consumption"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_synchronous_failover_under_load_keeps_every_acknowledged_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_synchronous_failover_under_load_keeps_every_acknowledged_authorization"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_standby_partition_blocks_commit_and_retry_is_exactly_once",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_standby_partition_blocks_commit_and_retry_is_exactly_once"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_asynchronous_primary_cannot_acknowledge_a_consumption_that_failover_could_lose"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failover_dpv.py::test_stale_primary_must_not_authorize_after_promotion",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failover_hybrid.py::test_stale_primary_must_not_authorize_after_promotion"
+    },
+    {
+      "legacy_nodeid": "tests/test_failover_scenarios_dpv.py::test_repeated_failover_cycles_keep_one_writable_authority_each_time",
+      "status": "migrated",
+      "replaced_by": "tests/test_failover_cycle_hybrid.py::test_repeated_failover_cycles_keep_one_writable_authority_each_time"
+    },
+    {
+      "legacy_nodeid": "tests/test_failover_scenarios_dpv.py::test_interrupted_promotion_resumes_without_a_second_authority",
+      "status": "migrated",
+      "replaced_by": "tests/test_failover_cycle_hybrid.py::test_interrupted_promotion_resumes_without_a_second_authority"
+    },
+    {
+      "legacy_nodeid": "tests/test_failover_cycle_dpv.py::test_full_failover_fence_promote_reconnect_and_rejoin",
+      "status": "migrated",
+      "replaced_by": "tests/test_failover_cycle_hybrid.py::test_full_failover_fence_promote_reconnect_and_rejoin"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_a_network_interruption_refuses_and_reconnection_recovers",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_a_network_interruption_refuses_and_reconnection_recovers"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization"
+    }
+  ]
+}

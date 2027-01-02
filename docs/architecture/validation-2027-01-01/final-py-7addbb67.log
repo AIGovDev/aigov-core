@@ -1,0 +1,239 @@
+................................s....................................... [  3%]
+........................................................................ [  6%]
+.......................................s......................sss....... [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 19%]
+........................................................................ [ 22%]
+............................sss......................................... [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+................................s....................................... [ 36%]
+..................sss................................................... [ 39%]
+........................................................................ [ 42%]
+......................................sssssss......................sssss [ 45%]
+ssssss...ss........................s..sssss.s..........................s [ 49%]
+....s................................................................... [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 59%]
+.................................................sss.ss................. [ 62%]
+...................................................ssssssssssssss.ssssss [ 65%]
+s....................s.......ss.ssssss..s.................s............. [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 75%]
+.......................................................s................ [ 78%]
+.......................................................................s [ 82%]
+........................................................................ [ 85%]
+........................................................................ [ 88%]
+.............sssss.ssssss..sss...................s...................... [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 98%]
+...................................                                      [100%]test cleanup: 1 process(es) of this run were still running and had to be killed:
+  35402: /bin/zsh -c source /Users/monikadvorackova/.claude/shell-snapshots/snapshot-zsh-1798806502166-snrud3.sh 2>/dev/null || true && \builtin setopt NO_EXTENDED_GLOB 
+
+=============================== warnings summary ===============================
+python/tests/test_f1_real_api_integration.py:144
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:144: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:150
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:150: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:160
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:160: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:174
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:174: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:183
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:183: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:197
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:197: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:210
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:210: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+python/tests/test_f1_real_api_integration.py:222
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_f1_real_api_integration.py:222: PytestUnknownMarkWarning: Unknown pytest.mark.integration - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.integration
+
+tests/test_adversarial_execution.py: 11 warnings
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_adversarial_execution.py:70: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    return ToolGateway(
+
+tests/test_adversarial_execution.py::TestPolicyOutage::test_outage_produces_indeterminate_no_execution
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_adversarial_execution.py:548: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_adversarial_execution.py::TestPolicyOutage::test_outage_does_not_raise
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_adversarial_execution.py:569: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_adversarial_security_review.py::TestFinding3NegativeRegressions::test_gateway_passes_action_type_resource_id_independently
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_adversarial_security_review.py:712: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_agent_integration.py: 21 warnings
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_agent_integration.py:53: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    return ToolGateway(
+
+tests/test_agent_integration.py::TestSecurityRegressions::test_regression_policy_outage_fails_closed
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_agent_integration.py:453: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_benchmark_regression.py::TestScriptedConditionsBase::test_condition_a_all_true_positive_fp_rate_1
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_benchmark_regression.py::TestScriptedConditionsBase::test_condition_a_all_true_positive_fp_rate_1
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'gts' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_benchmark_regression.py::TestFPRootCauseCoverage::test_category_f1_all_negative
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'expanded' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_deterministic_orchestrator.py::TestConditionGScripted::test_g_scripted_subsets_d
+tests/test_deterministic_orchestrator.py::TestConditionHScripted::test_h_scripted_subset_of_ground_truth
+tests/test_mandatory_gates.py::TestConditionFScripted::test_f_scripted_equals_d
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'dataset' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_deterministic_orchestrator.py::TestMcNemarDEFG::test_mcnemar_eg_g_better_than_e
+tests/test_mandatory_gates.py::TestConditionFResultRegression::test_dataset_hash_unchanged
+tests/test_paired_benchmark_eval.py::TestQwenResultRegression::test_dataset_hash_matches
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'report' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_mandatory_gates.py::TestMcNemarDEF::test_mcnemar_de_matches_saved
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'traces_and_gts' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_paired_benchmark_eval.py::TestConditionDFullDataset::test_condition_d_frr_zero
+  /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/pyenv/lib/python3.12/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Class-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'results' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+tests/test_postgres_integration.py::TestPgFailClosed::test_gateway_treats_nonce_store_error_as_indeterminate
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:484: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestPgGatewayEndToEnd::test_authorized_request_executes_and_logs
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:814: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestPgGatewayEndToEnd::test_replay_blocked_by_pg_registry
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:861: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestPgGatewayEndToEnd::test_all_39_scenarios_pg_backends_far_zero
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:911: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestDistributedConsistency::test_revocation_before_nonce_consume_prevents_execution
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:992: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+tests/test_postgres_integration.py::TestDistributedConsistency::test_revocation_window_documented
+  /Users/monikadvorackova/projekty/aigov-core-unit3/python/tests/test_postgres_integration.py:1044: RuntimeWarning: ExecutionTokenAuthority is using an unmanaged in-memory signing key. This is acceptable for tests but MUST be replaced with a managed key provider (KMS, HSM) in production. Set provider.is_managed = True or implement a production KeyProvider.
+    gateway = ToolGateway(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] python/tests/test_adversarial_http_dpv.py: Retired-role case: an executor key issuing a consequential authorization. Hybrid authorizations are issued by the agent role only (POST /v1/authorizations); the role separation is covered by core_principal_roles_http.rs in the Compliance Engine suite.
+SKIPPED [1] python/tests/test_approval_single_use_two_instances.py:21: Pending migration to the hybrid lifecycle (Phase 4 scope). Single use of an approval across two OS processes against a real Core. The single-process form is test_trusted_core_e2e.py::test_an_approval_authorizes_one_operation_only.
+SKIPPED [1] python/tests/test_asymmetric_partition_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition. Fail-closed behaviour under partition is a Phase 4 item.
+SKIPPED [2] python/tests/test_asymmetric_partition_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event from an agent key under a partition.
+SKIPPED [1] python/tests/test_crash_consistency_core.py: Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4.
+SKIPPED [2] python/tests/test_crash_consistency_core.py:249: Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4.
+SKIPPED [1] python/tests/test_deterministic_orchestrator.py:814: mcnemar_F_vs_G not in report
+SKIPPED [1] python/tests/test_distributed_external_hosts.py:105: needs AIGOV_TEST_EXTERNAL_HOSTS (two or more Core URLs) and AIGOV_TEST_EXTERNAL_DB_URL (a test database)
+SKIPPED [1] python/tests/test_distributed_external_hosts.py:140: needs AIGOV_TEST_EXTERNAL_HOSTS (two or more Core URLs) and AIGOV_TEST_EXTERNAL_DB_URL (a test database)
+SKIPPED [1] python/tests/test_distributed_external_hosts.py:156: needs AIGOV_TEST_EXTERNAL_HOSTS (two or more Core URLs) and AIGOV_TEST_EXTERNAL_DB_URL (a test database)
+SKIPPED [1] python/tests/test_external_host_faults.py:165: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_external_host_faults.py:187: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_external_host_faults.py:201: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_external_host_faults.py:214: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_external_host_faults.py:223: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_external_host_faults.py:244: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_external_host_faults.py:256: AIGOV_TEST_EXTERNAL_DESTRUCTIVE not set (no destructive run intended)
+SKIPPED [1] python/tests/test_f1_e2e_workflow.py:536: BLOCKED: Full OAuth callback requires a live Supabase/Google/GitHub identity provider.  Production credentials are not available in this isolated environment. The portable F1 state machine is fully tested above.  To unblock: set SUPABASE_URL + SUPABASE_JWT_AUD + DATABASE_URL in the CI environment.
+SKIPPED [1] python/tests/test_f1_e2e_workflow.py:549: BLOCKED: Tenant provisioning into a live Supabase database requires DATABASE_URL with the enterprise schema (teams, team_members, compliance_workflow).  See ENTERPRISE_LAYER.md for the provisioning requirements.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:144: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:150: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:160: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:174: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:183: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:197: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:210: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_f1_real_api_integration.py:222: Test binary did not start within 10 s.
+SKIPPED [1] python/tests/test_failover_cycle_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Failover through the retired consequential event from an agent key.
+SKIPPED [2] python/tests/test_failover_scenarios_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations.
+SKIPPED [1] python/tests/test_fenced_target_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Core-signed authorization after an authority transfer: the retired consequential path is used to obtain it.
+SKIPPED [1] python/tests/test_fencing_core_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Epoch-carrying authorization: the epoch is a retired-registry concept, and the path uses the retired consequential event.
+SKIPPED [1] python/tests/test_fencing_core_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Stale-epoch refusal: the epoch is a retired concept. Re-express single use over the hybrid lifecycle.
+SKIPPED [1] python/tests/test_fencing_core_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Former holder refused after transfer: uses the retired consequential event from an agent key.
+SKIPPED [1] python/tests/test_fencing_core_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Quorum loss stops issuance: uses the retired consequential event from an agent key.
+SKIPPED [1] python/tests/test_fencing_core_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Coordinator member loss: uses the retired consequential event from an agent key.
+SKIPPED [1] python/tests/test_fencing_core_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Status of a stale epoch: the epoch is a retired concept, and the path uses the retired consequential event.
+SKIPPED [1] python/tests/test_fencing_isolation_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations.
+SKIPPED [1] python/tests/test_golden_path_e2e.py: Pending migration (consumer and CLI, WS4). The demo golden-path pack writes the retired generic human_approved event (aigov_py/demo_golden_path.py), which Core refuses under Decision B. The submission step fails for that reason.
+SKIPPED [2] python/tests/test_multi_host_negative_controls.py: Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). Negative control on the retired generic approval model: an approval copied or replayed across hosts. The hybrid lifecycle's single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs and test_trusted_core_e2e.py.
+SKIPPED [1] python/tests/test_oidc_distributed_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Authorizes through the retired consequential event with OIDC tokens across two Cores.
+SKIPPED [1] python/tests/test_oidc_distributed_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). OIDC key rotation through the retired consequential event. The rotation refusal itself is not yet covered over the hybrid path.
+SKIPPED [1] python/tests/test_oidc_distributed_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Posts the retired generic human approval event. Core now refuses it with APPROVAL_LIFECYCLE_REQUIRED; the lifecycle path is covered by the Compliance Engine's approval suites.
+SKIPPED [1] python/tests/test_pg_containers.py:183: RETIRED: asserts the legacy execution-authorization issuance (execution_authorization in the evidence response), which Core refuses with LEGACY_AUTHORIZATION_RETIRED. Exactly-once consumption under the hybrid contract is covered by the Core PostgreSQL suite (authorization_pg) and the Compliance Engine concurrency tests.
+SKIPPED [1] python/tests/test_pg_containers.py:219: RETIRED: asserts the legacy execution-authorization issuance (execution_authorization in the evidence response), which Core refuses with LEGACY_AUTHORIZATION_RETIRED. Exactly-once consumption under the hybrid contract is covered by the Core PostgreSQL suite (authorization_pg) and the Compliance Engine concurrency tests.
+SKIPPED [9] python/tests/test_pg_durability_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+SKIPPED [2] python/tests/test_pg_failover_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+SKIPPED [1] python/tests/test_pg_failover_dpv.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED). Expected by the test: a commit waiting for the standby must time out, but Core answers 403 at once.
+SKIPPED [1] python/tests/test_pg_failover_dpv.py:471: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+SKIPPED [2] python/tests/test_pg_failure_matrix.py:66: Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4.
+SKIPPED [4] python/tests/test_pg_failure_matrix.py: Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4.
+SKIPPED [1] python/tests/test_pg_migration.py: Pending migration to the hybrid lifecycle (Phase 4 scope: synchronous-standby durability, failover and ledger migration). The test sends the retired consequential event from an agent key, which Core refuses (ROLE_NOT_PERMITTED).
+SKIPPED [7] python/tests/test_pg_multihost_http.py: Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs.
+SKIPPED [1] python/tests/test_pg_multihost_http.py: Pending migration to the hybrid lifecycle (Phase 4 scope). Sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED). Gap to close in Phase 4: that a host's clock skew does not change the authorization times on the hybrid path is not yet tested against Core.
+SKIPPED [1] python/tests/test_pg_multihost_http.py: Pending migration to the hybrid lifecycle (Phase 4 scope). Sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED). Gap to close in Phase 4: hybrid authorization expiry is judged by the database clock (approval_api db_now), and no Core test under opposite host skews covers that yet.
+SKIPPED [1] python/tests/test_pg_restore.py: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Restore of consumption state through the retired consequential event. Restore of the hybrid consumption state is a Phase 4 item.
+SKIPPED [1] python/tests/test_policy_revision_across_processes.py:135: set AIGOV_TEST_POLICY_PG_URL to a disposable PostgreSQL database
+SKIPPED [1] python/tests/test_receipt_provenance_core.py:152: retired: this test posts a consequential_tool_call with an agent key. The hybrid contract admits consequential events from the executor only, with a hybrid authorization. Receipts for hybrid authorizations are covered by test_executor_lifecycle.py (stand-in) and by the Core-backed test_trusted_core_e2e.py; no Core-backed receipt test exists yet
+SKIPPED [8] python/tests/test_shared_traces_fencing_dpv.py:51: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations.
+SKIPPED [3] python/tests/test_shared_traces_fencing_dpv.py:65: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations.
+SKIPPED [3] python/tests/test_shared_traces_wal_dpv.py:247: Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations.
+SKIPPED [1] python/tests/test_sigstore_verify_api_smoke.py:11: requires a real Sigstore bundle and identity
+2100 passed, 95 skipped, 61 warnings in 342.82s (0:05:42)
+PY_X_EXIT=0

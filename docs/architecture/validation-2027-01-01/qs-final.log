@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.58s
+
+[notice] A new release of pip is available: 23.2.1 -> 26.3.1
+[notice] To update, run: /private/tmp/claude-502/-Users-monikadvorackova/a9e0eb63-5afb-472d-bca9-269d11151822/scratchpad/qs-final/venv/bin/python3.12 -m pip install --upgrade pip
+PASS  authorized and performed once
+PASS  executor verifies Core's signed authorization
+PASS  a replay of the same authorization is refused
+PASS  the consumed approval authorizes nothing more (APPROVAL_ALREADY_CONSUMED)
+4/4 checks passed; performed=['mv-quickstart']

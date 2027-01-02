@@ -66,18 +66,6 @@ The ability to follow the relationship between a decision, evidence, artifacts, 
 
 The process of reconstructing a prior decision from exported evidence to verify that the same verdict can be reproduced.
 
-## Ledger projection
-
-A result computed from a tenant's append-only evidence ledger. For example, the [runtime API](../runtime-api-contract.md) derives a run's compliance verdict from recorded evidence. A `VALID` verdict means the run met the recorded policy conditions. It does not certify legal compliance.
-
-## Observed effect
-
-A change independently observed in the system where an action was meant to take effect. For example, a test can check that a file actually appeared after a tool call. Replaying the verdict from the ledger alone cannot establish that the file was written.
-
-## Trusted verification key
-
-A public key the verifier has independently established belongs to the expected signer. A key supplied only by the export under review cannot establish that trust on its own. The [independent replication guide](../research/independent-replication.md) describes which trust assumptions to record.
-
 ## Artifact digest
 
 A cryptographic hash representing the content of an exported artifact.

@@ -37,6 +37,9 @@ from pathlib import Path
 
 import pytest
 
+from _fresh_pg import fresh_database
+from _hybrid_core_env import write_material
+
 REPO = Path(__file__).resolve().parents[2]
 # The crash points exist only in a build with the `fault-injection` feature:
 #   cargo build --release --features fault-injection --bin aigov_audit --target-dir <dir>
@@ -115,7 +118,8 @@ def _approval(event_id: str, tool_call_id: str) -> dict:
 
 
 class Core:
-    def __init__(self, ledger: Path, port: int, crash_at: str | None) -> None:
+    def __init__(self, ledger: Path, port: int, crash_at: str | None, database: str) -> None:
+        # The trust manifest is anchored in ``database``, a fresh one per scenario. Its first start migrates it.
         self.port = port
         self.url = f"http://127.0.0.1:{port}"
         env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "AIGOV_DATABASE_URL")}
@@ -129,9 +133,9 @@ class Core:
             "AIGOV_API_KEYS_JSON": json.dumps({KEY: TENANT}),
             "AIGOV_PRINCIPALS_JSON": json.dumps({KEY: {"principal": "agent:crash", "identity": "agent:crash",
                                                       "role": "agent", "tenant": TENANT}}),
-            "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
-            "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
+            **write_material(ledger.parent / "hybrid", [TENANT], database),
             "AIGOV_BIND": f"127.0.0.1:{port}",
+            "AIGOV_AUTO_MIGRATE": "true",
         })
         env.pop("AIGOV_TEST_CRASH_AT", None)
         env.pop("AIGOV_TEST_FAULT_INJECTION", None)
@@ -189,19 +193,19 @@ def _consequential(event_id: str, tool_call_id: str, approval_id: str) -> dict:
 
 @pytest.fixture
 def scenario():
-    with tempfile.TemporaryDirectory(prefix="crash-core-") as d:
+    with tempfile.TemporaryDirectory(prefix="crash-core-") as d, fresh_database("cc") as database:
         ledger = Path(d) / "ledger"
         ledger.mkdir()
         approval_id = f"human_approved-{uuid.uuid4().hex}"
         tool_call_id = f"call-{uuid.uuid4().hex[:8]}"
         _append_injected(ledger, _approval(approval_id, tool_call_id))
         _drop_sidecars(ledger)
-        yield {"ledger": ledger, "approval": approval_id, "call": tool_call_id, "dir": Path(d)}
+        yield {"ledger": ledger, "approval": approval_id, "call": tool_call_id, "dir": Path(d), "database": database}
 
 
 def _crash_then_restart(scenario, crash_at: str, event_id: str):
     """Start Core with the crash point, send the call, expect the process to be terminated before any response."""
-    core = Core(scenario["ledger"], free_port(), crash_at)
+    core = Core(scenario["ledger"], free_port(), crash_at, scenario["database"])
     try:
         delivered = None
         try:
@@ -219,7 +223,7 @@ def _crash_then_restart(scenario, crash_at: str, event_id: str):
 
 def _restart(scenario) -> Core:
     _drop_sidecars(scenario["ledger"])  # the sidecars may be stale after a crash; Core rebuilds them
-    return Core(scenario["ledger"], free_port(), None)
+    return Core(scenario["ledger"], free_port(), None, scenario["database"])
 
 
 def _has_authorization(body: dict | None) -> bool:

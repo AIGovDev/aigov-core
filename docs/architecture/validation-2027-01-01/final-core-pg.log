@@ -1,0 +1,866 @@
+warning: function `at` is never used
+  --> tests/checkpoint_runtime_http_pg.rs:36:4
+   |
+36 | fn at(s: &str) -> DateTime<Utc> {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aigov_audit` (test "checkpoint_runtime_http_pg") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s
+     Running unittests src/lib.rs (target/debug/build/aigov_audit/760922b907954b9c/out/aigov_audit-760922b907954b9c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 412 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/aigov_audit/5eb2e82093fb27fc/out/aigov_audit-5eb2e82093fb27fc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/aigov_test_signer.rs (target/debug/build/aigov_audit/a2490ad967d181d3/out/aigov_test_signer-a2490ad967d181d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/crypto_trust_once.rs (target/debug/build/aigov_audit/e344563f70aacbdd/out/crypto_trust_once-e344563f70aacbdd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/epistemic_readiness_once.rs (target/debug/build/aigov_audit/a0594f2f96ebb19a/out/epistemic_readiness_once-a0594f2f96ebb19a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/evidence_verify_offline.rs (target/debug/build/aigov_audit/a9bfe98157c4debb/out/evidence_verify_offline-a9bfe98157c4debb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/hybrid_export_once.rs (target/debug/build/aigov_audit/ab48a34e9d945355/out/hybrid_export_once-ab48a34e9d945355)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/lineage_graph_once.rs (target/debug/build/aigov_audit/ada67160fc14e7e4/out/lineage_graph_once-ada67160fc14e7e4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/migrate_ledger_to_postgres.rs (target/debug/build/aigov_audit/26aa06beebc896dc/out/migrate_ledger_to_postgres-26aa06beebc896dc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/phase3_emit_vectors.rs (target/debug/build/aigov_audit/e219e8ece29e3431/out/phase3_emit_vectors-e219e8ece29e3431)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/phase4_emit_vectors.rs (target/debug/build/aigov_audit/9a6e66de639e11ca/out/phase4_emit_vectors-9a6e66de639e11ca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/policy_bundle_verify_once.rs (target/debug/build/aigov_audit/4a651599949e5862/out/policy_bundle_verify_once-4a651599949e5862)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/policy_historical_verify_once.rs (target/debug/build/aigov_audit/5ccec4e1e879394b/out/policy_historical_verify_once-5ccec4e1e879394b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/portable_evidence_digest_once.rs (target/debug/build/aigov_audit/52a9626fb10d0f7c/out/portable_evidence_digest_once-52a9626fb10d0f7c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/replay_audit_export_once.rs (target/debug/build/aigov_audit/dd45b62cf7858bbd/out/replay_audit_export_once-dd45b62cf7858bbd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/sign_audit_export_once.rs (target/debug/build/aigov_audit/d4369dc0f9ef294c/out/sign_audit_export_once-d4369dc0f9ef294c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/signing_pubkey_from_seed_once.rs (target/debug/build/aigov_audit/44852775184af677/out/signing_pubkey_from_seed_once-44852775184af677)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/verify_audit_export_bundle_once.rs (target/debug/build/aigov_audit/6387f87cc5e3e11d/out/verify_audit_export_bundle_once-6387f87cc5e3e11d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/verify_audit_export_signature_once.rs (target/debug/build/aigov_audit/eba6b700689dd3e1/out/verify_audit_export_signature_once-eba6b700689dd3e1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/witness_once.rs (target/debug/build/aigov_audit/3446b6b404057cbc/out/witness_once-3446b6b404057cbc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/approval_before_authorization.rs (target/debug/build/aigov_audit/48532b4b8f0273a0/out/approval_before_authorization-48532b4b8f0273a0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/approval_binding_vectors.rs (target/debug/build/aigov_audit/448738cedf8b050e/out/approval_binding_vectors-448738cedf8b050e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/approval_evidence_ledger.rs (target/debug/build/aigov_audit/c372750c49f22e90/out/approval_evidence_ledger-c372750c49f22e90)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/approval_evidence_v2.rs (target/debug/build/aigov_audit/3bb0c475f95fc21c/out/approval_evidence_v2-3bb0c475f95fc21c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+     Running tests/archival_timestamps_policy.rs (target/debug/build/aigov_audit/01a092c8fae8c364/out/archival_timestamps_policy-01a092c8fae8c364)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/audit_export_v3_shared_vector.rs (target/debug/build/aigov_audit/204f7722738ab089/out/audit_export_v3_shared_vector-204f7722738ab089)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/authorization_hybrid.rs (target/debug/build/aigov_audit/d4a12c5908beb79c/out/authorization_hybrid-d4a12c5908beb79c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+     Running tests/authorization_pg.rs (target/debug/build/aigov_audit/a2424dcca9317830/out/authorization_pg-a2424dcca9317830)
+
+running 14 tests
+test a_revocation_for_another_tenant_is_not_stored ... ok
+test a_revocation_whose_evidence_was_lost_is_recorded_once_by_the_reconciler ... ok
+test a_recorded_revocation_refuses_the_authorization_before_commit ... ok
+test a_second_authorization_for_the_same_approval_is_refused ... ok
+test an_approval_cannot_be_revoked_after_it_authorized_an_operation ... ok
+test an_approval_revoked_before_authorization_authorizes_nothing ... ok
+test an_authorization_whose_approval_was_not_recorded_writes_nothing ... ok
+test an_approved_authorization_commits_once_and_a_replay_writes_nothing ... ok
+test concurrent_reconcilers_insert_each_revocation_evidence_exactly_once ... ok
+test a_revocation_waiting_for_the_head_lock_is_ordered_after_the_consumption ... ok
+test cross_tenant_and_tampered_presentations_write_nothing ... ok
+test duplicate_delivery_of_revocation_evidence_is_recorded_once ... ok
+test concurrent_submissions_of_one_authorization_commit_exactly_once ... ok
+test reconciliation_writes_each_tenants_evidence_only_to_that_tenant ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.91s
+
+     Running tests/bundle_digest_versions_http.rs (target/debug/build/aigov_audit/0f88ef6372f5a7aa/out/bundle_digest_versions_http-0f88ef6372f5a7aa)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/checkpoint_migration.rs (target/debug/build/aigov_audit/ea155c6b45956943/out/checkpoint_migration-ea155c6b45956943)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/checkpoint_runtime_config.rs (target/debug/build/aigov_audit/4497608bfc8b54e1/out/checkpoint_runtime_config-4497608bfc8b54e1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/checkpoint_runtime_http_pg.rs (target/debug/build/aigov_audit/964967ca1c3cc7b7/out/checkpoint_runtime_http_pg-964967ca1c3cc7b7)
+
+running 1 test
+test the_running_service_gates_appends_on_witness_receipts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.22s
+
+     Running tests/crypto_claims.rs (target/debug/build/aigov_audit/58a21ebd80ea4058/out/crypto_claims-58a21ebd80ea4058)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/crypto_trust_invariants.rs (target/debug/build/aigov_audit/4c35996fbc069c48/out/crypto_trust_invariants-4c35996fbc069c48)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/crypto_trust_vectors.rs (target/debug/build/aigov_audit/bd330c1cecaedf68/out/crypto_trust_vectors-bd330c1cecaedf68)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/db_issued_keys_pg.rs (target/debug/build/aigov_audit/e32b13d6f2e9f331/out/db_issued_keys_pg-e32b13d6f2e9f331)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/enterprise_api_http.rs (target/debug/build/aigov_audit/756eb6dcecae646b/out/enterprise_api_http-756eb6dcecae646b)
+
+running 1 test
+test enterprise_team_api_membership_rbac_and_workflow ... FAILED
+
+failures:
+
+---- enterprise_team_api_membership_rbac_and_workflow stdout ----
+
+thread 'enterprise_team_api_membership_rbac_and_workflow' (2184966) panicked at tests/enterprise_api_http.rs:162:9:
+set DATABASE_URL to a disposable PostgreSQL database
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    enterprise_team_api_membership_rbac_and_workflow
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test enterprise_api_http`
+     Running tests/evidence_idempotency_http.rs (target/debug/build/aigov_audit/5d55e8ab093b640b/out/evidence_idempotency_http-5d55e8ab093b640b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/evidence_manifest.rs (target/debug/build/aigov_audit/8d9c5cae05913931/out/evidence_manifest-8d9c5cae05913931)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/evidence_verify_offline.rs (target/debug/build/aigov_audit/ffba90bdd250f12c/out/evidence_verify_offline-ffba90bdd250f12c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/export_integer_range.rs (target/debug/build/aigov_audit/60ab13fcef6e6367/out/export_integer_range-60ab13fcef6e6367)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/export_signature_binding.rs (target/debug/build/aigov_audit/e5e894c066c0fb3f/out/export_signature_binding-e5e894c066c0fb3f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/fence_record_etcd.rs (target/debug/build/aigov_audit/5206158c6d25d165/out/fence_record_etcd-5206158c6d25d165)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/huggingface_observation_http.rs (target/debug/build/aigov_audit/7907486f5b197063/out/huggingface_observation_http-7907486f5b197063)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/hybrid_export.rs (target/debug/build/aigov_audit/ad42207872acb33a/out/hybrid_export-ad42207872acb33a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/hybrid_signature_bitflip.rs (target/debug/build/aigov_audit/34877309a3ce98e9/out/hybrid_signature_bitflip-34877309a3ce98e9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/hybrid_timestamp_vectors.rs (target/debug/build/aigov_audit/abdc6acaaed0423a/out/hybrid_timestamp_vectors-abdc6acaaed0423a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/ledger_anchor.rs (target/debug/build/aigov_audit/f4a2681db090e2a1/out/ledger_anchor-f4a2681db090e2a1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/ledger_checkpoint.rs (target/debug/build/aigov_audit/5b89ff339d171177/out/ledger_checkpoint-5b89ff339d171177)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests/long_ledger_benchmark.rs (target/debug/build/aigov_audit/80757ef82d73be89/out/long_ledger_benchmark-80757ef82d73be89)
+
+running 1 test
+test long_ledger_verification_benchmark ... FAILED
+
+failures:
+
+---- long_ledger_verification_benchmark stdout ----
+
+thread 'long_ledger_verification_benchmark' (2184994) panicked at tests/long_ledger_benchmark.rs:169:10:
+set AIGOV_LEDGER_BENCHMARK_OUT to a JSON output path
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    long_ledger_verification_benchmark
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test long_ledger_benchmark`
+     Running tests/oidc_gate_http.rs (target/debug/build/aigov_audit/c9ec1b2ed2eec5c7/out/oidc_gate_http-c9ec1b2ed2eec5c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/pg_checkpoints_pg.rs (target/debug/build/aigov_audit/05130de9fe86d424/out/pg_checkpoints_pg-05130de9fe86d424)
+
+running 10 tests
+test a_checkpoint_is_not_taken_until_the_interval_and_is_not_repeated ... ok
+test a_database_administrator_rewrite_is_detected ... ok
+test a_database_administrator_truncation_is_detected ... ok
+test a_forged_or_duplicate_checkpoint_row_is_refused ... ok
+test a_ledger_without_checkpoints_is_unchanged_and_still_verifies ... ok
+test a_signing_failure_records_no_checkpoint ... ok
+test checkpoints_follow_appends_and_verify_against_the_database ... ok
+test concurrent_appends_and_checkpoints_stay_consistent ... ok
+test the_gate_refuses_growth_past_the_interval_until_the_checkpoint_is_witnessed ... ok
+test the_checkpoint_table_is_append_only_for_normal_access ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.52s
+
+     Running tests/pg_ledger_pg.rs (target/debug/build/aigov_audit/f0e26a74680454b8/out/pg_ledger_pg-f0e26a74680454b8)
+
+running 22 tests
+test a_missing_registry_anchor_is_unavailable_and_records_nothing ... ok
+test a_host_that_serves_a_revision_ahead_of_the_anchor_is_unavailable_not_authorized ... ok
+test a_policy_digest_that_differs_at_the_anchored_revision_is_refused ... ok
+test a_conflicting_event_id_replay_returns_the_stored_request_digest_and_records_nothing ... ok
+test a_policy_rejection_under_the_lock_records_nothing ... ok
+test a_policy_with_no_anchor_row_is_unavailable ... ok
+test a_retry_after_a_lost_response_returns_the_stored_authorization ... ok
+test a_signing_refusal_records_nothing_and_consumes_nothing ... ok
+test a_stale_registry_copy_is_refused_and_the_current_one_is_accepted ... ok
+test a_stamped_event_that_names_another_event_is_refused_inside_the_transaction ... ok
+test a_substituted_registry_head_at_the_anchored_sequence_is_refused ... ok
+test a_superseded_policy_revision_is_refused_and_records_nothing ... ok
+test an_uncommitted_transaction_leaves_nothing_behind ... ok
+test an_approval_that_is_not_recorded_is_refused ... ok
+test a_tenant_cannot_consume_another_tenants_approval ... ok
+test duplicate_event_id_is_recorded_once_across_hosts ... ok
+test four_hosts_append_one_chain_without_loss ... ok
+test negative_control_check_then_act_consumes_an_approval_more_than_once ... ok
+test one_approval_authorizes_once_across_four_hosts ... ok
+test policy_activation_waits_for_a_pinned_decision_to_commit ... ok
+test an_unreachable_database_refuses_without_partial_state ... ok
+test backend_termination_after_reservation_rolls_back_record_and_approval ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.90s
+
+     Running tests/phase3_adversarial.rs (target/debug/build/aigov_audit/8480dd63af7b3e65/out/phase3_adversarial-8480dd63af7b3e65)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests/phase3_vectors.rs (target/debug/build/aigov_audit/85b494f9e705833b/out/phase3_vectors-85b494f9e705833b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/phase4_vectors.rs (target/debug/build/aigov_audit/65423eb7ddb2f7f4/out/phase4_vectors-65423eb7ddb2f7f4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/policy_anchor_pg.rs (target/debug/build/aigov_audit/a7428e09b2dcab04/out/policy_anchor_pg-a7428e09b2dcab04)
+
+running 18 tests
+test failed_filesystem_write_does_not_advance_the_anchor ... ok
+test commit_failure_after_the_filesystem_write_needs_bootstrap_and_is_deterministic ... ok
+test deleted_filesystem_record_does_not_reset_the_accepted_revision ... ok
+test concurrent_activations_never_regress_the_anchor ... ok
+test filesystem_failure_rolls_back_the_first_start_insert ... ok
+test filesystem_ahead_after_a_failed_commit_rolls_forward_only_for_the_matching_bundle ... ok
+test first_start_advances_and_rollback_is_refused_across_restart ... ok
+test first_start_insert_failure_writes_no_filesystem_record ... ok
+test key_rotation_keeps_the_same_digest_and_is_idempotent_on_the_database ... ok
+test first_start_window_admits_nothing_until_an_explicit_bootstrap ... ok
+test malicious_older_record_with_a_recomputed_tag_is_refused ... ok
+test migration_creates_the_anchor_table_and_its_constraints ... ok
+test missing_table_reports_that_migrations_are_needed ... ok
+test missing_anchor_with_a_filesystem_record_requires_bootstrap ... ok
+test multi_policy_activation_commits_every_policy_together ... ok
+test multi_policy_activation_with_one_refusal_writes_nothing ... ok
+test restored_older_ledger_snapshot_is_brought_forward_from_the_anchor ... ok
+test unreachable_database_fails_closed_and_writes_nothing ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.88s
+
+     Running tests/policy_historical.rs (target/debug/build/aigov_audit/a4e36304c3317fc7/out/policy_historical-a4e36304c3317fc7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/policy_historical_cli_pg.rs (target/debug/build/aigov_audit/0d1d63f2b24bcd3b/out/policy_historical_cli_pg-0d1d63f2b24bcd3b)
+
+running 1 test
+test the_command_reports_historical_validity_separately_from_current_authorization ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.69s
+
+     Running tests/policy_history_pg.rs (target/debug/build/aigov_audit/9e652eb2a15cd207/out/policy_history_pg-9e652eb2a15cd207)
+
+running 2 tests
+test the_history_is_append_only ... ok
+test each_accepted_revision_is_recorded_once_with_the_database_time ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.17s
+
+     Running tests/policy_hybrid_profile.rs (target/debug/build/aigov_audit/3e3be72e52a1fd72/out/policy_hybrid_profile-3e3be72e52a1fd72)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.00s
+
+     Running tests/policy_staging_requires_bundle.rs (target/debug/build/aigov_audit/dfcaefe6d146878f/out/policy_staging_requires_bundle-dfcaefe6d146878f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/policy_unsigned_file.rs (target/debug/build/aigov_audit/c390c82260e31357/out/policy_unsigned_file-c390c82260e31357)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/policy_unsigned_optin.rs (target/debug/build/aigov_audit/8c9ff9b83ac4d29a/out/policy_unsigned_optin-8c9ff9b83ac4d29a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/policy_violation_code.rs (target/debug/build/aigov_audit/fbc664edfe4c7cd9/out/policy_violation_code-fbc664edfe4c7cd9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/prod_requires_principals.rs (target/debug/build/aigov_audit/5e8262c95be8f1f7/out/prod_requires_principals-5e8262c95be8f1f7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/registry_anchor_pg.rs (target/debug/build/aigov_audit/84bb02b6006feb92/out/registry_anchor_pg-84bb02b6006feb92)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/registry_snapshot.rs (target/debug/build/aigov_audit/a1caf3a168bc3b67/out/registry_snapshot-a1caf3a168bc3b67)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+     Running tests/request_limits_http.rs (target/debug/build/aigov_audit/3eaed2ca72236c62/out/request_limits_http-3eaed2ca72236c62)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/retired_signing_startup.rs (target/debug/build/aigov_audit/bbbbd0df9e58cf05/out/retired_signing_startup-bbbbd0df9e58cf05)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/rfc3161_vectors_and_tsa.rs (target/debug/build/aigov_audit/f5b910400e1ec0cf/out/rfc3161_vectors_and_tsa-f5b910400e1ec0cf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests/runtime_core_integration.rs (target/debug/build/aigov_audit/7dcdcde48bce6457/out/runtime_core_integration-7dcdcde48bce6457)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/signature_v3_shared_vector.rs (target/debug/build/aigov_audit/b0a2342265aa63d4/out/signature_v3_shared_vector-b0a2342265aa63d4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/signing_seed_sources.rs (target/debug/build/aigov_audit/072a0ac2a3d505cd/out/signing_seed_sources-072a0ac2a3d505cd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/staging_requires_principals.rs (target/debug/build/aigov_audit/e81aa990c823ce55/out/staging_requires_principals-e81aa990c823ce55)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/state_head.rs (target/debug/build/aigov_audit/a05623086fe7d4e8/out/state_head-a05623086fe7d4e8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/tb_approver_env_refused.rs (target/debug/build/aigov_audit/480b843bd013d238/out/tb_approver_env_refused-480b843bd013d238)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_dev_unsigned_file_ok.rs (target/debug/build/aigov_audit/ea46035c7825f1ec/out/tb_dev_unsigned_file_ok-ea46035c7825f1ec)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_expired_v1_refused.rs (target/debug/build/aigov_audit/15b52bbf4e7bdd18/out/tb_expired_v1_refused-15b52bbf4e7bdd18)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_expired_v2_refused.rs (target/debug/build/aigov_audit/80dedc7cc698ecd0/out/tb_expired_v2_refused-80dedc7cc698ecd0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_http_verdict.rs (target/debug/build/aigov_audit/f4d2ff67f9619ae6/out/tb_http_verdict-f4d2ff67f9619ae6)
+
+running 1 test
+test signed_policy_governs_ingest_and_verdict_in_production ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.18s
+
+     Running tests/tb_identifier_tamper_refused.rs (target/debug/build/aigov_audit/390ac86ce44f87de/out/tb_identifier_tamper_refused-390ac86ce44f87de)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_malformed_signature_refused.rs (target/debug/build/aigov_audit/ad751c2ec9e41462/out/tb_malformed_signature_refused-ad751c2ec9e41462)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_missing_approver_gate_refused.rs (target/debug/build/aigov_audit/d9c4dd5d154d32ab/out/tb_missing_approver_gate_refused-d9c4dd5d154d32ab)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_no_bundle_prod_refused.rs (target/debug/build/aigov_audit/7ca34266fefeffd5/out/tb_no_bundle_prod_refused-7ca34266fefeffd5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_positive_v1_startup.rs (target/debug/build/aigov_audit/dbeb1b69ec59bd2a/out/tb_positive_v1_startup-dbeb1b69ec59bd2a)
+
+running 1 test
+test signed_v1_bundle_starts_in_prod ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.11s
+
+     Running tests/tb_positive_v2_startup.rs (target/debug/build/aigov_audit/ded7f9bdc09e8b1c/out/tb_positive_v2_startup-ded7f9bdc09e8b1c)
+
+running 1 test
+test signed_v2_bundle_with_future_expiry_starts_in_prod ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.12s
+
+     Running tests/tb_rule_tamper_refused.rs (target/debug/build/aigov_audit/fbe4d8028df034e5/out/tb_rule_tamper_refused-fbe4d8028df034e5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_staging_bundle_starts.rs (target/debug/build/aigov_audit/04b67cfd4ade5c49/out/tb_staging_bundle_starts-04b67cfd4ade5c49)
+
+running 1 test
+test signed_bundle_starts_in_staging_without_a_policy_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.12s
+
+     Running tests/tb_staging_policy_file_refused.rs (target/debug/build/aigov_audit/e9ac00ed4b3f742c/out/tb_staging_policy_file_refused-e9ac00ed4b3f742c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_staging_unsigned_override_refused.rs (target/debug/build/aigov_audit/5d8d255c294b8495/out/tb_staging_unsigned_override_refused-5d8d255c294b8495)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_unknown_key_refused.rs (target/debug/build/aigov_audit/745699768eefe5d3/out/tb_unknown_key_refused-745699768eefe5d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_unsigned_bundle_refused.rs (target/debug/build/aigov_audit/fb28a466c5177873/out/tb_unsigned_bundle_refused-fb28a466c5177873)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_unsigned_file_refused.rs (target/debug/build/aigov_audit/fd4ba066e0d15e58/out/tb_unsigned_file_refused-fd4ba066e0d15e58)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_unsigned_optin_prod_refused.rs (target/debug/build/aigov_audit/3f9d9e3c1852743c/out/tb_unsigned_optin_prod_refused-3f9d9e3c1852743c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_v2_expiry_tamper_refused.rs (target/debug/build/aigov_audit/8c4d19e43e016bf0/out/tb_v2_expiry_tamper_refused-8c4d19e43e016bf0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_v2_metadata_tamper_refused.rs (target/debug/build/aigov_audit/1e8ce3bcef73db3f/out/tb_v2_metadata_tamper_refused-1e8ce3bcef73db3f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tb_verdict_rules_refused.rs (target/debug/build/aigov_audit/7cb0b629775e94ab/out/tb_verdict_rules_refused-7cb0b629775e94ab)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tenant_adversarial_ledger.rs (target/debug/build/aigov_audit/34b3d7333b92888f/out/tenant_adversarial_ledger-34b3d7333b92888f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/tenant_collision_startup.rs (target/debug/build/aigov_audit/5d531bf5db7cd4e6/out/tenant_collision_startup-5d531bf5db7cd4e6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/tenant_isolation_http.rs (target/debug/build/aigov_audit/1b4fce2933ce1976/out/tenant_isolation_http-1b4fce2933ce1976)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/tenant_legacy_listed.rs (target/debug/build/aigov_audit/68ad6c8573c21ce5/out/tenant_legacy_listed-68ad6c8573c21ce5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/tenant_legacy_refuse.rs (target/debug/build/aigov_audit/290197ab2f589313/out/tenant_legacy_refuse-290197ab2f589313)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/tool_approval_gate.rs (target/debug/build/aigov_audit/191fd62e892358b3/out/tool_approval_gate-191fd62e892358b3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.00s
+
+     Running tests/trust_anchor_pg.rs (target/debug/build/aigov_audit/941179e7d066489d/out/trust_anchor_pg-941179e7d066489d)
+
+running 5 tests
+test a_rollback_or_a_gap_is_refused_and_writes_nothing ... ok
+test concurrent_acceptance_of_the_same_next_version_has_one_advance ... ok
+test the_database_refuses_to_lower_the_anchor_or_change_the_record ... ok
+test bootstrap_then_advance_records_each_transition_and_the_anchor_persists ... ok
+test the_same_manifest_again_is_unchanged_and_a_conflicting_digest_is_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.29s
+
+     Running tests/trust_manifest_boot_pg.rs (target/debug/build/aigov_audit/f6bd1fc17248446c/out/trust_manifest_boot_pg-f6bd1fc17248446c)
+
+running 2 tests
+test child_boot_scenario ... ok
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.07s
+
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.01s
+
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.01s
+
+
+running 1 test
+test child_boot_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.04s
+
+test startup_enforces_the_manifest_and_refuses_every_bypass ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.33s
+
+     Running tests/trust_manifest_startup_pg.rs (target/debug/build/aigov_audit/4e5b222f827513a2/out/trust_manifest_startup_pg-4e5b222f827513a2)
+
+running 4 tests
+test a_manifest_without_the_identity_gateway_trust_is_refused_and_writes_nothing ... ok
+test a_bootstrap_mismatch_or_an_unsigned_manifest_writes_nothing ... ok
+test the_manifest_lifecycle_is_enforced_against_postgres ... ok
+test an_unreachable_anchor_refuses_with_nothing_installed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.04s
+
+     Running tests/tsa_policy_and_revocation.rs (target/debug/build/aigov_audit/c876db42fc51f8e9/out/tsa_policy_and_revocation-c876db42fc51f8e9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/tsa_revocation_fixture.rs (target/debug/build/aigov_audit/053a0c6422cd2fbc/out/tsa_revocation_fixture-053a0c6422cd2fbc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/two_volume_rollback_pg.rs (target/debug/build/aigov_audit/1425bdba64d0bfbc/out/two_volume_rollback_pg-1425bdba64d0bfbc)
+
+running 1 test
+test rollback_across_two_volumes_is_refused_and_recovers_from_the_anchor ... FAILED
+
+failures:
+
+---- rollback_across_two_volumes_is_refused_and_recovers_from_the_anchor stdout ----
+
+thread 'rollback_across_two_volumes_is_refused_and_recovers_from_the_anchor' (2185873) panicked at tests/two_volume_rollback_pg.rs:96:64:
+AIGOV_TEST_VOLUME_A: NotPresent
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rollback_across_two_volumes_is_refused_and_recovers_from_the_anchor
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test two_volume_rollback_pg`
+     Running tests/verification_endpoints_http.rs (target/debug/build/aigov_audit/b92185bf4c7c5516/out/verification_endpoints_http-b92185bf4c7c5516)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/witness_drill.rs (target/debug/build/aigov_audit/08baac1409c076cb/out/witness_drill-08baac1409c076cb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests/witness_store.rs (target/debug/build/aigov_audit/0803b418446abc5f/out/witness_store-0803b418446abc5f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+   Doc-tests aigov_audit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 3 targets failed:
+    `--test enterprise_api_http`
+    `--test long_ledger_benchmark`
+    `--test two_volume_rollback_pg`
+CORE_PG_EXIT=101

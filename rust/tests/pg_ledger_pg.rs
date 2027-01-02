@@ -6,8 +6,8 @@ mod common;
 
 use aigov_audit::db;
 use aigov_audit::pg_ledger::{
-    append, append_stamped, verify_chain, AppendError, Pins, PolicyPin, RegistryPin, Request,
-    Signed,
+    append, append_stamped, verify_chain, AppendError, CheckInput, Pins, PolicyPin, RegistryPin,
+    Request, Signed,
 };
 use aigov_audit::schema::EvidenceEvent;
 
@@ -1015,7 +1015,7 @@ async fn a_stamped_event_that_names_another_event_is_refused_inside_the_transact
             principal_id: "p",
         },
         Pins::default(),
-        ok_check,
+        |input: &CheckInput<'_>| ok_check(input.events),
         stamp,
         no_sign(),
     )

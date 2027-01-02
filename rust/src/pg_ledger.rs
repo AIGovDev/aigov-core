@@ -51,6 +51,18 @@ pub struct RegistryPin<'a> {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
+/// What the caller's check receives. Everything here was read under the tenant's head lock, so it is the state at the
+/// linearization point of this append: the database time, the run's events, and the revocations committed before the lock.
+pub struct CheckInput<'a> {
+    pub events: &'a [EvidenceEvent],
+    pub now: DateTime<Utc>,
+    /// Stored authorization revocation records (`authorization_revocations`). Read only for an approval-consuming append.
+    pub authorization_revocations: &'a [String],
+    /// Stored approval revocation records (`approval_revocations`). Read only for an approval-consuming append.
+    pub approval_revocations: &'a [String],
+}
+
+#[derive(Default)]
 pub struct Pins<'a> {
     pub policies: &'a [PolicyPin<'a>],
     pub registry: Option<RegistryPin<'a>>,
@@ -200,6 +212,15 @@ pub fn durability_mode_from_env() -> Result<DurabilityMode, String> {
     }
 }
 
+/// The durability gate for a write made outside the ledger append (the trust anchor at startup). The same check as an append: a
+/// synchronous mode with no synchronous standby streaming is refused before anything is written, instead of waiting inside PostgreSQL for
+/// a standby that does not exist.
+pub async fn durability_gate(pool: &DbPool) -> Result<(), String> {
+    let mode = durability_mode_from_env()?;
+    let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
+    verify_durability(&mut conn, mode).await.map_err(|e| format!("{e:?}"))
+}
+
 /// Verifies, on the connected server and inside the append transaction, the durability configuration for `mode`.
 async fn verify_durability(
     conn: &mut sqlx::PgConnection,
@@ -317,7 +338,7 @@ where
     F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
 {
     let fixed = req.event_json.to_string();
-    append_stamped(pool, req, pins, check, move |_| Ok(fixed), sign).await
+    append_stamped(pool, req, pins, move |input: &CheckInput<'_>| check(input.events), move |_| Ok(fixed), sign).await
 }
 
 /// Append one event for one tenant under the pins. `check` runs under the lock against the run's events. `stamp` produces the final
@@ -333,7 +354,7 @@ pub async fn append_stamped<C, S, F>(
     sign: Option<F>,
 ) -> Result<Appended, AppendError>
 where
-    C: FnOnce(&[EvidenceEvent]) -> Result<(), String>,
+    C: FnOnce(&CheckInput<'_>) -> Result<(), String>,
     S: FnOnce(DateTime<Utc>) -> Result<String, String>,
     F: FnOnce(&str, DateTime<Utc>) -> Result<Signed, String>,
 {
@@ -503,7 +524,34 @@ where
         .collect::<Result<_, _>>()?;
     run_events.sort_by(crate::bundle::stable_event_order);
     let run_events_before = run_events.len();
-    check(&run_events).map_err(AppendError::PolicyRejected)?;
+    // Revocations are read under the same head lock as the consumption below. A revocation that commits before this lock is seen here;
+    // one that waits for the lock is ordered after this append, and then sees the approval as consumed.
+    let (authorization_revocations, approval_revocations): (Vec<String>, Vec<String>) = if req.consumes_approval.is_some() {
+        let auth: Vec<(String,)> = sqlx::query_as(
+            "SELECT revocation_json FROM authorization_revocations WHERE tenant_id = $1 ORDER BY revocation_id",
+        )
+        .bind(req.tenant)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(store)?;
+        let appr: Vec<(String,)> = sqlx::query_as(
+            "SELECT revocation_json FROM approval_revocations WHERE tenant_id = $1 ORDER BY revocation_id",
+        )
+        .bind(req.tenant)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(store)?;
+        (auth.into_iter().map(|(j,)| j).collect(), appr.into_iter().map(|(j,)| j).collect())
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    check(&CheckInput {
+        events: &run_events,
+        now,
+        authorization_revocations: &authorization_revocations,
+        approval_revocations: &approval_revocations,
+    })
+    .map_err(AppendError::PolicyRejected)?;
 
     let next_seq = head_seq + 1;
     let event_json = stamp(now).map_err(AppendError::Store)?;

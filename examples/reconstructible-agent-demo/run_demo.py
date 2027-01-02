@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+# RETIRED (not migrated): this consumer records the obsolete generic human_approved/promotion path, which Core no longer accepts as approval (Decision B). It stops here and sends nothing. Supported replacement: examples/model-promotion-quickstart.
+raise SystemExit("RETIRED (not migrated): this consumer records the obsolete generic human_approved/promotion path, which Core no longer accepts as approval (Decision B). It stops here and sends nothing. Supported replacement: examples/model-promotion-quickstart.")  # nothing below this line runs
+
+
 import json
 import hashlib
 import os

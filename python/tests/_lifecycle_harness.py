@@ -20,11 +20,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from aigov_py.canonical_json import canonical_bytes
-from aigov_py.trusted.authorization import AUTH_DOMAIN, AUTH_SCHEMA
+from aigov_py.crypto_trust import load_trust
 from aigov_py.trusted.core import CoreDecision, Decision, new_event
-from aigov_py.trusted.tools import ToolSpec, args_binding_hash
-from nacl.signing import SigningKey
+from aigov_py.trusted.tools import ToolSpec
+
+from tests.hybrid_fixtures import TENANT, make_bundle, strip_trust, trust_document, utc_now
 
 TOOL = ToolSpec("create_file", "repo:write", "write", "repo_id")
 TOOLS = {TOOL.name: TOOL}
@@ -37,13 +37,16 @@ def b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode("ascii")
 
 
-def new_authorization_key() -> tuple[str, str]:
-    sk = SigningKey.generate()
-    return bytes(sk).hex(), b64(bytes(sk.verify_key))
+def new_authorization_key() -> tuple[str, dict[str, Any]]:
+    """The authorization key for a test. The hybrid contract verifies against a trust document, not a bare key.
+
+    Returns (key label, trust document). The trust document names one execution key valid for the test tenant.
+    """
+    return "hybrid-test-key", trust_document(utc_now())
 
 
 def signed_authorization(
-    seed_hex: str,
+    key_label: str,
     *,
     auth_id: str | None = None,
     args: dict | None = None,
@@ -51,24 +54,32 @@ def signed_authorization(
     policy_revision: str = "rev-1",
     run_id: str = RUN,
 ) -> dict[str, Any]:
-    key = SigningKey(bytes.fromhex(seed_hex))
-    digest = args_binding_hash(TOOL, args or ARGS)
-    expires = expires_at or (datetime.now(UTC) + timedelta(hours=1))
-    payload = {
-        "schema": AUTH_SCHEMA,
-        "authorization_id": auth_id or f"auth_{uuid.uuid4().hex}",
-        "run_id": run_id,
-        "tool_name": TOOL.name,
-        "args_binding_hash": digest,
-        "policy_revision": policy_revision,
-        "executor_audience": AUDIENCE,
-        "approval_event_id": f"human_approved-{uuid.uuid4().hex}",
-        "consequential_record_hash": "f" * 64,
-        "issued_at_utc": datetime.now(UTC).isoformat(),
-        "expires_at_utc": expires.isoformat(),
-    }
-    sig = key.sign(AUTH_DOMAIN + canonical_bytes(payload)).signature
-    return {"payload": payload, "signature": b64(sig)}
+    """A hybrid {envelope, payload, approval} bundle for one operation, as Core issues it.
+
+    An expiry in the past is produced by a bundle created two hours ago, valid for one minute; the executor refuses it on its
+    signature window. ``policy_revision`` is kept for callers and no longer part of the contract.
+    """
+    now = utc_now()
+    auth = auth_id or f"auth_{uuid.uuid4().hex}"
+    # One approval per authorization: Core consumes an approval once, so a shared approval would refuse every later operation.
+    if expires_at is not None and expires_at <= now:
+        created, valid_for = now - timedelta(hours=2), timedelta(minutes=1)
+    else:
+        created = now
+        valid_for = (expires_at - now) if expires_at is not None else timedelta(hours=1)
+    return strip_trust(
+        make_bundle(
+            now=created,
+            run_id=run_id,
+            tool=TOOL.name,
+            arguments=args or ARGS,
+            audience=AUDIENCE,
+            authorization_id=auth,
+            approval_id=f"ha_{auth}",
+            valid_for=valid_for,
+            tenant=TENANT,
+        )
+    )
 
 
 class FileCore:
@@ -121,26 +132,61 @@ class FileCore:
         if data["down"]:
             raise ConnectionError("core is down (test)")
 
-    def status(self, run_id: str, authorization_id: str) -> tuple[int, Any]:
-        data = self._read()
-        self._check_up(data)
-        receipted = any(
-            e["event_type"] == "execution_receipt"
-            and e["payload"].get("execution_authorization_id") == authorization_id
-            for e in data["events"]
-        )
-        if receipted:
-            state = "receipt_recorded"
-        elif authorization_id in data["revoked"]:
-            state = "revoked"
-        else:
-            state = "authorized"
-        return 200, {"state": state, "authorization_id": authorization_id}
+    def commit_outcome(self, event):  # type: ignore[no-untyped-def]
+        """The consequential commit, answered as Core answers it, classified as the SDK does (CommitKind).
+
+        A revoked authorization is refused; a second authorization for a consumed approval is refused (approval_consumed). An event id
+        already recorded is an earlier commit of the same authorization: ALREADY (Core's DUPLICATE_EVENT_ID), which grants nothing.
+        """
+        from aigov_py.trusted.core import CommitKind
+
+        with self._mutate() as d:
+            if d["down"]:
+                return CommitKind.UNAVAILABLE, "core_unavailable"
+            d["submits"] += 1
+            auth_id = event.payload["authorization"]["payload"]["authorization_id"]
+            approval_id = event.payload["approval"]["payload"]["approval_id"]
+            if auth_id in d["revoked"]:
+                return CommitKind.REFUSED, "authorization_revoked"
+            if any(e["event_id"] == event.event_id for e in d["events"]):
+                return CommitKind.ALREADY, "duplicate_event_id"
+            consumed = d.setdefault("consumed_approvals", [])
+            if approval_id in consumed:
+                return CommitKind.REFUSED, "approval_consumed"
+            consumed.append(approval_id)
+            d["events"].append(
+                {
+                    "event_id": event.event_id,
+                    "event_type": event.event_type,
+                    "run_id": event.run_id,
+                    "payload": event.payload,
+                }
+            )
+        return CommitKind.NEW, "committed"
+
+    def commit(self, event) -> tuple[bool, str]:  # type: ignore[no-untyped-def]
+        from aigov_py.trusted.core import CommitKind
+
+        kind, reason = self.commit_outcome(event)
+        return (kind is CommitKind.NEW, "committed" if kind is CommitKind.NEW else reason)
+
+    def committed_record(self, run_id, authorization_id, tool):  # type: ignore[no-untyped-def]
+        """Core's record read-back (contract 3.6), from the committed events of this Core."""
+        with self._mutate() as d:
+            if d["down"]:
+                return None
+            return any(
+                e["event_type"] == tool
+                and e["run_id"] == run_id
+                and ((e["payload"].get("authorization") or {}).get("payload") or {}).get("authorization_id") == authorization_id
+                for e in d["events"]
+            )
 
     def submit(self, event) -> CoreDecision:  # type: ignore[no-untyped-def]
         with self._mutate() as d:
             if d["down"]:
-                raise ConnectionError("core is down (test)")
+                # The real client answers an unreachable Core as INDETERMINATE (core_unavailable), it does not raise.
+                return CoreDecision(Decision.INDETERMINATE, "core_unavailable", None, None, None, 0.0)
             d["submits"] += 1
             if any(e["event_id"] == event.event_id for e in d["events"]):
                 return CoreDecision(
@@ -228,7 +274,7 @@ def make_executor(
     *,
     db: Path,
     core: Any,
-    public_key: str,
+    trust: dict[str, Any],
     performer,
     fault=None,
     clock=None,  # type: ignore[no-untyped-def]
@@ -244,7 +290,8 @@ def make_executor(
         kwargs["clock"] = clock
     return Executor(
         core=core,
-        public_key_b64=public_key,
+        trust=load_trust(trust),
+        tenant=TENANT,
         audience=audience,
         store=ExecutionStore(db),
         tools=TOOLS,
@@ -265,8 +312,6 @@ def child_main(job_path: str) -> int:
         if crash_at == point:
             os._exit(137)
 
-    if job["step"] == "reconcile":
-        return _child_reconcile(job, crash_at)
     if job.get("core_url"):
         from aigov_py.trusted.core import CoreClient
 
@@ -281,7 +326,7 @@ def child_main(job_path: str) -> int:
     executor = make_executor(
         db=Path(job["db"]),
         core=core,
-        public_key=job["public_key"],
+        trust=job["trust"],
         performer=performer,
         fault=fault,
         worker_id=job.get("worker"),
@@ -307,23 +352,6 @@ def child_main(job_path: str) -> int:
     return 0
 
 
-def _child_reconcile(job: dict[str, Any], crash_at: str | None) -> int:
-    from aigov_py.trusted.reconcile import ReconcilerRegistry, apply_reconciliation
-    from aigov_py.trusted.store import ExecutionStore
-
-    def fault(point: str) -> None:
-        if crash_at == point:
-            os._exit(137)
-
-    registry = ReconcilerRegistry(keys=job["registry"]["reconcilers"])
-    store = ExecutionStore(Path(job["db"]), fault=fault)
-    evidence = apply_reconciliation(
-        store, job["envelope"], registry, receipt_event_id="execution_receipt-child"
-    )
-    print(json.dumps({"reconciled": evidence["authorization_id"]}))
-    return 0
-
-
 def run_child(job: dict[str, Any], workdir: Path) -> tuple[int, str]:
     """Run a step in a separate process. Returns (exit code, stdout)."""
     import subprocess
@@ -346,6 +374,9 @@ def run_child(job: dict[str, Any], workdir: Path) -> tuple[int, str]:
         cwd=str(workdir),
         env=env,
     )
+    if proc.returncode not in (0, 137) or (proc.returncode == 0 and not proc.stdout.strip()):
+        # A step that exits without its outcome is a failure: surface the child's own error, never an empty result.
+        raise AssertionError(f"child step exited {proc.returncode} with no outcome: {proc.stderr[-1500:]}")
     return proc.returncode, proc.stdout
 
 

@@ -29,7 +29,7 @@ _CONTROL = [
         "CLOCK",
         re.compile(r"SELECT clock_timestamp\(\)"),
     ),  # matched via SQL below as well; kept for clarity
-    ("POLICY_CHECK", re.compile(r"check\(&run_events\)")),
+    ("POLICY_CHECK", re.compile(r"check\(&CheckInput \{")),  # the check runs on a CheckInput, after the revocation reads
     ("STAMP", re.compile(r"stamp\(now\)")),
     ("SIGN", re.compile(r"sign\(&hash, now\)")),
     ("COMMIT", re.compile(r"tx\.commit\(\)\.await")),

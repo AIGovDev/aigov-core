@@ -40,13 +40,10 @@ from typing import Any
 from aigov_py.canonical_json import canonical_bytes, canonical_dumps
 
 from . import receipts
-from .authorization import (
-    CLOCK_SKEW_SECONDS,
-    Refused,
-    verify_authorization_signature,
-    verify_authorization_with_registry,
-)
-from .core import CoreClient
+from . import hybrid as _hybrid
+from .authorization import CLOCK_SKEW_SECONDS, Refused
+from ..fencing_authority import AuthorityUnavailable
+from .core import CommitKind, CoreClient, new_event
 from .lifecycle import State
 from .store import ExecutionStore, ExecutionStoreError
 from .store_pg import StaleWorker, StoreUnavailable
@@ -134,8 +131,8 @@ class Executor:
         self,
         *,
         core: CoreClient,
-        public_key_b64: str | None = None,
-        registry: Any = None,
+        trust: Any,
+        tenant: str,
         audience: str,
         store: ExecutionStore,
         tools: Mapping[str, ToolSpec],
@@ -144,16 +141,20 @@ class Executor:
         worker_id: str | None = None,
         lease_seconds: int = 300,
         fault: FaultHook | None = None,
+        fencing: Any | None = None,
     ) -> None:
         if not callable(performer):
             raise TypeError("performer must be callable: it performs the side effect")
         if lease_seconds < 1:
             raise ValueError("lease_seconds must be at least 1")
-        if public_key_b64 is None and registry is None:
-            raise ValueError("provide public_key_b64 (pinned key) or registry (trusted key registry)")
+        if trust is None:
+            # Fail closed: there is no pinned-key or registry fallback. Without the trust store nothing can be verified.
+            raise ValueError("the executor requires the hybrid trust store; there is no fallback")
+        if not isinstance(tenant, str) or not tenant:
+            raise ValueError("the executor is bound to one tenant")
         self._core = core
-        self._pub = public_key_b64
-        self._registry = registry
+        self._trust = trust
+        self._tenant = tenant
         self._audience = audience
         self._store = store
         self._tools = dict(tools)
@@ -163,6 +164,9 @@ class Executor:
         self._lease = lease_seconds
         self._fault: FaultHook = fault or (lambda point: None)
         self._lock = threading.Lock()
+        # The fencing authority (``fencing_authority.Authority``), read by the executor itself from the quorum (I6). None: fencing is not
+        # configured for this executor, and an authorization that carries a fencing epoch is refused.
+        self._fencing = fencing
 
     @property
     def store(self) -> ExecutionStore:
@@ -186,44 +190,104 @@ class Executor:
 
     # --- verification ----------------------------------------------------------------------------------------------
 
+    @property
+    def audience(self) -> str:
+        """The executor audience this executor serves. An authorization must name it."""
+        return self._audience
+
     def _verify(
         self, run_id: str, tool: str, arguments: dict[str, Any], signed: dict[str, Any]
     ) -> tuple[dict, str, ToolSpec]:
+        """Verify a hybrid authorization bundle for this operation. The retired format is refused (downgrade_refused)."""
         spec = self._tools.get(tool)
         if spec is None:
             raise Refused("tool_not_registered")
-        if self._registry is not None:
-            verify_authorization_with_registry(
-                signed, self._registry, now=datetime.fromtimestamp(self._clock(), tz=UTC)
-            )
-        else:
-            verify_authorization_signature(signed, self._pub)
-        payload = signed["payload"]
-        if payload.get("executor_audience") != self._audience:
-            raise Refused("authorization_audience_mismatch")
-        if payload.get("run_id") != run_id:
-            raise Refused("authorization_run_mismatch")
-        if payload.get("tool_name") != tool:
-            raise Refused("authorization_tool_mismatch")
-        digest = args_binding_hash(spec, arguments)
-        if payload.get("args_binding_hash") != digest:
-            raise Refused("authorization_arguments_mismatch")
-        expires = _parse(payload["expires_at_utc"])
-        if self._clock() > expires.timestamp() + CLOCK_SKEW_SECONDS:
-            raise Refused("authorization_expired")
-        return payload, digest, spec
+        payload = _hybrid.verify_bundle(
+            signed,
+            trust=self._trust,
+            now=datetime.fromtimestamp(self._clock(), tz=UTC),
+            tenant=self._tenant,
+            run_id=run_id,
+            tool=tool,
+            arguments=arguments,
+            audience=self._audience,
+        )
+        self._check_epoch(payload)
+        return payload, _hybrid.operation_binding(tool, arguments), spec
 
-    def _core_status(self, run_id: str, auth_id: str) -> str:
-        """The authorization's state in Core. Raises Refused if Core cannot be asked or does not say authorized."""
+    def _check_epoch(self, payload: dict[str, Any]) -> None:
+        """I5, I6: with fencing configured the authorization's epoch must be the current authority epoch, read from the quorum now.
+        Any failure to read the quorum refuses. Without fencing, an epoch cannot be confirmed and is refused."""
+        epoch = payload.get("fencing_epoch")
+        if self._fencing is None:
+            if epoch is not None:
+                raise Refused("fencing_unconfigured")
+            return
+        if epoch is None:
+            raise Refused("fencing_epoch_missing")
+        if type(epoch) is not int or epoch < 1:
+            raise Refused("fencing_epoch_invalid")
         try:
-            code, body = self._core.status(run_id, auth_id)
-        except OSError as exc:
-            raise Refused("core_unavailable") from exc
-        if code != 200 or not isinstance(body, dict):
-            raise Refused(f"core_status_http_{code}")
-        if body.get("state") != "authorized":
-            raise Refused(f"authorization_{body.get('state')}")
-        return "authorized"
+            current = self._fencing.current()
+        except AuthorityUnavailable as exc:
+            raise Refused("authority_unavailable") from exc
+        if current is None:
+            raise Refused("fencing_no_authority")
+        if current[0] != epoch:
+            raise Refused("fencing_epoch_stale")
+
+    def _record_new_commit(self, auth_id: str) -> None:
+        """Records, in this executor's own history, that Core recorded the commit now. Must succeed before the side effect: a commit this
+        store cannot record is not performed here (recovery settles it as unknown)."""
+        try:
+            self._store.record_commit(authorization_id=auth_id, now=_now_iso(self._clock), actor=self._worker)
+        except Exception as exc:  # noqa: BLE001 - any failure to record means nothing may be performed
+            raise Refused("store_unavailable") from exc
+
+    def _settle_duplicate(self, *, run_id: str, tool: str, auth_id: str) -> None:
+        """Core answered DUPLICATE_EVENT_ID: an earlier attempt committed this authorization. That answer grants nothing. The commit is
+        confirmed by reading the record back (contract 3.6); the reservation is not changed. The side effect is never run here on this
+        answer: an execution this executor did not itself commit is never performed again (at most once)."""
+        recorded = self._core.committed_record(run_id, auth_id, tool)
+        if recorded is not True:
+            raise Refused("commit_unconfirmed")
+        try:
+            self._store.record_commit(authorization_id=auth_id, now=_now_iso(self._clock), actor=self._worker, event="duplicate_commit")
+        except Exception:  # noqa: BLE001 - recording the duplicate is evidence, not a precondition for refusing
+            pass
+        raise Refused("already_committed")
+
+    def _commit(
+        self,
+        *,
+        run_id: str,
+        tool: str,
+        arguments: dict[str, Any],
+        signed: dict[str, Any],
+        auth_id: str,
+    ) -> CommitKind:
+        """Commit the operation at Core before the side effect. Core consumes the approval in the same transaction as the append.
+
+        The commit is under the authorized tool's own event type (Core's contract: ``model_promoted``), and its payload is the operation's
+        arguments with the authorization and approval attached. The payload's digest is the one the authorization bound, so no tool
+        name is added to it. The event id is derived from the authorization, so a retry of the same commit is an identical request.
+        Raises Refused with Core's reason; ``core_unavailable`` means nothing was recorded.
+        """
+        body = dict(_hybrid.operation_payload(tool, arguments))
+        body["authorization"] = {"envelope": signed["envelope"], "payload": signed["payload"]}
+        body["approval"] = signed["approval"]
+        event = new_event(
+            tool,
+            run_id,
+            body,
+            event_id=f"exec-{auth_id}",
+            actor=self._core.actor,
+            system=self._core.system,
+        )
+        kind, reason = self._core.commit_outcome(event)
+        if kind is CommitKind.REFUSED or kind is CommitKind.UNAVAILABLE:
+            raise Refused(reason)
+        return kind
 
     # --- the execution path ----------------------------------------------------------------------------------------
 
@@ -248,10 +312,6 @@ class Executor:
             auth_id = payload["authorization_id"]
             timings["verify_ms"] = (time.perf_counter() - t) * 1000.0
 
-            t = time.perf_counter()
-            self._core_status(run_id, auth_id)
-            timings["status_ms"] = (time.perf_counter() - t) * 1000.0
-
             self._point("before_reserve")
             now = _now_iso(self._clock)
             try:
@@ -273,6 +333,28 @@ class Executor:
                 raise Refused("authorization_replayed")
             self._emit("reserved", authorization_id=auth_id, run_id=run_id, tool=tool)
             self._point("after_reserve")
+
+            # The commit at Core is the authoritative consumption. A definitive refusal closes the reservation with nothing performed.
+            # Core unreachable leaves the reservation for recovery, which re-commits the same event; nothing is performed either way.
+            t = time.perf_counter()
+            try:
+                kind = self._commit(run_id=run_id, tool=tool, arguments=arguments, signed=signed, auth_id=auth_id)
+            except Refused as r:
+                if r.reason != "core_unavailable":
+                    self._store.fail_before_start(
+                        authorization_id=auth_id,
+                        now=_now_iso(self._clock),
+                        actor=self._worker,
+                        reason=r.reason,
+                        receipt_event_id="execution_receipt-" + uuid.uuid4().hex,
+                    )
+                    self._deliver_receipt(run_id, auth_id)
+                raise
+            timings["status_ms"] = (time.perf_counter() - t) * 1000.0
+            if kind is CommitKind.ALREADY:
+                # An earlier attempt committed this authorization. Its side effect is not run again here (see _settle_duplicate).
+                self._settle_duplicate(run_id=run_id, tool=tool, auth_id=auth_id)
+            self._record_new_commit(auth_id)
 
             outcome = self._perform(
                 run_id=run_id,
@@ -529,15 +611,29 @@ class Executor:
         spec = self._tools.get(row["tool_name"])
         if spec is None:
             return self._refuse_reserved(row, "tool_not_registered")
+        # The reservation stored the operation binding (hybrid.operation_binding): recovery must recompute that same binding.
         if (
             arguments is None
-            or args_binding_hash(spec, arguments) != row["args_digest"]
+            or _hybrid.operation_binding(row["tool_name"], arguments) != row["args_digest"]
         ):
             # Without the original arguments the side effect cannot be performed. Refuse; never guess.
             self._point("recovery_before_resume")
             return self._refuse_reserved(row, "stored_arguments_unavailable")
         try:
-            self._core_status(run_id, auth_id)
+            self._verify(run_id, row["tool_name"], arguments, signed)
+        except Refused as r:
+            return self._refuse_reserved(row, r.reason)
+        try:
+            kind = self._commit(run_id=run_id, tool=row["tool_name"], arguments=arguments, signed=signed, auth_id=auth_id)
+            if kind is CommitKind.ALREADY:
+                # Resume only this executor's own earlier commit (recorded here, and confirmed by Core's record). Any other duplicate is
+                # settled as unknown and never performed here.
+                if not self._store.commit_recorded_here(auth_id):
+                    self._settle_duplicate(run_id=run_id, tool=row["tool_name"], auth_id=auth_id)
+                if self._core.committed_record(run_id, auth_id, row["tool_name"]) is not True:
+                    raise Refused("commit_unconfirmed")
+            else:
+                self._record_new_commit(auth_id)
         except Refused as r:
             if r.reason == "core_unavailable":
                 return RecoveryAction(
@@ -547,10 +643,11 @@ class Executor:
                     "deferred",
                     "core_unavailable: nothing performed",
                 )
-            return self._refuse_reserved(row, r.reason)
-        try:
-            self._verify(run_id, row["tool_name"], arguments, signed)
-        except Refused as r:
+            if r.reason in ("already_committed", "commit_unconfirmed"):
+                return RecoveryAction(auth_id, run_id, row["state"], "not_resumed", r.reason)
+            if r.reason == "store_unavailable":
+                # Core committed; this store could not record it. Nothing performed; the reservation stays for recovery.
+                return RecoveryAction(auth_id, run_id, row["state"], "deferred", "store_unavailable: nothing performed")
             return self._refuse_reserved(row, r.reason)
         self._point("recovery_before_resume")
         try:

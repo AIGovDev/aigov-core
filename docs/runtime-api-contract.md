@@ -34,41 +34,6 @@ Platform-only routes (`/usage`, `/pricing`, enterprise `/api/*` except export pa
 
 Legacy dev single-tenant mode (no allowlist, empty map, no bearer token) may use tenant `"default"`. Do not use that mode for multi-tenant pilots.
 
-## Example: append a discovery event
-
-When using the linked fixture, replace `REPLACE_EVENT_ID` with `docs-demo-1-discovery` and `REPLACE_RUN_ID` with `docs-demo-1` before sending it. Use that same run ID in the summary request below.
-
-Send this synthetic [discovery event](../examples/basic-runtime-client/fixtures/discovery-event.json) as the JSON body of `POST /evidence`:
-
-```json
-{
-  "event_id": "docs-demo-1-discovery",
-  "event_type": "ai_discovery_reported",
-  "ts_utc": "2026-01-01T00:00:01Z",
-  "actor": "basic-runtime-client",
-  "system": "aigov-core-examples",
-  "run_id": "docs-demo-1",
-  "payload": {
-    "openai": false,
-    "transformers": false,
-    "model_artifacts": false
-  }
-}
-```
-
-A successful first append returns HTTP 200. The values in angle brackets below are placeholders for runtime values.
-
-```json
-{
-  "ok": true,
-  "record_hash": "<returned record hash>",
-  "policy_version": "<active policy version>",
-  "environment": "<deployment environment>"
-}
-```
-
-`ok: true` acknowledges that the event was appended. To see the verdict for this run, request `GET /compliance-summary?run_id=docs-demo-1`. A single discovery event does not imply `VALID`.
-
 ## Verdict semantics (`GET /compliance-summary`)
 
 | Verdict | Meaning (ledger projection) |

@@ -1,19 +1,15 @@
-"""The operator tool for the executor store: schema migrations, inspection, reconciliation, and receipt resubmission.
+"""The operator tool for the executor store: schema migrations, inspection, and receipt resubmission.
 
     python -m aigov_py.trusted.store_admin migrate --db executor.sqlite --backup-dir backups/
     python -m aigov_py.trusted.store_admin status --db executor.sqlite
     python -m aigov_py.trusted.store_admin report --db executor.sqlite
     python -m aigov_py.trusted.store_admin pending --db executor.sqlite
     python -m aigov_py.trusted.store_admin inspect --db executor.sqlite --authorization-id auth_...
-    python -m aigov_py.trusted.store_admin sign-evidence --db ... --seed-file reconciler.json --authorization-id auth_...
-        --outcome succeeded --external-reference "order 123" --evidence-file proof.pdf
-    python -m aigov_py.trusted.store_admin reconcile --db ... --registry registry.json --evidence-file signed.json
-    python -m aigov_py.trusted.store_admin sign-escalation --db ... --seed-file reconciler.json --authorization-id auth_... --reason "..."
-    python -m aigov_py.trusted.store_admin escalate --db ... --registry registry.json --evidence-file signed.json
     python -m aigov_py.trusted.store_admin resubmit-receipts --db ... --core-url http://... --executor-key-env AIGOV_EXECUTOR_KEY
 
-What this tool does not do: it never runs a side effect, never sets an outcome without signed evidence, and never
-changes an execution except through the store's transitions. There is no force-execute or force-success command.
+What this tool does not do: it never runs a side effect, never sets an outcome, and never changes an execution except through
+the store's transitions. There is no force-execute, force-success, or signed-reconciliation command: an unknown outcome stays
+unknown until a Core-verifiable reconciliation contract exists.
 
 Exit codes: 0 success; 1 error; 2 refused (evidence rejected, or a transition not permitted).
 """
@@ -31,15 +27,6 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
-from .reconcile import (
-    ReconcilerRegistry,
-    ReconciliationRefused,
-    apply_escalation,
-    apply_reconciliation,
-    escalation_payload,
-    make_payload,
-    sign_evidence,
-)
 from .store import SCHEMA_VERSION, ExecutionStore, ExecutionStoreError
 from .visibility import report as build_report
 
@@ -220,79 +207,6 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_sign_evidence(args: argparse.Namespace) -> int:
-    store = ExecutionStore(Path(args.db))
-    row = store.row(args.authorization_id)
-    if row is None:
-        _emit({"error": "authorization_not_found"})
-        return 1
-    identity, seed = _load_seed(Path(args.seed_file))
-    payload = make_payload(
-        row,
-        outcome=args.outcome,
-        external_reference=args.external_reference,
-        external_evidence=Path(args.evidence_file).read_bytes(),
-        reconciler=identity,
-        observed_at_utc=args.observed_at or _now(),
-    )
-    _emit(sign_evidence(payload, seed))
-    return 0
-
-
-def cmd_reconcile(args: argparse.Namespace) -> int:
-    store = ExecutionStore(Path(args.db))
-    registry = ReconcilerRegistry.from_json(
-        Path(args.registry).read_text(encoding="utf-8")
-    )
-    signed = json.loads(Path(args.evidence_file).read_text(encoding="utf-8"))
-    receipt_id = "execution_receipt-" + uuid.uuid4().hex
-    try:
-        evidence = apply_reconciliation(
-            store, signed, registry, receipt_event_id=receipt_id
-        )
-    except ReconciliationRefused as exc:
-        _emit({"refused": exc.reason})
-        return 2
-    _emit(
-        {
-            "reconciled": evidence["authorization_id"],
-            "outcome": evidence["outcome"],
-            "receipt_event_id": receipt_id,
-            "receipt": "pending; run resubmit-receipts to deliver",
-        }
-    )
-    return 0
-
-
-def cmd_sign_escalation(args: argparse.Namespace) -> int:
-    store = ExecutionStore(Path(args.db))
-    row = store.row(args.authorization_id)
-    if row is None:
-        _emit({"error": "authorization_not_found"})
-        return 1
-    identity, seed = _load_seed(Path(args.seed_file))
-    payload = escalation_payload(
-        row, reason=args.reason, reconciler=identity, observed_at_utc=_now()
-    )
-    _emit(sign_evidence(payload, seed))
-    return 0
-
-
-def cmd_escalate(args: argparse.Namespace) -> int:
-    store = ExecutionStore(Path(args.db))
-    registry = ReconcilerRegistry.from_json(
-        Path(args.registry).read_text(encoding="utf-8")
-    )
-    signed = json.loads(Path(args.evidence_file).read_text(encoding="utf-8"))
-    try:
-        payload = apply_escalation(store, signed, registry)
-    except ReconciliationRefused as exc:
-        _emit({"refused": exc.reason})
-        return 2
-    _emit({"escalated": payload["authorization_id"], "state_changed": False})
-    return 0
-
-
 def cmd_resubmit_receipts(args: argparse.Namespace) -> int:
     from aigov_py.trusted.core import CoreClient
 
@@ -353,38 +267,6 @@ def build_parser() -> argparse.ArgumentParser:
     add("pending", cmd_pending)
     add("missing-receipts", cmd_missing_receipts)
     add("inspect", cmd_inspect, ("--authorization-id", {"required": True}))
-    add(
-        "sign-evidence",
-        cmd_sign_evidence,
-        ("--seed-file", {"required": True}),
-        ("--authorization-id", {"required": True}),
-        (
-            "--outcome",
-            {"required": True, "choices": ["succeeded", "failed", "not_executed"]},
-        ),
-        ("--external-reference", {"required": True}),
-        ("--evidence-file", {"required": True}),
-        ("--observed-at", {}),
-    )
-    add(
-        "reconcile",
-        cmd_reconcile,
-        ("--registry", {"required": True}),
-        ("--evidence-file", {"required": True}),
-    )
-    add(
-        "sign-escalation",
-        cmd_sign_escalation,
-        ("--seed-file", {"required": True}),
-        ("--authorization-id", {"required": True}),
-        ("--reason", {"required": True}),
-    )
-    add(
-        "escalate",
-        cmd_escalate,
-        ("--registry", {"required": True}),
-        ("--evidence-file", {"required": True}),
-    )
     add(
         "resubmit-receipts",
         cmd_resubmit_receipts,

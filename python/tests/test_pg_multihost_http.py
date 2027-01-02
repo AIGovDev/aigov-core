@@ -27,6 +27,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 
+from _hybrid_core_env import write_material
+
 from test_crash_consistency_core import _append_injected, _drop_sidecars, free_port
 
 REPO = Path(__file__).resolve().parents[2]
@@ -109,7 +111,10 @@ class Core:
     """One Core process. backend "postgres" shares the database; "filesystem" uses only its ledger directory."""
 
     def __init__(self, root: Path, name: str, *, db_url: str | None = None, ttl: int = 60, skew: int | None = None,
-                 migrate: bool = False, crash_at: str | None = None, extra_env: dict | None = None) -> None:
+                 migrate: bool = False, crash_at: str | None = None, extra_env: dict | None = None,
+                 anchor_url: str | None = None) -> None:
+        # ``anchor_url`` is the database that anchors the trust manifest. It is separate from the ledger backend: a host with the
+        # filesystem ledger still anchors its trust in the deployment database.
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.ledger = root / name
@@ -129,9 +134,8 @@ class Core:
             "AIGOV_API_KEYS": ",".join(keys),
             "AIGOV_API_KEYS_JSON": json.dumps(keys),
             "AIGOV_PRINCIPALS_JSON": json.dumps(principals),
-            "AIGOV_EXECUTION_AUTH_SIGNING_SEED_HEX": SEED_HEX,
-            "AIGOV_EXECUTION_AUTH_KEY_ID": KEY_ID,
-            "AIGOV_EXECUTION_AUTH_TTL_SECONDS": str(ttl),
+            **write_material(self.ledger.parent / "hybrid", [TENANT, OTHER_TENANT], db_url or anchor_url),
+            "AIGOV_AUTHORIZATION_TTL_SECONDS": str(ttl),
             "AIGOV_BIND": "127.0.0.1:0",
             # Standalone test databases have no synchronous standby. The durability guard is tested separately with
             # explicit modes (test_pg_durability_dpv.py); everything else opts in to single_node here.
@@ -142,8 +146,9 @@ class Core:
             env["AIGOV_LEDGER_BACKEND"] = "postgres"
             env["AIGOV_DATABASE_URL"] = db_url
             # One host migrates before the others start: no two hosts race to migrate.
-            if migrate:
-                env["AIGOV_AUTO_MIGRATE"] = "1"
+        # A host that anchors its trust manifest in a database needs the schema too (anchor_url), so migrate applies either way.
+        if migrate:
+            env["AIGOV_AUTO_MIGRATE"] = "1"
         if skew is not None:
             if not FAULT_BIN.exists():
                 pytest.skip("clock-skew tests need the fault-injection build (AIGOV_TEST_FAULT_CORE_BIN)")
@@ -331,49 +336,8 @@ def hosts(tmp_path, database):
 # ---- Consumption across hosts, and the race ---------------------------------------------------------------------------------------
 
 
-def test_an_approval_recorded_on_one_host_authorizes_once_across_hosts(hosts, database):
-    a, b, c = hosts
-    approval = f"human_approved-{uuid.uuid4().hex}"
-    call = f"call-{uuid.uuid4().hex[:8]}"
-    _inject_approval(database, approval, call)
-
-    status_b, body_b = b.post(_consequential(f"call-b-{uuid.uuid4().hex}", call, approval))
-    assert status_b == 200 and _authorization(body_b), (status_b, body_b)
-
-    status_c, body_c = c.post(_consequential(f"call-c-{uuid.uuid4().hex}", call, approval))
-    assert status_c == 400 and "approval_already_consumed" in json.dumps(body_c), (status_c, body_c)
-    assert not _authorization(body_c)
-
-    for h in hosts:
-        assert not list(h.ledger.glob("audit_log__*.jsonl")), h.ledger
-    assert _chain_from_database(database, TENANT) == 2
 
 
-def test_concurrent_consumption_across_hosts_authorizes_exactly_one(hosts, database):
-    a, b, c = hosts
-    approval = f"human_approved-{uuid.uuid4().hex}"
-    call = f"call-{uuid.uuid4().hex[:8]}"
-    _inject_approval(database, approval, call)
-
-    results: list[tuple[int, dict]] = []
-    lock = threading.Lock()
-    targets = [a, b, c]
-
-    def attempt(i: int) -> None:
-        out = targets[i % 3].post(_consequential(f"call-race-{i}-{uuid.uuid4().hex}", call, approval))
-        with lock:
-            results.append(out)
-
-    threads = [threading.Thread(target=attempt, args=(i,)) for i in range(12)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-
-    authorized = [r for r in results if r[0] == 200 and _authorization(r[1])]
-    assert len(authorized) == 1, f"authorized {len(authorized)} times: {results}"
-    assert len([r for r in results if r[0] == 400]) == 11, results
-    assert _chain_from_database(database, TENANT) == 2
 
 
 def test_a_host_killed_mid_consumption_cannot_leave_a_second_authorization(hosts, database):
@@ -495,21 +459,6 @@ def test_expiry_is_judged_by_the_database_clock_under_opposite_skews(tmp_path, d
 # ---- Idempotency -----------------------------------------------------------------------------------------------------------------
 
 
-def test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host(hosts, database):
-    a, b, _ = hosts
-    approval = f"human_approved-{uuid.uuid4().hex}"
-    call = f"call-{uuid.uuid4().hex[:8]}"
-    _inject_approval(database, approval, call)
-    event = _consequential(f"call-retry-{uuid.uuid4().hex}", call, approval)
-
-    status, first = a.post(event)
-    assert status == 200 and _authorization(first), (status, first)
-    # The response to the client was lost: retry on another host with the same request.
-    record_hash = _committed_record_hash(database, event["event_id"])
-    assert first["record_hash"] == record_hash
-    _assert_duplicate_ack(*b.post(event), record_hash)
-    assert _consumption_rows(database, approval) == (1, 1)
-    assert _chain_from_database(database, TENANT) == 2
 
 
 def test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing(hosts, database):
@@ -541,26 +490,6 @@ def test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing(
         assert "record_hash" not in reply, f"{name}: the stored record was disclosed"
 
 
-def test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement(hosts, database):
-    a, b, _ = hosts
-    approval = f"human_approved-{uuid.uuid4().hex}"
-    call = f"call-{uuid.uuid4().hex[:8]}"
-    _inject_approval(database, approval, call)
-    event = _consequential(f"call-rev-{uuid.uuid4().hex}", call, approval)
-    status, first = a.post(event)
-    assert status == 200 and _authorization(first), (status, first)
-
-    _inject_event(database, _revocation(f"revoke-{uuid.uuid4().hex}", approval))
-
-    record_hash = _committed_record_hash(database, event["event_id"])
-    assert first["record_hash"] == record_hash
-    _assert_duplicate_ack(*b.post(event), record_hash)
-    assert _consumption_rows(database, approval) == (1, 1)
-    assert _chain_from_database(database, TENANT) == 3
-    auth_id = _claims(first)["authorization_id"]
-    for host in (a, b):
-        status, reply = host.request("GET", f"/execution-authorizations/{RUN}/{auth_id}/status", key=EXECUTOR_KEY)
-        assert status == 200 and reply.get("state") == "revoked", (status, reply)
 
 
 # ---- Filesystem versus database: the same events give the same answers -----------------------------------------------------------
@@ -579,7 +508,7 @@ def test_file_and_database_modes_agree_on_authorization_and_read_endpoints(tmp_p
     file_ledger.mkdir()
     _append_injected(file_ledger, _approval(approval, call))
     _drop_sidecars(file_ledger)
-    file_core = Core(tmp_path, "file-host")
+    file_core = Core(tmp_path, "file-host", anchor_url=database)
     try:
         f_status, f_body = file_core.post(event)
         p_status, p_body = pg_core.post(event)

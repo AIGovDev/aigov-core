@@ -17,6 +17,17 @@ pub fn validate_trace_event(
     event: &EvidenceEvent,
     prior_events: &[EvidenceEvent],
 ) -> Result<(), String> {
+    validate_trace_event_with_approvals(event, prior_events, &[])
+}
+
+/// As `validate_trace_event`, and an endorsement may also cite one of `recorded_approvals`: the ids of the human approvals that the
+/// approval lifecycle recorded for this tenant. Approvals are tenant-scoped facts, so they are not in the run's own events, and
+/// generic evidence can never add to this set (it refuses approval types).
+pub fn validate_trace_event_with_approvals(
+    event: &EvidenceEvent,
+    prior_events: &[EvidenceEvent],
+    recorded_approvals: &[String],
+) -> Result<(), String> {
     match event.event_type.as_str() {
         INVOCATION_TYPE => {
             let id = event
@@ -32,13 +43,13 @@ pub fn validate_trace_event(
             }
             validate_invocation(&event.payload, prior_events)
         }
-        REASONING_TYPE => validate_reasoning(event, prior_events),
-        LINKS_TYPE => validate_links(event, prior_events),
+        REASONING_TYPE => validate_reasoning(event, prior_events, recorded_approvals),
+        LINKS_TYPE => validate_links(event, prior_events, recorded_approvals),
         _ => Ok(()),
     }
 }
 
-fn validate_links(event: &EvidenceEvent, prior: &[EvidenceEvent]) -> Result<(), String> {
+fn validate_links(event: &EvidenceEvent, prior: &[EvidenceEvent], recorded_approvals: &[String]) -> Result<(), String> {
     let p = &event.payload;
     require(p, "schema_version", "aigov.decision_trace_links.v1")?;
     for key in ["run_id", "decision_id", "reasoning_event_id"] {
@@ -68,7 +79,8 @@ fn validate_links(event: &EvidenceEvent, prior: &[EvidenceEvent]) -> Result<(), 
                 .as_str()
                 .filter(|v| !v.trim().is_empty())
                 .ok_or_else(|| format!("{field} values must be event ID strings"))?;
-            if by_id(id).is_none() {
+            let recorded_approval = field == "human_endorsement_event_ids" && recorded_approvals.iter().any(|a| a == id);
+            if by_id(id).is_none() && !recorded_approval {
                 return Err(format!(
                     "{field} references missing or not-yet-recorded event_id {id}"
                 ));
@@ -298,7 +310,7 @@ fn validate_artifact(a: &Value, profile: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_reasoning(event: &EvidenceEvent, prior: &[EvidenceEvent]) -> Result<(), String> {
+fn validate_reasoning(event: &EvidenceEvent, prior: &[EvidenceEvent], recorded_approvals: &[String]) -> Result<(), String> {
     let p = &event.payload;
     require(p, "schema_version", "aigov.decision_reasoning.v1")?;
     for key in ["run_id", "decision_id", "step_id"] {
@@ -371,7 +383,8 @@ fn validate_reasoning(event: &EvidenceEvent, prior: &[EvidenceEvent]) -> Result<
                     .as_str()
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| format!("{field} values must be non-empty event ID strings"))?;
-                if !existing.contains(id) {
+                let recorded_approval = field == "human_endorsement_event_ids" && recorded_approvals.iter().any(|a| a == id);
+                if !existing.contains(id) && !recorded_approval {
                     return Err(format!(
                         "{field} references missing or not-yet-recorded event_id {id}"
                     ));

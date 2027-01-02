@@ -68,7 +68,7 @@ def test_rollback_before_database_writes_retires_the_database_and_the_filesystem
 
     # The filesystem host serves the tenant from the untouched source ledger and keeps writing.
     assert _sha(source) == source_before, "the source was not modified by the retirement"
-    fs_host = Core(source.parent.parent, source.parent.name)
+    fs_host = Core(source.parent.parent, source.parent.name, anchor_url=database)
     try:
         status, verify = fs_host.request("GET", "/verify")
         assert status == 200 and verify.get("ok") is True, verify
