@@ -77,10 +77,12 @@ class Deployment:
         self.secrets = dict(self.built["secrets"])
         self.cores: list[RunningCore] = []
 
-    def start_core(self, name: str, extra_env: dict[str, str | None] | None = None) -> RunningCore:
-        """Start one Core of this deployment. Every Core reads the same seed file, trust root and manifest."""
-        if not self.core_bin.is_file():
-            raise RuntimeError(f"no Core binary at {self.core_bin}; set AIGOV_TEST_CORE_BIN")
+    def start_core(self, name: str, extra_env: dict[str, str | None] | None = None, *, core_bin: Path | None = None) -> RunningCore:
+        """Start one Core of this deployment. Every Core reads the same seed file, trust root and manifest. ``core_bin`` may name the
+        fault-injection build for a crash-point test; the material and the database are the deployment's."""
+        binary = Path(core_bin) if core_bin is not None else self.core_bin
+        if not binary.is_file():
+            raise RuntimeError(f"no Core binary at {binary}; set AIGOV_TEST_CORE_BIN")
         ledger = self.root / f"ledger-{name}"
         ledger.mkdir(parents=True, exist_ok=True)
         port = _free_port()
@@ -100,7 +102,7 @@ class Deployment:
             else:
                 env[key] = value
         log = open(self.root / f"core-{name}.log", "w", encoding="utf-8")  # noqa: SIM115 - lives with the process
-        proc = subprocess.Popen([str(self.core_bin)], env=env, stdout=log, stderr=subprocess.STDOUT, cwd=self.root)
+        proc = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=subprocess.STDOUT, cwd=self.root)
         url = f"http://127.0.0.1:{port}"
         deadline = time.time() + 60
         while time.time() < deadline:

@@ -63,58 +63,8 @@ def _issued_auth_id(db_url: str, approval: str) -> str | None:
 # ---- Process termination at transaction boundaries --------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("point", ["pg_after_lock", "pg_before_commit"])
-def test_termination_before_commit_records_nothing_and_leaves_the_approval_usable(tmp_path, database, point):
-    crashing = Core(tmp_path, f"crash-{point}", db_url=database, migrate=True, crash_at=point)
-    healthy = Core(tmp_path, f"healthy-{point}", db_url=database)
-    try:
-        approval = f"human_approved-{uuid.uuid4().hex}"
-        call = f"call-{uuid.uuid4().hex[:8]}"
-        _inject_approval(database, approval, call)
-        before = _rows(database)
-
-        with pytest.raises(OSError):
-            crashing.post(_consequential(f"call-crash-{uuid.uuid4().hex}", call, approval))
-        assert crashing.proc.wait(timeout=10) == 137
-        assert _rows(database) == before, "a terminated transaction must leave no record"
-        assert _consumption_rows(database, approval) == (0, 0), "and must consume nothing"
-
-        # The approval is still usable: another host authorizes it exactly once.
-        status, body = healthy.post(_consequential(f"call-ok-{uuid.uuid4().hex}", call, approval))
-        assert status == 200 and _authorization(body), (status, body)
-        assert _consumption_rows(database, approval) == (1, 1)
-        _chain_from_database(database, TENANT)
-    finally:
-        crashing.close()
-        healthy.close()
 
 
-def test_termination_after_commit_before_the_response_is_recovered_by_the_retry(tmp_path, database):
-    """The record and the authorization are committed; the client never receives the response. The retry on another host returns
-    the original record hash without redisclosing authorization, and nothing is consumed twice."""
-    crashing = Core(tmp_path, "crash-after-commit", db_url=database, migrate=True, crash_at="pg_after_commit")
-    other = Core(tmp_path, "retry-host", db_url=database)
-    try:
-        approval = f"human_approved-{uuid.uuid4().hex}"
-        call = f"call-{uuid.uuid4().hex[:8]}"
-        _inject_approval(database, approval, call)
-        event = _consequential(f"call-lost-{uuid.uuid4().hex}", call, approval)
-
-        with pytest.raises(OSError):
-            crashing.post(event)
-        assert crashing.proc.wait(timeout=10) == 137
-        assert _consumption_rows(database, approval) == (1, 1), "the commit happened before the crash"
-        stored_id = _issued_auth_id(database, approval)
-        assert stored_id
-
-        record_hash = _committed_record_hash(database, event["event_id"])
-        _assert_duplicate_ack(*other.post(event), record_hash)
-        assert _issued_auth_id(database, approval) == stored_id
-        assert _consumption_rows(database, approval) == (1, 1)
-        _chain_from_database(database, TENANT)
-    finally:
-        crashing.close()
-        other.close()
 
 
 # ---- Network interruption between a Core instance and PostgreSQL --------------------------------------------------------------------
@@ -198,39 +148,6 @@ class TcpCut:
         return urlunsplit((parts.scheme, f"{auth}127.0.0.1:{self.port}", parts.path, parts.query, parts.fragment))
 
 
-def test_a_network_interruption_refuses_and_reconnection_recovers(tmp_path, database):
-    # The database is migrated by one host first, as an operator does; the proxied host only serves.
-    Core(tmp_path, "migrate-first", db_url=database, migrate=True).close()
-    parts = urlsplit(database)
-    cut = TcpCut(parts.hostname, parts.port or 5432)
-    core = Core(tmp_path, "via-proxy", db_url=cut.url(database), migrate=False)
-    try:
-        approval = f"human_approved-{uuid.uuid4().hex}"
-        call = f"call-{uuid.uuid4().hex[:8]}"
-        _inject_approval(database, approval, call)
-        first = core.post(_consequential(f"call-before-{uuid.uuid4().hex}", call, approval + "-unused"))  # refused: unknown approval
-        assert first[0] == 400, first
-
-        # Interrupt: no connection between this host and the database for the duration.
-        cut.cut()
-        cut.open = False
-        status, body = core.post(_consequential(f"call-during-{uuid.uuid4().hex}", call, approval))
-        assert 500 <= status < 600 and not _authorization(body), (status, body)
-        assert _consumption_rows(database, approval) == (0, 0), "a refused call consumes nothing"
-        ready_status, ready = core.request("GET", "/ready")
-        assert ready_status == 503, ready  # not ready while the database is unreachable
-
-        # Reconnection: the same call succeeds once the path is back, and the host reports ready again.
-        cut.restore()
-        ready_status, ready = core.request("GET", "/ready")
-        assert ready_status == 200, ready
-        status, body = core.post(_consequential(f"call-after-{uuid.uuid4().hex}", call, approval))
-        assert status == 200 and _authorization(body), (status, body)
-        assert _consumption_rows(database, approval) == (1, 1)
-        _chain_from_database(database, TENANT)
-    finally:
-        core.close()
-        cut.close()
 
 
 # ---- Cross-tenant access over HTTP ----------------------------------------------------------------------------------------------------
@@ -322,53 +239,6 @@ def _wait_for_postgres(url: str, timeout: float = 60) -> None:
             time.sleep(0.5)
 
 
-def test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization(tmp_path, isolated_postgres):
-    name, pg_url = isolated_postgres
-    import psycopg
-
-    dbname = f"aigov_mh_test_{uuid.uuid4().hex[:10]}"
-    with psycopg.connect(pg_url, autocommit=True) as admin:
-        admin.execute(f'create database "{dbname}"')
-    db_url = _database_url_for(pg_url, dbname)
-    hosts = [Core(tmp_path, "restart-a", db_url=db_url, migrate=True), Core(tmp_path, "restart-b", db_url=db_url)]
-    try:
-        approval = f"human_approved-{uuid.uuid4().hex}"
-        call = f"call-{uuid.uuid4().hex[:8]}"
-        _inject_approval(db_url, approval, call)
-
-        results: list[tuple[int, dict] | None] = []
-        lock = threading.Lock()
-
-        def attempt(i: int) -> None:
-            try:
-                out = hosts[i % 2].post(_consequential(f"call-restart-{i}-{uuid.uuid4().hex}", call, approval))
-            except OSError:
-                out = None
-            with lock:
-                results.append(out)
-
-        threads = [threading.Thread(target=attempt, args=(i,)) for i in range(16)]
-        for t in threads:
-            t.start()
-        time.sleep(0.05)
-        _docker("restart", name)
-        for t in threads:
-            t.join()
-        _wait_for_postgres(pg_url)
-
-        authorized = [r for r in results if r and r[0] == 200 and _authorization(r[1])]
-        consumed, issued = _consumption_rows(db_url, approval)
-        assert consumed <= 1 and issued == consumed, (consumed, issued)
-        assert len(authorized) <= issued, "a host told 'authorized' must find the authorization in the database"
-        # After recovery the database is consistent and a new call gets a definite answer.
-        _chain_from_database(db_url, TENANT)
-        status, body = hosts[0].post(_consequential(f"call-after-restart-{uuid.uuid4().hex}", call, approval))
-        assert status in (200, 400), (status, body)
-        if consumed == 1:
-            assert status == 400 and "approval_already_consumed" in json.dumps(body)
-    finally:
-        for h in hosts:
-            h.close()
 
 
 def _database_url_for(pg_url: str, dbname: str) -> str:

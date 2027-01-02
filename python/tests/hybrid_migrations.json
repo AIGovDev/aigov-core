@@ -141,6 +141,26 @@
       "legacy_nodeid": "tests/test_failover_cycle_dpv.py::test_full_failover_fence_promote_reconnect_and_rejoin",
       "status": "migrated",
       "replaced_by": "tests/test_failover_cycle_hybrid.py::test_full_failover_fence_promote_reconnect_and_rejoin"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_a_network_interruption_refuses_and_reconnection_recovers",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_a_network_interruption_refuses_and_reconnection_recovers"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_failure_matrix.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_failure_hybrid.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization"
     }
   ]
 }

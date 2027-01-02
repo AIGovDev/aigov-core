@@ -213,37 +213,7 @@
       "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). Negative control on the retired generic approval model: an approval copied or replayed across hosts. The hybrid lifecycle's single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs and test_trusted_core_e2e.py."
     },
     {
-      "nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable[pg_after_lock]",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-    },
-    {
-      "nodeid": "tests/test_pg_failure_matrix.py::test_termination_before_commit_records_nothing_and_leaves_the_approval_usable[pg_before_commit]",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-    },
-    {
-      "nodeid": "tests/test_pg_failure_matrix.py::test_termination_after_commit_before_the_response_is_recovered_by_the_retry",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-    },
-    {
-      "nodeid": "tests/test_pg_failure_matrix.py::test_a_network_interruption_refuses_and_reconnection_recovers",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-    },
-    {
       "nodeid": "tests/test_pg_failure_matrix.py::test_another_tenant_cannot_see_or_use_this_tenants_approvals_authorizations_or_evidence",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."
-    },
-    {
-      "nodeid": "tests/test_pg_failure_matrix.py::test_a_restart_of_postgres_during_issuance_never_duplicates_an_authorization",
       "category": "pending-phase4",
       "kind": "skip",
       "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: crash points on the authorization path). The test sends the retired consequential event from an agent key (ROLE_NOT_PERMITTED), or waits for a crash point on the retired path that the hybrid commit never reaches. Re-express the crash points on the hybrid commit in Phase 4."

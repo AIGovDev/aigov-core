@@ -1094,12 +1094,17 @@ async fn post_evidence(
 
     // The run's history was read above and any read error already refused the request, so the policy check never sees an
     // empty history by accident.
+    // An event id already in this run is a duplicate, not a new ingest: the policy is not re-applied to it. The locked append answers
+    // the duplicate (DUPLICATE_EVENT_ID, nothing written) before its own policy check, as contract section 5 requires.
+    let duplicate_in_run = existing.iter().any(|e| e.event_id == event.event_id);
     let ledger_view = SnapshotLedgerView::from_run_events(&event.run_id, existing.clone());
-    if let Err(v) = st
-        .policy_store
-        .enforce_ingest_for_request(&tenant_id, &event, &ledger_view)
-    {
-        return policy_violation_response(&policy_version, &v.to_string());
+    if !duplicate_in_run {
+        if let Err(v) = st
+            .policy_store
+            .enforce_ingest_for_request(&tenant_id, &event, &ledger_view)
+        {
+            return policy_violation_response(&policy_version, &v.to_string());
+        }
     }
 
     // Events gated on an approval are checked again under the ledger lock, so a single approval cannot be
