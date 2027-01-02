@@ -117,31 +117,7 @@
       "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover and the shared-trace models). Uses the retired generic consequential events from an agent key. Recorded as a coverage gap until re-expressed over hybrid authorizations."
     },
     {
-      "nodeid": "tests/test_pg_multihost_http.py::test_an_approval_recorded_on_one_host_authorizes_once_across_hosts",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-    },
-    {
-      "nodeid": "tests/test_pg_multihost_http.py::test_concurrent_consumption_across_hosts_authorizes_exactly_one",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-    },
-    {
-      "nodeid": "tests/test_pg_multihost_http.py::test_a_retry_of_an_authorized_call_returns_only_the_same_record_on_another_host",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-    },
-    {
       "nodeid": "tests/test_pg_multihost_http.py::test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
-    },
-    {
-      "nodeid": "tests/test_pg_multihost_http.py::test_a_revoked_approval_stays_revoked_after_duplicate_acknowledgement",
       "category": "pending-phase4",
       "kind": "skip",
       "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: HTTP ingest wiring and multi-host consumption). Uses the retired generic approval events. Concurrent single consumption is covered by the Compliance Engine's w8_scenarios_pg.rs."
@@ -187,42 +163,6 @@
       "category": "pending-phase4",
       "kind": "skip",
       "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Core-signed authorization after an authority transfer: the retired consequential path is used to obtain it."
-    },
-    {
-      "nodeid": "tests/test_fencing_core_dpv.py::test_issued_authorization_carries_the_current_epoch_and_the_executor_accepts_it",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Epoch-carrying authorization: the epoch is a retired-registry concept, and the path uses the retired consequential event."
-    },
-    {
-      "nodeid": "tests/test_fencing_core_dpv.py::test_authority_transfer_makes_the_old_epoch_stale_and_replays_are_refused",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Stale-epoch refusal: the epoch is a retired concept. Re-express single use over the hybrid lifecycle."
-    },
-    {
-      "nodeid": "tests/test_fencing_core_dpv.py::test_a_former_holder_cannot_issue_after_the_transfer",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Former holder refused after transfer: uses the retired consequential event from an agent key."
-    },
-    {
-      "nodeid": "tests/test_fencing_core_dpv.py::test_quorum_loss_stops_issuance_and_recovery_needs_a_new_authority",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Quorum loss stops issuance: uses the retired consequential event from an agent key."
-    },
-    {
-      "nodeid": "tests/test_fencing_core_dpv.py::test_one_coordinator_member_down_keeps_authority_and_epoch",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Coordinator member loss: uses the retired consequential event from an agent key."
-    },
-    {
-      "nodeid": "tests/test_fencing_core_dpv.py::test_the_status_endpoint_reports_a_stale_epoch_after_a_transfer",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope: fencing, failover, partitions, restore and OIDC approval). Status of a stale epoch: the epoch is a retired concept, and the path uses the retired consequential event."
     },
     {
       "nodeid": "tests/test_oidc_distributed_dpv.py::test_valid_tokens_authorize_once_across_two_distributed_cores",
