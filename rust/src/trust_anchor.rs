@@ -15,6 +15,9 @@ pub enum AcceptError {
     Refused(Refusal),
     /// The database could not complete the transition. Nothing was written: the transaction rolled back.
     Storage(String),
+    /// The durability configuration could not be confirmed (a synchronous mode with no synchronous standby streaming, or an unknown
+    /// mode). Nothing was written.
+    Durability(String),
 }
 
 impl AcceptError {
@@ -22,6 +25,15 @@ impl AcceptError {
         match self {
             AcceptError::Refused(r) => r.code(),
             AcceptError::Storage(_) => "TRUST_ANCHOR_UNAVAILABLE",
+            AcceptError::Durability(_) => "DURABILITY_UNVERIFIED",
+        }
+    }
+
+    /// The reason for the operator, where the refusal has one beyond its code.
+    pub fn detail(&self) -> String {
+        match self {
+            AcceptError::Refused(r) => r.code().to_string(),
+            AcceptError::Storage(m) | AcceptError::Durability(m) => m.clone(),
         }
     }
 }
@@ -51,6 +63,9 @@ pub async fn accept(
     actor: &str,
     reason: &str,
 ) -> Result<Transition, AcceptError> {
+    // The anchor is a write like any other: in a synchronous mode it is refused, before anything is written, when no standby can
+    // confirm it (otherwise the commit waits inside PostgreSQL for a standby that does not exist, and startup never returns).
+    crate::pg_ledger::durability_gate(pool).await.map_err(AcceptError::Durability)?;
     let mut tx = pool.begin().await.map_err(storage)?;
     let row = sqlx::query("SELECT version, digest FROM trust_anchor WHERE singleton = 1 FOR UPDATE")
         .fetch_optional(&mut *tx)

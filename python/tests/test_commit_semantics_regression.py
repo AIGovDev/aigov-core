@@ -257,3 +257,17 @@ def test_a_refusal_without_a_code_is_named_by_its_http_status():
 
 def test_the_compatibility_reason_names_a_duplicate_as_a_duplicate():
     assert _Answers((409, {"error": {"code": "DUPLICATE_EVENT_ID"}})).commit(_event()) == (False, "duplicate_event_id")
+
+
+@pytest.mark.parametrize(
+    "code,expected",
+    [
+        ("DURABILITY_UNVERIFIED", CommitKind.REFUSED),  # Core: "Nothing was recorded"
+        ("AUTHORITY_UNCONFIRMED", CommitKind.REFUSED),  # refused before the append
+        ("DURABILITY_NOT_CONFIRMED", CommitKind.UNAVAILABLE),  # the commit may be recorded: never a definitive refusal
+        ("CORE_STORE_UNAVAILABLE", CommitKind.UNAVAILABLE),
+    ],
+)
+def test_a_503_is_definitive_only_when_core_says_nothing_was_recorded(code, expected):
+    kind, _reason = _Answers((503, {"error": {"code": code, "message": "x"}})).commit_outcome(_event())
+    assert kind is expected, (code, kind)

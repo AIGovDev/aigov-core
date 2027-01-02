@@ -212,6 +212,15 @@ pub fn durability_mode_from_env() -> Result<DurabilityMode, String> {
     }
 }
 
+/// The durability gate for a write made outside the ledger append (the trust anchor at startup). The same check as an append: a
+/// synchronous mode with no synchronous standby streaming is refused before anything is written, instead of waiting inside PostgreSQL for
+/// a standby that does not exist.
+pub async fn durability_gate(pool: &DbPool) -> Result<(), String> {
+    let mode = durability_mode_from_env()?;
+    let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
+    verify_durability(&mut conn, mode).await.map_err(|e| format!("{e:?}"))
+}
+
 /// Verifies, on the connected server and inside the append transaction, the durability configuration for `mode`.
 async fn verify_durability(
     conn: &mut sqlx::PgConnection,

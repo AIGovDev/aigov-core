@@ -315,6 +315,8 @@ async fn register_approval(State(st): State<AppState>, headers: HeaderMap, exten
                 _ => refuse(StatusCode::CONFLICT, "APPROVAL_ID_CONFLICT", "A different approval is already recorded under this id."),
             }
         }
+        Err(msg) if msg.contains("DurabilityUnverified(") => refuse(StatusCode::SERVICE_UNAVAILABLE, "DURABILITY_UNVERIFIED", &format!("{msg} Nothing was recorded.")),
+        Err(msg) if msg.contains("DurabilityNotConfirmed(") => refuse(StatusCode::SERVICE_UNAVAILABLE, "DURABILITY_NOT_CONFIRMED", &msg),
         Err(msg) if msg.contains("Store(") => refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The approval was not recorded. Retry."),
         Err(msg) => refuse(StatusCode::UNPROCESSABLE_ENTITY, approval_refusal_code(&msg), &msg),
     }
@@ -701,6 +703,8 @@ where
         Err(Refusal::ApprovalNotRecorded) => refuse(StatusCode::CONFLICT, "APPROVAL_NOT_RECORDED", "The approval is not recorded for this tenant. Nothing was written."),
         Err(Refusal::Duplicate) => refuse(StatusCode::CONFLICT, "DUPLICATE_EVENT_ID", "The event id is already recorded. Nothing was written."),
         Err(Refusal::AuthorityUnconfirmed(reason)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "AUTHORITY_UNCONFIRMED", &reason),
+        Err(Refusal::Durability(reason)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "DURABILITY_UNVERIFIED", &format!("{reason} Nothing was recorded.")),
+        Err(Refusal::DurabilityNotConfirmed(reason)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "DURABILITY_NOT_CONFIRMED", &reason),
         Err(Refusal::Invalid(reason)) if reason.starts_with("policy_violation") => refuse(StatusCode::FORBIDDEN, "POLICY_VIOLATION", &reason),
         Err(Refusal::Invalid(reason)) => refuse(StatusCode::FORBIDDEN, "AUTHORIZATION_INVALID", &reason),
         Err(Refusal::Store(_)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The operation was not recorded. Retry."),

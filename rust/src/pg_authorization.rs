@@ -35,6 +35,10 @@ pub enum Refusal {
     Duplicate,
     /// The fencing authority could not be confirmed. Nothing was written (fail closed).
     AuthorityUnconfirmed(String),
+    /// The durability configuration could not be verified on the primary. Nothing was recorded.
+    Durability(String),
+    /// The commit may be recorded, but no synchronous standby confirmed it in time. Nothing is disclosed; the retry is idempotent.
+    DurabilityNotConfirmed(String),
 }
 
 /// Record a verified human approval as the ledger event its authorization will consume. Idempotent per approval id: a second record
@@ -394,6 +398,9 @@ where
         Err(AppendError::ApprovalNotFound) => Err(Refusal::ApprovalNotRecorded),
         Err(AppendError::PolicyRejected(reason)) => Err(Refusal::Invalid(reason)),
         Err(AppendError::Duplicate(_)) => Err(Refusal::Duplicate),
+        // The durability codes are kept: a client must tell "nothing was recorded" from "may be recorded, not yet confirmed".
+        Err(AppendError::DurabilityUnverified(m)) => Err(Refusal::Durability(m)),
+        Err(AppendError::DurabilityNotConfirmed(m)) => Err(Refusal::DurabilityNotConfirmed(m)),
         Err(e) => Err(Refusal::Store(format!("{e:?}"))),
     }
 }

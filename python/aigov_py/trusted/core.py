@@ -90,6 +90,9 @@ def _reason_from_refusal(message: str, code: str) -> str:
     return "policy_violation"
 
 
+_NOTHING_RECORDED_503 = frozenset({"DURABILITY_UNVERIFIED", "AUTHORITY_UNCONFIRMED"})
+
+
 class CommitKind(str, enum.Enum):
     """What Core's answer to a commit means for the side effect (see ``CoreClient.commit_outcome``)."""
 
@@ -155,6 +158,11 @@ class CoreClient:
             return CommitKind.ALREADY, "duplicate_event_id"
         if status in (400, 401, 403, 404, 409, 422):
             return CommitKind.REFUSED, (code or f"http_{status}").lower()
+        # These two 503 codes are refusals made before anything is written ("Nothing was recorded"): a definitive refusal. Every other
+        # 503 is not definitive. DURABILITY_NOT_CONFIRMED in particular means the commit may already be recorded and only lacks its
+        # standby acknowledgement, so it stays unknown.
+        if status == 503 and code in _NOTHING_RECORDED_503:
+            return CommitKind.REFUSED, code.lower()
         return CommitKind.UNAVAILABLE, "core_unavailable"
 
     def commit(self, event: EvidenceEvent) -> tuple[bool, str]:

@@ -118,7 +118,7 @@ pub async fn install(pool: &PgPool, settings: &Settings, now: DateTime<Utc>) -> 
         .map_err(|r| format!("trust manifest refused: {}", r.code()))?;
     let transition = trust_anchor::accept(pool, &settings.bootstrap, &accepted, ACTOR, REASON)
         .await
-        .map_err(|e| format!("trust anchor refused: {}", e.code()))?;
+        .map_err(|e| format!("trust anchor refused: {}: {}", e.code(), e.detail()))?;
     Ok(Installed { trust: accepted.trust, identity: accepted.identity, transition, version: accepted.version, digest: accepted.digest })
 }
 

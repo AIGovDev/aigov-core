@@ -61,6 +61,51 @@
       "legacy_nodeid": "tests/test_pg_multihost_http.py::test_a_retry_with_a_different_request_principal_or_tenant_discloses_nothing",
       "status": "pending",
       "reason": "needs a second agent and a second tenant in the trusted deployment"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_supported_sync_configuration_issues_and_records_the_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_supported_sync_configuration_issues_and_records_the_authorization"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_empty_synchronous_standby_names_refuses_and_records_nothing",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_empty_synchronous_standby_names_refuses_and_records_nothing"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_asynchronous_primary_refuses_issuance_so_no_unsafe_acknowledgement_exists",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_asynchronous_primary_refuses_the_consuming_commit_so_no_unsafe_acknowledgement_exists"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_synchronous_commit_off_refuses",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_synchronous_commit_off_refuses"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_explicit_single_node_mode_is_the_only_way_to_issue_without_a_standby",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_explicit_single_node_mode_is_the_only_way_to_issue_without_a_standby"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_unknown_durability_mode_fails_closed",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_unknown_durability_mode_fails_closed"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_promoted_standby_that_still_requires_its_former_standby_refuses_quickly"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_clearing_the_synchronous_setting_must_not_release_a_pending_acknowledgement"
+    },
+    {
+      "legacy_nodeid": "tests/test_pg_durability_dpv.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_authorization",
+      "status": "migrated",
+      "replaced_by": "tests/test_pg_durability_hybrid.py::test_a_refused_acknowledgement_is_recovered_by_an_idempotent_retry_with_exactly_one_consumption"
     }
   ]
 }
