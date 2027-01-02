@@ -103,6 +103,10 @@ fn act<'a>(tenant: &'a str, tool: &'a str, hash: &'a str, audience: &'a str) -> 
 
 /// A valid approval for t1 and the default call, and an authorization that names it.
 fn issued(t: &TrustStore, hash: &str) -> (Signed, Signed) {
+    issued_under(t, hash, None)
+}
+
+fn issued_under(t: &TrustStore, hash: &str, fencing_epoch: Option<u64>) -> (Signed, Signed) {
     let approval = sign_approval(
         &build_approval(
             "appr-1",
@@ -127,6 +131,7 @@ fn issued(t: &TrustStore, hash: &str) -> (Signed, Signed) {
             approval_id: "appr-1",
             issued_at_utc: "2029-12-31T12:00:00Z",
             expires_at_utc: "2030-01-02T00:00:00Z",
+            fencing_epoch,
         }),
         &signer("core", &CORE, t),
     )
@@ -272,6 +277,7 @@ fn a_revoked_authorization_is_refused_and_a_not_yet_effective_revocation_is_not_
         revoked: ids,
         consumed: HashSet::new(),
         revoked_approvals: HashSet::new(),
+        current_epoch: None,
     };
     assert_eq!(
         accept(
@@ -323,6 +329,7 @@ fn a_replayed_authorization_is_refused() {
         revoked: HashSet::new(),
         consumed: HashSet::from(["auth-1".to_string()]),
         revoked_approvals: HashSet::new(),
+        current_epoch: None,
     };
     assert_eq!(
         accept(
@@ -389,6 +396,7 @@ fn an_authorization_cannot_outlive_its_approval() {
             approval_id: "appr-1",
             issued_at_utc: "2029-12-31T12:00:00Z",
             expires_at_utc: "2030-01-02T00:00:00Z",
+            fencing_epoch: None,
         }),
         &signer("core", &CORE, &t),
     )
@@ -451,6 +459,7 @@ fn purpose_separation_holds_in_both_directions() {
         approval_id: "appr-1",
         issued_at_utc: "2029-12-31T12:00:00Z",
         expires_at_utc: "2030-01-02T00:00:00Z",
+        fencing_epoch: None,
     });
     assert!(
         sign_authorization(&payload, &signer("approvals", &APPROVER, &t)).is_err(),
@@ -575,6 +584,7 @@ fn a_key_scoped_to_another_tenant_cannot_issue_for_this_tenant() {
         approval_id: "appr-1",
         issued_at_utc: "2029-12-31T12:00:00Z",
         expires_at_utc: "2030-01-02T00:00:00Z",
+        fencing_epoch: None,
     });
     // The t2-scoped core key cannot sign for t1: the signer refuses, and the raw envelope is refused by the verifier.
     assert!(sign_authorization(&payload, &signer("core", &OTHER_TENANT_CORE, &t)).is_err());
@@ -609,3 +619,69 @@ fn the_authorization_digest_and_the_argument_binding_are_canonical() {
     let b = args_binding(&json!({"b": "x", "a": 1})).unwrap();
     assert_eq!(a, b, "key order does not change the argument binding");
 }
+
+// ------------------------------------------------------------------ fencing epoch (I5, I6)
+
+fn under_epoch(current: Option<u64>) -> KnownState {
+    KnownState { current_epoch: current, ..KnownState::default() }
+}
+
+#[test]
+fn an_authorization_under_the_current_epoch_is_accepted() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, Some(7));
+    assert_eq!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(7))).unwrap(), "auth-1");
+}
+
+#[test]
+fn an_authorization_under_a_stale_epoch_is_refused_after_a_transfer() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, Some(7));
+    assert_eq!(
+        accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(8))).unwrap_err(),
+        "fencing_epoch_stale"
+    );
+}
+
+#[test]
+fn with_fencing_configured_an_authorization_without_an_epoch_is_refused() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, None);
+    assert_eq!(
+        accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(7))).unwrap_err(),
+        "fencing_epoch_missing"
+    );
+}
+
+#[test]
+fn without_fencing_an_authorization_carrying_an_epoch_is_refused_because_it_cannot_be_confirmed() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, Some(7));
+    assert_eq!(
+        accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(None)).unwrap_err(),
+        "fencing_unconfigured"
+    );
+}
+
+#[test]
+fn a_historical_authorization_without_fencing_still_verifies_when_fencing_is_off() {
+    let t = trust(None);
+    let h = args_hash();
+    let (auth, ap) = issued_under(&t, &h, None);
+    assert!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(None)).is_ok());
+}
+
+#[test]
+fn the_epoch_is_covered_by_the_signature() {
+    let t = trust(None);
+    let h = args_hash();
+    let (mut auth, ap) = issued_under(&t, &h, Some(7));
+    // Raising the epoch to the current one in the payload must break the signature, not just pass the epoch check.
+    auth.payload["fencing_epoch"] = serde_json::json!(8);
+    assert!(accept(&auth, &ap, &t, &act("t1", "write_file", &h, "executor-a"), &under_epoch(Some(8))).is_err());
+}
+

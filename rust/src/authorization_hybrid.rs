@@ -190,10 +190,13 @@ pub struct AuthorizationFields<'a> {
     pub approval_id: &'a str,
     pub issued_at_utc: &'a str,
     pub expires_at_utc: &'a str,
+    /// The fencing epoch the authorization was issued under, when fencing is configured on the issuing Core (I5). Absent otherwise,
+    /// so an authorization issued without fencing keeps its exact signed bytes.
+    pub fencing_epoch: Option<u64>,
 }
 
 pub fn build_authorization(f: &AuthorizationFields) -> Value {
-    json!({
+    let mut payload = json!({
         "schema": AUTH_SCHEMA,
         "authorization_id": f.authorization_id,
         "tenant_id": f.tenant,
@@ -204,7 +207,11 @@ pub fn build_authorization(f: &AuthorizationFields) -> Value {
         "approval_id": f.approval_id,
         "issued_at_utc": f.issued_at_utc,
         "expires_at_utc": f.expires_at_utc,
-    })
+    });
+    if let Some(epoch) = f.fencing_epoch {
+        payload["fencing_epoch"] = json!(epoch);
+    }
+    payload
 }
 
 pub fn sign_authorization(payload: &Value, s: &CheckpointSigner) -> Result<Signed, String> {
@@ -225,6 +232,8 @@ pub struct KnownState {
     pub consumed: HashSet<String>,
     /// Approval ids revoked for the tenant as of the verifier time (aigov.approval_revocation.v1).
     pub revoked_approvals: HashSet<String>,
+    /// The current fencing authority epoch, read from the quorum by the verifier. `None` when fencing is not configured (I5, I6).
+    pub current_epoch: Option<u64>,
 }
 
 /// Verify an authorization for a call, given the approval it names. Returns the authorization id on acceptance.
@@ -262,6 +271,15 @@ pub fn verify_authorization(
     let expires = check_time(p["expires_at_utc"].as_str().unwrap_or_default())?;
     if now >= expires {
         return Err("authorization_expired".to_string());
+    }
+    // Fencing (I5, I6): with fencing configured the epoch must be present and equal to the current authority epoch. Without fencing
+    // an epoch is refused, since this node cannot confirm it.
+    match (state.current_epoch, p.get("fencing_epoch")) {
+        (None, None) => {}
+        (None, Some(_)) => return Err("fencing_unconfigured".to_string()),
+        (Some(_), None) => return Err("fencing_epoch_missing".to_string()),
+        (Some(current), Some(epoch)) if epoch.as_u64() == Some(current) => {}
+        (Some(_), Some(_)) => return Err("fencing_epoch_stale".to_string()),
     }
     if revoked.contains(&id) {
         return Err("authorization_revoked".to_string());
@@ -347,6 +365,23 @@ pub fn revoked_ids(
 }
 
 /// The approval revocation payload. Signed with the `approval_revocation` purpose by a Core key, never by the Compliance Engine.
+/// The longest revocation reason persisted in the signed artifact.
+pub const MAX_REVOCATION_REASON_BYTES: usize = 256;
+
+/// An approval revocation that persists its reason (contract 4.6): a repeat of the same revocation is identified by the reason it
+/// recorded, so an identical retry is a replay and a different one is a conflict. The reason is covered by the signature.
+pub fn build_approval_revocation_with_reason(
+    revocation_id: &str,
+    tenant: &str,
+    approval_ids: &[&str],
+    effective_at_utc: &str,
+    reason: &str,
+) -> Value {
+    let mut payload = build_approval_revocation(revocation_id, tenant, approval_ids, effective_at_utc);
+    payload["reason"] = json!(reason);
+    payload
+}
+
 pub fn build_approval_revocation(revocation_id: &str, tenant: &str, approval_ids: &[&str], effective_at_utc: &str) -> Value {
     let mut ids: Vec<&str> = approval_ids.to_vec();
     ids.sort_unstable();

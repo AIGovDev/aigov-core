@@ -33,6 +33,8 @@ pub enum Refusal {
     Store(String),
     /// The event id is already recorded for this tenant. Nothing was written; a retry of the same event is a duplicate, not a new use.
     Duplicate,
+    /// The fencing authority could not be confirmed. Nothing was written (fail closed).
+    AuthorityUnconfirmed(String),
 }
 
 /// Record a verified human approval as the ledger event its authorization will consume. Idempotent per approval id: a second record
@@ -195,12 +197,21 @@ pub async fn record_approval_revocation(
         .fetch_all(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
+    // A repeat is identified by the reason it recorded (4.6): the same reason is a replay; a different reason, or a stored revocation
+    // that never recorded a reason, is a conflict. The stored record is never rewritten.
+    let incoming_reason = revocation.payload["reason"].as_str().map(str::to_string);
     for (text,) in &stored {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else { continue };
         let named = v["payload"]["revoked_approval_ids"].as_array().into_iter().flatten().filter_map(|x| x.as_str());
         if named.clone().any(|id| approvals.iter().any(|a| a == id)) {
-            tx.commit().await.map_err(|e| e.to_string())?;
-            return Ok(false);
+            let stored_reason = v["payload"]["reason"].as_str().map(str::to_string);
+            match (stored_reason, incoming_reason.as_ref()) {
+                (Some(recorded), Some(incoming)) if &recorded == incoming => {
+                    tx.commit().await.map_err(|e| e.to_string())?;
+                    return Ok(false);
+                }
+                _ => return Err(format!("revocation_conflict: a different revocation is recorded for approval {}", approvals.join(","))),
+            }
         }
     }
     let inserted = sqlx::query(
@@ -360,6 +371,10 @@ where
         .as_str()
         .unwrap_or_default()
         .to_string();
+    // The current fencing epoch is read from the quorum before the record is appended (I3). Not configured: nothing to confirm.
+    let current_epoch = crate::fencing::current_epoch_for_commit()
+        .await
+        .map_err(Refusal::AuthorityUnconfirmed)?;
     let check = |input: &CheckInput<'_>| -> Result<(), String> {
         let times = Times { now: input.now, key_time: c.times.key_time };
         let mut revoked = HashSet::new();
@@ -370,7 +385,7 @@ where
         for row in input.approval_revocations {
             revoked_approvals.extend(approval_revoked_ids(&signed_from_row(row)?, c.trust, times.now, times.key_time, c.tenant)?);
         }
-        let state = KnownState { revoked, consumed: HashSet::new(), revoked_approvals };
+        let state = KnownState { revoked, consumed: HashSet::new(), revoked_approvals, current_epoch };
         verify_authorization(p.authorization, p.approval, c.trust, times, &c.action, &state).map(|_| ())?;
         policy(input)
     };

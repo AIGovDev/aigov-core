@@ -53,6 +53,7 @@ fn run(case: &Value) -> Result<Value, String> {
                     .map(|x| x.as_str().unwrap().to_string())
                     .collect::<HashSet<_>>(),
                 revoked_approvals: HashSet::new(),
+                current_epoch: None,
             };
             verify_authorization(
                 &signed(&i["authorization"]),

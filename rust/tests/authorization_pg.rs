@@ -110,6 +110,7 @@ fn fixture(base: DateTime<Utc>, id: &str, approval_id: &str) -> Fixture {
             approval_id,
             issued_at_utc: &ts(base, -3600),
             expires_at_utc: &ts(base, 3600),
+            fencing_epoch: None,
         }),
         &signer("core", &CORE, &t, &ts(base, -7200), base),
     )
@@ -496,7 +497,7 @@ async fn concurrent_submissions_of_one_authorization_commit_exactly_once() {
 /// An approval revocation for `approval_ids`, effective `effective_offset` seconds from the database clock, signed by the
 /// approval-revocation key.
 fn approval_revocation_artifact(base: DateTime<Utc>, t: &TrustStore, id: &str, approval_ids: &[&str], effective_offset: i64) -> Signed {
-    let payload = build_approval_revocation(id, "t1", approval_ids, &ts(base, effective_offset));
+    let payload = aigov_audit::authorization_hybrid::build_approval_revocation_with_reason(id, "t1", approval_ids, &ts(base, effective_offset), "withdrawn");
     sign_approval_revocation(
         &payload,
         &signer("approval-revocations", &APPROVAL_REVOKER, t, &ts(base, -7200), base),
@@ -733,4 +734,26 @@ async fn a_repeat_revocation_of_the_same_approval_writes_nothing_more() {
         .unwrap();
     assert_eq!(rows.0, 1, "one revocation row for the approval");
     assert_eq!(ledger_count(&pool, "t1").await, 2, "the approval and one revocation evidence event");
+}
+
+#[tokio::test]
+#[ignore = "needs AIGOV_TEST_PG_ADMIN_URL"]
+async fn a_repeat_revocation_with_a_different_reason_is_a_conflict_and_writes_nothing() {
+    // Contract 4.6: the same revocation retried is a replay; a different one under the same approval is refused.
+    let (_, pool, base) = fresh().await;
+    let f = fixture(base, "auth-rc", "appr-rc");
+    record_approval(&pool, "t1", &f.approval, &f.t, times_at(base), &action("t1", &f.hash)).await.unwrap();
+    let first = approval_revocation_artifact(base, &f.t, "rev-rc-1", &["appr-rc"], -600);
+    assert!(record_approval_revocation(&pool, "t1", &first, &f.t, times_at(base)).await.unwrap());
+    let payload = aigov_audit::authorization_hybrid::build_approval_revocation_with_reason(
+        "rev-rc-2", "t1", &["appr-rc"], &ts(base, -300), "compromised",
+    );
+    let other = sign_approval_revocation(&payload, &signer("approval-revocations", &APPROVAL_REVOKER, &f.t, &ts(base, -7200), base)).unwrap();
+    let refusal = record_approval_revocation(&pool, "t1", &other, &f.t, times_at(base)).await.unwrap_err();
+    assert!(refusal.starts_with("revocation_conflict"), "{refusal}");
+    let rows: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM approval_revocations WHERE tenant_id = 't1'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows.0, 1, "the conflicting revocation was not written");
 }

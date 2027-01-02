@@ -237,8 +237,13 @@ pub fn check_admin_url(url: &str) -> Result<(), String> {
 
 /// The owner of this test run, from AIGOV_TEST_OWNER_ID. Refused when unset: an unowned database cannot be cleaned up safely.
 pub fn owner_id() -> Result<String, String> {
-    let owner = std::env::var("AIGOV_TEST_OWNER_ID")
-        .map_err(|_| "AIGOV_TEST_OWNER_ID is not set; the test run has no owner".to_string())?;
+    owner_from(std::env::var("AIGOV_TEST_OWNER_ID").ok())
+}
+
+/// The owner rule, as a pure function of the value read from the environment. Tests of the rule call this, so they never change the
+/// process environment that other tests in the binary read.
+pub fn owner_from(value: Option<String>) -> Result<String, String> {
+    let owner = value.ok_or_else(|| "AIGOV_TEST_OWNER_ID is not set; the test run has no owner".to_string())?;
     let valid = (6..=16).contains(&owner.len())
         && owner
             .bytes()
@@ -314,26 +319,12 @@ mod guard_tests {
         }
     }
 
-    /// Restores the owner variable when the test ends, even on failure. Other tests in this binary read it.
-    struct RestoreOwner(Option<String>);
-    impl Drop for RestoreOwner {
-        fn drop(&mut self) {
-            match &self.0 {
-                Some(v) => std::env::set_var("AIGOV_TEST_OWNER_ID", v),
-                None => std::env::remove_var("AIGOV_TEST_OWNER_ID"),
-            }
-        }
-    }
-
     #[test]
     fn owner_is_required_and_validated() {
-        let _restore = RestoreOwner(std::env::var("AIGOV_TEST_OWNER_ID").ok());
-        std::env::remove_var("AIGOV_TEST_OWNER_ID");
-        assert!(owner_id().is_err());
-        std::env::set_var("AIGOV_TEST_OWNER_ID", "BAD OWNER");
-        assert!(owner_id().is_err());
-        std::env::set_var("AIGOV_TEST_OWNER_ID", "ab12cd34");
-        assert_eq!(owner_id().unwrap(), "ab12cd34");
+        // Pure: the environment is not touched, because other tests in this binary read AIGOV_TEST_OWNER_ID concurrently.
+        assert!(owner_from(None).is_err());
+        assert!(owner_from(Some("BAD OWNER".to_string())).is_err());
+        assert_eq!(owner_from(Some("ab12cd34".to_string())).unwrap(), "ab12cd34");
     }
 
     #[test]

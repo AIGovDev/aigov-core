@@ -42,6 +42,7 @@ from aigov_py.canonical_json import canonical_bytes, canonical_dumps
 from . import receipts
 from . import hybrid as _hybrid
 from .authorization import CLOCK_SKEW_SECONDS, Refused
+from ..fencing_authority import AuthorityUnavailable
 from .core import CoreClient, new_event
 from .lifecycle import State
 from .store import ExecutionStore, ExecutionStoreError
@@ -140,6 +141,7 @@ class Executor:
         worker_id: str | None = None,
         lease_seconds: int = 300,
         fault: FaultHook | None = None,
+        fencing: Any | None = None,
     ) -> None:
         if not callable(performer):
             raise TypeError("performer must be callable: it performs the side effect")
@@ -162,6 +164,9 @@ class Executor:
         self._lease = lease_seconds
         self._fault: FaultHook = fault or (lambda point: None)
         self._lock = threading.Lock()
+        # The fencing authority (``fencing_authority.Authority``), read by the executor itself from the quorum (I6). None: fencing is not
+        # configured for this executor, and an authorization that carries a fencing epoch is refused.
+        self._fencing = fencing
 
     @property
     def store(self) -> ExecutionStore:
@@ -207,7 +212,29 @@ class Executor:
             arguments=arguments,
             audience=self._audience,
         )
+        self._check_epoch(payload)
         return payload, _hybrid.operation_binding(tool, arguments), spec
+
+    def _check_epoch(self, payload: dict[str, Any]) -> None:
+        """I5, I6: with fencing configured the authorization's epoch must be the current authority epoch, read from the quorum now.
+        Any failure to read the quorum refuses. Without fencing, an epoch cannot be confirmed and is refused."""
+        epoch = payload.get("fencing_epoch")
+        if self._fencing is None:
+            if epoch is not None:
+                raise Refused("fencing_unconfigured")
+            return
+        if epoch is None:
+            raise Refused("fencing_epoch_missing")
+        if type(epoch) is not int or epoch < 1:
+            raise Refused("fencing_epoch_invalid")
+        try:
+            current = self._fencing.current()
+        except AuthorityUnavailable as exc:
+            raise Refused("authority_unavailable") from exc
+        if current is None:
+            raise Refused("fencing_no_authority")
+        if current[0] != epoch:
+            raise Refused("fencing_epoch_stale")
 
     def _commit(
         self,

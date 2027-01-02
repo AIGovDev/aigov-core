@@ -537,3 +537,16 @@ pub async fn epoch_is_current(epoch: u64) -> Result<bool, String> {
     };
     Ok(matches!(authority.current().await?, Some((current, _)) if current == epoch))
 }
+
+/// The fencing epoch a commit must match, read from the quorum: `None` when fencing is not configured on this node (nothing to check),
+/// the current epoch otherwise. Fails closed: a configured node whose quorum cannot answer, or that finds no authority, refuses.
+pub async fn current_epoch_for_commit() -> Result<Option<u64>, String> {
+    let snapshot = held_slot().lock().unwrap().clone();
+    let Some((authority, _)) = snapshot else {
+        return Ok(None);
+    };
+    match authority.current().await? {
+        Some((epoch, _)) => Ok(Some(epoch)),
+        None => Err("fencing: no authority is held; refusing to commit".to_string()),
+    }
+}

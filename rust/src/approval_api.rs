@@ -17,7 +17,7 @@
 
 use crate::aigov_api::{resolve_tenant, AppState};
 use crate::authorization_hybrid::{
-    args_binding, build_approval_revocation, build_authorization, verify_approval, verify_authorization, Action, AuthorizationFields,
+    args_binding, build_authorization, verify_approval, verify_authorization, Action, AuthorizationFields,
     KnownState, Signed, Times,
 };
 use crate::authorization_keys::AuthorizationKeys;
@@ -425,11 +425,12 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
     let (approval, _hash) = match recorded_approval(&st.pool, &tenant, approval_id).await {
         Ok(Some(v)) => v,
         Ok(None) => return refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_RECORDED", "No approval with that id is recorded for this tenant."),
-        Ok(Some((stored, _))) if !is_hybrid_approval(&stored.envelope) => {
-            return refuse(StatusCode::FORBIDDEN, "APPROVAL_LEGACY_REFUSED", "This approval was recorded before the hybrid contract. It is read-only and cannot authorize an operation (4.10).");
-        }
         Err(r) => return r,
     };
+    // A historical approval (no hybrid envelope) is read-only and cannot authorize an operation (4.10).
+    if !is_hybrid_approval(&approval.envelope) {
+        return refuse(StatusCode::FORBIDDEN, "APPROVAL_LEGACY_REFUSED", "This approval was recorded before the hybrid contract. It is read-only and cannot authorize an operation.");
+    }
     match revoked_approvals(&st.pool, &auth, &tenant, now).await {
         Ok(s) if s.contains(approval_id) => return refuse(StatusCode::FORBIDDEN, "APPROVAL_REVOKED", "The approval is revoked."),
         Ok(_) => {}
@@ -452,6 +453,11 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
     };
     let expires = std::cmp::min(now + Duration::seconds(auth.ttl_seconds), approval_expiry);
     let authorization_id = format!("auth_{}", uuid::Uuid::new_v4().simple());
+    // The epoch is read from the quorum before signing (I3, I4). A node that cannot confirm its authority issues nothing.
+    let fencing_epoch = match crate::fencing::epoch_for_issuance().await {
+        Ok(e) => e,
+        Err(m) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "AUTHORITY_UNCONFIRMED", &m),
+    };
     let payload = build_authorization(&AuthorizationFields {
         authorization_id: &authorization_id,
         tenant: &tenant,
@@ -462,13 +468,15 @@ async fn issue_authorization(State(st): State<AppState>, headers: HeaderMap, ext
         approval_id,
         issued_at_utc: &iso(now),
         expires_at_utc: &iso(expires),
+        fencing_epoch,
     });
     let signed = match sign_execution_authorization(&auth.keys, &payload, now) {
         Ok(s) => s,
         Err(e) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "SIGNING_UNAVAILABLE", &format!("The authorization could not be signed: {e}")),
     };
     // Self-check: the artifact must verify against the same trust, now, before it is returned.
-    if let Err(e) = verify_authorization(&signed, &approval, auth.keys.trust(), Times { now, key_time: now }, &action, &KnownState::default()) {
+    let self_state = KnownState { current_epoch: fencing_epoch, ..KnownState::default() };
+    if let Err(e) = verify_authorization(&signed, &approval, auth.keys.trust(), Times { now, key_time: now }, &action, &self_state) {
         return refuse(StatusCode::INTERNAL_SERVER_ERROR, "SIGNING_UNAVAILABLE", &format!("The issued authorization did not verify: {e}"));
     }
     (StatusCode::OK, Json(json!({
@@ -511,7 +519,12 @@ async fn revoke_approval(State(st): State<AppState>, headers: HeaderMap, extensi
     let Some(approval_id) = body["approval_id"].as_str().filter(|s| !s.is_empty()).map(str::to_string) else {
         return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "approval_id is required.");
     };
-    let reason = body["reason"].as_str().unwrap_or("revoked");
+    // The reason is part of the revocation record (4.6): a string, bounded. Absent means the default.
+    let reason = match body.get("reason") {
+        None | Some(Value::Null) => "revoked".to_string(),
+        Some(Value::String(r)) if r.len() <= crate::authorization_hybrid::MAX_REVOCATION_REASON_BYTES => r.clone(),
+        Some(_) => return refuse(StatusCode::BAD_REQUEST, "MALFORMED", "reason must be a string of at most 256 bytes."),
+    };
     let now = match db_now(&st.pool).await {
         Ok(n) => n,
         Err(r) => return r,
@@ -535,14 +548,14 @@ async fn revoke_approval(State(st): State<AppState>, headers: HeaderMap, extensi
     // One revocation per approval: its id derives from the tenant and the approval, so a repeat names the same row. The stored
     // insert is `ON CONFLICT DO NOTHING` under the tenant's head lock, so a repeat, even a concurrent one, writes nothing (3.4).
     let revocation_id = revocation_id_for(&tenant, &approval_id);
-    let payload = build_approval_revocation(&revocation_id, &tenant, &[approval_id.as_str()], &iso(now));
+    let payload = crate::authorization_hybrid::build_approval_revocation_with_reason(&revocation_id, &tenant, &[approval_id.as_str()], &iso(now), &reason);
     let signed = match auth.keys.sign("approval_revocation", &payload, &iso(now), now) {
         Ok(s) => s,
         Err(e) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "SIGNING_UNAVAILABLE", &format!("The revocation could not be signed: {e}")),
     };
-    let _ = reason; // the reason is recorded by the caller's own workflow; the signed artifact carries the ids and the effective time only
     match pg_authorization::record_approval_revocation(&st.pool, &tenant, &signed, auth.keys.trust(), Times { now, key_time: now }).await {
         Ok(recorded) => (StatusCode::OK, Json(json!({"ok": true, "revoked": true, "approval_id": approval_id, "recorded": recorded}))).into_response(),
+        Err(msg) if msg.contains("revocation_conflict") => refuse(StatusCode::CONFLICT, "REVOCATION_CONFLICT", "A different revocation is already recorded for this approval (4.6)."),
         Err(msg) if msg.contains("approval_consumed") => refuse(StatusCode::CONFLICT, "APPROVAL_CONSUMED", "A consumed approval is not revocable."),
         Err(msg) if msg.contains("approval_not_recorded") => refuse(StatusCode::NOT_FOUND, "APPROVAL_NOT_FOUND", "No approval with that id is recorded for this tenant."),
         Err(msg) => refuse(StatusCode::UNPROCESSABLE_ENTITY, "REVOCATION_INVALID", &msg),
@@ -687,6 +700,7 @@ where
         Err(Refusal::Replayed) => refuse(StatusCode::CONFLICT, "APPROVAL_CONSUMED", "The approval has already authorized an operation. Nothing was written."),
         Err(Refusal::ApprovalNotRecorded) => refuse(StatusCode::CONFLICT, "APPROVAL_NOT_RECORDED", "The approval is not recorded for this tenant. Nothing was written."),
         Err(Refusal::Duplicate) => refuse(StatusCode::CONFLICT, "DUPLICATE_EVENT_ID", "The event id is already recorded. Nothing was written."),
+        Err(Refusal::AuthorityUnconfirmed(reason)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "AUTHORITY_UNCONFIRMED", &reason),
         Err(Refusal::Invalid(reason)) if reason.starts_with("policy_violation") => refuse(StatusCode::FORBIDDEN, "POLICY_VIOLATION", &reason),
         Err(Refusal::Invalid(reason)) => refuse(StatusCode::FORBIDDEN, "AUTHORIZATION_INVALID", &reason),
         Err(Refusal::Store(_)) => refuse(StatusCode::SERVICE_UNAVAILABLE, "CORE_STORE_UNAVAILABLE", "The operation was not recorded. Retry."),

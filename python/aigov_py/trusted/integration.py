@@ -165,6 +165,7 @@ class Integration:
         performer: Performer,
         *,
         run_id: str | None = None,
+        fencing: Any | None = None,
     ) -> None:
         self.config = config
         self.core_url = core_url
@@ -188,6 +189,7 @@ class Integration:
             store=ExecutionStore(self._out_dir / "executor.sqlite"),
             tools=self._tools,
             performer=performer,
+            fencing=fencing,
         )
 
     def _client(self, key: str, identity: str) -> CoreClient:
