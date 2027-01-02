@@ -7,6 +7,16 @@ name: Keyless signing and signer-identity check (disposable CI artifacts)
 # cover only these disposable CI artifacts. No production signing key is created.
 
 on:
+  # The merge queue is an upstream trusted context with OIDC available, so the
+  # full build -> attest -> verify path runs for queued PRs even though fork
+  # pull_request runs must skip the OIDC-dependent jobs. The merge queue stays
+  # scoped to staging, matching the pull_request branch filter, so queues
+  # targeting other branches do not gain the OIDC-backed attestation path.
+  # merge_group has no paths filter, so the queue runs this workflow for every
+  # queued group targeting staging.
+  merge_group:
+    types: [checks_requested]
+    branches: [staging]
   pull_request:
     branches: [staging]
     paths:
@@ -86,11 +96,16 @@ jobs:
     timeout-minutes: 20
     # GitHub does not expose the OIDC token (ACTIONS_ID_TOKEN_REQUEST_URL) to
     # pull_request runs originating from forks, so keyless attestation cannot
-    # run there by platform design. Keep it mandatory for same-repository PRs
-    # and workflow_dispatch; fork PRs skip attest (and the dependent verify
-    # job) instead of failing on an unavailable token. This mirrors the fork
-    # guard already used by expansion-argocd-live.yml and expansion-flux-live.yml.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # run there by platform design. It runs for same-repository PRs, the merge
+    # queue (merge_group is an upstream trusted context with OIDC), and
+    # workflow_dispatch; fork PRs skip attest (and the dependent verify job)
+    # instead of failing on an unavailable token. This mirrors the fork guard
+    # already used by expansion-argocd-live.yml and expansion-flux-live.yml.
+    if: >-
+      github.event_name == 'merge_group' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       id-token: write
