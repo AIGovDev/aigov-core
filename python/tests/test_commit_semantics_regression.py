@@ -178,3 +178,82 @@ def test_concurrent_duplicate_answers_never_cause_a_second_side_effect():
             t.join()
     assert not any(r.executed for r in results)
     assert performed == []
+
+
+# ---- the record read-back is parsed from Core's evidence records (contract 3.6), not assumed -----------------------------------
+
+
+def _record(event_type: str, auth_id: str, *, as_text: bool = False):
+    event = {"event_type": event_type, "event_id": "exec-x", "payload": {"authorization": {"payload": {"authorization_id": auth_id}}}}
+    import json as _json
+
+    return {"seq": 1, "record_hash": "ab" * 32, "prev_hash": "0" * 64, "event": _json.dumps(event) if as_text else event}
+
+
+@pytest.mark.parametrize(
+    "status,body,expected",
+    [
+        (200, {"records": [_record(TOOL, "auth-1")]}, True),
+        (200, {"records": [_record(TOOL, "auth-1", as_text=True)]}, True),
+        (200, {"records": [_record(TOOL, "auth-other")]}, False),
+        (200, {"records": [_record("some_other_tool", "auth-1")]}, False),
+        (200, {"records": [{"event": "{not json"}]}, False),
+        (200, {"records": [{"event": ["not", "an", "event"]}]}, False),
+        (200, {"records": []}, False),
+        (404, {"ok": False, "code": "run_not_found"}, False),
+        (500, {"ok": False}, None),
+        (200, "not a record list", None),
+    ],
+)
+def test_the_record_read_back_is_parsed_from_core_records(status, body, expected):
+    client = CoreClient("http://127.0.0.1:9", "key", actor="t", system="t")
+    client._get = lambda path: (status, body)  # type: ignore[method-assign]
+    assert client.committed_record("run-1", "auth-1", TOOL) is expected
+
+
+def test_an_unreachable_read_back_is_unknown_not_confirmed():
+    client = CoreClient("http://127.0.0.1:9", "key", actor="t", system="t")
+
+    def down(path):
+        raise OSError("core down")
+
+    client._get = down  # type: ignore[method-assign]
+    assert client.committed_record("run-1", "auth-1", TOOL) is None
+
+
+def test_a_failure_to_record_the_new_commit_performs_nothing():
+    # The commit is NEW at Core, but this executor's history cannot record it: the side effect must not run here.
+    core, performed = _Core((True, "committed")), []
+    with tempfile.TemporaryDirectory() as tmp:
+        executor = _executor(Path(tmp), core=core, performed=performed)
+
+        def broken(**kwargs):
+            raise RuntimeError("history unavailable")
+
+        executor._store.record_commit = broken  # type: ignore[method-assign]
+        outcome = executor.execute(run_id="run-1", tool=TOOL, arguments=ARGS, signed=_bundle())
+    assert not outcome.executed and outcome.reason == "store_unavailable", outcome
+    assert performed == [], "nothing is performed without the recorded commit"
+
+
+@pytest.mark.parametrize(
+    "answer,expected",
+    [
+        ((200, {"ok": True, "authorized": False}), CommitKind.UNAVAILABLE),
+        ((200, {"ok": False, "authorized": True}), CommitKind.UNAVAILABLE),
+        ((200, {"ok": False, "error": {"code": "DUPLICATE_EVENT_ID"}}), CommitKind.UNAVAILABLE),
+        ((409, {"error": {"code": "POLICY_VIOLATION"}}), CommitKind.REFUSED),
+    ],
+)
+def test_a_success_needs_both_flags_and_a_duplicate_needs_its_own_code(answer, expected):
+    kind, _reason = _Answers(answer).commit_outcome(_event())
+    assert kind is expected
+
+
+def test_a_refusal_without_a_code_is_named_by_its_http_status():
+    kind, reason = _Answers((403, {"message": "no code here"})).commit_outcome(_event())
+    assert kind is CommitKind.REFUSED and reason == "http_403", (kind, reason)
+
+
+def test_the_compatibility_reason_names_a_duplicate_as_a_duplicate():
+    assert _Answers((409, {"error": {"code": "DUPLICATE_EVENT_ID"}})).commit(_event()) == (False, "duplicate_event_id")
