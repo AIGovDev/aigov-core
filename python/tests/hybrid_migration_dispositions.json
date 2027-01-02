@@ -9,12 +9,6 @@
       "reason": "Retired-role case: an executor key issuing a consequential authorization. Hybrid authorizations are issued by the agent role only (POST /v1/authorizations); the role separation is covered by core_principal_roles_http.rs in the Compliance Engine suite."
     },
     {
-      "nodeid": "tests/test_approval_single_use_two_instances.py::test_one_approval_authorizes_at_most_once_across_two_processes[5]",
-      "category": "pending-phase4",
-      "kind": "skip",
-      "reason": "Pending migration to the hybrid lifecycle (Phase 4 scope). Single use of an approval across two OS processes against a real Core. The single-process form is test_trusted_core_e2e.py::test_an_approval_authorizes_one_operation_only."
-    },
-    {
       "nodeid": "tests/test_fencing_isolation_dpv.py::test_two_complete_etcd_suites_run_concurrently_and_both_pass",
       "category": "pending-phase4",
       "kind": "skip",
