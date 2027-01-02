@@ -199,3 +199,35 @@ Stripe: the four `stripe_real_test_mode` tests remain `NOT RUN — OUTSIDE SEPAR
 requires them.
 
 Verdict: architectural closure within scope, stands. Unconditional closure: **blocked** by items 1 to 5 above.
+
+## Status update (2027-01-02): the blockers, after this round
+
+Pins: Core `99615201` (Rust tree `a6b38b52`, CORE_REF), Compliance Engine `3ff8858e`. The Phase 4 record has the exact suite results.
+
+Resolved in this round:
+- **Fencing is bound into the hybrid authorization** (I5, I6): the epoch is in the signed payload, checked at commit, and by the SDK
+  executor against the quorum. Tested against a real etcd quorum.
+- **Revocation reasons (4.6)** are persisted and signed. An identical repeat is a replay; a different reason is a conflict (409).
+- **Historical approvals (4.10)** are refused explicitly (`APPROVAL_LEGACY_REFUSED`), with HTTP evidence in the Engine's suite.
+- **Cross-tenant status (3.5)** is tested over HTTP against a real Core (Engine suite).
+- **Duplicate commits (a mandatory security regression)** no longer cause a side effect. The semantics are specified in `commit-semantics.md`.
+- **Flakes:** the two environment-mutation flakes are fixed.
+
+Still open (unconditional closure remains blocked):
+1. **Phase 4 item 1:** 57 `pending-phase4` tests are not migrated. The largest group is the PostgreSQL durability, failover and failure-matrix
+   suites, which need a hybrid replication fixture.
+2. **Phase 4 item 3:** the mutation sweep covers the hybrid verifier, the revocation store and the SDK commit path. It does not cover
+   `fencing.rs`, the rest of the executor, or the remaining Phase 4 artifacts.
+3. **Contract 4.6, HTTP:** the 409 for a conflicting revocation is tested at storage, not end to end over HTTP.
+4. **CI:** the Compliance Engine's CI does not enforce the integration gate (see the Phase 4 record). The maintainer must decide the
+   workflow change.
+5. **W7:** the merge of the Core pin through PR #742 is not performed. Merge is out of scope here.
+
+External-infrastructure dependencies that the final run needed, recorded accurately: a PostgreSQL 16 server (`AIGOV_TEST_PG_ADMIN_URL`, local,
+disposable), etcd (local binary, used by the suite's own cluster isolation), macOS `hdiutil` for the two-volume test, and Python packages
+from the validated virtualenv. Nothing was paid for or deployed. No production credential was used.
+
+Stripe: the four `stripe_real_test_mode` tests remain `NOT RUN — OUTSIDE SEPARATION CLOSURE SCOPE`. They are not a pass. Production billing
+release still requires them, and no Stripe credential was requested or used.
+
+Verdict: architectural closure within the approved scope stands. Unconditional closure is blocked by items 1 to 5 above.

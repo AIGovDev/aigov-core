@@ -85,3 +85,58 @@ The trust-file anchoring gap (section 4, item 1) is closed by the trust manifest
 
 Item 1 is the bulk. Its first step is the owner decision on the fencing binding. Then each `pending-phase4` suite is re-expressed over the
 hybrid lifecycle, one suite at a time, each with its own disposition change. Item 3 extends the mutation sweep to the other artifacts. Both need their own validation records.
+
+## Status update (2027-01-02): what is now done, and what is not
+
+**Verdict: PHASE 4 NOT COMPLETE.** The 68 pending dispositions are not all migrated. 10 legacy tests were replaced by hybrid tests in
+this update; 57 `pending-phase4` entries remain (plus one WS4 entry and one retired-role entry, see `hybrid_migration_dispositions.json`).
+
+Validated at Core `99615201` (Rust tree `a6b38b52`) and Compliance Engine `3ff8858e`, CORE_REF `99615201`:
+
+| Suite | Result |
+|---|---|
+| Core default (`cargo test --no-fail-fast`) | 895 passed, 0 failed, 88 ignored |
+| Core PostgreSQL, `--include-ignored`, with inputs | All pass. The three input-dependent tests pass when given their inputs: `DATABASE_URL` (enterprise), `AIGOV_LEDGER_BENCHMARK_OUT`, and two volumes (`scripts/two_volume_rollback.sh`, which creates and detaches two APFS disk images; `AIGOV_TEST_VOLUME_A/B` are set by it) |
+| Python complete (`python/tests`, PostgreSQL and etcd available) | 2151 passed, 0 failed, 85 skipped: 57 pending migration, 4 retired, 24 environmental |
+| Compliance Engine regression (release Core, `AIGOV_REQUIRE_INTEGRATION=1`) | 727 passed, 1 failed on the release build (the fault-injection test, which needs the fault build). That test passes against the fault build: 1 passed. Total 728 passed, 0 failed, 7 ignored (environment-gated; Stripe NOT RUN, outside scope) |
+
+**Mandatory security regression (duplicate commit), resolved.** A `DUPLICATE_EVENT_ID` answer was reported as a commit, and the SDK
+executor then performed the side effect again. A second host with a fresh store therefore performed the promotion twice (the
+cross-host retry test found it). The commit semantics are now explicit (`commit-semantics.md`): a duplicate grants nothing; it is
+confirmed by the record read-back, and the side effect is never run on it. Exactly-once external effects are not claimed.
+
+**Migrated in this update (legacy test → hybrid test; `hybrid_migrations.json` records each mapping):**
+- Fencing: six `test_fencing_core_dpv` tests → `test_fencing_hybrid_dpv.py` (seven tests, real etcd quorum and real Cores). The fencing
+  epoch is now bound into the hybrid authorization (I5, I6), so these properties are tested on the contract the system uses.
+- Multi-host: four `test_pg_multihost_http` tests → `test_pg_multihost_hybrid.py` (six tests, three Cores on one deployment).
+  Consumption moved to commit (contract 3.3), the revocation test revokes before commit, and a new test covers a changed payload on retry.
+- Two-process single use → the multi-host concurrency test.
+- Not migrated, and still pending: one multi-host test that needs a second agent and a second tenant in the trusted deployment.
+
+**Still pending (57 `pending-phase4` entries), by group:**
+- Shared-trace replay over the model (`test_shared_traces_fencing_dpv` 11, `test_shared_traces_wal_dpv` 3): their replay helper issues
+  authorizations through the retired `_authorize` path, which is still in `test_fencing_core_dpv.py`.
+- PostgreSQL durability, failover and failure matrix (`test_pg_durability_dpv` 9, `test_pg_failure_matrix` 6, `test_pg_failover_dpv` 4,
+  `test_failover_scenarios_dpv` 2, `test_failover_cycle_dpv` 1, `test_asymmetric_partition_dpv` 3): they need a shared hybrid fixture with
+  replication; they are the largest remaining group.
+- Fencing isolation and fenced target (`test_fencing_isolation_dpv` 1, `test_fenced_target_dpv` 1, `test_fencing_core_dpv` remaining helpers).
+- Crash points and negative controls (`test_crash_consistency_core` 3, `test_multi_host_negative_controls` 2): need the fault build and
+  crash points on the hybrid path.
+- OIDC distributed (`test_oidc_distributed_dpv` 3), PG restore and migration (1 each), and the multi-host principal/tenant case (1).
+
+**Mutation sweep (item 3), executed:**
+- Hybrid verifier and revocation store (`authorization_hybrid.rs`, `pg_authorization.rs`) with cargo-mutants, in place, with the
+  PostgreSQL tests: 84 mutants, 74 caught, 10 unviable, 0 missed (after closing five survivors: the exact-instant boundaries, the approval
+  revocation boundary, and a dead reader, `load_revoked`, which was removed).
+- Commit path in the SDK (`core.py`: commit_outcome, commit, committed_record; `executor.py`: _check_epoch, _settle_duplicate,
+  _record_new_commit, _commit), an AST mutation run: 51 mutants, 51 caught, 0 missed (after the first run's 19 survivors were closed).
+- Not yet swept: `fencing.rs` (needs the etcd quorum), the rest of `executor.py`, the trusted policy and receipt code, and the remaining
+  Phase 4 artifacts.
+
+**Flake.** The Core `owner_is_required_and_validated` test mutated a variable other tests read. It is now a pure function of its input.
+The Compliance Engine `policy_config` tests now take one shared environment lock (`POLICY_ENV_LOCK`). Policy tests: 56 passed on three runs.
+
+**CI coverage (not verified as a gate).** The Compliance Engine's routine CI (`aigov-ci.yml`) runs only `dashboard_cors`. The full
+`cargo test --all` runs in `release-validation.yml` with `AIGOV_REQUIRE_DB_TESTS=1`, but without `AIGOV_REQUIRE_INTEGRATION=1`, without
+`AIGOV_CORE_SERVER_BIN`, and without the fault-injection build. Core-backed approval tests therefore skip in CI without failing. This is a
+maintainer decision to make in the workflows; it is not changed here, because it could not be run from this machine.

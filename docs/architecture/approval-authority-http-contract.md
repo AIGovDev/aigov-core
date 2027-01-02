@@ -176,3 +176,24 @@ W8. Validation: Core unit and PostgreSQL tests; the CE Core-backed suites agains
 A Core build with its test binaries at debug information off needs about 1.2 GiB of build output, and a PostgreSQL test cluster about
 0.2 GiB. The CE test build needs about 1.2 GiB. Shared free space must stay above the 8 GiB reserve throughout, so about 2.5 GiB of free
 space above the reserve is needed before W1 begins. On 2026-12-29 free space was 7.5 to 9.4 GiB and falling because of other processes.
+
+## Amendment (2027-01-02): fencing, revocation reason, historical refusal, and commit semantics
+
+This amendment does not rewrite the contract above. It records what the implementation now does, and where the contract is
+amended by the owner's decisions of 2027-01-02.
+
+1. **Fencing epoch (I5, I6) on the hybrid path.** `POST /v1/authorizations` reads the current fencing epoch from the quorum before
+   signing, when fencing is configured, and stamps `fencing_epoch` into the signed payload. Without fencing the field is absent and the
+   authorization keeps its exact bytes. Commit (`POST /evidence`) and the SDK executor accept an authorization only when its epoch equals
+   the current epoch read from the quorum. Codes: `AUTHORITY_UNCONFIRMED` (503, fail closed), `fencing_epoch_stale`,
+   `fencing_epoch_missing`, `fencing_unconfigured`, `fencing_no_authority`, `authority_unavailable`.
+2. **Revocation reason (4.6).** The reason is persisted in the signed approval revocation (covered by the signature; at most 256
+   bytes). A repeat of the same revocation returns `revoked: true, recorded: false` with no second write. A different reason for the
+   same approval returns `409 REVOCATION_CONFLICT`. A stored revocation that never recorded a reason is a conflict for any repeat (fail
+   closed). Revocation ids are derived from the tenant and the approval.
+3. **Historical approvals (4.10).** An approval without a `hybrid-v1` envelope is read-only: `POST /v1/authorizations` refuses it with
+   `403 APPROVAL_LEGACY_REFUSED`, before any verification.
+4. **Commit outcomes.** A duplicate commit (`409 DUPLICATE_EVENT_ID`) grants no side effect. The SDK confirms it by reading the record
+   back (contract 3.6) and does not perform. See `commit-semantics.md`.
+5. **Cross-tenant status (3.5).** Core's `GET /v1/approvals/{id}` returns the same `404 APPROVAL_NOT_FOUND` for another tenant's approval as
+   for an absent id. Evidence: the Compliance Engine's tests against a real Core (`approval_lifecycle_http`).
