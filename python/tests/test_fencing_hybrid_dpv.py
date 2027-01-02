@@ -230,3 +230,33 @@ def test_a_stale_authorization_is_refused_by_the_executor_and_by_core_at_commit(
     outcome = unfenced.execute("model_promoted", promo, authorization=before, approval=approval)
     assert not outcome.executed, outcome
     assert performed == [], "Core's commit refuses a stale authorization too"
+
+
+def test_a_fenced_core_with_no_authority_issues_nothing(deployment, quorum):  # noqa: F811
+    """The mutation sweep found issuance allowed when the quorum holds no authority. The Core must refuse: nothing is stamped or signed."""
+    core = _start(deployment, "core-none", quorum, "core-none")
+    promo, approval = _approve(deployment, core, "noauth")
+    status, body = _authorize(deployment, core, promo, approval)
+    assert status == 200 and body["authorization"], (status, body)
+    _revoke_leader(quorum)  # the quorum now holds no authority at all
+    assert fa.Authority(ENDPOINTS, cluster=quorum).current() is None
+    status, body = _authorize(deployment, core, promo, approval)
+    assert status == 503 and "authorization" not in body and body["code"] == "AUTHORITY_UNCONFIRMED", (status, body)
+
+
+def test_a_fenced_core_with_no_authority_refuses_an_unstamped_authorization_at_commit(deployment, quorum):  # noqa: F811
+    """An authorization issued before fencing was configured carries no epoch. A fenced Core that finds no authority must refuse to
+    commit it: the absence of an epoch is not a reason to accept (the mutation sweep found this check was not asserted)."""
+    unfenced = deployment.start_core("core-unfenced")  # the same deployment, without fencing: it issues an unstamped authorization
+    promo, approval = _approve(deployment, unfenced, "unstamped")
+    status, body = _authorize(deployment, unfenced, promo, approval)
+    assert status == 200 and body["authorization"], (status, body)
+    auth = body["authorization"]
+    assert "fencing_epoch" not in auth["payload"], auth["payload"]
+    fenced = _start(deployment, "core-fenced-commit", quorum, "core-fenced-commit")
+    _revoke_leader(quorum)
+    assert fa.Authority(ENDPOINTS, cluster=quorum).current() is None
+    performed: list = []
+    integ = deployment.integration(fenced, "unstamped-exec", lambda t, a, e: performed.append(a) or {"success": True}, promo["run_id"])
+    outcome = integ.execute("model_promoted", promo, authorization=auth, approval=approval)
+    assert not outcome.executed and performed == [], outcome
